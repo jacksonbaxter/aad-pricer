@@ -12133,6 +12133,45 @@
       "reason": "^FAILED the same address in another file is a finding: 0, expected 1$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-example-price-asian-strike",
+      "kind": "check",
+      "covers": "examples/price_asian.cpp against the closed form O4, tests/examples/check_price_asian.cpp",
+      "bug": "The usage example prices a strike of 101 while it says it prices the contract of O4, strike 100.",
+      "edits": [
+        {
+          "file": "examples/price_asian.cpp",
+          "find": "  asian.strike = 100.0;\n",
+          "replace": "  asian.strike = 101.0;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_example_price_asian", "aadp_example_price_asian_check"],
+      "command": ["cmake", "-DEXAMPLE={build}/bin/aadp_example_price_asian", "-DCHECK={build}/bin/aadp_example_price_asian_check", "-P", "tests/examples/run_example_check.cmake"],
+      "detect": "test",
+      "reason": "^price against O4: estimate .*: (distance|both)$",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-example-price-asian-greek",
+      "kind": "check",
+      "covers": "examples/price_asian.cpp delta against GA.delta, tests/examples/check_price_asian.cpp",
+      "bug": "The usage example prints vega on the delta line, reading the wrong entry of the gradient.",
+      "edits": [
+        {
+          "file": "examples/price_asian.cpp",
+          "find": "  row(\"delta\", result->Of(aadp::ad::Greek::kDelta));\n",
+          "replace": "  row(\"delta\", result->Of(aadp::ad::Greek::kVega));\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_example_price_asian", "aadp_example_price_asian_check"],
+      "command": ["cmake", "-DEXAMPLE={build}/bin/aadp_example_price_asian", "-DCHECK={build}/bin/aadp_example_price_asian_check", "-P", "tests/examples/run_example_check.cmake"],
+      "detect": "test",
+      "reason": "^delta against GA\\.delta: estimate .*: (distance|both)$",
+      "timeout_s": 300
     }
+
   ]
 }

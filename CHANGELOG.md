@@ -17,4 +17,5 @@ Notable changes to this project are listed here, in the form of
 - Closed-form and finite-difference oracles in `src/oracle/` with one implementation of the tolerance rule, and a comparison plan in `references/` fixed before the runs that judge it.
 - Benchmarks in `bench/`, a QuantLib comparison bench, and a results-file writer that stamps each run with its host, compiler and flags; the results pages are generated from those files by `src/results/`.
 - Unit tests under sanitizers, libFuzzer targets on every parser, decoder and pricer entry point, a tape fuzzer against finite differences, and a fault-injection runner that plants one bug at a time to show that each check can fail (`tests/`, `fuzz/`, `faults/`).
+- A usage example in `examples/`, built by every preset, which prices a geometric Asian call and takes its Greeks from the tape in one run; a test judges its output against the closed form by the tolerance rule.
 - Continuous integration on Linux and macOS with clang and gcc, and a local check script that mirrors it (`.github/workflows/ci.yml`, `scripts/check.sh`).
