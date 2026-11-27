@@ -12113,6 +12113,46 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "svi-alternative-grid-unconverged",
+      "kind": "check",
+      "covers": "real chain: the check's alternative start fits converge",
+      "bug": "A fit from an alternative start grid reports that it did not converge.",
+      "edits": [
+        {
+          "file": "src/svi/fit.cpp",
+          "find": "  r.converged = best.converged && inner.converged;\n",
+          "replace": "  r.converged = best.converged && inner.converged && options.grid_m != 8;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_alternative_fit_realdata_test"],
+      "command": ["{build}/bin/aadp_svi_alternative_fit_realdata_test", "--gtest_filter=RealAlternativeFits.EveryAlternativeStartFitOfTheCheckConverges"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RealAlternativeFits\\.EveryAlternativeStartFitOfTheCheckConverges",
+      "timeout_s": 300,
+      "data": true
+    },
+    {
+      "id": "svi-alternative-grid-bounds",
+      "kind": "check",
+      "covers": "real chain: the check's alternative start fits keep the fit's active bounds",
+      "bug": "A fit from an alternative start grid reports the slope bound as inactive.",
+      "edits": [
+        {
+          "file": "src/svi/fit.cpp",
+          "find": "  FillBounds(r, options);\n",
+          "replace": "  FillBounds(r, options);\n  if (options.grid_sigma == 8) r.bounds[static_cast<std::size_t>(Bound::kSlope)].active = false;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_alternative_fit_realdata_test"],
+      "command": ["{build}/bin/aadp_svi_alternative_fit_realdata_test", "--gtest_filter=RealAlternativeFits.EveryAlternativeStartFitKeepsTheActiveBounds"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RealAlternativeFits\\.EveryAlternativeStartFitKeepsTheActiveBounds",
+      "timeout_s": 300,
+      "data": true
     }
   ]
 }

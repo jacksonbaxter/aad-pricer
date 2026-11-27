@@ -403,3 +403,12 @@ if(TARGET aadp_math AND TARGET aadp_lets_be_rational)
     endif()
   endif()
 endif()
+
+# The six alternative start fits behind the quote-sensitivity check, refitted as the tool does:
+# each must converge and keep the fit's active bounds. Skips, visibly, when data/ has no capture.
+if(TARGET aadp_svi_chain)
+  aadp_test(aadp_svi_alternative_fit_realdata_test
+    SOURCES tests/svi/alternative_fit_realdata_test.cpp
+    LINK aadp_svi_chain
+    LABELS svi realdata)
+endif()
