@@ -12171,7 +12171,118 @@
       "detect": "test",
       "reason": "^delta against GA\\.delta: estimate .*: (distance|both)$",
       "timeout_s": 300
+    },
+    {
+      "id": "check-header-link-not-inline",
+      "kind": "check",
+      "covers": "aadp_header_link: no header defines a symbol that is not inline (cmake/area_headers.cmake)",
+      "bug": "A header gains a function defined without inline, so every translation unit that includes it defines the symbol again.",
+      "edits": [
+        {
+          "file": "src/pricer/contract.hpp",
+          "find": "const char* ErrorName(ContractError error);\n",
+          "replace": "const char* ErrorName(ContractError error);\nint ContractErrorCount() { return 17; }\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_header_link"],
+      "detect": "build",
+      "reason": "(duplicate symbol '[^']*ContractErrorCount|multiple definition of [`'][^']*ContractErrorCount)",
+      "timeout_s": 600
+    },
+    {
+      "id": "check-header-alone-missing-include",
+      "kind": "check",
+      "covers": "aadp_header_alone: each header of src/ compiles alone (cmake/area_headers.cmake)",
+      "bug": "The pricer's entry-point header loses its include of runner.hpp and compiles only after another header that brings RunConfig in.",
+      "edits": [
+        {
+          "file": "src/pricer/pricer.hpp",
+          "find": "#include \"pricer/runner.hpp\"\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_header_alone"],
+      "detect": "build",
+      "reason": "pricer/pricer\\.hpp:\\d+:\\d+: error: .*RunConfig",
+      "timeout_s": 900
+    },
+    {
+      "id": "check-compile-fail-tape-copy",
+      "kind": "check",
+      "covers": "tests/compile_fail/tape_copy.cpp: a tape is never copied",
+      "bug": "The tape gets a copy constructor, so a copy whose Reals and positions index into the original compiles.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  Tape(const Tape&) = delete;\n",
+          "replace": "  Tape(const Tape& /*other*/) : Tape() {}\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_compile_fail_tape_copy_control"],
+      "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_tape_copy$", "--output-on-failure"],
+      "detect": "test",
+      "reason": "run_compile_fail: the misuse aadp_compile_fail_tape_copy_misuse built: nothing refused it",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-compile-fail-tape-scope-conversion",
+      "kind": "check",
+      "covers": "tests/compile_fail/tape_scope_conversion.cpp: a TapeScope is made only by name",
+      "bug": "The TapeScope constructor loses explicit, so a tape converts into a scope wherever one is expected.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  explicit TapeScope(Tape& tape);\n",
+          "replace": "  TapeScope(Tape& tape);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_compile_fail_tape_scope_conversion_control"],
+      "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_tape_scope_conversion$", "--output-on-failure"],
+      "detect": "test",
+      "reason": "run_compile_fail: the misuse aadp_compile_fail_tape_scope_conversion_misuse built: nothing refused it",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-compile-fail-real-forged-index",
+      "kind": "check",
+      "covers": "tests/compile_fail/real_forged_index.cpp: only the tape makes an active Real",
+      "bug": "The Real constructor that takes a tape index becomes public, so any code can point a Real at a statement.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": " private:\n  friend class Tape;\n  constexpr Real(double value, Index index) : value_(value), index_(index) {}\n\n",
+          "replace": " public:\n  constexpr Real(double value, Index index) : value_(value), index_(index) {}\n\n private:\n  friend class Tape;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_compile_fail_real_forged_index_control"],
+      "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_real_forged_index$", "--output-on-failure"],
+      "detect": "test",
+      "reason": "run_compile_fail: the misuse aadp_compile_fail_real_forged_index_misuse built: nothing refused it",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-compile-fail-dual-absolute-float",
+      "kind": "check",
+      "covers": "tests/compile_fail/dual_absolute_float.cpp: the absolute Dual is double only",
+      "bug": "The Dual loses its static_assert, so an absolute form on float compiles.",
+      "edits": [
+        {
+          "file": "src/ad/dual.hpp",
+          "find": "  static_assert(!kAbsolute || std::is_same_v<T, double>, \"only a double Dual has an absolute form\");\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_compile_fail_dual_absolute_float_control"],
+      "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_dual_absolute_float$", "--output-on-failure"],
+      "detect": "test",
+      "reason": "run_compile_fail: the misuse aadp_compile_fail_dual_absolute_float_misuse built: nothing refused it",
+      "timeout_s": 300
     }
-
   ]
 }
