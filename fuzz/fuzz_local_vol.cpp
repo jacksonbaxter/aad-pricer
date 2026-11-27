@@ -8,7 +8,8 @@
 //   exactly what ValidateLocalVol refuses;
 // - at a decoded (k, t): the local variance is finite and in [floor, cap], its class is Classify's
 //   on its own values, an admissible point is dT w / g bit for bit, a floored one the floor and a
-//   capped one the cap;
+//   capped one the cap; and g is Gatheral and Jacquier's eq. (2.1), written here as the paper
+//   writes it, through 1 / w, apart from the code's form, to a rounding bound (CheckDurrleman);
 // - on the tape the same point has the double's bits, and the gradient of w + v in every
 //   parameter is finite, floored or not;
 // - on a valid contract, per path: the tape's value is the double kernel's bit for bit, its
@@ -175,12 +176,37 @@ bool SameBits(double a, double b) {
   return std::bit_cast<std::uint64_t>(a) == std::bit_cast<std::uint64_t>(b);
 }
 
+bool NormalOrZero(double x) { return x == 0.0 || std::isnormal(x); }
+
+// g = (1 - k w' / (2 w))^2 - (w'^2 / 4) (1 / w + 1 / 4) + w'' / 2, arXiv 1204.0646, eq. (2.1), on
+// the point's w, w' and w''; src/svi/local_vol.hpp forms it through q = w' / w, with q from
+// q_num / q_den. Where those values are normal or zero, each form is a few roundings of the same
+// sum: to first order, the code's within 14 and this one within 7 units of 2^-53 of
+// S = (1 + |k q| / 2)^2 + |w' q| / 4 + w'^2 / 16 + |w''| / 2, so 32 units of S bound the gap.
+// S >= 1, so an underflow inside either costs nothing; S <= 1e300 keeps every product finite.
+void CheckDurrleman(const svi::SurfacePoint<double>& p, double k, double g) {
+  const bool normal = std::isnormal(p.w) && p.w > 0.0 && std::isnormal(p.q_den) &&
+                      p.q_den > svi::kAdmissibleThreshold && NormalOrZero(p.w1) &&
+                      NormalOrZero(p.w2);
+  if (!normal) return;
+  const double u = 1.0 - (k * p.w1 / (2.0 * p.w));
+  const double paper = (u * u) - (0.25 * p.w1 * p.w1 * ((1.0 / p.w) + 0.25)) + (0.5 * p.w2);
+  const double q = p.w1 / p.w;
+  const double m = 1.0 + (0.5 * std::fabs(k * q));
+  const double scale =
+      (m * m) + (0.25 * std::fabs(p.w1 * q)) + (0.0625 * p.w1 * p.w1) + (0.5 * std::fabs(p.w2));
+  if (!std::isfinite(paper) || !(scale <= 1e300)) return;
+  AADP_FUZZ_REQUIRE(std::isfinite(g) && std::fabs(g - paper) <= 32.0 * 0x1p-53 * scale,
+                    "g is not eq. (2.1) of Gatheral and Jacquier");
+}
+
 void CheckPoint(const Input& in) {
   const svi::SviSurface<double> surface(in.terms, in.params);
   const double t = in.t_fraction * surface.Curve().LastExpiry();
   const svi::TimeSlot slot = surface.Locate(t);
   const svi::SurfacePoint<double> p = surface.At(slot, in.k);
   const svi::LocalVariance<double> lv = svi::LocalVarianceAt(p, in.k, in.rule);
+  CheckDurrleman(p, in.k, lv.g);
   AADP_FUZZ_REQUIRE(std::isfinite(lv.variance), "local variance not finite");
   AADP_FUZZ_REQUIRE(lv.variance >= in.rule.floor && lv.variance <= in.rule.cap,
                     "local variance outside [floor, cap]");

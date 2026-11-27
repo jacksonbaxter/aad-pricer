@@ -12113,6 +12113,26 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "lv-fuzz-durrleman-curvature",
+      "kind": "fuzz",
+      "covers": "aadp_fuzz_local_vol, g is Gatheral and Jacquier's eq. (2.1)",
+      "bug": "The w''/2 term of the Durrleman g is w'', so every local variance divides by a wrong g.",
+      "edits": [
+        {
+          "file": "src/svi/local_vol.hpp",
+          "find": "  const Real curvature = 0.5 * w2;",
+          "replace": "  const Real curvature = w2;"
+        }
+      ],
+      "preset": "fuzz",
+      "targets": ["aadp_fuzz_local_vol"],
+      "command": ["{build}/bin/aadp_fuzz_local_vol", "-seed=1", "-max_total_time=60", "-print_final_stats=1", "-create_missing_dirs=1", "-artifact_prefix={build}/fault-fuzz/lv-fuzz-durrleman-curvature/", "{build}/fault-fuzz/lv-fuzz-durrleman-curvature/corpus", "fuzz/fuzz_local_vol_seeds"],
+      "detect": "test",
+      "reason": "invariant failed: g is not eq\\. \\(2\\.1\\) of Gatheral and Jacquier",
+      "timeout_s": 180,
+      "output_files": ["build/fuzz/fault-fuzz/lv-fuzz-durrleman-curvature/*", "build/fuzz/fault-fuzz/lv-fuzz-durrleman-curvature/corpus/*"]
     }
   ]
 }
