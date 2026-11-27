@@ -12113,6 +12113,26 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-repo-scan-citation-url",
+      "kind": "check",
+      "covers": "scripts/scan_repo.py: the repository address in CITATION.cff",
+      "bug": "The scan excuses the account name in the repository address in any file, not only in the citation file, so the user name in a URL anywhere would pass.",
+      "edits": [
+        {
+          "file": "scripts/scan_repo.py",
+          "find": "        path == REPOSITORY_URL_FILE\n        and content[",
+          "replace": "        content["
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/scan_repo_test.py", "{build}/data_test_scratch/scan_repo"],
+      "detect": "test",
+      "reason": "^FAILED the same address in another file is a finding: 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
