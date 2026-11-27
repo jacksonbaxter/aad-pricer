@@ -209,6 +209,40 @@ TEST(Stage8Plan, KnockInsTakeTheirFactorAndSurfacesTheirsWithTheLaddersStep) {
   EXPECT_EQ(*decoded, plan);
 }
 
+// The committed plan, all 147 rows, is what emit-plan writes from the committed inputs: run 1's
+// pilot, stage 8's pilot and ladder, the references and the plan's own measured seed. So no
+// ceiling, b or step of any row can differ from the stated rule's value by a hand edit.
+TEST(Stage8Plan, CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder) {
+  const ReferenceTable references = CommittedReferences();
+  const PilotFile pilot = CommittedPilot();
+  const std::string committed_text = ReadFile("references/comparison_plan.csv");
+  const auto committed = DecodePlan(committed_text);
+  ASSERT_TRUE(committed.has_value());
+  Stage8Inputs stage8;
+  ASSERT_TRUE(DecodePilot(ReadFile("references/pilot_results_stage8.csv"), stage8.pilot));
+  auto ladder = DecodeLadderChoices(ReadFile("references/svi_fd_ladder.csv"));
+  if (!ladder) FAIL() << "references/svi_fd_ladder.csv does not decode";
+  stage8.ladder = *std::move(ladder);
+  EXPECT_EQ(stage8.pilot.rows.size(), 57U);
+  EXPECT_EQ(stage8.ladder.size(), 45U);
+  const Plan rebuilt =
+      BuildPlan(PlanTemplate(), references, pilot, committed->header.measured_seed, &stage8);
+  ASSERT_EQ(rebuilt.rows.size(), 147U);
+  const std::string rebuilt_text = EncodePlan(rebuilt);
+  const auto rebuilt_rows = RowLines(rebuilt_text);
+  const auto committed_rows = RowLines(committed_text);
+  ASSERT_EQ(committed_rows.size(), 147U);
+  std::size_t same = 0;
+  for (const auto& [id, line] : rebuilt_rows) {
+    ASSERT_TRUE(committed_rows.contains(id)) << id;
+    EXPECT_EQ(committed_rows.at(id), line) << id;
+    if (committed_rows.at(id) == line) ++same;
+  }
+  EXPECT_EQ(same, 147U);
+  // The directives and comment lines too, without printing both files.
+  EXPECT_TRUE(rebuilt_text == committed_text) << "the plan differs outside its rows";
+}
+
 // Surface A's parameters with forwards scaled to the captured chain's level, so stage 7a's
 // contracts (K = 22,800, H = 21,500) sit where they do on the chain.
 svi::ChainSurface ScaledSurfaceA() {

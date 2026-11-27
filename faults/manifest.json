@@ -12113,6 +12113,44 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "oracle-plan-knock-in-ceiling-widened",
+      "kind": "oracle",
+      "covers": "stage 8 rows of references/comparison_plan.csv against their committed pilot",
+      "bug": "One knock-in row's se_ceiling in the committed plan is doubled by hand, a ceiling the rule does not give from references/pilot_results_stage8.csv.",
+      "edits": [
+        {
+          "file": "references/comparison_plan.csv",
+          "find": "P3.KID.value,knock-in-parity:discrete,value,P3.KID.value,4194304,64,271828,0.00248,",
+          "replace": "P3.KID.value,knock-in-parity:discrete,value,P3.KID.value,4194304,64,271828,0.00496,"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_stage8_plan_test"],
+      "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder"],
+      "detect": "test",
+      "reason": "(?s)committed_rows\\.at\\(id\\)\\n    Which is: \"P3\\.KID\\.value,[^\"]*,0\\.00496,[^\"]*\"\\n  line\\n    Which is: \"P3\\.KID\\.value,[^\"]*,0\\.00248,[^\"]*\"\\nP3\\.KID\\.value\\n.*\\[  FAILED  \\] Stage8Plan\\.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder",
+      "timeout_s": 120
+    },
+    {
+      "id": "oracle-plan-surface-b-widened",
+      "kind": "oracle",
+      "covers": "stage 8 rows of references/comparison_plan.csv against their committed ladder",
+      "bug": "One surface row's b in the committed plan is raised by hand, a b the FD rule does not give from references/svi_fd_ladder.csv and the stage 8 pilot.",
+      "edits": [
+        {
+          "file": "references/comparison_plan.csv",
+          "find": "P3.CB.d05.a,svi-surface:continuous-barrier,d_a_d05,FD:1.0487602364336158e-06,4194304,64,271828,1060,774,run",
+          "replace": "P3.CB.d05.a,svi-surface:continuous-barrier,d_a_d05,FD:1.0487602364336158e-06,4194304,64,271828,1060,1548,run"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_stage8_plan_test"],
+      "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder"],
+      "detect": "test",
+      "reason": "(?s)committed_rows\\.at\\(id\\)\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,1548,run\"\\n  line\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,774,run\"\\nP3\\.CB\\.d05\\.a\\n.*\\[  FAILED  \\] Stage8Plan\\.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder",
+      "timeout_s": 120
     }
   ]
 }
