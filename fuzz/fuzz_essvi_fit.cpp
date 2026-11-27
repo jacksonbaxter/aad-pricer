@@ -1,13 +1,18 @@
 // The eSSVI surface fit (src/svi/essvi_fit.hpp) and its global map (src/svi/essvi.hpp) from raw
 // bytes, every slice field free to take any value, NaN and infinities included:
 //
+// clang-format off
 //   offset  0  u8          slice count, mod 3, plus 1 (1 to 3)
-//   offset  1  u8 x 3      quote count per slice, mod 13 (0 to 12), cut to the quotes the input
-//   holds offset  4  u16 x 3     put mask per slice: bit i set makes quote i a put offset 10  u8 x
-//   2      unused offset 12  u32 x 9     a box point, as fractions u / 2^32 of each coordinate's
-//   range offset 48  per slice:  f64 x 3 (forward, discount, expiry), then f64 x 3 per quote
-//   (strike,
-//                          price, noise)
+//   offset  1  u8 x 3      quote count per slice, mod 13 (0 to 12), cut to the quotes the
+//                          input holds
+//   offset  4  u16 x 3     put mask per slice: bit i set makes quote i a put
+//   offset 10  u8 x 2      unused
+//   offset 12  u32 x 9     a box point, as fractions u / 2^32 of each coordinate's range:
+//                          rho_j at 12 + 4 j, theta_1 at 24, a_j at 24 + 4 j (j >= 1),
+//                          c_j at 36 + 4 j, read for j below the slice count
+//   offset 48  per slice   f64 x 3 (forward, discount, expiry), then f64 x 3 per quote
+//                          (strike, price, noise)
+// clang-format on
 //   little-endian. An input shorter than 48 bytes is not a case; a slice whose header the input
 //   does not hold is dropped, and with no slice left there is no fit.
 //
@@ -21,11 +26,11 @@
 //   that slice's F, D or T is not finite and positive; a bad quote at an index inside the slice
 //   that is bad; too few strikes only with fewer than 5 distinct strikes; an expiry order error
 //   only where T does not increase. No feasible start is named and has no input condition.
-// - a fit has slices in order of expiry, one entry per slice and per quote, finite box coordinates
-// inside the box, no
-//   constraint violation, a finite non-negative Phi that is the sum of the slices' Phi_j, each the
-//   sum of its squared residuals and stage 6b's Objective at the converted slice within 1e-9
-//   relatively, plus a rounding scale; the starts are counted consistently.
+// - a fit has slices in order of expiry, one entry per slice and per quote, finite box
+//   coordinates inside the box, no constraint violation, a finite non-negative Phi that is the
+//   sum of the slices' Phi_j, each the sum of its squared residuals and stage 6b's Objective at
+//   the converted slice within 1e-9 relatively, plus a rounding scale; the starts are counted
+//   consistently.
 // - the box point maps, through FromGlobal, to slices the checker passes.
 #include <algorithm>
 #include <cmath>
