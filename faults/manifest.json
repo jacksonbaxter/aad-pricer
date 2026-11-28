@@ -12289,6 +12289,26 @@
       "detect": "test",
       "reason": "(?s)Expected equality of these values:\\s+t\\.resolved\\s+Which is: 0\\s+45U.*\\[  FAILED  \\] SviRows\\.SurfaceBEveryResolvedRowPasses \\(",
       "timeout_s": 1200
+    },
+    {
+      "id": "metal-report-relative-row-missing",
+      "kind": "check",
+      "covers": "the Metal table's relative-difference check fails on a missing row, tests/metal/run_bench_metal_test.sh",
+      "bug": "The pair D-B is written as DB, so the table has no asian252.D-B row and nothing checks its relative difference.",
+      "edits": [
+        {
+          "file": "tools/metal_report/main.cpp",
+          "find": "{\"B-A\", \"C-B\", \"D-B\", \"D-C\"}",
+          "replace": "{\"B-A\", \"C-B\", \"DB\", \"D-C\"}"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_metal_report", "aadp_metal_info", "aadp_results_stamp", "aadp_results_table"],
+      "command": ["bash", "tests/metal/run_bench_metal_test.sh", "{build}/bin/aadp_metal_report", "{build}/bin/aadp_metal_info", "{build}/bench-test-scratch/metal-fault"],
+      "detect": "test",
+      "reason": "FAILED: table: a relative difference is the difference over its base",
+      "timeout_s": 600,
+      "mutated_exit": 1
     }
   ]
 }
