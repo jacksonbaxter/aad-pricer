@@ -1,0 +1,6 @@
+# The folders a host's directory under results/ may hold. No table, figure or verdict of the
+# generated pages reads a file in one; each line here says what its files are and which page
+# explains them. A folder with no line here stops the pages.
+folder,what,explained
+counters,the runs under a hardware-counter wrapper and the plain runs beside them with their summary,docs/REGISTERED-RUNS.md
+iteration,the diagnosis runs of one iteration and their summary,docs/REGISTERED-RUNS.md

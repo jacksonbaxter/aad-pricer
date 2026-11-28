@@ -80,6 +80,16 @@ std::string stated_benchmarks(std::string_view aad1 = "met") {
 }
 
 // AAD-1 judged missed: its "Measured" line and its row.
+// Every verdicts row that cites `from` cites `to`, as after a rerun brought up to date.
+void recite(DocsInputs& in, std::string_view from, std::string_view to) {
+  const std::string old = "results/linux-zen1/" + std::string(from);
+  const std::string now = "results/linux-zen1/" + std::string(to);
+  for (std::size_t at = in.verdicts.find(old); at != std::string::npos;
+       at = in.verdicts.find(old, at + now.size())) {
+    in.verdicts.replace(at, old.size(), now);
+  }
+}
+
 void judge_aad1_missed(DocsInputs& in) {
   in.benchmarks = stated_benchmarks("missed");
   in.verdicts.replace(in.verdicts.find("AAD-1,linux-zen1,,met,"), 22, "AAD-1,linux-zen1,,missed,");
@@ -160,6 +170,7 @@ DocsInputs inputs() {
   in.spec = kSpec;
   in.verdicts = kVerdicts;
   in.stated = kStated;
+  in.folders_table = "folder,what,explained\n";
   in.benchmarks = stated_benchmarks();
   in.files.push_back(
       {.host_dir = "linux-zen1", .name = "a.txt", .text = results_text("linux-zen1", section())});
@@ -267,6 +278,7 @@ TEST(Docs, TheLatestRunOfAWorkloadAnswersItsTarget) {
        .name = "b.txt",
        .text = results_text("linux-zen1", section(), "2026-01-02T03:04:08Z", "1e6")});
   judge_aad1_missed(in);
+  recite(in, "a.txt", "b.txt");
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
   EXPECT_TRUE(has(docs->headline, "| 4 times one pricing | [linux-zen1](results/linux-zen1/b.txt)"))
@@ -451,6 +463,52 @@ DocsInputs report_inputs(std::string_view row = kReportRow,
   return in;
 }
 
+// The registered barrier-bias report, in the form its sample has: two tables that name no
+// target, filed beside the published files.
+std::string barrier_bias_text() {
+  ResultsFile raw = testing::raw_report_file(
+      "type table\ntitle Bias of each barrier treatment\ntargets none\ntiming no\n"
+      "uses_chain no\ncolumn against text none\ncolumn value real none\n"
+      "column value_bias_over_se real none\ncolumn value_ok text none\n"
+      "row bridge continuous 4.3692 -0.8709 yes\nrow one-step-survival discrete 4.8834 -0.7559 "
+      "yes\n");
+  raw.sections.front().name = "report_barrier_bias";
+  raw.sections.push_back({.name = "report_barrier_bias_verdict",
+                          .body = "type table\ntitle Verdict: every expectation of the bias "
+                                  "table\ntargets none\ntiming no\nuses_chain no\n"
+                                  "column expectations integer count\ncolumn verdict text none\n"
+                                  "row all 9 every-expectation-holds\n"});
+  testing::set_field(raw, "barrier_bias_run", "seed 1, paths 65536, batches 64, threads 2; a call");
+  testing::StampCase test_case;
+  test_case.raw = testing::text_of(raw);
+  const auto stamped = test_case.run();
+  EXPECT_TRUE(stamped.has_value()) << stamped.error().detail;
+  return stamped.value_or("");
+}
+
+TEST(DocsReport, TheBarrierBiasReportRendersAsAReportAndChangesNoRow) {
+  DocsInputs in = inputs();
+  const auto before = render_docs(in);
+  ASSERT_TRUE(before.has_value()) << before.error();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "barrier-bias-20260102T030406Z.txt",
+                      .text = barrier_bias_text()});
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_EQ(docs->headline, before->headline);
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(has(r, "#### Bias of each barrier treatment")) << r;
+  EXPECT_TRUE(has(r, "#### Verdict: every expectation of the bias table")) << r;
+  EXPECT_TRUE(has(r,
+                  "[barrier-bias-20260102T030406Z.txt](results/linux-zen1/"
+                  "barrier-bias-20260102T030406Z.txt)"));
+  // Everything before the Files table is as it was: the headline, the verdicts, their counts.
+  const std::size_t files = r.find("\n### Files\n");
+  EXPECT_EQ(r.substr(0, r.find("\n## linux-zen1\n")),
+            before->results_md.substr(0, before->results_md.find("\n## linux-zen1\n")));
+  EXPECT_NE(files, std::string::npos);
+}
+
 TEST(DocsReport, AReportCellAnswersItsTarget) {
   const auto docs = render_docs(report_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
@@ -499,6 +557,7 @@ TEST(DocsReport, TheLatestRunAnswersAndTiesAreRefused) {
   in.files.push_back({.host_dir = "linux-zen1",
                       .name = "r2.txt",
                       .text = report_text("2026-01-02T03:04:08Z", "1.5")});
+  recite(in, "r1.txt", "r2.txt");
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
   EXPECT_TRUE(has(docs->headline, "| 1.5 bp of F on s1 | [linux-zen1](results/linux-zen1/r2.txt)"))
@@ -847,6 +906,66 @@ TEST(Verdicts, RefusesQuotesWithNoVerdictWordOrNoRow) {
                   "results/stated.csv: MEM-5 on linux-zen1 (three threads) has no "
                   "met or missed row in results/verdicts.csv"))
       << orphan.error();
+}
+
+TEST(Docs, RefusesWhatIsNotAFoldersTable) {
+  DocsInputs in = inputs();
+  for (const auto& [table, reason] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"folder,what\n", "results/folders.csv: the header is not folder,what,explained"},
+           {"folder,what,explained\na/b,x,docs/R.md\n", "line 2: a/b is not a folder's name"},
+           {"folder,what,explained\na,,docs/R.md\n", "line 2: a folder needs a what and a page"},
+           {"folder,what,explained\na,x|y,docs/R.md\n", "line 2: the what holds a '|'"},
+           {"folder,what,explained\na,x,R.md\n", "line 2: R.md is not docs/<name>.md"},
+           {"folder,what,explained\na,x,docs/R.md\na,y,docs/R.md\n",
+            "line 3: a second row for a"}}) {
+    in.folders_table = std::string(table);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << table;
+    EXPECT_TRUE(has(docs.error(), reason)) << docs.error();
+  }
+  in.folders_table = "folder,what,explained\n# a comment\na,x,docs/R.md\n";
+  in.folders = {{.host_dir = "linux-zen1", .name = "a", .files = 1}};
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "`results/linux-zen1/a/` holds 1 file: x."));
+}
+
+// A rerun of a workload in the same build: the tables read the later file and the earlier one
+// stays in the Files table; a verdicts row that cites the earlier file, or a "Measured" line that
+// names it, is refused until the writer brings it up to date.
+TEST(Verdicts, ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused) {
+  DocsInputs in = judged_inputs();
+  const auto first = render_docs(in);
+  ASSERT_TRUE(first.has_value()) << first.error();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "z-rerun.txt",
+                      .text = results_text("linux-zen1", section(), "2026-01-02T03:04:07Z")});
+  const auto refused = render_docs(in);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "on linux-zen1 cites a.txt, and z-rerun.txt is a later run of "
+                  "w in build baseline: the row is the writer's to bring up to "
+                  "date"))
+      << refused.error();
+
+  recite(in, "a.txt", "z-rerun.txt");
+  const std::string counted = in.benchmarks;
+  in.benchmarks = swapped(in.benchmarks, "on lanes it misses.", "on lanes it misses, in a.txt.");
+  const auto line = render_docs(in);
+  ASSERT_FALSE(line.has_value());
+  EXPECT_TRUE(has(line.error(),
+                  "a \"Measured\" line of AAD-1 names a.txt, and z-rerun.txt is a "
+                  "later run of w in build baseline: the line is the writer's to "
+                  "bring up to date"))
+      << line.error();
+
+  in.benchmarks = counted;
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[z-rerun.txt](results/linux-zen1/z-rerun.txt)"));
+  EXPECT_TRUE(has(docs->results_md, "[a.txt](results/linux-zen1/a.txt)"));
+  EXPECT_NE(docs->headline, first->headline);
 }
 
 TEST(Verdicts, RefusesWhatIsNotAStatedFile) {
@@ -1317,6 +1436,7 @@ TEST(RunConditions, RefusesARowWhoseSpanDoesNotHoldItsFiles) {
                   "started in its span"))
       << short_end.error();
   in.run_conditions.replace(in.run_conditions.find("03:04:07Z"), 9, "04:00:00Z");
+  recite(in, "a.txt", "b.txt");
   EXPECT_TRUE(render_docs(in).has_value());
 }
 

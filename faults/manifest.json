@@ -12421,6 +12421,120 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheStatedQuotesAndNeedsThem",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-read",
+      "kind": "check",
+      "covers": "a folder under results/<host>/ is left out of the pages by rule",
+      "bug": "The docs tool reads a host's folder as one of its files, so the folder of registered runs stops the pages.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory()) {\n      // A folder of a host is counted",
+          "replace": "    if (entry.is_directory() && entry.path().empty()) {\n      // A folder of a host is counted"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-count",
+      "kind": "check",
+      "covers": "the page says how many files a host's folder holds",
+      "bug": "The count stops at one file.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "count += inner.is_regular_file() ? 1 : 0;",
+          "replace": "count += inner.is_regular_file() && count == 0 ? 1 : 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-undescribed",
+      "kind": "check",
+      "covers": "a folder that results/folders.csv does not describe is refused",
+      "bug": "A folder with no row takes the first row's words.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "const auto row = std::ranges::find(*rows, folder.name, &FolderRow::folder);",
+          "replace": "const auto row = rows->empty() ? rows->end() : rows->begin();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-folder-read",
+      "kind": "check",
+      "covers": "table mode on a host's directory leaves its folders out",
+      "bug": "Table mode walks into a host's folder and stops on its summary.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "      if (is_host_folder(entry)) {",
+          "replace": "      if (is_host_folder(entry) && entry.path().empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.ToolLeavesOutAFolderOfAHostDirectoryAndSaysSo",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-cites-replaced",
+      "kind": "check",
+      "covers": "a verdicts row that cites a file a later run of its workload and build replaced is refused",
+      "bug": "A row keeps citing the earlier file after a rerun, and its verdict stands on it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (const std::string why = replaced(*entry, host->second); !why.empty()) {",
+          "replace": "if (const std::string why = replaced(*entry, host->second); why.size() > 9999) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-line-names-replaced",
+      "kind": "check",
+      "covers": "a counted \"Measured\" line that names a replaced file is refused",
+      "bug": "A line names the earlier file after a rerun, and no check says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (!names_file(line.text, e.name)) {",
+          "replace": "        if (!names_file(line.text, e.name) || !e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused \\(",
+      "timeout_s": 300
     }
   ]
 }

@@ -414,6 +414,8 @@ void docs_tree(const fs::path& root) {
          "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,1,the one run,nothing stopped\n";
   std::ofstream(root / "results" / "stated.csv")
       << "target,host,condition,stated\nMEM-6,any,,Measured: met\n";
+  std::ofstream(root / "results" / "folders.csv")
+      << "folder,what,explained\ncounters,wrapped runs and their 2 plain twins,docs/RUNS.md\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -499,6 +501,88 @@ TEST(Table, DocsReadsTheStatedQuotesAndNeedsThem) {
   fs::remove(dir / "repo" / "results" / "stated.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "results/stated.csv is missing");
+}
+
+// A file the stamp left not reportable, with a later start than the published one.
+results::ResultsFile unpublished_file() {
+  results::ResultsFile file = stamped_file("linux-zen1");
+  set_field(file, "reportable", "no");
+  set_field(file, "reportable_reason", "a registered diagnosis run");
+  set_field(file, "run_started_at", "2026-01-03T00:00:00Z");
+  return file;
+}
+
+// A folder under a host's directory is left out by rule: it changes no row, figure or verdict,
+// a file in it is never read, and the page says in one line what the folder holds.
+TEST(Table, DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string before = slurp(repo / "RESULTS.md");
+  const std::string readme = slurp(repo / "README.md");
+
+  const fs::path folder = repo / "results" / "linux-zen1" / "counters";
+  fs::create_directories(folder / "deeper");
+  std::ofstream(folder / "b.txt") << text_of(unpublished_file());
+  std::ofstream(folder / "summary.txt") << "not a results file\n";
+  std::ofstream(folder / "deeper" / "c.txt") << "nor this\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "RESULTS.md differs from a fresh generation");
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string after = slurp(repo / "RESULTS.md");
+  const std::string line =
+      "\n`results/linux-zen1/counters/` holds 3 files: wrapped runs and their 2 plain twins. No "
+      "table, figure or verdict on these pages reads them, and no time in them is a published "
+      "timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n";
+  const std::size_t at = after.find(line);
+  ASSERT_NE(at, std::string::npos) << after;
+  EXPECT_EQ(after.substr(0, at) + after.substr(at + line.size()), before);
+  EXPECT_EQ(slurp(repo / "README.md"), readme);
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
+
+  // The same file one level up is read, and refused.
+  fs::rename(folder / "b.txt", repo / "results" / "linux-zen1" / "b.txt");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "not reportable: a registered diagnosis run");
+  fs::remove(repo / "results" / "linux-zen1" / "b.txt");
+
+  // A folder results/folders.csv does not describe is refused.
+  fs::create_directories(repo / "results" / "linux-zen1" / "other");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/other/ is a folder that results/folders.csv does not "
+                "describe");
+}
+
+TEST(Table, DocsNeedsTheFoldersTable) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  fs::remove(dir / "repo" / "results" / "folders.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--write", dir)), 1);
+  expect_reason(dir, "results/folders.csv is missing");
+}
+
+// Table mode on a host's directory leaves its folders out, and says so; named directly, a
+// folder's files are read as any others.
+TEST(Table, ToolLeavesOutAFolderOfAHostDirectoryAndSaysSo) {
+  const fs::path dir = fresh_dir();
+  fs::create_directories(dir / "in" / "linux-zen1" / "iteration");
+  std::ofstream(dir / "in" / "linux-zen1" / "a.txt") << text_of(stamped_file("linux-zen1"));
+  std::ofstream(dir / "in" / "linux-zen1" / "iteration" / "summary.txt") << "plain text\n";
+  ASSERT_EQ(run(std::string(AADP_TABLE_BIN) + " " + quoted(dir / "in" / "linux-zen1") + " > " +
+                quoted(dir / "table.md") + stderr_to_file(dir)),
+            0)
+      << slurp(dir / "err.txt");
+  EXPECT_NE(slurp(dir / "table.md").find("### linux-zen1"), std::string::npos);
+  expect_reason(dir,
+                "left out linux-zen1/iteration/: a folder of a host's directory, which the "
+                "tables do not read");
+  EXPECT_EQ(
+      run(std::string(AADP_TABLE_BIN) + " " + quoted(dir / "in" / "linux-zen1" / "iteration") +
+          " >/dev/null" + stderr_to_file(dir)),
+      1);
+  expect_reason(dir, "first line is not the results magic");
 }
 
 TEST(Table, DocsRefusesAnythingElseUnderResults) {

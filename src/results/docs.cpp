@@ -992,9 +992,17 @@ struct FaultEntry {
   FaultReport report;
 };
 
+struct FolderNote {
+  std::string name;
+  std::size_t files = 0;
+  std::string what;
+  std::string explained;
+};
+
 struct HostFiles {
   std::vector<ResultsEntry> results;
   std::vector<FaultEntry> faults;
+  std::vector<FolderNote> folders;
 };
 
 using Hosts = std::map<std::string, HostFiles, std::less<>>;
@@ -1741,12 +1749,27 @@ std::map<std::string, std::string, std::less<>> waiting_notes(std::string_view l
   return notes;
 }
 
+// One line per folder of a host: what it holds, that nothing here reads it, and where it is
+// explained.
+std::string folders_note(std::string_view label, const HostFiles& host) {
+  std::string out;
+  for (const FolderNote& folder : host.folders) {
+    out += "\n`results/" + std::string(label) + "/" + folder.name + "/` holds " +
+           std::to_string(folder.files) + (folder.files == 1 ? " file: " : " files: ") +
+           folder.what +
+           ". No table, figure or verdict on these pages reads them, and no time in them is a "
+           "published timing; " +
+           link(folder.explained) + " explains them.\n";
+  }
+  return out;
+}
+
 std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
                                                      const Conditions& conditions,
                                                      const std::vector<VerdictRow>& verdicts) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
-                    files_table(label, host, conditions);
+                    files_table(label, host, conditions) + folders_note(label, host);
   if (host.results.empty()) {
     return out;
   }
@@ -1918,6 +1941,140 @@ std::expected<void, std::string> check_against_benchmarks(const std::vector<Verd
     }
   }
   return {};
+}
+
+// The later run that replaces `entry` for one of its workloads or report tables, in its build,
+// or null when it is the latest of each.
+const ResultsEntry* later_run(const ResultsEntry& entry, const HostFiles& host, std::string& what) {
+  const std::string_view build = entry.file.required("simd_cmake_target");
+  const std::string_view started = entry.file.required("run_started_at");
+  for (const ResultsEntry& other : host.results) {
+    if (&other == &entry || other.file.required("simd_cmake_target") != build ||
+        other.file.required("claim") != entry.file.required("claim") ||
+        !(other.file.required("run_started_at") > started)) {
+      continue;
+    }
+    for (const AadWorkload& w : entry.workloads) {
+      const auto name = w.fields.find("workload");
+      const bool shared =
+          name != w.fields.end() && std::ranges::any_of(other.workloads, [&](const AadWorkload& o) {
+            const auto n = o.fields.find("workload");
+            return n != o.fields.end() && n->second == name->second;
+          });
+      if (shared) {
+        what = name->second;
+        return &other;
+      }
+    }
+    for (const ReportTable& table : entry.reports) {
+      if (std::ranges::find(other.reports, table.name, &ReportTable::name) != other.reports.end()) {
+        what = table.name;
+        return &other;
+      }
+    }
+  }
+  return nullptr;
+}
+
+// Whether `text` holds `word` with no letter, digit, '-' or '_' on either side.
+bool holds_word(std::string_view text, std::string_view word) {
+  const auto part = [](char c) { return is_alnum(c) || c == '-' || c == '_'; };
+  for (std::size_t at = text.find(word); at != std::string_view::npos;
+       at = text.find(word, at + 1)) {
+    const std::size_t end = at + word.size();
+    if ((at == 0 || !part(text[at - 1])) && (end == text.size() || !part(text[end]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether a line names a results file: by its name, or by its name without ".txt" when that
+// ends in its UTC stamp ("lw-worst-20261117T083521Z").
+bool names_file(std::string_view text, std::string_view name) {
+  constexpr std::size_t kStamp = std::string_view("20261117T083521Z").size();
+  const std::string_view stem = name.substr(0, name.size() - std::string_view(".txt").size());
+  return holds_word(text, name) || (stem.size() > kStamp && stem.ends_with('Z') &&
+                                    stem[stem.size() - 7] == 'T' && holds_word(text, stem));
+}
+
+// ", and <later> is a later run of <what> in build <build>: the ", or empty if no later run of
+// what `e` holds is committed.
+std::string replaced(const ResultsEntry& e, const HostFiles& host) {
+  std::string what;
+  const ResultsEntry* later = later_run(e, host, what);
+  if (later == nullptr) {
+    return {};
+  }
+  std::string out = ", and ";
+  out += later->name;
+  out += " is a later run of ";
+  out += what;
+  out += " in build ";
+  out += e.file.required("simd_cmake_target");
+  out += ": the ";
+  return out;
+}
+
+// A verdicts row cites only the latest run of what it cites.
+std::expected<void, std::string> rows_cite_latest(const std::vector<VerdictRow>& rows,
+                                                  const Hosts& hosts) {
+  for (const VerdictRow& row : rows) {
+    const auto host = hosts.find(row.host);
+    if (host == hosts.end()) {
+      continue;  // check_cited_files refuses what this host does not hold
+    }
+    for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
+      const std::string name = path.substr(path.rfind('/') + 1);
+      const auto entry = std::ranges::find(host->second.results, name, &ResultsEntry::name);
+      if (entry == host->second.results.end() || path != "results/" + row.host + "/" + name) {
+        continue;
+      }
+      if (const std::string why = replaced(*entry, host->second); !why.empty()) {
+        std::string error = "results/verdicts.csv: " + target_on({row.target, row.host});
+        error += " cites ";
+        error += name;
+        error += why;
+        error += "row is the writer's to bring up to date";
+        return std::unexpected(error);
+      }
+    }
+  }
+  return {};
+}
+
+// A counted "Measured" line names only the latest run of what it names.
+std::expected<void, std::string> lines_name_latest(const std::vector<MeasuredLine>& lines,
+                                                   const Hosts& hosts) {
+  for (const MeasuredLine& line : lines) {
+    if (line.waiting || line.not_counted) {
+      continue;  // a line that is not counted may tell of an earlier run
+    }
+    for (const auto& [label, host] : hosts) {
+      for (const ResultsEntry& e : host.results) {
+        if (!names_file(line.text, e.name)) {
+          continue;
+        }
+        if (const std::string why = replaced(e, host); !why.empty()) {
+          return std::unexpected("BENCHMARKS.md line " + std::to_string(line.line) +
+                                 ": a \"Measured\" line of " + line.target + " names " + e.name +
+                                 why + "line is the writer's to bring up to date");
+        }
+      }
+    }
+  }
+  return {};
+}
+
+// A verdicts row cites, and a counted "Measured" line names, only the latest run of what it
+// cites: after a rerun, each is the writer's to bring up to date.
+std::expected<void, std::string> check_cites_latest(const std::vector<VerdictRow>& rows,
+                                                    const std::vector<MeasuredLine>& lines,
+                                                    const Hosts& hosts) {
+  if (auto cited = rows_cite_latest(rows, hosts); !cited) {
+    return cited;
+  }
+  return lines_name_latest(lines, hosts);
 }
 
 std::expected<void, std::string> check_cited_files(const std::vector<VerdictRow>& rows,
@@ -2485,12 +2642,107 @@ std::expected<Runs, std::string> read_runs(const HeadlineSpec& spec, const DocsI
   return runs;
 }
 
+struct FolderRow {
+  std::string folder;
+  std::string what;
+  std::string explained;
+};
+
+// results/folders.csv: "folder,what,explained", '#' comments, one row per folder name.
+// One row's fields: a folder's plain name, a what with no '|', and a page docs/<name>.md.
+std::expected<void, std::string> check_folder_row(const FolderRow& row) {
+  if (!is_plain_name(row.folder) || row.folder.contains('.')) {
+    return std::unexpected(row.folder + " is not a folder's name");
+  }
+  if (row.what.empty() || row.explained.empty()) {
+    return std::unexpected("a folder needs a what and a page");
+  }
+  if (row.what.contains('|')) {
+    return std::unexpected("the what holds a '|'");
+  }
+  const std::string_view page =
+      std::string_view(row.explained)
+          .substr(std::min(row.explained.size(), std::string_view("docs/").size()));
+  const bool page_name = !page.empty() && std::ranges::all_of(page, [](char c) {
+    return is_alnum(c) || c == '-' || c == '_' || c == '.';
+  });
+  if (!row.explained.starts_with("docs/") || !row.explained.ends_with(".md") || !page_name ||
+      row.explained.contains("..")) {
+    return std::unexpected(row.explained + " is not docs/<name>.md");
+  }
+  return {};
+}
+
+std::expected<std::vector<FolderRow>, std::string> parse_folders(std::string_view text) {
+  std::vector<FolderRow> rows;
+  bool header = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string at = "results/folders.csv: line " + std::to_string(number) + ": ";
+    if (!header) {
+      if (line != "folder,what,explained") {
+        return std::unexpected(
+            std::string("results/folders.csv: the header is not folder,what,explained"));
+      }
+      header = true;
+      continue;
+    }
+    const std::size_t first = line.find(',');
+    const std::size_t last = line.rfind(',');
+    if (first == std::string_view::npos || first == last) {
+      return std::unexpected(at + "a row is folder,what,explained");
+    }
+    FolderRow row{.folder = std::string(line.substr(0, first)),
+                  .what = std::string(line.substr(first + 1, last - first - 1)),
+                  .explained = std::string(line.substr(last + 1))};
+    if (auto checked = check_folder_row(row); !checked) {
+      return std::unexpected(at + checked.error());
+    }
+    if (std::ranges::find(rows, row.folder, &FolderRow::folder) != rows.end()) {
+      return std::unexpected(at + "a second row for " + row.folder);
+    }
+    rows.push_back(std::move(row));
+  }
+  if (!header) {
+    return std::unexpected(
+        std::string("results/folders.csv: the header is not folder,what,explained"));
+  }
+  return rows;
+}
+
+// Each folder under a host goes to its host with its row's words; a folder with no row is refused.
+std::expected<void, std::string> add_folders(const DocsInputs& inputs, Hosts& hosts) {
+  const auto rows = parse_folders(inputs.folders_table);
+  if (!rows) {
+    return std::unexpected(rows.error());
+  }
+  for (const DocsFolder& folder : inputs.folders) {
+    const auto row = std::ranges::find(*rows, folder.name, &FolderRow::folder);
+    if (row == rows->end()) {
+      return std::unexpected("results/" + folder.host_dir + "/" + folder.name +
+                             "/ is a folder that results/folders.csv does not describe");
+    }
+    hosts[folder.host_dir].folders.push_back({.name = folder.name,
+                                              .files = folder.files,
+                                              .what = row->what,
+                                              .explained = row->explained});
+  }
+  return {};
+}
+
 std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
   Hosts hosts;
   for (const DocsFile& file : inputs.files) {
     if (auto added = add_file(file, hosts); !added) {
       return std::unexpected(added.error());
     }
+  }
+  if (auto folders = add_folders(inputs, hosts); !folders) {
+    return std::unexpected(folders.error());
   }
   for (auto& [label, host] : hosts) {
     std::ranges::sort(host.results, {}, &ResultsEntry::name);
@@ -2546,6 +2798,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   }
   for (const auto& checked :
        {check_against_benchmarks(*verdicts, lines), check_cited_files(*verdicts, hosts),
+        check_cites_latest(*verdicts, lines, hosts),
         check_against_headline(*verdicts, spec->rows, cells),
         check_stated(*verdicts, *stated, lines)}) {
     if (!checked) {

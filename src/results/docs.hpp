@@ -6,6 +6,8 @@
 //   results/verdicts.csv   every verdict BENCHMARKS.md's "Measured" lines state, one row each
 //   results/run_conditions.csv   the conditions of each run that no file's header records
 //   results/stated.csv     for each met or missed verdict row, the words of its line that state it
+//   results/folders.csv    for each folder under results/<host>/, what it holds and where that is
+//                          explained; the pages read no file in such a folder
 //   BENCHMARKS.md         each target's heading, quoted as the target's name, and its
 //                          "Measured" lines, which verdicts.csv must answer row for row
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
@@ -248,11 +250,20 @@ struct DocsFile {
   std::string text;
 };
 
+// A folder under results/<host>/: the pages read none of its files, and say what it holds.
+struct DocsFolder {
+  std::string host_dir;
+  std::string name;
+  std::size_t files = 0;  // regular files in it, at any depth
+};
+
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
   std::string run_conditions;  // results/run_conditions.csv
   std::string stated;          // results/stated.csv
+  std::string folders_table;   // results/folders.csv
+  std::vector<DocsFolder> folders;
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text

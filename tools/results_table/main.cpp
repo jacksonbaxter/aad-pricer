@@ -35,6 +35,7 @@ constexpr std::string_view kSpecName = "headline.csv";
 constexpr std::string_view kVerdictsName = "verdicts.csv";
 constexpr std::string_view kConditionsName = "run_conditions.csv";
 constexpr std::string_view kStatedName = "stated.csv";
+constexpr std::string_view kFoldersName = "folders.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -54,9 +55,25 @@ bool is_fault_report(const fs::path& path) {
   return first_line == "aadp-fault-injection 1";
 }
 
+// A folder directly under a host's directory holds files the tables do not read (results/
+// folders.csv says what each holds). The rule is the folder's place, so it is left out whatever
+// its files are; named on the command line, a folder is read as any other.
+bool is_host_folder(const fs::directory_entry& entry) {
+  return entry.is_directory() && is_host_directory(entry.path().parent_path().filename().string());
+}
+
 void collect(const fs::path& path, std::vector<fs::path>& out) {
   if (fs::is_directory(path)) {
-    for (const auto& entry : fs::recursive_directory_iterator(path)) {
+    for (auto it = fs::recursive_directory_iterator(path); it != fs::recursive_directory_iterator();
+         ++it) {
+      const fs::directory_entry& entry = *it;
+      if (is_host_folder(entry)) {
+        std::cerr << "results_table: left out " << entry.path().parent_path().filename().string()
+                  << "/" << entry.path().filename().string()
+                  << "/: a folder of a host's directory, which the tables do not read\n";
+        it.disable_recursion_pending();
+        continue;
+      }
       if (!entry.is_regular_file() || entry.path().extension() != ".txt") {
         continue;
       }
@@ -79,8 +96,39 @@ std::string slurp(const fs::path& path) {
   return text.str();
 }
 
-// results/ holds headline.csv, verdicts.csv, run_conditions.csv and one directory per host, each
-// of .txt files, and nothing else.
+// One host's directory: its .txt files are read, each folder in it is counted and none of the
+// folder's files is read, and anything else is refused.
+bool read_host_directory(const fs::path& path, const std::string& name,
+                         aadp::results::DocsInputs& inputs) {
+  std::vector<fs::path> files;
+  for (const auto& entry : fs::directory_iterator(path)) {
+    if (entry.is_directory()) {
+      // A folder of a host is counted and described, and none of its files is read.
+      std::size_t count = 0;
+      for (const auto& inner : fs::recursive_directory_iterator(entry.path())) {
+        count += inner.is_regular_file() ? 1 : 0;
+      }
+      inputs.folders.push_back(
+          {.host_dir = name, .name = entry.path().filename().string(), .files = count});
+      continue;
+    }
+    files.push_back(entry.path());
+  }
+  std::ranges::sort(files);
+  for (const fs::path& file : files) {
+    if (!fs::is_regular_file(file) || file.extension() != ".txt") {
+      std::cerr << "results_table: results/" << name << "/" << file.filename().string()
+                << " is not a results file\n";
+      return false;
+    }
+    inputs.files.push_back(
+        {.host_dir = name, .name = file.filename().string(), .text = slurp(file)});
+  }
+  return true;
+}
+
+// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv and
+// one directory per host, each of .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(results)) {
@@ -89,29 +137,21 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
   std::ranges::sort(entries);
   for (const fs::path& path : entries) {
     const std::string name = path.filename().string();
-    if (fs::is_regular_file(path) && (name == kSpecName || name == kVerdictsName ||
-                                      name == kConditionsName || name == kStatedName)) {
+    if (fs::is_regular_file(path) &&
+        (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
+         name == kStatedName || name == kFoldersName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
       std::cerr << "results_table: results/" << name << " is neither the spec nor a host\n";
       return false;
     }
-    std::vector<fs::path> files;
-    for (const auto& entry : fs::directory_iterator(path)) {
-      files.push_back(entry.path());
-    }
-    std::ranges::sort(files);
-    for (const fs::path& file : files) {
-      if (!fs::is_regular_file(file) || file.extension() != ".txt") {
-        std::cerr << "results_table: results/" << name << "/" << file.filename().string()
-                  << " is not a results file\n";
-        return false;
-      }
-      inputs.files.push_back(
-          {.host_dir = name, .name = file.filename().string(), .text = slurp(file)});
+    if (!read_host_directory(path, name, inputs)) {
+      return false;
     }
   }
+  std::ranges::sort(inputs.folders, {},
+                    [](const aadp::results::DocsFolder& f) { return f.host_dir + "/" + f.name; });
   return true;
 }
 
@@ -147,6 +187,12 @@ int run_docs(const fs::path& root, bool write) {
     return kExitRefused;
   }
   inputs.stated = slurp(stated);
+  const fs::path folders = root / "results" / kFoldersName;
+  if (!fs::is_regular_file(folders)) {
+    std::cerr << "results_table: results/" << kFoldersName << " is missing\n";
+    return kExitRefused;
+  }
+  inputs.folders_table = slurp(folders);
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;
