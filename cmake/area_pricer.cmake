@@ -66,7 +66,7 @@ if(TARGET aadp_rng)
     SOURCES tests/pricer/thread_test.cpp
     LINK aadp_pricer
     LABELS pricer fast threads tsan)
-  # Check 3: closed forms and committed references, and the knock-in parity identity.
+  # Check 3: closed forms and committed references, and a pin of how a knock-in is built.
   aadp_test(aadp_pricer_closed_form_test
     SOURCES tests/pricer/closed_form_test.cpp
     LINK aadp_pricer aadp_oracle_lib

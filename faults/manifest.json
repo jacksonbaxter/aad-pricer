@@ -1490,7 +1490,7 @@
     {
       "id": "pricer-parity",
       "kind": "check",
-      "covers": "pricer knock-in parity per path, check 3",
+      "covers": "pricer knock-in built as vanilla less knock-out per path, check 3",
       "bug": "The vanilla leg of a knock-in reads the crossing uniforms when there are some, so in and out no longer share a path; each is still unbiased, so only the per-path identity sees it.",
       "edits": [
         {
@@ -1503,10 +1503,10 @@
       "targets": ["aadp_pricer_closed_form_test"],
       "command": [
         "{build}/bin/aadp_pricer_closed_form_test",
-        "--gtest_filter=PricerParity.KnockInIsVanillaLessKnockOutOnEveryPath"
+        "--gtest_filter=PricerParity.KnockInIsBuiltAsVanillaLessKnockOutOnEveryPath"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PricerParity\\.KnockInIsVanillaLessKnockOutOnEveryPath",
+      "reason": "\\[  FAILED  \\] PricerParity\\.KnockInIsBuiltAsVanillaLessKnockOutOnEveryPath",
       "timeout_s": 300
     },
     {
