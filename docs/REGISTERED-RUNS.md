@@ -80,3 +80,114 @@ new run of the bench says that); anything on mac-m4max, where this is not run; w
 what it costs.
 
 Window: about 15 minutes of timed window on linux-zen1.
+
+## 2. Branch counts of the reported run's bench binaries (linux-zen1)
+
+What it asks. How many branches, and how many mispredicted branches, do the scalar and lane
+forms retire, per value or per path step, in the binaries the reported run at 8bb2116 timed: the
+scalar inverse normal with its fast path against its lane form, the barrier treatments (the
+smoothed indicator of aad1-barrier against the one-step survival of aad8-barrier, and the
+simd-barrier-onestep workload scalar against lanes), and the reverse sweep?
+
+The binaries. The very files of that run, in its export's build tree, not rebuilt:
+`build/release-avx2/bin/aadp_bench_simd` (sha256
+c9ef476e943efcbbbb3efcd543e2ea6df280a739d097b5cd9f25a7b48c60f023) and
+`build/release/bin/aadp_bench_aad` (sha256
+6a22e74d067677a0e85ec538437ad4a6bf802b84616a181d0098524d192ff9e2). The runner computes each
+binary's sha256 before and after every step and stops at a step whose hash differs.
+
+The wrapper. `aadp_count_branches` (tools/count_branches) at b8557e5, built with the `release`
+preset from an export of the commit of this registration, takes the bench's place on
+`scripts/run_bench.sh`'s command line. It counts, with one `perf_event_open` group, user-space
+retired instructions, branch instructions and mispredicted branch instructions of the whole bench
+process, its threads and the child it starts for its memory probe, from exec to exit, and appends
+them to the bench's output as a `branch_counters` section, with its own commit and the wrapped
+binary's sha256. Cycles of the measured calls come from the bench's own counter, in the same
+file. Zen 1 has six core counters; the kernel's watchdog holds one and the bench's harness two,
+so the wrapper's three fit beside them, and a file whose counts were multiplexed is not used.
+Each file's `commit` line is 8bb2116, the bench's: the run's source root is that export. The
+wrapper is from the later commit named in the section's `tool_commit` line.
+
+What the wrapper changes in the run. Nothing in what measure.sh records: its start and end lines
+read the CPUs from the `taskset` arguments, which run_bench.sh puts before the wrapper as before
+the bench, and the governor, frequency and counter setting, none of which depends on the command.
+The process measure.sh starts, records and stops is the wrapper; the wrapper passes SIGTERM,
+SIGINT and SIGHUP on to the bench and ends it if the wrapper itself is killed (both tested). With
+a stand-in measure.sh on linux-zen1, untimed, the stamp made a wrapped run of the harness's
+self-test reportable, pinned and exported exactly as it made the plain one, and kept the section.
+Step 0 of the window repeats that with the real measure.sh, one plain and one wrapped self-test,
+not reportable; if their measure.sh lines differ in anything but times, load and frequency, the
+run stops there.
+
+The run. Each variant runs twice, at the published file's batches per repetition and at 1 and at
+the published repetitions, with the same filter, so that everything but the extra calls is the
+same work in both runs; one plain twin per group gives the wrapper's cost. On linux-zen1, through
+`scripts/run_bench.sh` of the 8bb2116 export (measure.sh, pinned to cpu4, cpu5 meant idle):
+
+```sh
+X=<the 8bb2116 export the reported run used>
+W=<an export of this registration's commit>/build/release/bin/aadp_count_branches
+run() {  # preset, file name, bench, then the bench's arguments
+  AADP_SOURCE_ROOT=$X AADP_STAMP=$X/build/$1/bin/aadp_results_stamp \
+    "$X/scripts/run_bench.sh" "$W" "$2" --count-wrap="$X/build/$1/bin/$3" "${@:4}"
+}
+math() {  # variant, repetitions
+  run release-avx2 "br-$1-r$2" aadp_bench_simd --aadp-workload=simd-math --aadp-require-valid \
+    --batches=50 --repetitions="$2" "--benchmark_filter=^simd-math\.$1/"
+}
+lanes() {  # workload, variant, batches, repetitions
+  run release-avx2 "br-$1-$2-r$4" aadp_bench_simd --aadp-workload="$1" --aadp-require-valid \
+    --batches="$3" --repetitions="$4" "--benchmark_filter=^$1\.$2/"
+}
+aad() {  # workload, variant, batches, repetitions
+  run release "br-$1-$2-r$4" aadp_bench_aad --aadp-workload="$1" --aadp-require-valid \
+    --batches="$3" --repetitions="$4" "--benchmark_filter=^$1\.$2/"
+}
+for r in 1 5; do math inverse-normal-scalar $r; math inverse-normal-lanes-4 $r; done
+for r in 1 5; do lanes simd-european scalar 20 $r; lanes simd-european lanes-4 20 $r; done
+for r in 1 5; do
+  lanes simd-barrier-onestep scalar 10 $r; lanes simd-barrier-onestep lanes-4 10 $r
+done
+for r in 1 3; do
+  for v in price tape-record tape; do aad aad1-barrier $v 5 $r; done
+  aad aad8-barrier price 5 $r
+  for v in price tape-record tape hand; do aad aad4-asian12 $v 20 $r; done
+done
+```
+
+Then the plain twins, the same commands with the bench in the wrapper's place and the file names
+`br-plain-...`: `simd-math.inverse-normal-scalar` (repetitions 5), `simd-barrier-onestep.scalar`
+(5), `aad4-asian12.tape` (3) and `aad1-barrier.tape` (3). The stamped files go to
+`results/linux-zen1/`, reportable, each with its `branch_counters` section.
+
+The figures. For each variant and counter, per call = (count at the higher repetitions - count at
+1) / (difference in calls), the calls being repetitions x batches per repetition; per value =
+per call / 2^20 for simd-math; per path step = per call / (paths a call x steps), both read from
+the file. The miss rate is misses / branches; IPC is the harness's instructions over its cycles of
+the higher run. Cross-check that the difference isolates the calls: the wrapper's instructions
+per call against the harness's `perf_instructions` / (repetitions x batches) of the higher run.
+The wrapper's cost: the twin's mean manual time and `perf_cycles` against the wrapped run's,
+with both files' cv.
+
+Predictions (per path step unless said), from the development profiles in docs/NOTES.md, which
+are iteration only:
+- the inverse normal, scalar: 0.25 to 0.40 misses a value; lanes-4: below 0.01 a value;
+- simd-european: scalar 0.25 to 0.45 misses a path step; lanes-4 below 0.02;
+- simd-barrier-onestep: scalar 0.3 to 0.8; lanes-4 below 0.02;
+- aad1-barrier.price (smoothed) and aad8-barrier.price (one-step), scalar SSE2: each 0.3 to 0.9,
+  and neither more than 1.5 times the other;
+- the sweep (tape minus tape-record): aad1-barrier 0.01 to 0.06 misses a path step, aad4-asian12
+  0.04 to 0.15;
+- aad4-asian12 IPC: price 0.8 to 1.3, hand 0.8 to 1.3, tape-record and tape 1.0 to 2.0;
+- the cross-check within 0.5% on every variant, and the wrapper's cost under 1% of the bench's
+  mean time on all four twins.
+A prediction missed is reported as missed, with its figure.
+
+What it will not establish: which branch in the source mispredicts (these are counts, not
+samples); that the misses cause any part of a time difference (there is no binary without them);
+the hard indicator's branches (no bench workload prices it); the sweep before its straight-line
+change (no binary of it is among the reported run's); anything on mac-m4max, whose counters
+cannot be read without privileges.
+
+Window: about 70 minutes of timed window on linux-zen1, most of it the aad bench's checks and the
+warm-up and sizing of every variant before the filtered one runs.
