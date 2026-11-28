@@ -1,4 +1,4 @@
-# Targets for the metal area (Phase 3, stage 9): the float32 line on the CPU, built everywhere,
+# Targets for the metal area (stage 9): the float32 line on the CPU, built everywhere,
 # and the Metal GPU backend, built only with AAD_PRICER_ENABLE_METAL. Prices only: AAD does not run
 # on the GPU. See docs/NOTES.md, "Stage 9", and cmake/AadpTargets.cmake for the helpers.
 #

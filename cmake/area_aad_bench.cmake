@@ -1,4 +1,4 @@
-# The AAD benchmark (Phase 3, stages 3 and 5c): bump and revalue, the tape, the hand adjoint and
+# The AAD benchmark: bump and revalue, the tape, the hand adjoint and
 # the lane primal and vector tape against the scalar primal. See cmake/AadpTargets.cmake for the
 # helpers. It needs the pricer area's tape, the simd area's lanes and the bench area's harness, so
 # it comes after all three.

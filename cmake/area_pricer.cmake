@@ -95,14 +95,14 @@ if(TARGET aadp_rng)
     endif()
   endif()
 
-  # Check 5: the pricer entry point under libFuzzer, ASan and UBSan (EVIDENCE B23).
+  # Check 5: the pricer entry point under libFuzzer, ASan and UBSan (bar item B23).
   aadp_fuzz(aadp_fuzz_pricer
     SOURCES fuzz/fuzz_pricer.cpp
     LINK aadp_pricer
     LABELS pricer
     CORPUS fuzz/fuzz_pricer_seeds)
 
-  # src/ad/ is the pricer's own tape (stage 2a). It instantiates the pricer kernels on its
+  # src/ad/ is the pricer's own tape. It instantiates the pricer kernels on its
   # active type, so it lives in this area.
   aadp_library(aadp_ad
     SOURCES src/ad/tape.cpp src/ad/gradient.cpp src/ad/second_order.cpp
