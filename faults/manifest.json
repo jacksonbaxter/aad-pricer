@@ -12253,6 +12253,66 @@
       "reason": "FAILED: a SIGKILL of the wrapper still ends the binary",
       "mutated_exit": 1,
       "timeout_s": 300
+    },
+    {
+      "id": "simd-call-direct-bits",
+      "kind": "check",
+      "covers": "the call diagnosis checks each array form's output against the indirect form, bit for bit",
+      "bug": "The direct form scales each value by one ulp, so its timing is of different arithmetic.",
+      "edits": [
+        {
+          "file": "tests/simd/scalar_call_diagnosis.cpp",
+          "find": "void Direct(std::span<const double> in, std::span<double> out) {\n  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]);\n",
+          "replace": "void Direct(std::span<const double> in, std::span<double> out) {\n  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]) * (1.0 + 0x1p-52);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_call_diagnosis"],
+      "command": ["{build}/bin/aadp_simd_call_diagnosis", "--aadp-scale=500", "--aadp-require-valid", "--batches=1", "--repetitions=1", "--warmup-ms=0", "--gb-warmup-s=0.001"],
+      "detect": "test",
+      "reason": "a form's output is not the indirect form's",
+      "mutated_exit": 9,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-verdict-median",
+      "kind": "check",
+      "covers": "the call verdict's C(k, form) is the median of the five runs, as registered",
+      "bug": "The verdict takes the mean of the runs, so one slow run moves C.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "        c = {f: statistics.median(r[\"per_value\"] for r in runs[(kernel, f)]) for f in FORMS}",
+          "replace": "        c = {f: statistics.mean(r[\"per_value\"] for r in runs[(kernel, f)]) for f in FORMS}"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: exp: medians",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-call-verdict-factor",
+      "kind": "check",
+      "covers": "the call verdict's rule is |delta| <= 2 s, as registered",
+      "bug": "The verdict allows three times the spread, so a 4% call cost on a 1.5% spread passes.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "        within = abs(delta) <= 2.0 * s",
+          "replace": "        within = abs(delta) <= 3.0 * s"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: log: delta 4% is outside",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
