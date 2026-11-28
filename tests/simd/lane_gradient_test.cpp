@@ -79,7 +79,9 @@ struct NamedMarket {
 // Selects run; its survival p is exactly 0, so q = p v never lies in (0, 2^-1000) there. On the
 // fringe one a one-step down barrier's p is about 2^-999.5, so q falls below 2^-1000 on about
 // seven paths in ten and not on the rest: the guard drops q's derivative on some lanes of a group
-// and keeps it on others (counted in TheFringeMarketSplitsGroupsAtTheOneStepGuard).
+// and keeps it on others. Its variance is large enough that most conditioned paths end above the
+// down-out call's strike, so the dropped derivative reaches the gradient (both counted in
+// TheFringeMarketSplitsGroupsAtTheOneStepGuard).
 constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "cases", .market = ad::testing::kMarket, .steps = 1},
     {.name = "cases", .market = ad::testing::kMarket, .steps = 12},
@@ -90,9 +92,10 @@ constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "dying",
      .market = {.spot = 100.0, .sigma = 1e-4, .r = -1.0, .q = 1.0, .maturity = 1.0},
      .steps = 12},
-    // a = (log(100 / 95) + (0 - 0.42226 - 0.01^2 / 2)) / 0.01 = -37.1017, p = Phi(a) = 2^-999.4996.
+    // s = 0.43734 sqrt(60) = 3.3876; a = (log(100 / 95) + (-1 - 1 - 0.43734^2 / 2) 60) / s
+    // = -37.1018, p = Phi(a) = 2^-999.504. Within the pricer's range: 286.6 of 340.
     {.name = "fringe",
-     .market = {.spot = 100.0, .sigma = 0.01, .r = 0.0, .q = 0.42226, .maturity = 1.0},
+     .market = {.spot = 100.0, .sigma = 0.43734, .r = -1.0, .q = 1.0, .maturity = 60.0},
      .steps = 1},
 });
 
@@ -212,12 +215,18 @@ TEST(LaneGradient, TheFringeMarketSplitsGroupsAtTheOneStepGuard) {
     std::size_t fired = 0;
     std::size_t kept = 0;
     std::size_t split_groups = 0;
+    std::size_t in_the_money = 0;
     for (std::uint64_t group = 0; group + kLanes <= kPaths; group += kLanes) {
       std::size_t fired_here = 0;
       for (std::size_t lane = 0; lane < kLanes; ++lane) {
         pricer::FillPath(kSeed, kFirstPath + group + lane, normal, crossing);
         const double q = p * (1.0 - normal[0]);
-        if (q > 0.0 && q < 0x1p-1000) ++fired_here;
+        if (q > 0.0 && q < 0x1p-1000) {
+          ++fired_here;
+          // The conditioned draw of the kernel: x = mean - sd InverseNormal(q), above the barrier.
+          const double x = law.mean - (law.sd * pricer::InverseNormal(q));
+          if (pricer::Exp(x) > c.strike) ++in_the_money;
+        }
       }
       fired += fired_here;
       kept += kLanes - fired_here;
@@ -225,10 +234,11 @@ TEST(LaneGradient, TheFringeMarketSplitsGroupsAtTheOneStepGuard) {
     }
     std::printf(
         "measured, %zu lanes, fringe market: p = %.6g (2^%.4f); %zu paths below the guard, %zu "
-        "above it, %zu groups split\n",
-        kLanes, p, std::log2(p), fired, kept, split_groups);
+        "above it, %zu groups split; %zu below it in the money\n",
+        kLanes, p, std::log2(p), fired, kept, split_groups, in_the_money);
     EXPECT_GT(fired, 0U) << kLanes << " lanes";
     EXPECT_GT(kept, 0U) << kLanes << " lanes";
+    EXPECT_GT(in_the_money, 0U) << kLanes << " lanes";
     if (kLanes > 1) EXPECT_GT(split_groups, 0U) << kLanes << " lanes";
   });
 }
