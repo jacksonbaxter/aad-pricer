@@ -469,3 +469,43 @@ tests/simd/scalar_call_diagnosis.cpp bench src`; between those commits the build
 targets and tests only, and the commit that adds this paragraph changes this page alone. The
 reported run's own binaries, stamp tools and `scripts/run_bench.sh`, for entries 2 and 4, are
 those of its 8bb2116 export, as written above.
+
+Added before the run: (2026-11-28) what was run and seen before this page was public, for
+entries 1 to 4. All times are UTC on 2026-11-28. From 00:33Z to 00:36Z I ran samples, untimed,
+under a stand-in for measure.sh, with programs built with the `release` preset from my working
+tree: the diagnosis's three original forms of each kernel, five rounds, at 1/500 of the values,
+1 batch and 1 repetition each; `simd-math`'s scalar inverse normal under the wrapper and plain at
+1/64 of the values, 2 batches and 2 repetitions; the same at full size, 2 batches and 2
+repetitions; `aad4-asian12`'s tape under the wrapper and plain, 1 batch and 1 repetition; and the
+barrier-bias report at 2^16 paths on seed 20261130, the smoke entry 3 declares. Of their figures
+I read one set: the wrapped sample of the scalar inverse normal at 1/64 printed its whole-process
+counts, 712,638,336 instructions, 58,847,952 branches and 507,488 mispredicted branches, taken
+over its warm-up, its checks and its 4 timed calls of 16,384 values; one run, with no pair of
+runs and so no per-call or per-value figure. The results pages' tool, run over these samples,
+probably showed one sample row's time; the other samples' figures were not read. At 00:43Z I ran
+the diagnosis once at full size, built with `release`, 1 batch and 1 repetition, only the
+reference loop timed: I read its check lines, the two entry 1's additions quote, and not its
+times. The ranges added at 01:07Z were written after both and before any dry run; the three
+counts were in sight when the sorted form's ranges were written, and they do not bear on them,
+since a whole-process count of one run cannot separate the timed calls from the rest, and M is a
+difference between two forms each taken as a difference of two runs. From 01:20Z to 02:23Z I ran
+the runner dry: step 0, then entry 1's every form at the registered sizes, on a host loaded by
+another build and with a stand-in for measure.sh, so not a measurement, then 14 steps of entry 2
+at the registered sizes, whose output was not read. At about 01:35Z I ran entry 1's summary
+script over its dry files and read the tables: the cycles of every form, the Deltas, the sorted
+form's two figures and the library `exp`'s. That was after every prediction of entry 1 and before
+the paragraph of 02:22Z, so the "second expectation" there for the normal CDF's Delta is
+withdrawn as a prediction: it will be reported only as an expectation formed with a dry figure
+known. Entry 4's command was started once, at 01:19Z, in a test of the runner, and stopped within
+seconds, before it printed any figure; nothing of it was read. Entry 3 never ran on its seed.
+Besides these, each check of the code ran the test suite's small runs of the diagnosis (1/500 of
+the values, 1 batch, 1 repetition) and of the bias report (2^16 paths, seed 20261130), and the
+fault checks of 7a612e5 ran the diagnosis in the same small form and, for the reference loop, at
+full size once more as at 00:43Z; their times were not read. The dry and sample files are kept,
+unpublished, and are not results. Every rule and first prediction on this page was committed
+before any of this could inform it: entry 1's at 00:20Z (4928fbf), entry 2's at 00:21Z
+(537719e), entry 3's at 00:23Z (73c569a), and the additions and entry 4 at 01:07Z (5423c35).
+From this paragraph on, no registered program is executed on registered inputs before the
+window: the runner is tested against stand-ins. The commit that adds this paragraph changes this
+page alone: `git diff --stat` from b61e52b to it shows one file, docs/REGISTERED-RUNS.md, with 40
+lines added and none removed. The export of the window's programs stays that of b61e52b.
