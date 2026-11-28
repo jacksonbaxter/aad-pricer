@@ -79,11 +79,8 @@ check "exit 75 is passed through" test $? -eq 75
 check "exit 75 says to retry later" grep -q 'measure.sh says retry later' "$scratch/busy.err"
 check "exit 75 stamps nothing" test -z "$(latest)"
 
-# With no measure.sh anywhere, the run goes ahead marked not reportable. A copy of the script
-# has no ../.orchestrator beside it, and HOME is moved so the last place finds nothing either.
-mkdir -p "$scratch/copy/scripts"
-cp "$script" "$scratch/copy/scripts/"
-HOME=$scratch AADP_MEASURE= "$scratch/copy/scripts/run_bench.sh" "$binary" script-none "${fast[@]}" \
+# With AADP_MEASURE empty, the run goes ahead marked not reportable: nothing else is looked for.
+AADP_MEASURE= "$script" "$binary" script-none "${fast[@]}" \
   >"$scratch/none.out" 2>"$scratch/none.err"
 check "a run without measure.sh still completes" test $? -eq 0
 check "a run without measure.sh says so" grep -q "measure.sh not found" "$scratch/none.err"
