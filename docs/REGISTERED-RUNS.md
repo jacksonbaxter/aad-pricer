@@ -153,6 +153,22 @@ other author's figure on their hardware; anything on mac-m4max.
 Added before the run: (2026-11-28) window. With the three added forms, 75 timing runs and the 4
 counted runs: about 22 minutes of timed window on linux-zen1.
 
+Added before the run: (2026-11-28) what the diagnosis's own binary shows. Its disassembly
+(`aadp_simd_call_diagnosis`, `release-avx2`, built from an export of 5423c35, whose sources and
+build files for it are those of the commit that adds this paragraph): `direct` is vectorised for
+exp and for log, in 256-bit packed double arithmetic with a scalar loop for the remainder, so the
+sub-prediction above that it is not vectorised for log is known to be wrong before the run and
+will be reported as missed. For the inverse normal and the normal CDF, `direct` is a scalar loop
+like `scalar-inline`. The inverse normal's array forms call `SelectForm`
+(src/math/inverse_normal.hpp) out of line for the tail values. For the normal CDF neither array
+form inlines the kernel: both call `pricer::NormalCdf` on every value, as the indirect form's
+wrapper does, by a jump. So the normal CDF's Delta measures the pointer call, the wrapper's jump
+and the reloads against a direct call, not against no call, which is what a corrected bench loop
+would have. The verdict's rule and the first prediction stand as written. A second expectation,
+made after reading the assembly: the normal CDF's Delta between 0.5% and 2.5%, below the first
+prediction's 1.5% to 4%, since a call and its return remain in both forms. The diagnosis's code
+is not changed to force inlining.
+
 ## 2. Branch counts of the reported run's bench binaries (linux-zen1)
 
 What it asks. How many branches, and how many mispredicted branches, do the scalar and lane
@@ -437,3 +453,19 @@ What it will not establish: why the first run's price was slow; anything on mac-
 
 Window: about 2 minutes of timed window on linux-zen1 (the published step ran 59 s). The four
 registrations, with their additions, in one window of this project's own: about 125 minutes.
+
+Added before the run: (2026-11-28) for entries 1, 2, 3 and 4: one export. Every program of these
+runs that is not the reported run's own, that is the wrapper `aadp_count_branches`, the diagnosis
+`aadp_simd_call_diagnosis`, the report `aadp_barrier_bias_report`, the stamp tool
+`aadp_results_stamp` beside them and the harness's self-test `aadp_harness_selftest` of step 0,
+is built from one export, of the commit that adds this paragraph: the wrapper, the report, the
+self-test and a stamp tool with the `release` preset, the diagnosis and a stamp tool with
+`release-avx2`. Where entries 1, 2 and 3 say "an export of the commit of this registration" and
+entry 1's first addition "an export of the commit that adds this paragraph", this is that export.
+What those programs compile from is unchanged since the commits the entries name: `git diff b8557e5
+5423c35 -- tools/count_branches tools/results_stamp bench src` and `git diff 56fb6d2 5423c35 --
+tools/barrier_bias_report src` are empty, and so is `git diff 7a612e5 5423c35 --
+tests/simd/scalar_call_diagnosis.cpp bench src`; between those commits the build files gain other
+targets and tests only, and the commit that adds this paragraph changes this page alone. The
+reported run's own binaries, stamp tools and `scripts/run_bench.sh`, for entries 2 and 4, are
+those of its 8bb2116 export, as written above.
