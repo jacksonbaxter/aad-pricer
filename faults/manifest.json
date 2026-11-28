@@ -12313,6 +12313,26 @@
       "reason": "^FAIL: test_a_passing_test_that_reports_a_skip_counts_as_skipped \\(",
       "timeout_s": 300,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-ci-lane-output-size",
+      "kind": "check",
+      "covers": "tests/data/ci_workflow_test.py: the lane jobs' ctest keeps a passing test's output",
+      "bug": "The lane-matrix job's ctest writes its junit file with ctest's default 1024 bytes of a passing test's output, so a SKIP line after the first kilobyte is cut off and the test reads as passed.",
+      "edits": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "find": "--output-junit \"$junit\" \\\n            --test-output-size-passed 10000000 || status=$?\n",
+          "replace": "--output-junit \"$junit\" || status=$?\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/ci_workflow_test.py"],
+      "detect": "test",
+      "reason": "^FAILED \\.github/workflows/ci\\.yml:\\d+: a ctest run with --output-junit keeps 1024 bytes \\(ctest's default\\)",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

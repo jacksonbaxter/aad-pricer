@@ -68,6 +68,13 @@ if(AADP_BUILD_TESTS)
             "${PROJECT_BINARY_DIR}/data_test_scratch/run_tests"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(data_run_tests_script PROPERTIES LABELS "unit")
+
+  # Each ctest run of the workflow and the verifier that writes a junit file keeps a passing
+  # test's whole output, so that run_tests.py sees a late "SKIP " line.
+  add_test(NAME data_ci_workflow_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/ci_workflow_test.py"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_ci_workflow_script PROPERTIES LABELS "unit;fast")
 endif()
 
 aadp_fuzz(fuzz_cp950
