@@ -12438,6 +12438,82 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] BuildPlan\\.RefusesARunRowWithNoPilotRow(?: \\(|$)",
       "timeout_s": 300
+    },
+    {
+      "id": "bench-bump-stable-limit",
+      "kind": "check",
+      "covers": "the h-study's stability verdict, worked out by hand",
+      "bug": "A change is called stable at up to ten times its round-off limit, so the study picks a step one halving too coarse.",
+      "edits": [
+        {
+          "file": "bench/bump_study.cpp",
+          "find": "    row.stable = std::fabs(row.change) <= row.limit;  // false on NaN\n",
+          "replace": "    row.stable = std::fabs(row.change) <= 10 * row.limit;  // false on NaN\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_aad_bench_unit"],
+      "command": ["{build}/bin/aadp_aad_bench_unit", "--gtest_filter=BumpStudy.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BumpStudy\\.ChoosesTheFirstOfTwoStablePairs(?: \\(|$)",
+      "timeout_s": 600
+    },
+    {
+      "id": "bench-histogram-min-everywhere",
+      "kind": "check",
+      "covers": "the published percentiles of a latency histogram",
+      "bug": "Every percentile is published as the histogram's minimum, which still lies between the extremes.",
+      "edits": [
+        {
+          "file": "bench/latency.cpp",
+          "find": "                   .ns = publishable(hdr_value_at_percentile(raw, percentile), gate_ns_)});\n",
+          "replace": "                   .ns = publishable(hdr_min(raw), gate_ns_)});\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_unit"],
+      "command": ["{build}/bin/aadp_bench_unit", "--gtest_filter=Histogram.*:Render.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Histogram\\.PublishesThePercentilesOfItsBatches(?: \\(|$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "platform-timer-rate-halved",
+      "kind": "check",
+      "covers": "the calibrated tick rate against the clock, from both sides",
+      "bug": "The calibration returns half the measured tick rate, so every nanosecond figure is doubled while the spread and the resolution stay self-consistent.",
+      "edits": [
+        {
+          "file": "src/platform/timer.cpp",
+          "find": "  spread = median > 0 ? (rates.back() - rates.front()) / median : 0;\n  return median;\n",
+          "replace": "  spread = median > 0 ? (rates.back() - rates.front()) / median : 0;\n  return median / 2;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_platform_unit"],
+      "command": ["{build}/bin/aadp_platform_unit", "--gtest_filter=Timer.*:TimerProblem.*:ReadStats.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Timer\\.TicksAdvanceAgainstTheClock(?: \\(|$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "bench-options-out-of-range",
+      "kind": "check",
+      "covers": "the harness option parser refuses a number its type cannot hold",
+      "bug": "parse_integer checks only that every character was read, so a value beyond the type's range leaves the default in place and is accepted.",
+      "edits": [
+        {
+          "file": "bench/harness.cpp",
+          "find": "  return error == std::errc{} && end == text.data() + text.size();\n",
+          "replace": "  (void)error;\n  return end == text.data() + text.size();\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_unit"],
+      "command": ["{build}/bin/aadp_bench_unit", "--gtest_filter=HarnessOptions.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] HarnessOptions\\.RefusesValuesOutOfRange(?: \\(|$)",
+      "timeout_s": 300
     }
   ]
 }

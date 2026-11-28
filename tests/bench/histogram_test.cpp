@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -64,6 +66,25 @@ TEST(Histogram, PublishesPercentilesOfBatchesAtOrAboveTheGate) {
   }
   EXPECT_EQ(labels,
             (std::vector<std::string>{"min", "p50", "p90", "p99", "p99.9", "p99.99", "max"}));
+}
+
+// The published values themselves, worked out by hand. At 3 significant figures HdrHistogram
+// holds every value below 2048 exactly, and its value at percentile q is the smallest recorded
+// value whose count reaches q / 100 x 1000 + 0.5, rounded down: of 1001 to 2000, the 500th
+// (1500), the 900th, the 990th, the 999th and the 1000th.
+TEST(Histogram, PublishesThePercentilesOfItsBatches) {
+  std::vector<std::int64_t> batches;
+  for (std::int64_t i = 1; i <= 1000; ++i) {
+    batches.push_back(1000 + i);
+  }
+  const auto histogram = LatencyHistogram::from_batches(batches, 417.0);
+  ASSERT_TRUE(histogram.has_value()) << histogram.error();
+  const std::vector<std::int64_t> expected = {1001, 1500, 1900, 1990, 1999, 2000, 2000};
+  const auto values = histogram->values();
+  ASSERT_EQ(values.size(), expected.size());
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    EXPECT_EQ(values[i].ns, std::optional<std::int64_t>(expected[i])) << values[i].label;
+  }
 }
 
 TEST(Publishable, WithholdsAValueTheTimerCannotResolve) {

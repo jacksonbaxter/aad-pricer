@@ -76,15 +76,42 @@ TEST(Timer, TwoCalibrationsAgreeToOnePercent) {
   EXPECT_NEAR(first / second, 1.0, 0.01);
 }
 
+// The clock read between two tick reads, from the tightest of several tries, so that an
+// interrupt between the reads cannot skew one end of the interval.
+struct Bracket {
+  double ticks = 0;
+  std::uint64_t ns = 0;
+};
+
+Bracket ReadBracket() {
+  Bracket best;
+  std::uint64_t best_width = ~std::uint64_t{0};
+  for (int i = 0; i < 16; ++i) {
+    const std::uint64_t before = read_ticks();
+    const std::uint64_t ns = clock_ns();
+    const std::uint64_t after = read_ticks();
+    if (after >= before && after - before < best_width) {
+      best_width = after - before;
+      best.ticks = (static_cast<double>(before) + static_cast<double>(after)) / 2.0;
+      best.ns = ns;
+    }
+  }
+  return best;
+}
+
+// Both sides: the ticks over 20 ms of the clock, at the calibrated rate, must give those 20 ms
+// to within the 1% that timer_problem allows the calibration's spread. A rate off by any factor
+// fails, whichever way.
 TEST(Timer, TicksAdvanceAgainstTheClock) {
   const TimerReport report = calibrate_timer();
-  const std::uint64_t ticks_start = read_ticks();
-  const std::uint64_t ns_start = clock_ns();
-  while (clock_ns() - ns_start < 20'000'000) {
+  const Bracket start = ReadBracket();
+  while (clock_ns() - start.ns < 20'000'000) {
   }
-  const double elapsed_ns =
-      static_cast<double>(read_ticks() - ticks_start) * 1e9 / report.ticks_per_second;
-  EXPECT_GT(elapsed_ns, 19'000'000.0);
+  const Bracket end = ReadBracket();
+  const double tick_ns = (end.ticks - start.ticks) * 1e9 / report.ticks_per_second;
+  const auto clock_elapsed_ns = static_cast<double>(end.ns - start.ns);
+  EXPECT_GT(clock_elapsed_ns, 19'000'000.0);
+  EXPECT_NEAR(tick_ns / clock_elapsed_ns, 1.0, 0.01);
 }
 
 TEST(TimerProblem, FlagsUnusableReports) {

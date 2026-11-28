@@ -53,5 +53,18 @@ TEST(HarnessOptions, RefusesBadValues) {
   }
 }
 
+// Whole numbers the option's type cannot hold, beyond 2^64 and beyond 2^31, and one far too
+// long: the parser must refuse them, not keep a default or a wrapped value.
+TEST(HarnessOptions, RefusesValuesOutOfRange) {
+  const std::string too_long(400, '7');
+  for (const std::string& arg : {std::string("--batches=99999999999999999999"),
+                                 std::string("--repetitions=99999999999999999999"),
+                                 std::string("--warmup-ms=99999999999999999999"),
+                                 std::string("--batch-units=99999999999999999999"),
+                                 std::string("--pin-cpu=99999999999"), "--batches=" + too_long}) {
+    EXPECT_FALSE(parse({arg}).has_value()) << arg;
+  }
+}
+
 }  // namespace
 }  // namespace aadp::bench
