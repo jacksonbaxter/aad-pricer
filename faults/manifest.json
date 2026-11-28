@@ -12170,6 +12170,49 @@
       "detect": "test",
       "reason": "^not a skip: the run without the capture counts as a pass$",
       "timeout_s": 300
+    },
+    {
+      "id": "ad-tape-fourth-array",
+      "kind": "oracle",
+      "covers": "MEM-2 measured from the heap bytes the tape holds, tests/ad/allocation_test.cpp",
+      "bug": "The tape keeps a fourth array, every one-operand statement's value, which its memory report does not count.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  std::vector<double> tangents_;\n",
+          "replace": "  std::vector<double> tangents_;\n  std::vector<double> values_;\n"
+        },
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "    counts[s & kChunkMask] = 1;\n",
+          "replace": "    counts[s & kChunkMask] = 1;\n    values_.push_back(value);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_allocation_test"],
+      "command": ["{build}/bin/aadp_ad_allocation_test", "--gtest_filter=TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(held - allocated\\) <= \\(kPointerBytes\\).*the tape holds bytes beyond its chunks and adjoints.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-statement-two-bytes",
+      "kind": "oracle",
+      "covers": "MEM-1's 1-byte statement, tests/ad/memory_test.cpp",
+      "bug": "The operand count widens to two bytes, which src/ad/tape.hpp's upper bound allows and the stated 1-byte statement does not.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "using OperandCount = std::uint8_t;",
+          "replace": "using OperandCount = std::uint16_t;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_memory_test"],
+      "command": ["{build}/bin/aadp_ad_memory_test"],
+      "detect": "build",
+      "reason": "memory_test\\.cpp:\\d+:\\d+: error: static assertion failed.*MEM-1: a statement is 1 byte",
+      "timeout_s": 300
     }
   ]
 }

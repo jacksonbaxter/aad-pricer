@@ -3,8 +3,12 @@
 //
 // Expectations, stated before measuring:
 //   MEM-1  16-byte Real, 1-byte statement, 12-byte operand: static_asserts in src/ad/tape.hpp.
-//   MEM-2  tape bytes per statement are exactly 1 + 12 k, k the mean operand count: the layout
-//          stores nothing else. The adjoint vector, 8 bytes per statement, is reported beside it.
+//   MEM-2  tape bytes per statement are 1 + 12 k, k the mean operand count. Here that is the
+//          statement and operand counts times the two sizes, which the static_asserts below pin
+//          at 1 and 12, so it reads no storage. That the tape stores nothing else is measured
+//          from the heap bytes it holds, in allocation_test.cpp
+//          (TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone). The adjoint vector, 8 bytes per
+//          statement, is reported beside it.
 //   counts one node per operation and no operand for a constant, so per path, with m steps,
 //          the largest path records: European 3 m + 3 statements and 5 m + 4 operands,
 //          arithmetic Asian 5 m + 3 and 8 m + 3, geometric Asian 4 m + 4 and 7 m + 4, one more
@@ -39,6 +43,9 @@ constexpr std::uint64_t kSeed = 20261113;
 constexpr std::uint64_t kPaths = 200;
 constexpr double kMem3Bytes = 1.9e6;
 constexpr double kMem4Bytes = 50e6;
+// MEM-1's sizes exactly; src/ad/tape.hpp asserts only upper bounds.
+static_assert(kStatementBytes == 1, "MEM-1: a statement is 1 byte");
+static_assert(kOperandBytes == 12, "MEM-1: an operand is 12 bytes");
 
 struct Row {
   std::size_t setup_statements = 0;

@@ -20,6 +20,12 @@
 #include <new>
 #include <vector>
 
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
+
 #include "ad/allocation_counter.hpp"
 #include "ad/gradient.hpp"
 #include "ad/real.hpp"
@@ -33,6 +39,7 @@ namespace aadp::testing::allocation {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): allocation_counter.hpp.
 std::atomic<bool> counting{false};
 std::atomic<std::uint64_t> allocations{0};
+std::atomic<std::int64_t> live_bytes{0};
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 }  // namespace aadp::testing::allocation
@@ -41,6 +48,19 @@ namespace {
 
 using aadp::testing::allocation::allocations;
 using aadp::testing::allocation::counting;
+using aadp::testing::allocation::live_bytes;
+
+// The allocator's own size of a block, so that a free subtracts what its allocation added. Not
+// a size header: a block that a library allocated with another operator new (the system C++
+// library's, or a sanitizer's) can still come back through this delete.
+// NOLINTNEXTLINE(misc-const-correctness): Linux's malloc_usable_size takes a pointer to non-const.
+std::size_t BlockSize(void* p) {
+#ifdef __APPLE__
+  return malloc_size(p);
+#else
+  return malloc_usable_size(p);
+#endif
+}
 
 void* Allocate(std::size_t size) {
   if (counting.load(std::memory_order_relaxed)) {
@@ -50,11 +70,16 @@ void* Allocate(std::size_t size) {
   // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): see above.
   void* p = std::malloc(size == 0 ? 1 : size);
   if (p == nullptr) throw std::bad_alloc();
+  live_bytes.fetch_add(static_cast<std::int64_t>(BlockSize(p)), std::memory_order_relaxed);
   return p;
 }
 
-// NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): as above.
-void Free(void* p) noexcept { std::free(p); }
+void Free(void* p) noexcept {
+  if (p == nullptr) return;
+  live_bytes.fetch_sub(static_cast<std::int64_t>(BlockSize(p)), std::memory_order_relaxed);
+  // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): as above.
+  std::free(p);
+}
 
 }  // namespace
 
@@ -144,6 +169,49 @@ TEST(TapeAllocation, NoHeapAllocationAfterWarmUp) {
       "measured: every product and treatment at 50 and 252 steps, %llu paths each after "
       "warm-up: %llu allocations\n",
       static_cast<unsigned long long>(kPaths), static_cast<unsigned long long>(total));
+}
+
+// MEM-2 measured, not computed: the heap bytes a fresh tape holds after recording a known program,
+// counted by the replaced allocator in the allocator's own block sizes, against its statement and
+// operand counts. The stated layout is a 1-byte count per statement slot and a 12-byte operand
+// per operand slot, in whole chunks, and the adjoint vector, 8 bytes per statement slot. Beside
+// those the tape may hold only the two vectors of chunk pointers, a few bytes per chunk, so any
+// other per-statement or per-operand array shows here by megabytes.
+TEST(TapeMemory, HeldBytesAreTheChunksAndTheAdjointsAlone) {
+  using aadp::testing::allocation::live_bytes;
+  constexpr std::size_t kChunks = 32;
+  constexpr std::size_t kSlots = kChunks * kChunkEntries;
+  constexpr std::int64_t kPointerBytes = 4096;
+  // Slot 0 is reserved and the input takes slot 1, so these fill kChunks statement chunks.
+  constexpr std::size_t kPushes = kSlots - 2;
+  const std::int64_t before = live_bytes.load();
+  std::int64_t held = 0;
+  MemoryReport report;
+  {
+    Tape tape;
+    Real x = tape.Register(1.0);
+    for (std::size_t i = 0; i < kPushes; ++i) x = tape.Push(1.0, x.index(), 1.0);
+    held = live_bytes.load() - before;
+    report = tape.Memory();
+  }
+  EXPECT_EQ(live_bytes.load(), before) << "the tape freed less than it held";
+  ASSERT_EQ(report.statements, kPushes + 1);
+  ASSERT_EQ(report.operands, kPushes);
+  // Every statement and operand slot of the chunks, and an adjoint for every statement slot.
+  constexpr std::size_t kStatedBytes = kSlots * (1 + 12 + 8);
+  const auto stated = static_cast<std::int64_t>(kStatedBytes);
+  std::printf(
+      "held %lld B for %zu statements and %zu operands; stated layout %lld B; the tape "
+      "reports %zu B allocated\n",
+      static_cast<long long>(held), report.statements, report.operands,
+      static_cast<long long>(stated), report.allocated_bytes);
+  EXPECT_GE(held, stated);
+  // Above the stated layout only the adjoint vector's spare capacity, which the tape reports,
+  // and the chunk pointers.
+  const auto allocated = static_cast<std::int64_t>(report.allocated_bytes);
+  EXPECT_GE(held, allocated);
+  EXPECT_LE(held - allocated, kPointerBytes)
+      << "the tape holds bytes beyond its chunks and adjoints";
 }
 
 }  // namespace
