@@ -1,6 +1,8 @@
 // Generic harness, bar item B19: one table of operations, each a generic lambda instantiated on
 // double and on Dual. Every operation is checked against finite differences, and against double
-// at NaN, inf and zero.
+// at NaN, inf and zero. The same checks then run on the tape's active type, ad::Real, under a tape
+// scope, for the operations the tape has (below), together with the floating-point exception
+// flags each raises against double's.
 //
 // Finite-difference tolerance is fixed from the method: the five-point stencil has truncation
 // h^4 |f^(5)| / 30 and round-off about 1e-16 |f| / h. The closest input to a singularity is
@@ -10,13 +12,27 @@
 
 #include <gtest/gtest.h>
 
+#include <cfenv>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <functional>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
+
+// The pricer area, which builds the tape, links it and sets this. Without that area the taped
+// half is one visible skip.
+#ifndef AADP_DUAL_TEST_ON_TAPE
+#define AADP_DUAL_TEST_ON_TAPE 0
+#endif
+#if AADP_DUAL_TEST_ON_TAPE
+#include "ad/real.hpp"
+#include "ad/tape.hpp"
+#include "pricer/normal_cdf.hpp"
+#include "pricer/real_ops.hpp"
+#endif
 
 namespace aadp::test {
 namespace {
@@ -313,6 +329,359 @@ TEST(DualSeeding, TangentsStayInTheirOwnSlots) {
   EXPECT_EQ(product.tangent[1], 2.0);
   EXPECT_EQ(product.tangent[2], 0.0);
 }
+
+// The same harness on the tape's active type, ad::Real, under a tape scope. Each operation the tape
+// has is written once, with the pricer's names, so the double side is src/pricer/real_ops.hpp's
+// (src/math/ and the pricer's normal CDF, which the tape's values are bit for bit) and the Real
+// side src/ad/real.hpp's. The tape has no expm1, log1p, fabs, normal pdf or pow, so those rows of
+// the table above have no taped row. Derivatives come from a reverse sweep and from a forward
+// tangent sweep, against the same finite differences and tolerance as above.
+#if AADP_DUAL_TEST_ON_TAPE
+namespace taped {
+
+using ad::Real;
+using pricer::Exp;
+using pricer::InverseNormal;
+using pricer::Log;
+using pricer::Max;
+using pricer::Min;
+using pricer::NormalCdf;
+using pricer::Sqrt;
+
+struct TapedUnaryOp {
+  std::string name;
+  std::function<double(double)> on_double;
+  std::function<Real(const Real&)> on_real;
+  std::vector<double> smooth_points;
+};
+
+struct TapedBinaryOp {
+  std::string name;
+  std::function<double(double, double)> on_double;
+  std::function<Real(const Real&, const Real&)> on_real;
+  std::vector<std::pair<double, double>> smooth_points;
+};
+
+template <class F>
+TapedUnaryOp TapedUnary(std::string name, F f, std::vector<double> points) {
+  return {std::move(name), [f](double x) { return f(x); }, [f](const Real& x) { return f(x); },
+          std::move(points)};
+}
+
+template <class F>
+TapedBinaryOp TapedBinary(std::string name, F f, std::vector<std::pair<double, double>> points) {
+  return {std::move(name), [f](double a, double b) { return f(a, b); },
+          [f](const Real& a, const Real& b) { return f(a, b); }, std::move(points)};
+}
+
+std::vector<TapedUnaryOp> TapedUnaryOps() {
+  return {
+      TapedUnary(
+          "negate", [](auto x) { return -x; }, kEverywhere),
+      TapedUnary(
+          "plus", [](auto x) { return +x; }, kEverywhere),
+      TapedUnary(
+          "exp", [](auto x) { return Exp(x); }, kEverywhere),
+      TapedUnary(
+          "log", [](auto x) { return Log(x); }, kPositive),
+      TapedUnary(
+          "sqrt", [](auto x) { return Sqrt(x); }, kPositive),
+      TapedUnary(
+          "normal_cdf", [](auto x) { return NormalCdf(x); }, kEverywhere),
+      TapedUnary(
+          "inverse_normal", [](auto p) { return InverseNormal(p); }, kProbability),
+      TapedUnary(
+          "add_double", [](auto x) { return x + 2.0; }, kEverywhere),
+      TapedUnary(
+          "double_add", [](auto x) { return 2.0 + x; }, kEverywhere),
+      TapedUnary(
+          "sub_double", [](auto x) { return x - 2.0; }, kEverywhere),
+      TapedUnary(
+          "double_sub", [](auto x) { return 2.0 - x; }, kEverywhere),
+      TapedUnary(
+          "mul_double", [](auto x) { return x * 2.0; }, kEverywhere),
+      TapedUnary(
+          "double_mul", [](auto x) { return 2.0 * x; }, kEverywhere),
+      TapedUnary(
+          "div_double", [](auto x) { return x / 2.0; }, kEverywhere),
+      TapedUnary(
+          "double_div", [](auto x) { return 2.0 / x; }, kEverywhere),
+      TapedUnary(
+          "compound_add",
+          [](auto x) {
+            auto y = x;
+            y += x * x;
+            return y;
+          },
+          kEverywhere),
+      TapedUnary(
+          "compound_sub",
+          [](auto x) {
+            auto y = x;
+            y -= x * x;
+            return y;
+          },
+          kEverywhere),
+      TapedUnary(
+          "compound_mul",
+          [](auto x) {
+            auto y = x;
+            y *= x;
+            return y;
+          },
+          kEverywhere),
+      TapedUnary(
+          "compound_div",
+          [](auto x) {
+            auto y = x + 3.5;
+            y /= x;
+            return y;
+          },
+          kEverywhere),
+  };
+}
+
+std::vector<TapedBinaryOp> TapedBinaryOps() {
+  const std::vector<std::pair<double, double>> points = {
+      {0.5, 2.0}, {3.0, 0.25}, {-1.5, 2.5}, {2.0, -0.75}, {-0.5, -2.0}};
+  const std::vector<std::pair<double, double>> distinct = {{0.5, 2.0}, {3.0, 0.25}, {-1.5, 2.5}};
+  return {
+      TapedBinary(
+          "add", [](auto a, auto b) { return a + b; }, points),
+      TapedBinary(
+          "sub", [](auto a, auto b) { return a - b; }, points),
+      TapedBinary(
+          "mul", [](auto a, auto b) { return a * b; }, points),
+      TapedBinary(
+          "div", [](auto a, auto b) { return a / b; }, points),
+      TapedBinary(
+          "max", [](auto a, auto b) { return Max(a, b); }, distinct),
+      TapedBinary(
+          "min", [](auto a, auto b) { return Min(a, b); }, distinct),
+  };
+}
+
+// d out / d x by a reverse sweep and by a forward tangent sweep of one recording.
+struct Sweeps {
+  double reverse = 0.0;
+  double forward = 0.0;
+};
+
+Sweeps UnaryDerivatives(const TapedUnaryOp& op, double x) {
+  ad::Tape tape;
+  const ad::TapeScope scope(tape);
+  const Real in = tape.Register(x);
+  const ad::Position start = tape.GetPosition();
+  const Real out = op.on_real(in);
+  tape.SetTangent(in, 1.0);
+  tape.SweepForward(start);
+  Sweeps s{.reverse = 0.0, .forward = tape.Tangent(out)};
+  tape.AddAdjoint(out, 1.0);
+  tape.SweepBack(tape.GetPosition(), start);
+  s.reverse = tape.Adjoint(in);
+  return s;
+}
+
+std::pair<Sweeps, Sweeps> BinaryDerivatives(const TapedBinaryOp& op, double a, double b) {
+  ad::Tape tape;
+  const ad::TapeScope scope(tape);
+  const Real x = tape.Register(a);
+  const Real y = tape.Register(b);
+  const ad::Position start = tape.GetPosition();
+  const Real out = op.on_real(x, y);
+  std::pair<Sweeps, Sweeps> s;
+  tape.SetTangent(x, 1.0);
+  tape.SweepForward(start);
+  s.first.forward = tape.Tangent(out);
+  tape.ClearTangents();
+  tape.SetTangent(y, 1.0);
+  tape.SweepForward(start);
+  s.second.forward = tape.Tangent(out);
+  tape.AddAdjoint(out, 1.0);
+  tape.SweepBack(tape.GetPosition(), start);
+  s.first.reverse = tape.Adjoint(x);
+  s.second.reverse = tape.Adjoint(y);
+  return s;
+}
+
+TEST(TapeGeneric, EveryUnaryOpMatchesFiniteDifferences) {
+  std::size_t checked = 0;
+  for (const TapedUnaryOp& op : TapedUnaryOps()) {
+    for (const double x : op.smooth_points) {
+      const double expected = Derivative(op.on_double, x);
+      const Sweeps s = UnaryDerivatives(op, x);
+      const double tolerance = kFdTolerance * (1.0 + std::fabs(expected));
+      EXPECT_NEAR(s.reverse, expected, tolerance) << op.name << " at " << x;
+      EXPECT_NEAR(s.forward, expected, tolerance) << op.name << " at " << x;
+      ++checked;
+    }
+  }
+  EXPECT_GT(checked, 0U);
+}
+
+TEST(TapeGeneric, EveryBinaryOpMatchesFiniteDifferences) {
+  for (const TapedBinaryOp& op : TapedBinaryOps()) {
+    for (const auto& [a, b] : op.smooth_points) {
+      const auto [along_a, along_b] = BinaryDerivatives(op, a, b);
+      const double want_a = Derivative([&](double x) { return op.on_double(x, b); }, a);
+      const double want_b = Derivative([&](double x) { return op.on_double(a, x); }, b);
+      const double tol_a = kFdTolerance * (1.0 + std::fabs(want_a));
+      const double tol_b = kFdTolerance * (1.0 + std::fabs(want_b));
+      EXPECT_NEAR(along_a.reverse, want_a, tol_a) << op.name;
+      EXPECT_NEAR(along_a.forward, want_a, tol_a) << op.name;
+      EXPECT_NEAR(along_b.reverse, want_b, tol_b) << op.name;
+      EXPECT_NEAR(along_b.forward, want_b, tol_b) << op.name;
+    }
+  }
+}
+
+// The values at NaN, inf, zero and the other special inputs are double's, bit for bit, whether
+// the operand is a constant or on the tape; a constant records nothing.
+TEST(TapeParity, ValuesMatchDoubleAtSpecialInputs) {
+  ad::Tape tape;
+  const ad::TapeScope scope(tape);
+  for (const TapedUnaryOp& op : TapedUnaryOps()) {
+    for (const double x : kSpecial) {
+      const Real passive = op.on_real(Real(x));
+      EXPECT_FALSE(passive.active()) << op.name << " at " << x;
+      EXPECT_TRUE(SameValue(passive.value(), op.on_double(x))) << op.name << " at " << x;
+      EXPECT_TRUE(SameValue(op.on_real(tape.Register(x)).value(), op.on_double(x)))
+          << op.name << " at " << x;
+    }
+  }
+  for (const TapedBinaryOp& op : TapedBinaryOps()) {
+    for (const double a : kSpecial) {
+      for (const double b : kSpecial) {
+        const double want = op.on_double(a, b);
+        const Real passive = op.on_real(Real(a), Real(b));
+        EXPECT_FALSE(passive.active()) << op.name << " at " << a << ", " << b;
+        EXPECT_TRUE(SameValue(passive.value(), want)) << op.name << " at " << a << ", " << b;
+        EXPECT_TRUE(SameValue(op.on_real(tape.Register(a), Real(b)).value(), want)) << op.name;
+        EXPECT_TRUE(SameValue(op.on_real(Real(a), tape.Register(b)).value(), want)) << op.name;
+        EXPECT_TRUE(SameValue(op.on_real(tape.Register(a), tape.Register(b)).value(), want))
+            << op.name << " at " << a << ", " << b;
+      }
+    }
+  }
+}
+
+// Floating-point exception flags. On a constant an operation raises exactly the flags its double
+// raises. On the tape it differs by design: recording computes the partials at once, in double, so
+// the taped operation raises its double's flags and those of its partials' arithmetic, and nothing
+// else. The partials are those of src/ad/real.hpp, written below as it computes them; at the
+// special inputs they divide by zero, overflow, underflow and make NaN where the value does not
+// (log at 0: 1 / 0; a / b at b = 1e-320: 1 / b overflows and b b underflows). Inexact is left
+// out: nearly every operation raises it. The inputs and the results go through volatile, so the
+// flags read are the operation's own.
+// A set of the four flags, as bits: <cfenv>'s macros are int.
+using Flags = unsigned;
+constexpr Flags Bit(int flag) { return static_cast<Flags>(flag); }
+constexpr Flags kFlags = Bit(FE_DIVBYZERO) | Bit(FE_INVALID) | Bit(FE_OVERFLOW) | Bit(FE_UNDERFLOW);
+
+Flags FlagsOf(const std::function<double()>& f) {
+  std::feclearexcept(FE_ALL_EXCEPT);
+  const volatile double sink = f();
+  static_cast<void>(sink);
+  return Bit(std::fetestexcept(static_cast<int>(kFlags)));
+}
+
+std::string FlagNames(Flags flags) {
+  std::string out;
+  for (const auto& [flag, name] :
+       {std::pair{FE_DIVBYZERO, "divbyzero"}, std::pair{FE_INVALID, "invalid"},
+        std::pair{FE_OVERFLOW, "overflow"}, std::pair{FE_UNDERFLOW, "underflow"}}) {
+    if ((flags & Bit(flag)) != 0U) out += std::string(out.empty() ? "" : "|") + name;
+  }
+  return out.empty() ? "none" : out;
+}
+
+// The flags of the partials the tape computes when it records the operation on an active x. The
+// rows not named here have partials that are constants or operand values: no arithmetic.
+Flags UnaryPartialFlags(const std::string& op, double x) {
+  volatile double in = x;
+  if (op == "log") return FlagsOf([&] { return 1.0 / in; });
+  if (op == "sqrt") return FlagsOf([&] { return 0.5 / Sqrt(in); });
+  if (op == "normal_cdf") return FlagsOf([&] { return ad::NormalPdf(in); });
+  if (op == "inverse_normal") {
+    return FlagsOf([&] { return 1.0 / ad::NormalPdf(InverseNormal(in)); });
+  }
+  if (op == "double_div") return FlagsOf([&] { return -2.0 / (in * in); });
+  if (op == "compound_div") {
+    return FlagsOf([&] { return 1.0 / in; }) | FlagsOf([&] { return -(in + 3.5) / (in * in); });
+  }
+  return 0U;
+}
+
+// Likewise with both operands active.
+Flags BinaryPartialFlags(const std::string& op, double a, double b) {
+  volatile double va = a;
+  volatile double vb = b;
+  if (op == "div") {
+    return FlagsOf([&] { return 1.0 / vb; }) | FlagsOf([&] { return -va / (vb * vb); });
+  }
+  return 0U;
+}
+
+TEST(TapeParity, ExceptionFlagsMatchDoubleAtSpecialInputs) {
+  ad::Tape tape;
+  const ad::TapeScope scope(tape);
+  std::size_t partials_add_flags = 0;
+  for (const TapedUnaryOp& op : TapedUnaryOps()) {
+    for (const double special : kSpecial) {
+      volatile double input = special;
+      const Flags on_double = FlagsOf([&] { return op.on_double(input); });
+      const Flags passive = FlagsOf([&] { return op.on_real(Real(input)).value(); });
+      EXPECT_EQ(passive, on_double) << op.name << " at " << special << ": constant "
+                                    << FlagNames(passive) << ", double " << FlagNames(on_double);
+      const Real x = tape.Register(input);
+      const Flags active = FlagsOf([&] { return op.on_real(x).value(); });
+      const Flags partials = UnaryPartialFlags(op.name, special);
+      EXPECT_EQ(active, on_double | partials)
+          << op.name << " at " << special << ": taped " << FlagNames(active) << ", double "
+          << FlagNames(on_double) << ", partials " << FlagNames(partials);
+      if ((partials & ~on_double) != 0U) ++partials_add_flags;
+    }
+  }
+  std::printf("measured: the partials add flags to %zu of %zu unary operation and input pairs\n",
+              partials_add_flags, TapedUnaryOps().size() * kSpecial.size());
+  EXPECT_GT(partials_add_flags, 0U) << "the special inputs no longer reach a partial's edge";
+}
+
+TEST(TapeParity, BinaryExceptionFlagsMatchDoubleAtSpecialInputs) {
+  ad::Tape tape;
+  const ad::TapeScope scope(tape);
+  std::size_t partials_add_flags = 0;
+  for (const TapedBinaryOp& op : TapedBinaryOps()) {
+    for (const double special_a : kSpecial) {
+      for (const double special_b : kSpecial) {
+        volatile double a = special_a;
+        volatile double b = special_b;
+        const Flags on_double = FlagsOf([&] { return op.on_double(a, b); });
+        const Flags passive = FlagsOf([&] { return op.on_real(Real(a), Real(b)).value(); });
+        EXPECT_EQ(passive, on_double) << op.name << " at " << special_a << ", " << special_b;
+        const Real x = tape.Register(a);
+        const Real y = tape.Register(b);
+        const Flags active = FlagsOf([&] { return op.on_real(x, y).value(); });
+        const Flags partials = BinaryPartialFlags(op.name, special_a, special_b);
+        EXPECT_EQ(active, on_double | partials)
+            << op.name << " at " << special_a << ", " << special_b << ": taped "
+            << FlagNames(active) << ", double " << FlagNames(on_double) << ", partials "
+            << FlagNames(partials);
+        if ((partials & ~on_double) != 0U) ++partials_add_flags;
+      }
+    }
+  }
+  std::printf("measured: the partials add flags to %zu binary operation and input pairs\n",
+              partials_add_flags);
+  EXPECT_GT(partials_add_flags, 0U) << "the special inputs no longer reach a partial's edge";
+}
+
+}  // namespace taped
+#else
+TEST(TapeGeneric, NeedsThePricerArea) {
+  GTEST_SKIP() << "the pricer area is off, so there is no tape to run the harness on";
+}
+#endif
 
 }  // namespace
 }  // namespace aadp::test

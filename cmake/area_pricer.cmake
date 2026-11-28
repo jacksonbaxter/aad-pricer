@@ -107,6 +107,12 @@ if(TARGET aadp_rng)
   aadp_library(aadp_ad
     SOURCES src/ad/tape.cpp src/ad/gradient.cpp src/ad/second_order.cpp
     LINK aadp_pricer)
+  # The generic harness of tests/oracle/dual_test.cpp, which the oracle area builds, runs on the
+  # tape's active type too.
+  if(TARGET aadp_dual_test)
+    target_link_libraries(aadp_dual_test PRIVATE aadp_ad)
+    target_compile_definitions(aadp_dual_test PRIVATE AADP_DUAL_TEST_ON_TAPE=1)
+  endif()
 
   aadp_test(aadp_ad_tape_test
     SOURCES tests/ad/tape_test.cpp

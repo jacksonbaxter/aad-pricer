@@ -12309,6 +12309,44 @@
       "reason": "FAILED: table: a relative difference is the difference over its base",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "ad-real-log-partial-halved",
+      "kind": "oracle",
+      "covers": "the generic harness on the tape's active type against finite differences, tests/oracle/dual_test.cpp",
+      "bug": "The tape records half the log's partial, 0.5 / x in place of 1 / x.",
+      "edits": [
+        {
+          "file": "src/ad/real.hpp",
+          "find": "  return detail::Record(value, x, 1.0 / x.value());",
+          "replace": "  return detail::Record(value, x, 0.5 / x.value());"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_dual_test"],
+      "command": ["{build}/bin/aadp_dual_test", "--gtest_filter=TapeGeneric.EveryUnaryOpMatchesFiniteDifferences"],
+      "detect": "test",
+      "reason": "(?s)The difference between s\\.reverse and expected.*log at .*\\[  FAILED  \\] TapeGeneric\\.EveryUnaryOpMatchesFiniteDifferences \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-real-inverse-normal-partial-rewritten",
+      "kind": "check",
+      "covers": "the taped flags are the double's and the partials', tests/oracle/dual_test.cpp",
+      "bug": "The tape's InverseNormal partial is rewritten as exp(z^2 / 2) sqrt(2 pi), the same derivative, so at p = 0 and 1 it no longer divides by zero as the partial the test states does.",
+      "edits": [
+        {
+          "file": "src/ad/real.hpp",
+          "find": "  return detail::Record(value, p, 1.0 / NormalPdf(value));",
+          "replace": "  return detail::Record(value, p,\n                        math::exp(0.5 * value * value) * (std::numbers::sqrt2 / std::numbers::inv_sqrtpi));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_dual_test"],
+      "command": ["{build}/bin/aadp_dual_test", "--gtest_filter=TapeParity.ExceptionFlagsMatchDoubleAtSpecialInputs"],
+      "detect": "test",
+      "reason": "(?s)inverse_normal at -?[01]: taped [a-z|]+, double none, partials divbyzero\\|underflow.*\\[  FAILED  \\] TapeParity\\.ExceptionFlagsMatchDoubleAtSpecialInputs \\(",
+      "timeout_s": 300
     }
   ]
 }
