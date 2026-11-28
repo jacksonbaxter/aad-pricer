@@ -9,12 +9,17 @@ puts it under <build>/_deps/quantlib-src by default, but FETCHCONTENT_SOURCE_DIR
 anywhere (the fault runner's shared cache does), so the sampled unit is looked up by its full path
 there, never by a guessed suffix.
 
-Reads one sampled QuantLib translation unit and every bench translation unit from the compile
-database, keeps the flags that decide code generation, in order, and compares the lists:
+Reads the compile database, keeps the flags that decide code generation of each unit, in order,
+and compares the lists of one sampled QuantLib unit with those of every other QuantLib unit (any
+unit under the QuantLib source directory) and of every bench unit:
   -O*, -march=, -mcpu=, -mtune= and every other -m flag, -arch <x>, --target= and -target <x>,
-  -ffp-contract=, -ffast-math and its parts, the denormal mode, -flto* and -fno-lto,
-  -DNDEBUG and -UNDEBUG.
-Warnings, include paths, definitions other than NDEBUG and the language standard do not matter.
+  -mllvm <x> and -Xclang <x>, every -f flag but those below, -DNDEBUG and -UNDEBUG.
+Warnings, include paths, definitions other than NDEBUG and the language standard do not matter,
+nor do the -f flags that only shape diagnostics (-fdiagnostics-*, -f[no-]color-diagnostics,
+-fmessage-length=, -fansi-escape-codes), the path maps (-f*-prefix-map=), -fobjc-arc (for
+Objective-C units only) and the position-independence flags (-fPIC, -fPIE, -fpic, -fpie,
+-fno-pic, -fno-pie), which CMake sets by target type: a library's units get -fPIC and an
+executable's -fPIE, on either side alike.
 
 Exit codes: 0 same flags, 1 a mismatch, 2 could not check (a unit missing, a bad database).
 Standard library only.
@@ -36,13 +41,13 @@ BENCH_UNITS = (
 )
 
 _SINGLE = re.compile(
-    r"^(-O.*|-m.+|--target=.+|-ffp-contract=.+|-f(no-)?fast-math|-f(no-)?unsafe-math-optimizations"
-    r"|-f(no-)?associative-math|-f(no-)?reciprocal-math|-f(no-)?signed-zeros"
-    r"|-f(no-)?trapping-math|-f(no-)?finite-math-only|-f(no-)?math-errno|-f(no-)?approx-func"
-    r"|-f(no-)?honor-(nans|infinities)|-fdenormal-fp-math.*|-ffp-model=.+|-ffp-exception-behavior=.+"
-    r"|-flto.*|-fno-lto|-[DU]NDEBUG)$"
+    r"^(-O.*|-m.+|--target=.+|-f.+|-[DU]NDEBUG)$"
 )
-_WITH_VALUE = ("-arch", "-target")
+_NOT_CODEGEN = re.compile(
+    r"^-f(diagnostics-.*|(no-)?color-diagnostics|message-length=.*|ansi-escape-codes"
+    r"|[a-z-]*prefix-map=.*|objc-arc|PIC|PIE|pic|pie|no-pic|no-pie)$"
+)
+_WITH_VALUE = ("-arch", "-target", "-mllvm", "-Xclang")
 
 
 def arguments(entry):
@@ -64,7 +69,7 @@ def codegen_flags(args):
         if arg in ("-o", "-c", "-MF", "-MT", "-MQ", "-I", "-isystem", "-include", "-x"):
             i += 2
             continue
-        if _SINGLE.match(arg):
+        if _SINGLE.match(arg) and not _NOT_CODEGEN.match(arg):
             kept.append(arg)
         i += 1
     return kept
@@ -106,6 +111,18 @@ def check(database, quantlib_source, quantlib_sample=QUANTLIB_SAMPLE, bench_unit
     reference = codegen_flags(arguments(sample))
     lines.append("quantlib " + quantlib_sample + ": " + " ".join(reference))
     status = 0
+    root = os.path.normcase(os.path.realpath(quantlib_source)) + os.sep
+    others = 0
+    for entry in database:
+        path = os.path.normcase(os.path.realpath(unit_path(entry)))
+        if entry is sample or not path.startswith(root):
+            continue
+        others += 1
+        flags = codegen_flags(arguments(entry))
+        if flags != reference:
+            lines.append("flag mismatch quantlib " + path[len(root) :] + ": " + " ".join(flags))
+            status = 1
+    lines.append(f"quantlib: {others} other units checked against the sample")
     for unit in bench_units:
         entry = find_unit(database, unit)
         if entry is None:

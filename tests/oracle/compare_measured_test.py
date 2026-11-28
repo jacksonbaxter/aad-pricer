@@ -60,7 +60,32 @@ def main():
     if module.committed_rows(committed) != EXPECTED:
         print("compare_measured_test: the committed rows did not read back", file=sys.stderr)
         return 1
-    print(f"compare_measured_test: {len(EXPECTED)} rows curated with their verdicts")
+    # Exit codes of the comparison: by then the runner has exited 0, so a runner output that
+    # gives no rows, or that prints a committed row in a form the reader does not take, is a
+    # failure (1), never "could not run" (2), which check.sh's --allow-skip-step can pass.
+    reworded = RUNNER_OUTPUT.replace("estimate=11.1000000000", "estimate: 11.1000000000")
+    cases = [
+        ("the same rows", RUNNER_OUTPUT, committed, 0),
+        ("a different row", RUNNER_OUTPUT.replace("=10.0000000000 ", "=10.0000000002 "),
+         committed, 1),
+        ("no result rows in the runner output", "run=0 passed=0 failed=0 skipped=0\n",
+         committed, 1),
+        ("a committed row printed in a form the reader does not take", reworded, committed, 1),
+        ("every row printed in a form the reader does not take",
+         RUNNER_OUTPUT.replace(" estimate=", " estimate: "), committed, 1),
+        ("a committed file with no data rows", RUNNER_OUTPUT, "# header only\n", 2),
+    ]  # fmt: skip
+    failures = 0
+    for name, produced_text, committed_text, expected in cases:
+        code, _ = module.compare(produced_text, committed_text)
+        if code != expected:
+            print(f"compare_measured_test: {name}: exit {code}, expected {expected}",
+                  file=sys.stderr)  # fmt: skip
+            failures += 1
+    if failures:
+        return 1
+    print(f"compare_measured_test: {len(EXPECTED)} rows curated with their verdicts; "
+          f"{len(cases)} comparisons give their exits")  # fmt: skip
     return 0
 
 

@@ -12113,6 +12113,206 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-repo-scan-no-data",
+      "kind": "check",
+      "covers": "scripts/scan_repo.py: a scan whose raw-data row check did not run",
+      "bug": "With no data/ the scan skips its raw-data row check and still passes with exit 0, so check.sh's repo-scan step reads PASS with that check left out and uncounted.",
+      "edits": [
+        {
+          "file": "scripts/scan_repo.py",
+          "find": "    if rows is None:\n        # The check that keeps raw data out did not run, so the scan cannot pass.\n",
+          "replace": "    if False:\n        # The check that keeps raw data out did not run, so the scan cannot pass.\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/scan_repo_test.py", "{build}/data_test_scratch/scan_repo"],
+      "detect": "test",
+      "reason": "^FAILED with no data/ the row check cannot run, so the scan cannot pass: 0, expected 2$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "check-measured-plan-no-rows",
+      "kind": "check",
+      "covers": "scripts/compare_measured.py: a runner output with no rows",
+      "bug": "A runner output with no rows the reader takes is called unusable input (exit 2), which check.sh maps to could-not-run, so --allow-skip-step measured-plan reports SKIP for a failed rerun.",
+      "edits": [
+        {
+          "file": "scripts/compare_measured.py",
+          "find": "        return 1, [\"compare_measured: DIFFERENT, no result rows in the runner output\"]\n",
+          "replace": "        return 2, [\"compare_measured: DIFFERENT, no result rows in the runner output\"]\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/oracle/compare_measured_test.py"],
+      "detect": "test",
+      "reason": "^compare_measured_test: no result rows in the runner output: exit 2, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "check-extract-asm-loop-kind",
+      "kind": "check",
+      "covers": "scripts/extract_asm.py: a sweep's loop found by its own kind of multiply",
+      "bug": "Either sweep's loop is found by its first double multiply of either kind, so a scalar multiply ahead of the lane sweep's packed loop picks the wrong loop for the published excerpt.",
+      "edits": [
+        {
+          "file": "scripts/extract_asm.py",
+          "find": "        if \"mul\" in mnemonic and found.startswith(want):\n",
+          "replace": "        if \"mul\" in mnemonic and \"arithmetic\" in found:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/extract_asm_test.py"],
+      "detect": "test",
+      "reason": "^FAILED arm: lane sweep, scalar loop first: rows \\(0, 2\\), expected \\(3, 5\\)$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ql-flag-check-f-flags",
+      "kind": "check",
+      "covers": "scripts/check_quantlib_flags.py: every code-generation -f flag",
+      "bug": "The flag check keeps only the floating-point -f flags again, so -funroll-loops or -fno-vectorize set on one side's target or file is not seen.",
+      "edits": [
+        {
+          "file": "scripts/check_quantlib_flags.py",
+          "find": "    r\"^(-O.*|-m.+|--target=.+|-f.+|-[DU]NDEBUG)$\"\n",
+          "replace": "    r\"^(-O.*|-m.+|--target=.+|-ffp-contract=.+|-[DU]NDEBUG)$\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/quantlib_flags_test.py"],
+      "detect": "test",
+      "reason": "^FAILED -funroll-loops on one bench unit: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ql-flag-check-mllvm-value",
+      "kind": "check",
+      "covers": "scripts/check_quantlib_flags.py: -mllvm and -Xclang with their values",
+      "bug": "The flag check keeps -mllvm without the option it passes, so two sides that give LLVM different options read as the same.",
+      "edits": [
+        {
+          "file": "scripts/check_quantlib_flags.py",
+          "find": "_WITH_VALUE = (\"-arch\", \"-target\", \"-mllvm\", \"-Xclang\")\n",
+          "replace": "_WITH_VALUE = (\"-arch\", \"-target\", \"-Xclang\")\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/quantlib_flags_test.py"],
+      "detect": "test",
+      "reason": "^FAILED an -mllvm value that differs: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ql-flag-check-one-quantlib-unit",
+      "kind": "check",
+      "covers": "scripts/check_quantlib_flags.py: every QuantLib unit against the sample",
+      "bug": "The flag check reads only the sampled QuantLib unit, so a per-file option on another QuantLib unit is not seen.",
+      "edits": [
+        {
+          "file": "scripts/check_quantlib_flags.py",
+          "find": "        if flags != reference:\n            lines.append(\"flag mismatch quantlib \"",
+          "replace": "        if False:\n            lines.append(\"flag mismatch quantlib \""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/quantlib_flags_test.py"],
+      "detect": "test",
+      "reason": "^FAILED another QuantLib unit at -O2: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ql-summary-stamp-rules",
+      "kind": "check",
+      "covers": "scripts/quantlib_summary.py: a speed file as stamped",
+      "bug": "The summary takes a speed file's word that it is reportable and applies none of the stamp's rules, so a file that was never stamped is summarised as a result.",
+      "edits": [
+        {
+          "file": "scripts/quantlib_summary.py",
+          "find": "        problem = stamp_problem(header)\n",
+          "replace": "        problem = None\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/quantlib_summary_test.py"],
+      "detect": "test",
+      "reason": "^FAILED: refuses a reportable file whose run exited non-zero$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ql-summary-stamp-exit",
+      "kind": "check",
+      "covers": "scripts/quantlib_summary.py: the measured run's exit",
+      "bug": "The summary's stamp rules read the measure.sh end line but not its exit, so a speed run that failed under measure.sh is summarised as a result.",
+      "edits": [
+        {
+          "file": "scripts/quantlib_summary.py",
+          "find": "    if code is None or int(code[1]) != 0:\n",
+          "replace": "    if code is None:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/quantlib_summary_test.py"],
+      "detect": "test",
+      "reason": "^FAILED: refuses a reportable file whose run exited non-zero$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "run-tests-fuzz-runs-no-target",
+      "kind": "check",
+      "covers": "run_tests_test.py: the symbolizer checks count the targets they look at",
+      "bug": "The fuzz runner runs no target and reports none failed, so a check that loops over the targets' calls passes on an empty list.",
+      "edits": [
+        {
+          "file": "scripts/run_tests.py",
+          "find": "    failed = sum(not run_target(target, plan, arguments, environment) for target in chosen)\n",
+          "replace": "    failed = 0\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/run_tests_test.py", "{build}/run-tests-selftest", "-k", "test_with_no_symbolizer_beside_the_compiler_the_environment_is_left_alone"],
+      "detect": "test",
+      "reason": "^FAIL: test_with_no_symbolizer_beside_the_compiler_the_environment_is_left_alone \\(",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "run-tests-unittest-skip-uncounted",
+      "kind": "check",
+      "covers": "run_tests.py: a unittest skip in a passing test counts as skipped",
+      "bug": "The runner reads only a line starting SKIP, so a Python test whose unittest run ends OK (skipped=1) counts as a full pass.",
+      "edits": [
+        {
+          "file": "scripts/run_tests.py",
+          "find": "INNER_SKIP = re.compile(r\"^SKIP\\s|^OK \\((?:[a-z ]+=\\d+, )*skipped=[1-9]\\d*\\)\", re.MULTILINE)\n",
+          "replace": "INNER_SKIP = re.compile(r\"^SKIP\\s\", re.MULTILINE)\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/run_tests_test.py", "{build}/run-tests-selftest", "-k", "test_a_passing_test_that_reports_a_skip_counts_as_skipped"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_passing_test_that_reports_a_skip_counts_as_skipped \\(",
+      "timeout_s": 300,
+      "mutated_exit": 1
     }
   ]
 }

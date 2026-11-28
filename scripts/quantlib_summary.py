@@ -18,8 +18,9 @@ the faster of scalar and lanes, which give the same bits and so one accuracy row
 
 Refused: a speed file that is not a stamped report file with the ql_speed table, a column missing
 or given twice, files from two hosts or two commits, an accuracy file from another host or
-commit, and, without --iteration, a file that is not reportable or ran at a reduced size. With
---iteration everything is printed under an ITERATION ONLY banner.
+commit, and, without --iteration, a file that is not reportable, breaks a rule of the stamp its
+header can be checked against (stamp_problem below), or ran at a reduced size. With --iteration
+everything is printed under an ITERATION ONLY banner.
 Exit codes: 0 printed, 1 refused, 2 unusable arguments or files.
 """
 
@@ -144,6 +145,50 @@ def parse_speed_table(lines, where):
     return records
 
 
+TIMESTAMP = r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)Z"
+MEASURE_LINE = re.compile(
+    r"^measure\.sh: (?P<kind>start|end)(?: \w+=\S*)*? load1=\d+(?:\.\d+)?"
+    r"(?: \w+=\S*)*? at=(?P<at>" + TIMESTAMP + r")(?: \w+=\S*)*$"
+)
+END_EXIT = re.compile(r" exit=(-?\d+)(?: |$)")
+
+
+def stamp_problem(header):
+    """The first rule of the stamp a reportable file breaks, or None.
+
+    The rules a committed file can be checked against, from its own header: validate_stamped
+    (src/results/results_file.cpp) for any reportable file, and the build rules of the stamp
+    (src/results/stamp.cpp, check_build). The rules that need the stamping machine, such as the
+    host name match, are not here."""
+    if header.get("claim") not in ("none", "result"):
+        return "claim must be none or result"
+    if header["host_label"] not in ("mac-m4max", "linux-zen1"):
+        return f"host {header['host_label']!r} is never reportable"
+    lines = {}
+    for key, kind in (("measure_start", "start"), ("measure_end", "end")):
+        match = MEASURE_LINE.match(header.get(key, ""))
+        if match is None or match["kind"] != kind:
+            return f"reportable without a measure.sh {kind} line"
+        lines[kind] = match
+    code = END_EXIT.search(header["measure_end"])
+    if code is None or int(code[1]) != 0:
+        return "reportable with a non-zero exit"
+    if header.get("tree_state") not in ("clean", "exported"):
+        return "reportable from a tree that is not clean"
+    if not re.fullmatch(r"[0-9a-f]{40}", header["commit"]):
+        return "reportable without a commit"
+    if header.get("build_type") != "Release":
+        return "not a Release build"
+    if header.get("process_nice") != "0":
+        return "not run at nice 0"
+    started = header.get("run_started_at", "")
+    if not re.fullmatch(TIMESTAMP, started) or not (
+        lines["start"]["at"] <= started <= lines["end"]["at"]
+    ):
+        return "run_started_at is not between the measure.sh lines"
+    return None
+
+
 def read_speed(text, where, iteration):
     header, sections = parse_results_file(text, where)
     for key in ("reportable", "host_label", "commit", "ql_column", "report_tool"):
@@ -157,6 +202,9 @@ def read_speed(text, where, iteration):
                 f"{where}: not reportable ({header.get('reportable_reason', 'no reason')}); "
                 "pass --iteration to print it as iteration only"
             )
+        problem = stamp_problem(header)
+        if problem is not None:
+            raise Refused(f"{where}: not as stamped: {problem}")
         if not header["report_tool"].endswith(" --scale 1"):
             raise Refused(f"{where}: run at a reduced size; pass --iteration")
     if header["ql_column"] not in QL_COLUMNS:
