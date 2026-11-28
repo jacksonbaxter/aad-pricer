@@ -41,6 +41,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                   (row.files.empty() && row.withdrawn.empty() && row.rerun.empty()));
     }
   }
+  // The input as results/run_conditions.csv: every row has a host, a run and its conditions, its
+  // span runs forward, and no two rows of one host overlap or share a name.
+  if (const auto runs = r::parse_run_conditions(text)) {
+    for (std::size_t i = 0; i < runs->size(); ++i) {
+      const r::RunConditions& a = (*runs)[i];
+      FUZZ_ASSERT(!a.host.empty() && !a.run.empty() && !a.conditions.empty() && a.from <= a.to);
+      for (std::size_t j = 0; j < i; ++j) {
+        const r::RunConditions& b = (*runs)[j];
+        FUZZ_ASSERT(a.host != b.host || (a.run != b.run && (a.to < b.from || b.to < a.from)));
+      }
+    }
+  }
   // The input as BENCHMARKS.md: every "Measured" line has a target and a line number in it, and
   // a line not counted, or waiting, states no verdict word as a verdict.
   for (const r::MeasuredLine& line : r::measured_lines(text)) {

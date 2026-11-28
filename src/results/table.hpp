@@ -5,6 +5,8 @@
 #define AADP_RESULTS_TABLE_HPP_
 
 #include <expected>
+#include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -21,6 +23,8 @@ struct TableOptions {
   bool iteration = false;
   // A `### <host>` line first. RESULTS.md puts the table under its own host heading.
   bool host_heading = true;
+  // A paragraph under the heading of each AAD workload named here, in every file that has it.
+  std::map<std::string, std::string, std::less<>> workload_notes;
 };
 
 // One table. Refuses files from more than one host, and any file that is not reportable unless

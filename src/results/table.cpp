@@ -265,7 +265,7 @@ std::expected<std::string, std::string> render_host_table(std::span<const Result
         "max (ns) | load1 start | load1 end | commit | claim |\n"
         "|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     out += rows;
-    auto aad = render_aad_tables(benchmarks);
+    auto aad = render_aad_tables(benchmarks, options.workload_notes);
     if (!aad) {
       return std::unexpected(aad.error());
     }

@@ -4,6 +4,7 @@
 //   results/headline.csv   which result answers which target, the target's threshold, and the
 //                          oracle runs RESULTS.md shows side by side
 //   results/verdicts.csv   every verdict BENCHMARKS.md's "Measured" lines state, one row each
+//   results/run_conditions.csv   the conditions of each run that no file's header records
 //   BENCHMARKS.md          each target's heading, quoted as the target's name, and its
 //                          "Measured" lines, which verdicts.csv must answer row for row
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
@@ -185,6 +186,30 @@ struct MeasuredLine {
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks);
 
+// One line of results/run_conditions.csv: the conditions one run of a host's steps ran under,
+// which no results file's header records (what else on the machine was suspended, stopped or
+// left running). The run is every results file of `host` whose run_started_at lies in
+// [from, to], both UTC times of the form 2026-11-26T08:00:12Z, and `files` is how many there
+// are, so a span that loses or gains a file is refused. `run` names the run, with no comma; the
+// conditions are the rest of the line, commas and all, with no `|`. Spans of one host do not
+// overlap and their names differ. Every results file in a row's span carries the row's run and
+// conditions wherever its figures appear: the host's files table, each verdict row that cites
+// it, and each headline row it answers. A file in no row says that its run's conditions are not
+// recorded.
+inline constexpr std::string_view kRunConditionsHeader = "host,from,to,files,run,conditions";
+
+struct RunConditions {
+  std::string host;
+  std::string from;
+  std::string to;
+  std::size_t files = 0;
+  std::string run;
+  std::string conditions;
+};
+
+// Empty text, or text of comments alone, is no row.
+std::expected<std::vector<RunConditions>, std::string> parse_run_conditions(std::string_view text);
+
 // The README with the text between its two marker lines replaced by `block`. Refuses a README
 // without exactly one of each marker, in order.
 std::expected<std::string, std::string> splice_headline(std::string_view readme,
@@ -200,6 +225,7 @@ struct DocsFile {
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
+  std::string run_conditions;  // results/run_conditions.csv
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text

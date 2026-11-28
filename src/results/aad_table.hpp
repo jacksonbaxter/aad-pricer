@@ -33,8 +33,11 @@ namespace aadp::results {
 inline constexpr std::string_view kAadSectionPrefix = "aad_";
 
 // The AAD tables of every file that has AAD sections, in file order; empty if none has. The
-// caller has admitted the files (results/table.hpp).
-std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files);
+// caller has admitted the files (results/table.hpp). A workload named in `notes` gets its note as
+// a paragraph under its heading, in every file.
+using WorkloadNotes = std::map<std::string, std::string, std::less<>>;
+std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files,
+                                                          const WorkloadNotes& notes = {});
 
 // One AAD section of a file, read as the tables read it, for the headline (results/docs.hpp).
 struct AadWorkload {

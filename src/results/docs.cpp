@@ -336,6 +336,55 @@ bool is_known_host(std::string_view host) {
   return host == kAnyHost || std::ranges::find(kHostLabels, host) != kHostLabels.end();
 }
 
+// 2026-11-26T08:00:12Z: UTC to the second, the form of a results file's run_started_at, so that
+// two of them compare as text.
+bool is_utc_time(std::string_view text) {
+  constexpr std::string_view kForm = "dddd-dd-ddTdd:dd:ddZ";
+  if (text.size() != kForm.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < kForm.size(); ++i) {
+    const bool ok = kForm[i] == 'd' ? text[i] >= '0' && text[i] <= '9' : text[i] == kForm[i];
+    if (!ok) {
+      return false;
+    }
+  }
+  return true;
+}
+
+constexpr std::size_t kConditionsFieldsBeforeText = 5;
+
+std::expected<RunConditions, std::string> parse_conditions_row(std::string_view line) {
+  std::array<std::string_view, kConditionsFieldsBeforeText> f{};
+  for (std::string_view& field : f) {
+    const std::size_t comma = line.find(',');
+    if (comma == std::string_view::npos) {
+      return std::unexpected("a row needs 6 fields, the conditions last");
+    }
+    field = line.substr(0, comma);
+    line.remove_prefix(comma + 1);
+  }
+  if (std::ranges::find(kHostLabels, f[0]) == kHostLabels.end()) {
+    return std::unexpected("a row needs a host label");
+  }
+  if (!is_utc_time(f[1]) || !is_utc_time(f[2]) || f[2] < f[1]) {
+    return std::unexpected("from and to are UTC times like 2026-11-26T08:00:12Z, from first");
+  }
+  const auto files = parse_count(f[3]);
+  if (!files) {
+    return std::unexpected("files is a count");
+  }
+  if (f[4].empty() || line.empty() || f[4].contains('|') || line.contains('|')) {
+    return std::unexpected("a row names its run and its conditions, with no |");
+  }
+  return RunConditions{.host = std::string(f[0]),
+                       .from = std::string(f[1]),
+                       .to = std::string(f[2]),
+                       .files = *files,
+                       .run = std::string(f[4]),
+                       .conditions = std::string(line)};
+}
+
 // GitHub's anchor for a heading: lower case, spaces to hyphens, every other character but
 // letters, digits, hyphens and underscores dropped. Empty for a heading with a byte outside
 // ASCII, whose anchor that rule does not settle.
@@ -728,6 +777,44 @@ std::expected<std::vector<VerdictRow>, std::string> parse_verdicts(std::string_v
   return rows;
 }
 
+std::expected<std::vector<RunConditions>, std::string> parse_run_conditions(std::string_view text) {
+  std::vector<RunConditions> rows;
+  bool header_seen = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string where = "results/run_conditions.csv: line " + std::to_string(number);
+    if (!header_seen) {
+      if (line != kRunConditionsHeader) {
+        return std::unexpected(where + " is not the header");
+      }
+      header_seen = true;
+      continue;
+    }
+    auto row = parse_conditions_row(line);
+    if (!row) {
+      return std::unexpected(where + ": " + row.error());
+    }
+    for (const RunConditions& other : rows) {
+      if (other.host != row->host) {
+        continue;
+      }
+      if (other.run == row->run) {
+        return std::unexpected(where + ": a second row named " + row->run + " on " + row->host);
+      }
+      if (!(row->to < other.from || other.to < row->from)) {
+        return std::unexpected(where + ": " + row->run + " on " + row->host + " overlaps " +
+                               other.run + " on " + other.host);
+      }
+    }
+    rows.push_back(std::move(*row));
+  }
+  return rows;
+}
+
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks) {
   std::vector<MeasuredLine> out;
   std::string target;
@@ -870,6 +957,46 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
   return {};
 }
 
+// --- the conditions of each run ---
+
+using Conditions = std::vector<RunConditions>;
+
+bool in_span(const ResultsEntry& entry, const RunConditions& row) {
+  const std::string_view started = entry.file.required("run_started_at");
+  return row.from <= started && started <= row.to;
+}
+
+// The row of the host's run that a file belongs to, or nullptr if no row covers it.
+const RunConditions* run_of(const ResultsEntry& entry, std::string_view host,
+                            const Conditions& conditions) {
+  const auto row = std::ranges::find_if(
+      conditions, [&](const RunConditions& r) { return r.host == host && in_span(entry, r); });
+  return row == conditions.end() ? nullptr : &*row;
+}
+
+std::string count_of(std::size_t n, std::string_view noun) {
+  return std::to_string(n) + " " + std::string(noun) + (n == 1 ? "" : "s");
+}
+
+// Each row's span holds exactly the files it says, so a span cannot lose or gain a file unseen.
+std::expected<void, std::string> check_run_conditions(const Conditions& conditions,
+                                                      const Hosts& hosts) {
+  for (const RunConditions& row : conditions) {
+    std::size_t count = 0;
+    if (const auto host = hosts.find(row.host); host != hosts.end()) {
+      count = static_cast<std::size_t>(std::ranges::count_if(
+          host->second.results, [&row](const ResultsEntry& e) { return in_span(e, row); }));
+    }
+    if (count != row.files) {
+      return std::unexpected("results/run_conditions.csv: " + row.run + " on " + row.host +
+                             " gives " + count_of(row.files, "file") + ", and " +
+                             count_of(count, "results file") + " of " + row.host +
+                             " started in its span");
+    }
+  }
+  return {};
+}
+
 // The first word of the first results file's `os`: macOS or Linux.
 std::string os_name(const HostFiles& host) {
   if (host.results.empty()) {
@@ -889,6 +1016,7 @@ struct Evaluated {
   std::string how;
   std::string commit;       // the source file's, short
   bool uses_chain = false;  // a report_cell row whose section is derived from the option chain
+  const ResultsEntry* entry = nullptr;  // the source file; none for an oracle run
 };
 
 std::string link(std::string_view path) {
@@ -1008,6 +1136,7 @@ std::expected<Evaluated, std::string> evaluate_workload(const HeadlineRow& row,
   Evaluated out;
   out.host = host_cell(row.host, path, hosts);
   out.commit = short_commit(file.required("commit"));
+  out.entry = found->entry;
   double value = 0.0;
   if (row.kind == "multiple") {
     value = *numerator / *denominator / row.scale;
@@ -1060,6 +1189,7 @@ std::expected<Evaluated, std::string> evaluate_largest(const HeadlineRow& row,
   out.how = "the largest `" + row.source + "` of any valid AAD section on the host, divided by " +
             format("%g", row.scale);
   out.commit = short_commit(best_entry->file.required("commit"));
+  out.entry = best_entry;
   return out;
 }
 
@@ -1129,6 +1259,7 @@ std::expected<Evaluated, std::string> evaluate_report_cell(const HeadlineRow& ro
             " of the latest result on the host" +
             (row.scale == 1.0 ? std::string() : ", divided by " + format("%g", row.scale));
   out.commit = short_commit(found->entry->file.required("commit"));
+  out.entry = found->entry;
   out.uses_chain = table.uses_chain;
   return out;
 }
@@ -1239,8 +1370,54 @@ std::string commits_note(const std::vector<HeadlineRow>& rows,
   return out + ".";
 }
 
+// Which rows came from which run, with the run's conditions, and which rows' runs no row of
+// results/run_conditions.csv covers. An oracle run has no results file and is left out.
+std::string conditions_note(const std::vector<HeadlineRow>& rows,
+                            const std::vector<Evaluated>& cells, const Conditions& conditions) {
+  std::vector<std::pair<const RunConditions*, std::vector<std::string>>> runs;
+  std::vector<std::string> uncovered;
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    if (cells[i].entry == nullptr) {
+      continue;
+    }
+    const RunConditions* run = run_of(*cells[i].entry, rows[i].host, conditions);
+    std::vector<std::string>* names = &uncovered;
+    if (run != nullptr) {
+      auto at = std::ranges::find(
+          runs, run, &std::pair<const RunConditions*, std::vector<std::string>>::first);
+      if (at == runs.end()) {
+        runs.push_back({run, {}});
+        at = runs.end() - 1;
+      }
+      names = &at->second;
+    }
+    if (std::ranges::find(*names, rows[i].id) == names->end()) {
+      names->push_back(rows[i].id);
+    }
+  }
+  constexpr std::string_view kFile = "[`results/run_conditions.csv`](results/run_conditions.csv)";
+  std::string out;
+  if (!runs.empty()) {
+    out += " Each row's run and its conditions, from " + std::string(kFile) + ":";
+    std::string_view separator = " ";
+    for (const auto& [run, names] : runs) {
+      out += std::string(separator) + cell(run->run) + " on `" + run->host + "` (" +
+             cell(run->conditions) + ") for " + joined(names);
+      separator = "; ";
+    }
+    out += '.';
+  }
+  if (!uncovered.empty()) {
+    out += " No row of " + std::string(kFile) + " covers the " +
+           (uncovered.size() == 1 ? "run of " : "runs of ") + joined(uncovered) +
+           (uncovered.size() == 1 ? ": what ran beside it" : ": what ran beside each") +
+           " is only what its file's header records.";
+  }
+  return out;
+}
+
 std::string hosts_note(const std::vector<HeadlineRow>& rows, const std::vector<Evaluated>& cells,
-                       const Hosts& hosts) {
+                       const Hosts& hosts, const Conditions& conditions) {
   std::set<std::string, std::less<>> labels;
   bool any_chain = false;
   for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -1268,7 +1445,7 @@ std::string hosts_note(const std::vector<HeadlineRow>& rows, const std::vector<E
         " A row from a report section derived from the option chain keeps the chain's terms; "
         "the attribution is in [NOTICE](NOTICE) and beside the section in RESULTS.md.";
   }
-  return out + commits_note(rows, cells) + "\n";
+  return out + conditions_note(rows, cells, conditions) + commits_note(rows, cells) + "\n";
 }
 
 std::string headline_table(const std::vector<Evaluated>& cells, bool sources) {
@@ -1343,15 +1520,61 @@ std::string measured_runs_section(const HeadlineSpec& spec, const Runs& runs, co
   return out;
 }
 
-std::string files_table(std::string_view label, const HostFiles& host) {
+// The host's runs from results/run_conditions.csv, each with the times its files started and its
+// conditions, and a line for files that no row covers.
+std::string runs_table(std::string_view label, const HostFiles& host,
+                       const Conditions& conditions) {
+  std::string rows;
+  for (const RunConditions& run : conditions) {
+    if (run.host != label) {
+      continue;
+    }
+    std::string first;
+    std::string last;
+    for (const ResultsEntry& e : host.results) {
+      if (in_span(e, run)) {
+        const std::string started(e.file.required("run_started_at"));
+        first = first.empty() || started < first ? started : first;
+        last = std::max(last, started);
+      }
+    }
+    for (const std::string& part :
+         {cell(run.run), std::to_string(run.files), first, last, cell(run.conditions)}) {
+      rows += "| ";
+      rows += part;
+      rows += ' ';
+    }
+    rows += "|\n";
+  }
+  const bool uncovered = std::ranges::any_of(
+      host.results, [&](const ResultsEntry& e) { return run_of(e, label, conditions) == nullptr; });
+  std::string out = "### Runs\n\n";
+  if (!rows.empty()) {
+    out +=
+        "| run | files | first started (UTC) | last started (UTC) | conditions |\n"
+        "|---|---|---|---|---|\n" +
+        rows + (uncovered ? "\n" : "");
+  }
+  if (uncovered) {
+    out +=
+        "No row of `results/run_conditions.csv` covers a file of this host whose run is `-` in "
+        "the files table: what ran beside it is only what its header records.\n";
+  }
+  return out + "\n";
+}
+
+std::string files_table(std::string_view label, const HostFiles& host,
+                        const Conditions& conditions) {
   std::string out =
-      "### Files\n\n| file | claim | commit | started (UTC) | OS | CPU | pinning |\n"
-      "|---|---|---|---|---|---|---|\n";
+      "### Files\n\n| file | claim | commit | started (UTC) | run | OS | CPU | pinning |\n"
+      "|---|---|---|---|---|---|---|---|\n";
   for (const ResultsEntry& e : host.results) {
     const ResultsFile& f = e.file;
+    const RunConditions* run = run_of(e, label, conditions);
     out += "| " + file_link(label, e.name) + " | " + cell(f.required("claim")) + " | `" +
            short_commit(f.required("commit")) + "` | " + cell(f.required("run_started_at")) +
-           " | " + cell(f.required("os")) + " | " + cell(f.required("cpu_model")) + " | " +
+           " | " + (run == nullptr ? std::string("-") : cell(run->run)) + " | " +
+           cell(f.required("os")) + " | " + cell(f.required("cpu_model")) + " | " +
            cell(f.required("pinning_state")) + ", CPUs " + cell(f.required("pinned_cpus")) + " |\n";
   }
   if (host.faults.empty()) {
@@ -1372,9 +1595,73 @@ std::string files_table(std::string_view label, const HostFiles& host) {
   return out;
 }
 
-std::expected<std::string, std::string> host_section(std::string_view label,
-                                                     const HostFiles& host) {
-  std::string out = "\n## " + std::string(label) + "\n\n" + files_table(label, host);
+bool cites_workload(const VerdictRow& row, const HostFiles& host, std::string_view workload) {
+  return std::ranges::any_of(row.files, [&](const std::string& path) {
+    const auto entry =
+        std::ranges::find(host.results, path.substr(path.rfind('/') + 1), &ResultsEntry::name);
+    return entry != host.results.end() &&
+           std::ranges::any_of(entry->workloads, [workload](const AadWorkload& w) {
+             return w.fields.at("workload") == workload;
+           });
+  });
+}
+
+// The targets, first seen first, of the host's rows that are not waiting and cite a file of the
+// workload.
+std::vector<std::string> citing_targets(std::string_view label, const HostFiles& host,
+                                        const std::vector<VerdictRow>& rows,
+                                        std::string_view workload) {
+  std::vector<std::string> citing;
+  for (const VerdictRow& row : rows) {
+    if (row.host == label && !is_waiting(row) && cites_workload(row, host, workload) &&
+        std::ranges::find(citing, row.target) == citing.end()) {
+      citing.push_back(row.target);
+    }
+  }
+  return citing;
+}
+
+std::string waiting_note(std::string_view label, const VerdictRow& waiting,
+                         const std::vector<std::string>& citing) {
+  std::string out = "No figure of " + waiting.target + " is published from this table: ";
+  out += waiting.target + " waits for a run on `" + std::string(label) + "` (";
+  out += waiting.condition.empty() ? "" : cell(waiting.condition) + "; ";
+  out += "see [Verdicts](#verdicts)).";
+  if (!citing.empty()) {
+    out += " The table stands for " + joined(citing) + ", whose verdict rows cite its file.";
+  }
+  return out;
+}
+
+// A note for each AAD workload of the host whose targets name a target that waits there for a
+// run: no figure of that target is published from the workload's tables, which stand for the
+// targets whose verdict rows cite a file of the workload.
+std::map<std::string, std::string, std::less<>> waiting_notes(std::string_view label,
+                                                              const HostFiles& host,
+                                                              const std::vector<VerdictRow>& rows) {
+  std::map<std::string, std::string, std::less<>> notes;
+  for (const VerdictRow& waiting : rows) {
+    if (waiting.host != label || !is_waiting(waiting)) {
+      continue;
+    }
+    for (const ResultsEntry& entry : host.results) {
+      for (const AadWorkload& w : entry.workloads) {
+        const std::string& name = w.fields.at("workload");
+        if (names_target(w.fields.at("targets"), waiting.target) && !notes.contains(name)) {
+          notes[name] = waiting_note(label, waiting, citing_targets(label, host, rows, name));
+        }
+      }
+    }
+  }
+  return notes;
+}
+
+std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
+                                                     const Conditions& conditions,
+                                                     const std::vector<VerdictRow>& verdicts) {
+  std::string out = "\n## " + std::string(label) + "\n\n" +
+                    (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
+                    files_table(label, host, conditions);
   if (host.results.empty()) {
     return out;
   }
@@ -1383,7 +1670,9 @@ std::expected<std::string, std::string> host_section(std::string_view label,
   for (const ResultsEntry& e : host.results) {
     (e.reports.empty() ? benchmarks : reports).push_back(e.file);
   }
-  const TableOptions options{.iteration = false, .host_heading = false};
+  const TableOptions options{.iteration = false,
+                             .host_heading = false,
+                             .workload_notes = waiting_notes(label, host, verdicts)};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
     if (!table) {
@@ -1411,7 +1700,10 @@ constexpr std::string_view kResultsIntro =
     "\n# Results\n\n"
     "Every number here comes from a committed file: the results files in `results/<host>/`, "
     "each stamped by `aadp_results_stamp`, and the measured oracle runs in `references/`. "
-    "No table holds two hosts. The targets and their sources are in "
+    "No table holds two hosts. The conditions of each run that no file's header records, what "
+    "else on the machine was suspended, stopped or left running, are in "
+    "`results/run_conditions.csv`, one row a run, and are given beside every file, verdict row and "
+    "headline row of that run. The targets and their sources are in "
     "[BENCHMARKS.md](BENCHMARKS.md), and the findings behind the numbers in "
     "[docs/NOTES.md](docs/NOTES.md).\n\n"
     "## Headline\n\n"
@@ -1836,29 +2128,48 @@ std::string files_cell(const VerdictRow& row) {
   return files;
 }
 
+// A verdicts row's run conditions cell: the run and conditions of each run its files are from,
+// "not recorded for <file>" for a file no row covers, or "-" for a row with no file.
+std::string run_conditions_cell(const VerdictRow& row, const Hosts& hosts,
+                                const Conditions& conditions) {
+  std::vector<std::string> parts;
+  const auto host = hosts.find(row.host);
+  for (const std::string& path : row.files) {
+    const std::string name = path.substr(path.rfind('/') + 1);
+    const auto entry = std::ranges::find(host->second.results, name, &ResultsEntry::name);
+    const RunConditions* run = run_of(*entry, row.host, conditions);
+    const std::string part =
+        run == nullptr ? "not recorded for " + name : run->run + ": " + run->conditions;
+    if (std::ranges::find(parts, part) == parts.end()) {
+      parts.push_back(part);
+    }
+  }
+  std::string out;
+  for (const std::string& part : parts) {
+    out += (out.empty() ? "" : "; ") + part;
+  }
+  return out.empty() ? "-" : cell(out);
+}
+
 std::string verdicts_table(const std::vector<VerdictRow>& rows,
-                           const std::map<std::string, TargetLink, std::less<>>& links) {
+                           const std::map<std::string, TargetLink, std::less<>>& links,
+                           const Hosts& hosts, const Conditions& conditions) {
   std::string out =
-      "| target | host | condition | verdict | runs | headline row | files | note |\n"
-      "|---|---|---|---|---|---|---|---|\n";
+      "| target | host | condition | verdict | runs | headline row | files | run conditions | "
+      "note |\n|---|---|---|---|---|---|---|---|---|\n";
   for (const VerdictRow& row : rows) {
     out += "| " + target_link(row.target, links) + " | " + row.host + " | " +
            (row.condition.empty() ? "-" : cell(row.condition)) + " | " + verdict_cell(row) + " | " +
            runs_cell(row) + " | " + (row.headline.empty() ? "-" : "`" + row.headline + "`") +
-           " | " + files_cell(row) + " | " + (row.note.empty() ? "-" : cell(row.note)) + " |\n";
+           " | " + files_cell(row) + " | " + run_conditions_cell(row, hosts, conditions) + " | " +
+           (row.note.empty() ? "-" : cell(row.note)) + " |\n";
   }
   return out;
 }
 
-}  // namespace
-
-std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
-  auto spec = parse_headline_spec(inputs.spec);
-  if (!spec) {
-    return std::unexpected(spec.error());
-  }
+std::expected<Runs, std::string> read_runs(const HeadlineSpec& spec, const DocsInputs& inputs) {
   Runs runs;
-  for (const HeadlineRow& row : spec->measured_runs) {
+  for (const HeadlineRow& row : spec.measured_runs) {
     const auto text = inputs.measured_runs.find(row.source);
     if (text == inputs.measured_runs.end()) {
       return std::unexpected(row.source + ": not read");
@@ -1872,6 +2183,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     }
     runs.emplace(row.source, std::move(*run));
   }
+  return runs;
+}
+
+std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
   Hosts hosts;
   for (const DocsFile& file : inputs.files) {
     if (auto added = add_file(file, hosts); !added) {
@@ -1881,6 +2196,33 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   for (auto& [label, host] : hosts) {
     std::ranges::sort(host.results, {}, &ResultsEntry::name);
     std::ranges::sort(host.faults, {}, &FaultEntry::name);
+  }
+  return hosts;
+}
+
+}  // namespace
+
+std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
+  auto spec = parse_headline_spec(inputs.spec);
+  if (!spec) {
+    return std::unexpected(spec.error());
+  }
+  const auto read = read_runs(*spec, inputs);
+  if (!read) {
+    return std::unexpected(read.error());
+  }
+  const Runs& runs = *read;
+  const auto loaded = read_hosts(inputs);
+  if (!loaded) {
+    return std::unexpected(loaded.error());
+  }
+  const Hosts& hosts = *loaded;
+  const auto conditions = parse_run_conditions(inputs.run_conditions);
+  if (!conditions) {
+    return std::unexpected(conditions.error());
+  }
+  if (auto checked = check_run_conditions(*conditions, hosts); !checked) {
+    return std::unexpected(checked.error());
   }
   std::vector<Evaluated> cells;
   for (const HeadlineRow& row : spec->rows) {
@@ -1906,15 +2248,15 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
       return std::unexpected(checked.error());
     }
   }
-  const std::string note = hosts_note(spec->rows, cells, hosts);
+  const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
   Docs docs{.headline = headline_table(cells, false) + "\n" + note + "\n" +
                         verdict_counts(*verdicts, *links, hosts, false),
             .results_md = std::string(kResultsIntro) + headline_table(cells, true) + "\n" + note +
                           "\n## Verdicts\n\n" + verdict_counts(*verdicts, *links, hosts, true) +
-                          "\n" + verdicts_table(*verdicts, *links) + "\n" +
+                          "\n" + verdicts_table(*verdicts, *links, hosts, *conditions) + "\n" +
                           measured_runs_section(*spec, runs, hosts)};
   for (const auto& [label, host] : hosts) {
-    auto section = host_section(label, host);
+    auto section = host_section(label, host, *conditions, *verdicts);
     if (!section) {
       return std::unexpected(section.error());
     }

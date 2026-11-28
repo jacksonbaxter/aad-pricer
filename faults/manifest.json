@@ -12113,6 +12113,162 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-results-docs-run-conditions-span",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: results/run_conditions.csv holds every file of a run",
+      "bug": "The end of the Mac rerun's row in results/run_conditions.csv is moved before its last file, so that file's figures would be shown without the conditions they were measured under.",
+      "edits": [
+        {
+          "file": "results/run_conditions.csv",
+          "find": "2026-11-26T08:53:20Z,12,",
+          "replace": "2026-11-26T08:07:00Z,12,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/run_conditions\\.csv: the rerun of 2026-11-26 on mac-m4max gives 12 files, and 11 results files of mac-m4max started in its span",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "docs-run-conditions-count",
+      "kind": "check",
+      "covers": "a row of results/run_conditions.csv holds exactly the files it counts",
+      "bug": "Only an empty span is refused, so a row whose end is moved before its last file leaves that file without its run's conditions.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (count != row.files) {",
+          "replace": "    if (count == 0 && row.files != 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.RefusesARowWhoseSpanDoesNotHoldItsFiles",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-overlap",
+      "kind": "check",
+      "covers": "two rows of one host in results/run_conditions.csv do not overlap",
+      "bug": "Overlapping spans of one host are refused only when they start together, so a file could fall in two runs with different conditions.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!(row->to < other.from || other.to < row->from)) {",
+          "replace": "      if (!(row->to < other.from || other.to < row->from) && row->from == other.from) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.RefusesWhatIsNotARunConditionsFile",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-verdict-cell",
+      "kind": "check",
+      "covers": "a verdict row of RESULTS.md gives the conditions of its files' run",
+      "bug": "A verdict row names its files' run but not the conditions it ran under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        run == nullptr ? \"not recorded for \" + name : run->run + \": \" + run->conditions;",
+          "replace": "        run == nullptr ? \"not recorded for \" + name : run->run;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-headline",
+      "kind": "check",
+      "covers": "the headline's note gives each row's run with its conditions",
+      "bug": "The headline's note names each row's run but drops the conditions it ran under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "             cell(run->conditions) + \") for \" + joined(names);",
+          "replace": "             cell(run->run) + \") for \" + joined(names);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-files-table",
+      "kind": "check",
+      "covers": "a host's files table names each file's run",
+      "bug": "The files table shows every file as in no run, so a reader cannot tell which run's conditions a file was measured under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(run == nullptr ? std::string(\"-\") : cell(run->run))",
+          "replace": "(run == nullptr ? std::string(\"-\") : std::string(\"-\"))"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-required",
+      "kind": "check",
+      "covers": "aadp_results_table --docs needs results/run_conditions.csv",
+      "bug": "A missing results/run_conditions.csv is read as no rows, so every file's conditions read as not recorded instead of the pages being refused.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  if (!fs::is_regular_file(conditions)) {",
+          "replace": "  if (!fs::is_directory(conditions.parent_path())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRunConditionsAndNeedsThem",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-waiting-table-note",
+      "kind": "check",
+      "covers": "an AAD table that names a target waiting on its host says no figure of it is published",
+      "bug": "The Mac's lw-worst table, under a heading that names B34, is shown with no word that B34 waits there and that no B34 figure is published from it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (waiting.host != label || !is_waiting(waiting)) {",
+          "replace": "    if (waiting.host != label || is_waiting(waiting)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATableAWaitingTargetNamesPublishesNoFigureOfIt",
+      "timeout_s": 300
     }
   ]
 }

@@ -409,6 +409,9 @@ void docs_tree(const fs::path& root) {
   std::ofstream(root / "results" / "verdicts.csv")
       << "target,host,condition,verdict,basis,files,headline,withdrawn,rerun,note\n"
          "MEM-6,any,,met,test,,,,,a test\n";
+  std::ofstream(root / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,1,the one run,nothing stopped\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -467,6 +470,20 @@ TEST(Table, DocsCountsTheVerdictsAndNeedsThem) {
   fs::remove(dir / "repo" / "results" / "verdicts.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "verdicts.csv: no rows");
+}
+
+TEST(Table, DocsReadsTheRunConditionsAndNeedsThem) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string results = slurp(dir / "repo" / "RESULTS.md");
+  EXPECT_NE(results.find("| the one run | 1 | 2026-01-02T03:04:06Z | 2026-01-02T03:04:06Z | "
+                         "nothing stopped |"),
+            std::string::npos)
+      << results;
+  fs::remove(dir / "repo" / "results" / "run_conditions.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/run_conditions.csv is missing");
 }
 
 TEST(Table, DocsRefusesAnythingElseUnderResults) {

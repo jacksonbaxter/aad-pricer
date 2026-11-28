@@ -181,7 +181,8 @@ TEST(ReportTables, AMixedHostTableHasTheBenchmarksThenTheReports) {
 TEST(ReportTables, RefuseAReportThatIsNotReportableUnlessIteration) {
   const std::vector<ResultsFile> files = {stamped_report(true, false)};
   EXPECT_FALSE(render_report_tables(files).has_value());
-  const auto iteration = render_host_table(files, {.iteration = true, .host_heading = true});
+  const auto iteration =
+      render_host_table(files, {.iteration = true, .host_heading = true, .workload_notes = {}});
   ASSERT_TRUE(iteration.has_value()) << iteration.error();
   EXPECT_NE(iteration->find("ITERATION ONLY"), std::string::npos) << *iteration;
 }

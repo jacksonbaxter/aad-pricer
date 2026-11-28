@@ -737,12 +737,12 @@ TEST(Verdicts, TheCountsNameEveryTargetAndTheTableEveryRow) {
   EXPECT_TRUE(
       has(r,
           "| [AAD-1](BENCHMARKS.md#aad-1-barrier-multiple-below-30) | linux-zen1 | scalar | "
-          "met | - | `w tape/price` | [a.txt](results/linux-zen1/a.txt) | a note, with a "
-          "comma |\n"))
+          "met | - | `w tape/price` | [a.txt](results/linux-zen1/a.txt) | not recorded for a.txt "
+          "| a note, with a comma |\n"))
       << r;
   EXPECT_TRUE(has(r,
                   "| [RNG-3](BENCHMARKS.md#rng-3-accuracy) | any | - | missed | - | - | a test "
-                  "| the test |\n"))
+                  "| - | the test |\n"))
       << r;
   EXPECT_TRUE(has(r, "| linux-zen1 | - | none stated | - |")) << r;
 }
@@ -926,12 +926,13 @@ TEST(Verdicts, ARowNotCountedGivesBothRunsAndCountsNeither) {
   EXPECT_TRUE(has(r,
                   "| [AAD-8](BENCHMARKS.md#aad-8-second-order) | linux-zen1 | lanes | not counted: "
                   "the runs differ | withdrawn run met at 1.9; rerun missed at 2.2 | - | "
-                  "[a.txt](results/linux-zen1/a.txt) | a rerun |\n"))
+                  "[a.txt](results/linux-zen1/a.txt) | not recorded for a.txt | a rerun |\n"))
       << r;
   EXPECT_TRUE(
       has(r,
           "| [RNG-4](BENCHMARKS.md#rng-4-per-kernel) | linux-zen1 | - | not counted: marked "
-          "| last run missed at 3.1 ns | - | [a.txt](results/linux-zen1/a.txt) | twice |\n"))
+          "| last run missed at 3.1 ns | - | [a.txt](results/linux-zen1/a.txt) | "
+          "not recorded for a.txt | twice |\n"))
       << r;
 }
 
@@ -1016,7 +1017,7 @@ TEST(Verdicts, AWaitingRowIsListedAfterTheCountsAndCountsNeither) {
       << h;
   EXPECT_TRUE(has(docs->results_md,
                   "| [RNG-4](BENCHMARKS.md#rng-4-per-kernel) | linux-zen1 | cycles | waiting for a "
-                  "run | - | - | none yet | runs again |\n"))
+                  "run | - | - | none yet | - | runs again |\n"))
       << docs->results_md;
 }
 
@@ -1060,6 +1061,148 @@ TEST(Verdicts, RefusesAWaitingRowLeftOutInventedOrWithAFigure) {
        }) {
     EXPECT_FALSE(parse_verdicts(header + std::string(bad) + "\n").has_value()) << bad;
   }
+}
+
+// A file's AAD table names among its targets one that waits on the host for a run: the table is
+// still shown for the targets that cite the file, and says that no figure of the waiting one is
+// published from it.
+TEST(Verdicts, ATableAWaitingTargetNamesPublishesNoFigureOfIt) {
+  DocsInputs in = waiting_inputs();
+  in.files.front().text = results_text("linux-zen1", section("AAD-1, AAD-5, MC-1, RNG-4 (cycles)"));
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "##### w (AAD-1, AAD-5, MC-1, RNG-4 (cycles))\n\nNo figure of RNG-4 is published "
+                  "from this table: RNG-4 waits for a run on `linux-zen1` (cycles; see "
+                  "[Verdicts](#verdicts)). The table stands for AAD-1, AAD-5, MC-1, MEM-4 and "
+                  "AAD-8, whose verdict rows cite its file.\n\n"))
+      << docs->results_md;
+  // Without the waiting row the table carries no such line.
+  const auto plain = render_docs(judged_inputs());
+  ASSERT_TRUE(plain.has_value()) << plain.error();
+  EXPECT_FALSE(has(plain->results_md, "is published from this table")) << plain->results_md;
+}
+
+// --- results/run_conditions.csv ---
+
+constexpr std::string_view kQuietRun =
+    "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,the quiet run,two other long-running "
+    "processes of mine on the machine were suspended, and a daemon was held stopped\n";
+
+// judged_inputs() with the run of its one results file, a.txt, started 03:04:06Z.
+DocsInputs conditioned_inputs(std::string_view rows = kQuietRun) {
+  DocsInputs in = judged_inputs();
+  in.run_conditions = "# a comment\nhost,from,to,files,run,conditions\n" + std::string(rows);
+  return in;
+}
+
+TEST(RunConditions, EachFileVerdictAndHeadlineRowCarriesItsRunsConditions) {
+  const auto docs = render_docs(conditioned_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(
+      has(r,
+          "### Runs\n\n| run | files | first started (UTC) | last started (UTC) | "
+          "conditions |\n|---|---|---|---|---|\n| the quiet run | 1 | 2026-01-02T03:04:06Z "
+          "| 2026-01-02T03:04:06Z | two other long-running processes of mine on the machine "
+          "were suspended, and a daemon was held stopped |\n"))
+      << r;
+  EXPECT_TRUE(has(r, "| file | claim | commit | started (UTC) | run | OS | CPU | pinning |")) << r;
+  EXPECT_TRUE(has(r, "| 2026-01-02T03:04:06Z | the quiet run | Linux, synthetic |")) << r;
+  EXPECT_TRUE(has(r,
+                  "| `w tape/price` | [a.txt](results/linux-zen1/a.txt) | the quiet run: two other "
+                  "long-running processes of mine on the machine were suspended, and a daemon was "
+                  "held stopped | a note, with a comma |\n"))
+      << r;
+  EXPECT_TRUE(has(r, "| a test | - | the test |\n")) << r;  // a test has no run
+  for (const std::string& page : {docs->headline, r}) {
+    EXPECT_TRUE(has(page,
+                    " Each row's run and its conditions, from "
+                    "[`results/run_conditions.csv`](results/run_conditions.csv): the quiet run on "
+                    "`linux-zen1` (two other long-running processes of mine on the machine were "
+                    "suspended, and a daemon was held stopped) for AAD-1, AAD-5, MC-1 and MEM-4. "
+                    "Each row's commit"))
+        << page;
+  }
+}
+
+TEST(RunConditions, AFileInNoRowSaysItsConditionsAreNotRecorded) {
+  const auto docs = render_docs(conditioned_inputs(""));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->headline,
+                  " No row of [`results/run_conditions.csv`](results/run_conditions.csv) covers "
+                  "the runs of AAD-1, AAD-5, MC-1 and MEM-4: what ran beside each is only what its "
+                  "file's header records. Each row's commit"))
+      << docs->headline;
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(has(r, "| 2026-01-02T03:04:06Z | - | Linux, synthetic |")) << r;
+  EXPECT_TRUE(has(r, "| [a.txt](results/linux-zen1/a.txt) | not recorded for a.txt | a note,"))
+      << r;
+  EXPECT_TRUE(has(r, "No row of `results/run_conditions.csv` covers a file of this host")) << r;
+}
+
+TEST(RunConditions, RefusesARowWhoseSpanDoesNotHoldItsFiles) {
+  const auto empty = render_docs(conditioned_inputs(
+      "linux-zen1,2026-01-02T03:05:00Z,2026-01-02T04:00:00Z,1,the late run,quiet\n"));
+  ASSERT_FALSE(empty.has_value());
+  EXPECT_TRUE(has(empty.error(),
+                  "results/run_conditions.csv: the late run on linux-zen1 gives 1 file, and 0 "
+                  "results files of linux-zen1 started in its span"))
+      << empty.error();
+  // A row's end moved before its last file: the count no longer holds.
+  DocsInputs in = conditioned_inputs(
+      "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T03:04:07Z,2,the quiet run,quiet\n");
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "b.txt",
+                      .text = results_text("linux-zen1", section(), "2026-01-02T03:04:08Z")});
+  const auto short_end = render_docs(in);
+  ASSERT_FALSE(short_end.has_value());
+  EXPECT_TRUE(has(short_end.error(),
+                  "the quiet run on linux-zen1 gives 2 files, and 1 results file of linux-zen1 "
+                  "started in its span"))
+      << short_end.error();
+  in.run_conditions.replace(in.run_conditions.find("03:04:07Z"), 9, "04:00:00Z");
+  EXPECT_TRUE(render_docs(in).has_value());
+}
+
+TEST(RunConditions, RefusesWhatIsNotARunConditionsFile) {
+  const std::string ok = "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b\n";
+  ASSERT_TRUE(render_docs(conditioned_inputs(ok)).has_value());
+  for (const std::string_view bad : {
+           "linux,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b",         // not a host
+           "any,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b",           // not a host either
+           "linux-zen1,2026-01-02 03:00:00,2026-01-02T04:00:00Z,1,a,b",     // not UTC
+           "linux-zen1,2026-01-02T04:00:00Z,2026-01-02T03:00:00Z,1,a,b",    // ends before it starts
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,one,a,b",  // not a count
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,,b",     // no run name
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,",     // no conditions
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b | c",
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1",
+       }) {
+    const auto refused = render_docs(conditioned_inputs(std::string(bad) + "\n"));
+    EXPECT_FALSE(refused.has_value()) << bad;
+    if (!refused) {
+      EXPECT_TRUE(has(refused.error(), "run_conditions.csv: line 3")) << refused.error();
+    }
+  }
+  DocsInputs header = conditioned_inputs();
+  header.run_conditions = "host,from,to,run\n" + ok;
+  EXPECT_FALSE(render_docs(header).has_value());
+  // Two rows of one host whose spans meet, and two of one name.
+  const auto overlap = render_docs(
+      conditioned_inputs(ok + "linux-zen1,2026-01-02T04:00:00Z,2026-01-02T05:00:00Z,1,c,d\n"));
+  ASSERT_FALSE(overlap.has_value());
+  EXPECT_TRUE(has(overlap.error(), "c on linux-zen1 overlaps a on linux-zen1")) << overlap.error();
+  const auto named = render_docs(
+      conditioned_inputs(ok + "linux-zen1,2026-01-03T00:00:00Z,2026-01-03T01:00:00Z,1,a,d\n"));
+  ASSERT_FALSE(named.has_value());
+  EXPECT_TRUE(has(named.error(), "a second row named a on linux-zen1")) << named.error();
+  // Another host's span may meet this one's; it is held to its own host's files.
+  const auto other = render_docs(
+      conditioned_inputs(ok + "mac-m4max,2026-01-02T03:30:00Z,2026-01-02T05:00:00Z,1,c,d\n"));
+  ASSERT_FALSE(other.has_value());  // mac-m4max has no file in its span
+  EXPECT_TRUE(has(other.error(), "c on mac-m4max gives 1 file, and 0 results files of mac-m4max"))
+      << other.error();
 }
 
 TEST(Verdicts, MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor) {
