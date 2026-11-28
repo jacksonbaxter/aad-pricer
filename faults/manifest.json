@@ -12151,6 +12151,25 @@
       "detect": "test",
       "reason": "(?s)committed_rows\\.at\\(id\\)\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,1548,run\"\\n  line\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,774,run\"\\nP3\\.CB\\.d05\\.a\\n.*\\[  FAILED  \\] Stage8Plan\\.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder",
       "timeout_s": 120
+    },
+    {
+      "id": "check-fingerprint-partial-run-passes",
+      "kind": "check",
+      "covers": "a fingerprint run without the capture shows as a skip, tests/oracle/run2_fingerprint_test.cpp",
+      "bug": "Without the capture the thread-count test compares the 102 other rows and passes, so a run that left out the 45 surface rows counts as a full pass.",
+      "edits": [
+        {
+          "file": "tests/oracle/run2_fingerprint_test.cpp",
+          "find": "  EXPECT_EQ(LinesOf(eight, {}).size(), in.plan.rows.size() - in.left_out.size());\n  if (!in.left_out.empty()) GTEST_SKIP() << in.why_left_out;\n",
+          "replace": "  EXPECT_EQ(LinesOf(eight, {}).size(), in.plan.rows.size() - in.left_out.size());\n  if (!in.left_out.empty()) SUCCEED() << in.why_left_out;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_run2_fingerprint"],
+      "command": ["bash", "-c", "{build}/bin/aadp_run2_fingerprint --gtest_filter=Run2Fingerprint.BitsDoNotDependOnTheThreadCount > {build}/fingerprint-fault.txt; status=$?; cat {build}/fingerprint-fault.txt; [[ $status == 0 ]] || exit 1; grep -q '^\\[  SKIPPED \\] Run2Fingerprint\\.BitsDoNotDependOnTheThreadCount' {build}/fingerprint-fault.txt || { echo 'not a skip: the run without the capture counts as a pass'; exit 1; }"],
+      "detect": "test",
+      "reason": "^not a skip: the run without the capture counts as a pass$",
+      "timeout_s": 300
     }
   ]
 }

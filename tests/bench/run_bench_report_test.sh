@@ -94,6 +94,8 @@ if grep -q '^build_type: Release$' "$raw" && ! grep -q '^host_label: other$' "$r
   check "its sections are kept" grep -q '^@section report_selftest_timing$' "$(latest)"
 elif grep -q '^host_label: other$' "$raw"; then
   check "host other is not reportable" grep -q '^reportable: no$' "$(latest)"
+  # So that the harness counts the first branch's three checks, which did not run, as a skip.
+  echo "SKIP host other: a reportable stamped report file is checked only on a known host"
 else
   check "the stamp refuses a report build that is not Release" test "$status" -eq 1
   check "the refusal says why" grep -q 'build type' "$scratch/full.err"
@@ -113,6 +115,8 @@ if [[ $("$bin_dir/aadp_results_stamp" --print-host-label) != other ]]; then
   check "the capture says the tree is dirty" grep -q 'reportable run refused: tree is dirty' \
     "$(capture_of report-dirty)"
   check "a dirty report run stamps nothing" test -z "$(latest)"
+else
+  echo "SKIP host other: the dirty-tree refusal is checked only on a known host"
 fi
 
 if ((failures)); then

@@ -8,10 +8,10 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <iostream>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -49,55 +49,95 @@ std::vector<std::string> LinesOf(const std::string& text, const std::set<std::st
   return out;
 }
 
-TEST(Run2Fingerprint, CommittedBitsOnThisHost) {
-  const auto plan = DecodePlan(ReadFile("references/comparison_plan.csv"));
-  ASSERT_TRUE(plan.has_value());
-  const auto references = DecodeReferences(ReadFile("references/oracle_values.csv"));
-  ASSERT_TRUE(references.has_value());
+// Tests run with the repo root as working directory; AADP_DATA_DIR names the capture elsewhere, as
+// for the other real-data tests.
+fs::path DataDir() {
+  const char* override_dir = std::getenv("AADP_DATA_DIR");
+  return override_dir != nullptr ? fs::path(override_dir) : fs::path("data");
+}
 
+// The committed plan and references, and the captured surface when there is one. Without it the
+// surface rows are left out, and a test that compared the rest says so with a skip.
+struct Inputs {
+  Plan plan;
+  ReferenceTable references;
   std::optional<svi::ChainSurface> surface;
+  std::set<std::string> left_out;
+  std::string why_left_out;
+};
+
+std::optional<Inputs> LoadInputs() {
+  auto plan = DecodePlan(ReadFile("references/comparison_plan.csv"));
+  EXPECT_TRUE(plan.has_value());
+  auto references = DecodeReferences(ReadFile("references/oracle_values.csv"));
+  EXPECT_TRUE(references.has_value());
+  if (!plan || !references) return std::nullopt;
+  Inputs in{.plan = *std::move(plan),
+            .references = *std::move(references),
+            .surface = std::nullopt,
+            .left_out = {},
+            .why_left_out = {}};
   std::set<std::string> surface_ids;
-  for (const PlanRow& row : plan->rows) {
+  for (const PlanRow& row : in.plan.rows) {
     const auto instrument = ResolveInstrument(row.instrument);
     if (instrument && instrument->kind == InstrumentKind::kSurface) surface_ids.insert(row.id);
   }
-  if (fs::exists("data/DailyMarketReportOpt.csv") && fs::exists("data/DailyMarketReportFut.csv")) {
-    auto loaded = LoadChainSurface("data");
-    ASSERT_TRUE(loaded.has_value()) << loaded.error();
-    surface = *std::move(loaded);
+  const fs::path dir = DataDir();
+  if (fs::exists(dir / "DailyMarketReportOpt.csv") &&
+      fs::exists(dir / "DailyMarketReportFut.csv")) {
+    auto loaded = LoadChainSurface(dir.string());
+    EXPECT_TRUE(loaded.has_value()) << loaded.error();
+    if (!loaded) return std::nullopt;
+    in.surface = *std::move(loaded);
   } else {
-    std::cout << "SKIPPED: data/ has no capture, so the " << surface_ids.size()
-              << " surface rows did not run. Fetch it with scripts/fetch_data.sh.\n";
+    in.left_out = surface_ids;
+    in.why_left_out = "SKIP " + dir.string() + " has no capture, so the " +
+                      std::to_string(surface_ids.size()) +
+                      " surface rows did not run. Fetch it with scripts/fetch_data.sh.";
   }
-  const svi::ChainSurface* s = surface ? &*surface : nullptr;
-  const std::set<std::string> skip = s != nullptr ? std::set<std::string>{} : surface_ids;
+  return in;
+}
 
-  const std::string eight = Fingerprint(*plan, *references, s, 8);
-  const std::string one = Fingerprint(*plan, *references, s, 1);
+TEST(Run2Fingerprint, BitsDoNotDependOnTheThreadCount) {
+  const std::optional<Inputs> loaded = LoadInputs();
+  if (!loaded) FAIL() << "the committed plan or references do not decode";
+  const Inputs& in = *loaded;
+  const svi::ChainSurface* s = in.surface ? &*in.surface : nullptr;
+  const std::string eight = Fingerprint(in.plan, in.references, s, 8);
+  const std::string one = Fingerprint(in.plan, in.references, s, 1);
   EXPECT_EQ(one, eight) << "the bits depend on the thread count";
-  const std::vector<std::string> produced = LinesOf(eight, {});
-  EXPECT_EQ(produced.size(), plan->rows.size() - skip.size());
+  EXPECT_EQ(LinesOf(eight, {}).size(), in.plan.rows.size() - in.left_out.size());
+  if (!in.left_out.empty()) GTEST_SKIP() << in.why_left_out;
+}
+
+TEST(Run2Fingerprint, CommittedBitsOnThisHost) {
+  const std::optional<Inputs> loaded = LoadInputs();
+  if (!loaded) FAIL() << "the committed plan or references do not decode";
+  const Inputs& in = *loaded;
+  const svi::ChainSurface* s = in.surface ? &*in.surface : nullptr;
+  const std::vector<std::string> produced = LinesOf(Fingerprint(in.plan, in.references, s, 8), {});
+  ASSERT_EQ(produced.size(), in.plan.rows.size() - in.left_out.size());
 
   const std::string host(platform::detect_host_label());
-  const fs::path mac_file =
-      "references/run2_fingerprint_" + std::string(platform::kHostMacM4Max) + ".txt";
   if (host == platform::kHostOther) {
+    const fs::path mac_file =
+        "references/run2_fingerprint_" + std::string(platform::kHostMacM4Max) + ".txt";
     std::size_t differ = 0;
-    const std::vector<std::string> mac = LinesOf(ReadFile(mac_file), skip);
+    const std::vector<std::string> mac = LinesOf(ReadFile(mac_file), in.left_out);
     for (std::size_t i = 0; i < produced.size() && i < mac.size(); ++i) {
       if (produced[i] != mac[i]) ++differ;
     }
-    std::cout << "host other: no file of its own, nothing compared bit for bit. " << differ
-              << " of " << produced.size() << " lines differ from the Mac's.\n";
-    return;
+    GTEST_SKIP() << "SKIP host other: no file of its own, nothing compared bit for bit. " << differ
+                 << " of " << produced.size() << " lines differ from the Mac's.";
   }
   const fs::path file = "references/run2_fingerprint_" + host + ".txt";
   ASSERT_TRUE(fs::exists(file)) << file.string() << " is missing";
-  const std::vector<std::string> committed = LinesOf(ReadFile(file), skip);
+  const std::vector<std::string> committed = LinesOf(ReadFile(file), in.left_out);
   ASSERT_EQ(produced.size(), committed.size());
   for (std::size_t i = 0; i < produced.size(); ++i) {
     EXPECT_EQ(produced[i], committed[i]);
   }
+  if (!in.left_out.empty()) GTEST_SKIP() << in.why_left_out;
 }
 
 }  // namespace

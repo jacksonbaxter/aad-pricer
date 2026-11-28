@@ -14,8 +14,11 @@ permissions:
 env:
   AADP_JOBS: "4"
   AADP_FUZZ_SECONDS: "30"
-  # Counters depend on the runner's kernel settings. The test skips itself without them.
-  ALLOWED_SKIPS: '^PerfCounters\.EachRegionReportsItsOwnTimes$'
+  # Counters depend on the runner's kernel settings. The test skips itself without them. A runner
+  # is host other: it has no run 2 fingerprint file of its own to compare bits with, and its runs
+  # are never reportable, so the fingerprint test and the two run_bench.sh script tests skip the
+  # checks that need a known host, and say so.
+  ALLOWED_SKIPS: '^PerfCounters\.EachRegionReportsItsOwnTimes$|^Run2Fingerprint\.CommittedBitsOnThisHost$|^aadp_run_bench_script$|^aadp_run_bench_report_script$'
 
 jobs:
   build-test:
