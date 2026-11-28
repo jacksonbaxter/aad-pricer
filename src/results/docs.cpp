@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <expected>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -407,6 +408,10 @@ std::string anchor_of(std::string_view heading) {
 
 bool is_letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
+bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+bool is_alnum(char c) { return is_letter(c) || is_digit(c); }
+
 char ascii_lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
 // Sets met or missed for each verdict word in the text, and negated for a verdict word just
@@ -468,7 +473,8 @@ MeasuredLine read_measured_line(std::string_view body, std::size_t number,
                         .missed = false,
                         .not_counted = false,
                         .waiting = body.starts_with("Waiting"),
-                        .negated = false};
+                        .negated = false,
+                        .text = std::string(body)};
   for (const std::string_view host : kHostLabels) {
     if (body.contains("`" + std::string(host) + "`")) {
       measured.hosts.emplace_back(host);
@@ -816,6 +822,78 @@ std::expected<std::vector<RunConditions>, std::string> parse_run_conditions(std:
         return std::unexpected(where + ": " + row->run + " on " + row->host + " overlaps " +
                                other.run + " on " + other.host);
       }
+    }
+    rows.push_back(std::move(*row));
+  }
+  return rows;
+}
+
+namespace {
+
+constexpr std::size_t kStatedFieldsBeforeQuotes = 3;
+
+std::expected<StatedRow, std::string> parse_stated_row(std::string_view line) {
+  std::array<std::string_view, kStatedFieldsBeforeQuotes> f{};
+  for (std::string_view& field : f) {
+    const std::size_t comma = line.find(',');
+    if (comma == std::string_view::npos) {
+      return std::unexpected("a row needs 4 fields, the quotes last");
+    }
+    field = line.substr(0, comma);
+    line.remove_prefix(comma + 1);
+  }
+  if (!is_target_id(f[0]) || !is_known_host(f[1])) {
+    return std::unexpected("a row needs a target id and a host label, or `any`");
+  }
+  StatedRow row{.target = std::string(f[0]),
+                .host = std::string(f[1]),
+                .condition = std::string(f[2]),
+                .quotes = {}};
+  while (true) {
+    const std::size_t at = line.find(kQuoteSeparator);
+    const std::string_view quote = line.substr(0, at);
+    if (quote.empty()) {
+      return std::unexpected("a quote is empty");
+    }
+    row.quotes.emplace_back(quote);
+    if (at == std::string_view::npos) {
+      break;
+    }
+    line.remove_prefix(at + kQuoteSeparator.size());
+  }
+  return row;
+}
+
+}  // namespace
+
+std::expected<std::vector<StatedRow>, std::string> parse_stated(std::string_view text) {
+  std::vector<StatedRow> rows;
+  bool header_seen = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string where = "results/stated.csv: line " + std::to_string(number);
+    if (!header_seen) {
+      if (line != kStatedHeader) {
+        return std::unexpected(where + " is not the header");
+      }
+      header_seen = true;
+      continue;
+    }
+    auto row = parse_stated_row(line);
+    if (!row) {
+      return std::unexpected(where + ": " + row.error());
+    }
+    const bool repeated = std::ranges::any_of(rows, [&row](const StatedRow& other) {
+      return other.target == row->target && other.host == row->host &&
+             other.condition == row->condition;
+    });
+    if (repeated) {
+      return std::unexpected(where + ": a second row for " + row->target + " on " + row->host +
+                             " (" + row->condition + ")");
     }
     rows.push_back(std::move(*row));
   }
@@ -1872,6 +1950,207 @@ std::string_view headline_verdict(const Evaluated& cell) {
   return cell.verdict.starts_with("missed") ? "missed" : "none";
 }
 
+// --- results/stated.csv: each met or missed row by the words of its line ---
+
+struct VerdictWord {
+  std::size_t begin = 0;
+  std::size_t end = 0;
+  std::string word;  // lower case
+  bool met = false;
+};
+
+// The verdict words of a text, in order.
+std::vector<VerdictWord> verdict_words(std::string_view text) {
+  std::vector<VerdictWord> out;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    if (!is_letter(text[at])) {
+      ++at;
+      continue;
+    }
+    std::size_t end = at;
+    std::string word;
+    for (; end < text.size() && is_letter(text[end]); ++end) {
+      word += ascii_lower(text[end]);
+    }
+    const bool met = word == "met" || word == "meets" || word == "meeting";
+    if (met || word == "missed" || word == "misses" || word == "missing") {
+      out.push_back({.begin = at, .end = end, .word = std::move(word), .met = met});
+    }
+    at = end;
+  }
+  return out;
+}
+
+// The words of a text: its runs of letters and digits, in lower case.
+std::vector<std::string> words_of(std::string_view text) {
+  std::vector<std::string> out;
+  std::string word;
+  for (const char c : text) {
+    if (is_alnum(c)) {
+      word += ascii_lower(c);
+    } else if (!word.empty()) {
+      out.push_back(std::move(word));
+      word.clear();
+    }
+  }
+  if (!word.empty()) {
+    out.push_back(std::move(word));
+  }
+  return out;
+}
+
+std::string row_name(std::string_view target, std::string_view host, std::string_view condition) {
+  return std::string(target) + " on " + std::string(host) + " (" + std::string(condition) + ")";
+}
+
+bool is_judged(const VerdictRow& row) { return row.verdict == "met" || row.verdict == "missed"; }
+
+// The counted "Measured" lines of a target that name a host, or name none for `any`.
+std::vector<const MeasuredLine*> lines_of(const std::vector<MeasuredLine>& lines,
+                                          std::string_view target, std::string_view host) {
+  std::vector<const MeasuredLine*> out;
+  for (const MeasuredLine& m : lines) {
+    const bool on =
+        host == kAnyHost ? m.hosts.empty() : std::ranges::find(m.hosts, host) != m.hosts.end();
+    if (m.target == target && on && !m.not_counted && !m.waiting) {
+      out.push_back(&m);
+    }
+  }
+  return out;
+}
+
+// The parts of a refusal joined, built in one string.
+std::string joined(std::initializer_list<std::string_view> parts) {
+  std::string out;
+  for (const std::string_view part : parts) {
+    out += part;
+  }
+  return out;
+}
+
+// One stated row against its verdict row and its lines.
+std::expected<void, std::string> check_quotes(const StatedRow& stated, const VerdictRow& row,
+                                              const std::vector<const MeasuredLine*>& on) {
+  const std::string what =
+      "results/stated.csv: " + row_name(stated.target, stated.host, stated.condition) + ": ";
+  std::vector<std::string> held;
+  bool any_word = false;
+  for (const std::string& quote : stated.quotes) {
+    const bool found = std::ranges::any_of(
+        on, [&quote](const MeasuredLine* m) { return m->text.contains(quote); });
+    if (!found) {
+      return std::unexpected(
+          joined({what, R"(")", quote, R"(" is in no counted "Measured" line of )", stated.target,
+                  " that names ", stated.host}));
+    }
+    for (const VerdictWord& w : verdict_words(quote)) {
+      any_word = true;
+      if (w.met != (row.verdict == "met")) {
+        return std::unexpected(
+            joined({what, R"(")", quote, R"(" holds )", w.word, ", and the row is ", row.verdict}));
+      }
+    }
+    for (std::string& word : words_of(quote)) {
+      held.push_back(std::move(word));
+    }
+  }
+  if (!any_word) {
+    return std::unexpected(what + "no quote holds a verdict word");
+  }
+  for (const std::string& word : words_of(stated.condition)) {
+    if (std::ranges::find(held, word) == held.end()) {
+      return std::unexpected(
+          joined({what, "the condition's word `", word, "` is in none of its quotes"}));
+    }
+  }
+  return {};
+}
+
+// The text from the last "; ", ": " or ". " before a verdict word to the word's end.
+std::string clause_of(std::string_view text, const VerdictWord& w) {
+  std::size_t begin = 0;
+  for (const std::string_view mark : {"; ", ": ", ". "}) {
+    const std::size_t at = text.substr(0, w.begin).rfind(mark);
+    if (at != std::string_view::npos) {
+      begin = std::max(begin, at + mark.size());
+    }
+  }
+  return std::string(text.substr(begin, w.end - begin));
+}
+
+// Every verdict word of a target's counted lines on a host lies inside a quote of one of its
+// rows there.
+std::expected<void, std::string> check_covered(const std::vector<const MeasuredLine*>& on,
+                                               const std::vector<std::string>& quotes,
+                                               std::string_view target, std::string_view host) {
+  for (const MeasuredLine* m : on) {
+    std::vector<bool> covered(m->text.size(), false);
+    for (const std::string& quote : quotes) {
+      for (std::size_t at = m->text.find(quote); at != std::string::npos;
+           at = m->text.find(quote, at + 1)) {
+        std::fill_n(covered.begin() + static_cast<std::ptrdiff_t>(at), quote.size(), true);
+      }
+    }
+    for (const VerdictWord& w : verdict_words(m->text)) {
+      if (!covered[w.begin]) {
+        return std::unexpected("BENCHMARKS.md line " + std::to_string(m->line) + ": `" + w.word +
+                               "` in \"" + clause_of(m->text, w) + "\" states a verdict of " +
+                               std::string(target) + " on " + std::string(host) +
+                               " that no row of results/stated.csv quotes");
+      }
+    }
+  }
+  return {};
+}
+
+// Each met or missed row has one stated row whose quotes state it, and each stated row has its
+// row; and every verdict word of a target's lines on a host is quoted by one of its rows.
+std::expected<void, std::string> check_stated(const std::vector<VerdictRow>& rows,
+                                              const std::vector<StatedRow>& stated,
+                                              const std::vector<MeasuredLine>& lines) {
+  const auto row_of = [&rows](const StatedRow& s) {
+    return std::ranges::find_if(rows, [&s](const VerdictRow& r) {
+      return is_judged(r) && r.target == s.target && r.host == s.host && r.condition == s.condition;
+    });
+  };
+  for (const StatedRow& s : stated) {
+    if (row_of(s) == rows.end()) {
+      return std::unexpected("results/stated.csv: " + row_name(s.target, s.host, s.condition) +
+                             " has no met or missed row in results/verdicts.csv");
+    }
+  }
+  std::map<TargetHost, std::vector<std::string>> quotes;
+  for (const VerdictRow& row : rows) {
+    if (!is_judged(row)) {
+      continue;
+    }
+    const auto s = std::ranges::find_if(stated, [&row](const StatedRow& x) {
+      return x.target == row.target && x.host == row.host && x.condition == row.condition;
+    });
+    if (s == stated.end()) {
+      return std::unexpected(
+          "results/verdicts.csv: " + row_name(row.target, row.host, row.condition) + " is " +
+          row.verdict + ", and results/stated.csv has no row for it");
+    }
+    if (auto checked = check_quotes(*s, row, lines_of(lines, row.target, row.host)); !checked) {
+      return checked;
+    }
+    auto& pair = quotes[{row.target, row.host}];
+    pair.insert(pair.end(), s->quotes.begin(), s->quotes.end());
+  }
+  for (const auto& [key, s] : stated_by_lines(lines)) {
+    const auto q = quotes.find(key);
+    const std::vector<std::string> none;
+    if (auto covered = check_covered(lines_of(lines, key.first, key.second),
+                                     q == quotes.end() ? none : q->second, key.first, key.second);
+        !covered) {
+      return covered;
+    }
+  }
+  return {};
+}
+
 // Every headline row but an oracle run is named by exactly one verdict row, which agrees with
 // it; a verdict row names only a headline row that exists.
 std::expected<void, std::string> check_against_headline(const std::vector<VerdictRow>& rows,
@@ -2081,7 +2360,13 @@ std::string verdict_counts(const std::vector<VerdictRow>& rows,
       " lists every row with its files and notes. The generator refuses a target, host and "
       "verdict that a line states and no row gives, a row that no line states, a row that "
       "disagrees with the headline row it names, and a cited file that is not in "
-      "`results/<host>/`. A target counts as met on a host if every one of its counted rows "
+      "`results/<host>/`. Each met or missed row also quotes, in "
+      "[`results/stated.csv`](results/stated.csv), the words of its line that state it, and the "
+      "generator refuses a quote its line does not hold, a quote with a verdict word of the "
+      "other outcome, a word of the row's condition that no quote of the row holds, and a "
+      "verdict word of a line that no row of its target and host quotes: so a verdict swapped "
+      "between two conditions of one target, or a row added beside them, is refused. A target "
+      "counts as met on a host if every one of its counted rows "
       "there is met, as missed if every one is missed, and as met in part if some are met and "
       "some missed, so a target with a missed row is never counted as met. A row is not "
       "counted, neither as met nor as missed, where a step withdrawn under the host's rule gave "
@@ -2250,6 +2535,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!verdicts) {
     return std::unexpected(verdicts.error());
   }
+  const auto stated = parse_stated(inputs.stated);
+  if (!stated) {
+    return std::unexpected(stated.error());
+  }
   const std::vector<MeasuredLine> lines = measured_lines(inputs.benchmarks);
   const auto links = target_links(lines);
   if (!links) {
@@ -2257,7 +2546,8 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   }
   for (const auto& checked :
        {check_against_benchmarks(*verdicts, lines), check_cited_files(*verdicts, hosts),
-        check_against_headline(*verdicts, spec->rows, cells)}) {
+        check_against_headline(*verdicts, spec->rows, cells),
+        check_stated(*verdicts, *stated, lines)}) {
     if (!checked) {
       return std::unexpected(checked.error());
     }

@@ -1,0 +1,126 @@
+# The words of BENCHMARKS.md's "Measured" lines that state each met or missed row of
+# results/verdicts.csv, read by aadp_results_table --docs (src/results/docs.hpp, StatedRow).
+# One row for each met or missed row, keyed by its target, host and condition (which hold no
+# comma); `stated` is the rest of the line, one or more quotes joined by " ... ", each copied
+# from a counted "Measured" line of the target that names the host (or names no host, for a
+# row on `any`). The generator refuses a quote no such line holds; a quote with a verdict word
+# of the other outcome; quotes with no verdict word; a word of the condition that no quote
+# holds; a verdict word of those lines that no quote of the target and host holds; and a row
+# here with no met or missed row in results/verdicts.csv, or the reverse.
+target,host,condition,stated
+AAD-1,linux-zen1,scalar primal,Against the scalar primal, from the `release` file (SSE2, scalar code): 2.18. Met
+AAD-1,linux-zen1,fastest primal: lane tape,the lane tape, `tape-lanes`, 2.39, met ... Against the fastest primal
+AAD-1,linux-zen1,fastest primal: scalar tape,the scalar tape 3.41, missed ... Against the fastest primal
+AAD-1,mac-m4max,scalar primal,Against the scalar primal: 2.66. Met
+AAD-1,mac-m4max,fastest primal: lane tape,the lane tape, `tape-lanes`, gives 2.43, met ... Here the scalar primal is also the fastest
+AAD-3,linux-zen1,scalar primal,Against the scalar primal (`release`, SSE2, scalar code): 2.19. Meets 2.86
+AAD-3,linux-zen1,scalar primal: stretch,Misses the stretch 1.64 ... Against the scalar primal
+AAD-3,linux-zen1,fastest primal: lane tape,the lane tape 2.19, meeting 2.86 ... Against the fastest primal
+AAD-3,linux-zen1,fastest primal: lane tape stretch,and missing 1.64 by 0.55 ... the lane tape 2.19 ... Against the fastest primal ... Misses the stretch
+AAD-3,linux-zen1,fastest primal: scalar tape,the scalar tape 3.56, missing 2.86 ... Against the fastest primal
+AAD-3,mac-m4max,scalar primal,Against the scalar primal: 2.54. Meets 2.86
+AAD-3,mac-m4max,scalar primal: stretch,Misses the stretch 1.64 ... Against the scalar primal
+AAD-3,mac-m4max,fastest primal: lane tape,the lane tape gives 2.31, meeting 2.86 ... The scalar primal is the fastest here
+AAD-3,mac-m4max,fastest primal: lane tape stretch,and missing 1.64 by 0.67 ... the lane tape gives 2.31 ... The scalar primal is the fastest here ... Misses the stretch
+AAD-4,linux-zen1,scalar primal,against the scalar primal (`release`, SSE2, scalar code): 1.79 at 12 fixings, met
+AAD-4,linux-zen1,fastest primal: lane tape,the lane tape 2.09 at 12 fixings, met ... Against the fastest primal
+AAD-4,linux-zen1,fastest primal: scalar tape,the scalar tape 3.06 at 12 fixings, missed ... Against the fastest primal
+AAD-4,mac-m4max,scalar primal,2.56 at 12 fixings, met ... against the scalar primal
+AAD-4,mac-m4max,fastest primal: lane tape,The lane tape gives 2.66 at 12 fixings, met ... against the scalar primal, which is the fastest here
+AAD-5,linux-zen1,12 fixings: tape,tape time over hand-adjoint time: 1.72 at 12 fixings and 1.69 at 252. Missed
+AAD-5,linux-zen1,12 fixings: tape-skip,`tape-skip` over hand is still 1.68 and 1.61, missed ... 1.72 at 12 fixings
+AAD-5,linux-zen1,252 fixings: tape,tape time over hand-adjoint time: 1.72 at 12 fixings and 1.69 at 252. Missed
+AAD-5,linux-zen1,252 fixings: tape-skip,`tape-skip` over hand is still 1.68 and 1.61, missed ... 1.72 at 12 fixings and 1.69 at 252
+AAD-5,mac-m4max,12 fixings: tape,2.36 at 12 fixings and 2.54 at 252. Missed ... `tape-skip` over hand
+AAD-5,mac-m4max,12 fixings: tape-skip,`tape-skip` over hand 2.38 and 2.52, missed ... 2.36 at 12 fixings
+AAD-5,mac-m4max,252 fixings: tape,2.36 at 12 fixings and 2.54 at 252. Missed ... `tape-skip` over hand
+AAD-5,mac-m4max,252 fixings: tape-skip,`tape-skip` over hand 2.38 and 2.52, missed ... 2.36 at 12 fixings and 2.54 at 252
+AAD-6,linux-zen1,12 fixings,1.04 at 12 fixings and 1.01 at 252. Met
+AAD-6,linux-zen1,252 fixings,1.04 at 12 fixings and 1.01 at 252. Met
+AAD-6,mac-m4max,12 fixings,1.08 at 12 fixings and 1.01 at 252. Met
+AAD-6,mac-m4max,252 fixings,1.08 at 12 fixings and 1.01 at 252. Met
+AAD-7,linux-zen1,,against 11 and 6. Met
+AAD-7,mac-m4max,,against 11 and 6. Met
+MEM-1,linux-zen1,,Measured: met
+MEM-1,mac-m4max,,Measured: met
+MEM-2,linux-zen1,,on `mac-m4max`: met
+MEM-2,mac-m4max,,on `mac-m4max`: met
+MEM-3,linux-zen1,,(`release`): missed
+MEM-3,mac-m4max,,(`release`): missed
+MEM-4,linux-zen1,,on `mac-m4max`: met
+MEM-4,mac-m4max,,on `mac-m4max`: met
+MEM-5,linux-zen1,one thread,on one thread (`aad1-barrier`, `aad4-asian12`, `mc-asian252`), met
+MEM-5,linux-zen1,two threads,on two threads (`aad3-barrier-mt`, `mc3-asian252-mt`), missed
+MEM-5,mac-m4max,one thread,on one thread (`aad1-barrier`, `aad4-asian12`, `mc-asian252`), missed
+MEM-5,mac-m4max,8 threads,on 8 threads, unpinned (`aad3-barrier-mt`, `mc3-asian252-mt`), missed
+MEM-6,any,,Measured: met
+MC-1,linux-zen1,scalar primal,the scalar primal (`release`, SSE2, scalar code) 8.322e4 paths/s, missed
+MC-1,linux-zen1,lane primal,the lane primal, `price-lanes` from the `release-avx2` file (AVX2, 4 lanes, lane ceiling 4 lanes, Zen 1: 128-bit FP datapath), 1.377e5 paths/s, missed
+MC-1,mac-m4max,scalar primal,the scalar primal (`release`, NEON, scalar code) 2.533e5 paths/s, missed
+MC-1,mac-m4max,lane primal,the lane primal, `price-lanes` (NEON, 2 lanes, lane ceiling 2 lanes), 1.963e5 paths/s, missed
+MC-2,linux-zen1,scalar tape,the scalar tape (`release`, SSE2, scalar code) 4.894e4 paths/s, missed
+MC-2,linux-zen1,lane tape,the lane tape, `tape-lanes` from the `release-avx2` file (AVX2, 4 lanes, lane ceiling 4 lanes, Zen 1: 128-bit FP datapath), 6.744e4 paths/s, missed
+MC-2,mac-m4max,scalar tape,the scalar tape (`release`, NEON, scalar code) 9.898e4 paths/s, missed
+MC-2,mac-m4max,lane tape,the lane tape, `tape-lanes` (NEON, 2 lanes, lane ceiling 2 lanes), 1.077e5 paths/s, missed
+MC-3,linux-zen1,scalar tape,the scalar tape (`release`, SSE2, scalar code) 9.321e4 paths/s, missed
+MC-3,linux-zen1,lane tape,the lane tape from the `release-avx2` file (AVX2, 4 lanes, lane ceiling 4 lanes, Zen 1: 128-bit FP datapath) 1.261e5 paths/s, missed
+MC-3,linux-zen1,stretch,missed by 9.9 times; the stretch 5.41 by more
+MC-3,mac-m4max,8 threads: scalar tape,the scalar tape (`release`, NEON, scalar code) 7.344e5 paths/s, missed ... on 8 threads
+MC-3,mac-m4max,8 threads: lane tape,the lane tape (NEON, 2 lanes, lane ceiling 2 lanes) 7.800e5 paths/s, missed ... on 8 threads
+MC-3,mac-m4max,stretch,missed by 1.60 times; the stretch 5.41 by more
+MC-4,linux-zen1,4 lanes,4 lanes 29.6 million paths/s (33.74 ms a call), met
+MC-4,linux-zen1,scalar,the scalar pricer 12.4 million (80.68 ms), missed
+MC-4,mac-m4max,2 lanes,2 lanes 31.9 million paths/s (31.37 ms a call), met
+MC-4,mac-m4max,scalar,the scalar pricer 37.3 million (26.84 ms), met
+RNG-1,linux-zen1,,scalar generator 1.140 cycles per byte, met
+RNG-1,mac-m4max,,scalar generator 1.375 cycles per byte, met
+RNG-2,linux-zen1,cycles per byte,0.468 cycles per byte. Missed
+RNG-2,linux-zen1,ns per 64 bits,1.09 ns per 64 bits. Missed
+RNG-2,mac-m4max,ns per 64 bits,0.688 ns per 64 bits. Missed
+RNG-2,mac-m4max,cycles per byte,0.358 cycles per byte. Missed ... gave 0.357, missed too
+RNG-3,any,,Measured: missed
+RNG-4,linux-zen1,47 scalar,47 scalar: missed
+RNG-4,linux-zen1,stretch 9 vector,stretch 9 vector: missed
+RNG-4,mac-m4max,47 scalar,47 scalar: met
+RNG-4,mac-m4max,stretch 9 vector,stretch 9 vector: missed
+SIMD-2,linux-zen1,within each build,met within each build
+SIMD-2,linux-zen1,the reported run,by the in-run checks of the stamped files: met ... Measured in the reported run on `linux-zen1`
+SIMD-2,mac-m4max,within each build,met within each build
+SIMD-2,mac-m4max,the batch of 2026-11-18,by the in-run checks of the stamped files: met ... Measured in the batch of 2026-11-18 on `mac-m4max`
+GPU-2,mac-m4max,the reported table,met on all three ... the reported table of the batch
+GPU-2,mac-m4max,by tests,Measured: met, by tests
+QL-2,mac-m4max,,of `bench/quantlib/ceilings.csv`. Met
+SVI-1,any,,Measured: met
+SVI-2,linux-zen1,,357.5 ns per inversion. Missed
+SVI-2,mac-m4max,,139.5 ns per inversion. Met ... gave 143.0 ns, met too
+SVI-3,any,,Measured: met
+SVI-4,any,,Measured: met
+SVI-5,any,,Measured: met
+SVI-6,linux-zen1,202411,for 202411, 202411W4 and 202412, at 5, 12 and 33 days. Met on every slice
+SVI-6,linux-zen1,202411W4,for 202411, 202411W4 and 202412, at 5, 12 and 33 days. Met on every slice
+SVI-6,linux-zen1,202412,for 202411, 202411W4 and 202412, at 5, 12 and 33 days. Met on every slice
+SVI-6,mac-m4max,202411,for 202411, 202411W4 and 202412. Met on every slice
+SVI-6,mac-m4max,202411W4,for 202411, 202411W4 and 202412. Met on every slice
+SVI-6,mac-m4max,202412,for 202411, 202411W4 and 202412. Met on every slice
+SVI-7,linux-zen1,202411,for 202411, 202411W4 and 202412 (65, 51 and 64 settlements). Missed on every slice
+SVI-7,linux-zen1,202411W4,for 202411, 202411W4 and 202412 (65, 51 and 64 settlements). Missed on every slice
+SVI-7,linux-zen1,202412,for 202411, 202411W4 and 202412 (65, 51 and 64 settlements). Missed on every slice
+SVI-7,linux-zen1,stretch,Missed on every slice, by 222.4, 97.4 and 155.0 ms, 15.8, 7.5 and 11.3 times; the stretch 3 ms by more
+SVI-7,mac-m4max,202411,for 202411, 202411W4 and 202412. Missed on every slice
+SVI-7,mac-m4max,202411W4,for 202411, 202411W4 and 202412. Missed on every slice
+SVI-7,mac-m4max,202412,for 202411, 202411W4 and 202412. Missed on every slice
+SVI-7,mac-m4max,stretch,Missed on every slice, by 65.3, 26.9 and 44.2 ms, 5.35, 2.79 and 3.95 times; the stretch 3 ms by more
+SVI-8,linux-zen1,raw SVI,Raw SVI, the three fits and every check: 523.7 ms, met
+SVI-8,linux-zen1,eSSVI,eSSVI, the surface fit of all three slices at once: 13.50 ms; with every check, 18.48 ms, met
+SVI-8,mac-m4max,raw SVI,Raw SVI, the three fits and every check: 182.8 ms, met
+SVI-8,mac-m4max,eSSVI,eSSVI, the surface fit of all three slices at once: 4.63 ms; with every check, 6.53 ms, met
+SVI-9,linux-zen1,,in the stamped reports (`release`): met
+SVI-9,mac-m4max,,of the batch of 2026-11-18 (`release`): met
+SVI-10,linux-zen1,registered bump-and-recalibrate check,FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered
+SVI-10,mac-m4max,registered bump-and-recalibrate check,FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered
+SVI-11,linux-zen1,202411,Missed on 202411, by 0.228 ... The target anticipates the misses for short slices
+SVI-11,linux-zen1,202411W4,met on 202411W4
+SVI-11,linux-zen1,202412,Missed on 202411, by 0.228, and on 202412
+SVI-11,mac-m4max,202411,Missed on 202411, by 0.228
+SVI-11,mac-m4max,202411W4,met on 202411W4
+SVI-11,mac-m4max,202412,Missed on 202411, by 0.228, and on 202412

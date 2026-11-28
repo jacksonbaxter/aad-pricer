@@ -34,6 +34,7 @@ constexpr std::string_view kUsage =
 constexpr std::string_view kSpecName = "headline.csv";
 constexpr std::string_view kVerdictsName = "verdicts.csv";
 constexpr std::string_view kConditionsName = "run_conditions.csv";
+constexpr std::string_view kStatedName = "stated.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -88,8 +89,8 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
   std::ranges::sort(entries);
   for (const fs::path& path : entries) {
     const std::string name = path.filename().string();
-    if (fs::is_regular_file(path) &&
-        (name == kSpecName || name == kVerdictsName || name == kConditionsName)) {
+    if (fs::is_regular_file(path) && (name == kSpecName || name == kVerdictsName ||
+                                      name == kConditionsName || name == kStatedName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -140,6 +141,12 @@ int run_docs(const fs::path& root, bool write) {
     return kExitRefused;
   }
   inputs.run_conditions = slurp(conditions);
+  const fs::path stated = root / "results" / kStatedName;
+  if (!fs::is_regular_file(stated)) {
+    std::cerr << "results_table: results/" << kStatedName << " is missing\n";
+    return kExitRefused;
+  }
+  inputs.stated = slurp(stated);
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;

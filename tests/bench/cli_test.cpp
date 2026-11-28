@@ -412,6 +412,8 @@ void docs_tree(const fs::path& root) {
   std::ofstream(root / "results" / "run_conditions.csv")
       << "host,from,to,files,run,conditions\n"
          "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,1,the one run,nothing stopped\n";
+  std::ofstream(root / "results" / "stated.csv")
+      << "target,host,condition,stated\nMEM-6,any,,Measured: met\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -484,6 +486,19 @@ TEST(Table, DocsReadsTheRunConditionsAndNeedsThem) {
   fs::remove(dir / "repo" / "results" / "run_conditions.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "results/run_conditions.csv is missing");
+}
+
+TEST(Table, DocsReadsTheStatedQuotesAndNeedsThem) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(dir / "repo" / "results" / "stated.csv")
+      << "target,host,condition,stated\nMEM-6,any,,Measured: missed\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/stated.csv: MEM-6 on any (): \"Measured: missed\" is in no counted");
+  fs::remove(dir / "repo" / "results" / "stated.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/stated.csv is missing");
 }
 
 TEST(Table, DocsRefusesAnythingElseUnderResults) {

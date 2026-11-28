@@ -41,6 +41,28 @@ constexpr std::string_view kVerdicts =
     "MC-1,linux-zen1,,missed,files,results/linux-zen1/a.txt,w price,,,\n"
     "MEM-4,linux-zen1,,met,files,results/linux-zen1/a.txt,tape_allocated_bytes,,,\n";
 
+// The words of inputs()'s lines that state each met or missed row of kVerdicts.
+constexpr std::string_view kStated =
+    "# a comment\n"
+    "target,host,condition,stated\n"
+    "AAD-1,linux-zen1,,met\n"
+    "AAD-5,linux-zen1,,missed\n"
+    "MC-1,linux-zen1,,missed\n"
+    "MEM-4,linux-zen1,,met\n";
+
+// Sets the quotes of the stated row of `key` ("<target>,<host>,<condition>"), adding the row if
+// there is none; empty quotes remove it.
+void quote(DocsInputs& in, std::string_view key, std::string_view quotes) {
+  const std::string start = "\n" + std::string(key) + ",";
+  const std::size_t at = in.stated.find(start);
+  if (at != std::string::npos) {
+    in.stated.erase(at + 1, in.stated.find('\n', at + 1) - at);
+  }
+  if (!quotes.empty()) {
+    in.stated += std::string(key) + "," + std::string(quotes) + "\n";
+  }
+}
+
 // Puts a "Measured" line just under the target's heading.
 void state(std::string& benchmarks, std::string_view id, std::string_view text) {
   const std::size_t heading = benchmarks.find("### " + std::string(id) + ":");
@@ -61,6 +83,7 @@ std::string stated_benchmarks(std::string_view aad1 = "met") {
 void judge_aad1_missed(DocsInputs& in) {
   in.benchmarks = stated_benchmarks("missed");
   in.verdicts.replace(in.verdicts.find("AAD-1,linux-zen1,,met,"), 22, "AAD-1,linux-zen1,,missed,");
+  quote(in, "AAD-1,linux-zen1,", "missed");
 }
 
 constexpr std::string_view kRun =
@@ -136,6 +159,7 @@ DocsInputs inputs() {
   DocsInputs in;
   in.spec = kSpec;
   in.verdicts = kVerdicts;
+  in.stated = kStated;
   in.benchmarks = stated_benchmarks();
   in.files.push_back(
       {.host_dir = "linux-zen1", .name = "a.txt", .text = results_text("linux-zen1", section())});
@@ -340,6 +364,10 @@ TEST(Docs, MarksAWorkloadWhoseChecksFailedInvalid) {
                 "AAD-5,linux-zen1,,none,files,results/linux-zen1/a.txt,w tape/hand,,,\n"
                 "MC-1,linux-zen1,,none,files,results/linux-zen1/a.txt,w price,,,\n"
                 "MEM-4,linux-zen1,,met,files,results/linux-zen1/a.txt,,,,\n";
+  for (const std::string_view key :
+       {"AAD-1,linux-zen1,", "AAD-5,linux-zen1,", "MC-1,linux-zen1,"}) {
+    quote(in, key, "");
+  }
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
   EXPECT_TRUE(has(docs->headline,
@@ -417,6 +445,9 @@ DocsInputs report_inputs(std::string_view row = kReportRow,
   in.benchmarks += kReportHeading;
   in.benchmarks += "- Measured on `linux-zen1`: " + std::string(word) + ".\n";
   in.files.push_back({.host_dir = "linux-zen1", .name = "r1.txt", .text = report_text()});
+  if (word == "met" || word == "missed") {
+    quote(in, "SVI-6,linux-zen1,", word);
+  }
   return in;
 }
 
@@ -697,7 +728,7 @@ DocsInputs judged_inputs() {
   in.benchmarks = kBenchmarks;
   in.benchmarks +=
       "\n### AAD-8: second order\n\n### RNG-3: accuracy\n- Measured: missed, by a test.\n";
-  state(in.benchmarks, "AAD-1", "on `linux-zen1`: 2, met; on lanes it misses.");
+  state(in.benchmarks, "AAD-1", "on `linux-zen1`: 2 on scalar code, met; on lanes it misses.");
   state(in.benchmarks, "AAD-5", "on `linux-zen1`: missed.");
   state(in.benchmarks, "MC-1", "on `linux-zen1`: missed.");
   state(in.benchmarks, "MEM-4", "on `linux-zen1`: met.");
@@ -708,7 +739,131 @@ DocsInputs judged_inputs() {
       "AAD-1,linux-zen1,lanes,missed,files,results/linux-zen1/a.txt,,,,\n"
       "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,\n"
       "RNG-3,any,,missed,test,,,,,the test\n";
+  quote(in, "AAD-1,linux-zen1,", "");
+  quote(in, "AAD-1,linux-zen1,scalar", "2 on scalar code, met");
+  quote(in, "AAD-1,linux-zen1,lanes", "on lanes it misses");
+  quote(in, "RNG-3,any,", "Measured: missed");
   return in;
+}
+
+// judged_inputs() with MEM-5, two conditions on linux-zen1 and two outcomes on one line, each
+// row with the words of the line that state it.
+DocsInputs two_conditions() {
+  DocsInputs in = judged_inputs();
+  in.benchmarks +=
+      "\n### MEM-5: peak RSS\n- Measured on `linux-zen1`: 1.05 on one thread, met; "
+      "1.15 on two threads, missed.\n";
+  in.verdicts +=
+      "MEM-5,linux-zen1,one thread,met,files,results/linux-zen1/a.txt,,,,\n"
+      "MEM-5,linux-zen1,two threads,missed,files,results/linux-zen1/a.txt,,,,\n";
+  quote(in, "MEM-5,linux-zen1,one thread", "1.05 on one thread, met");
+  quote(in, "MEM-5,linux-zen1,two threads", "1.15 on two threads, missed");
+  return in;
+}
+
+std::string swapped(std::string text, std::string_view a, std::string_view b) {
+  const std::size_t at = text.find(a);
+  text.replace(at, a.size(), b);
+  return text;
+}
+
+TEST(Verdicts, TwoConditionsOfOneLineEachQuoteTheirWords) {
+  const auto docs = render_docs(two_conditions());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "| one thread | met |")) << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "| two threads | missed |"));
+  EXPECT_TRUE(has(docs->results_md, "[`results/stated.csv`](results/stated.csv)"));
+}
+
+// The verdicts of two conditions swapped: the union of a target's outcomes on its host is the
+// same, so only the words each row quotes can tell.
+TEST(Verdicts, RefusesVerdictsSwappedBetweenConditions) {
+  DocsInputs in = two_conditions();
+  in.verdicts = swapped(in.verdicts, "one thread,met", "one thread,missed");
+  in.verdicts = swapped(in.verdicts, "two threads,missed", "two threads,met");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/stated.csv: MEM-5 on linux-zen1 (one thread): "
+                  "\"1.05 on one thread, met\" holds met, and the row is missed"))
+      << docs.error();
+
+  // Swapping the quotes as well leaves each row's condition in none of its words.
+  quote(in, "MEM-5,linux-zen1,one thread", "1.15 on two threads, missed");
+  quote(in, "MEM-5,linux-zen1,two threads", "1.05 on one thread, met");
+  const auto both = render_docs(in);
+  ASSERT_FALSE(both.has_value());
+  EXPECT_TRUE(has(both.error(),
+                  "MEM-5 on linux-zen1 (one thread): the condition's word `one` "
+                  "is in none of its quotes"))
+      << both.error();
+}
+
+// A row beside the two, with a verdict the line states for another condition.
+TEST(Verdicts, RefusesARowNoWordsOfItsLineState) {
+  DocsInputs in = two_conditions();
+  in.verdicts += "MEM-5,linux-zen1,eight threads,met,files,results/linux-zen1/a.txt,,,,\n";
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/verdicts.csv: MEM-5 on linux-zen1 (eight threads) is "
+                  "met, and results/stated.csv has no row for it"))
+      << docs.error();
+  quote(in, "MEM-5,linux-zen1,eight threads", "eight threads, met");
+  const auto quoted = render_docs(in);
+  ASSERT_FALSE(quoted.has_value());
+  EXPECT_TRUE(has(quoted.error(),
+                  "MEM-5 on linux-zen1 (eight threads): \"eight threads, met\" is "
+                  "in no counted \"Measured\" line of MEM-5 that names linux-zen1"))
+      << quoted.error();
+}
+
+// A verdict a line states that no row's words cover: a third reading of the same target.
+TEST(Verdicts, RefusesAVerdictWordNoRowQuotes) {
+  DocsInputs in = two_conditions();
+  in.benchmarks =
+      swapped(in.benchmarks, "two threads, missed.", "two threads, missed; 1.2 on eight, missed.");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  ": `missed` in \"1.2 on eight, missed\" states a verdict of MEM-5 "
+                  "on linux-zen1 that no row of results/stated.csv quotes"))
+      << docs.error();
+}
+
+TEST(Verdicts, RefusesQuotesWithNoVerdictWordOrNoRow) {
+  DocsInputs in = two_conditions();
+  quote(in, "MEM-5,linux-zen1,one thread", "1.05 on one thread");
+  const auto bare = render_docs(in);
+  ASSERT_FALSE(bare.has_value());
+  EXPECT_TRUE(has(bare.error(), "MEM-5 on linux-zen1 (one thread): no quote holds a verdict word"))
+      << bare.error();
+
+  in = two_conditions();
+  quote(in, "MEM-5,linux-zen1,three threads", "1.05 on one thread, met");
+  const auto orphan = render_docs(in);
+  ASSERT_FALSE(orphan.has_value());
+  EXPECT_TRUE(has(orphan.error(),
+                  "results/stated.csv: MEM-5 on linux-zen1 (three threads) has no "
+                  "met or missed row in results/verdicts.csv"))
+      << orphan.error();
+}
+
+TEST(Verdicts, RefusesWhatIsNotAStatedFile) {
+  EXPECT_TRUE(parse_stated("").has_value());
+  const auto rows = parse_stated("target,host,condition,stated\nA-1,linux-zen1,c d,x, y ... z\n");
+  ASSERT_TRUE(rows.has_value()) << rows.error();
+  ASSERT_EQ(rows->size(), 1U);
+  EXPECT_EQ((*rows)[0].condition, "c d");
+  EXPECT_EQ((*rows)[0].quotes, (std::vector<std::string>{"x, y", "z"}));
+  for (const std::string_view bad :
+       {"target,host,stated\n", "target,host,condition,stated\nA-1,linux-zen1,c\n",
+        "target,host,condition,stated\nA-1,nowhere,,x\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,x ...  ... y\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,x\nA-1,linux-zen1,,y\n"}) {
+    EXPECT_FALSE(parse_stated(bad).has_value()) << bad;
+  }
 }
 
 TEST(Verdicts, TheCountsNameEveryTargetAndTheTableEveryRow) {

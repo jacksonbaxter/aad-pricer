@@ -9242,7 +9242,7 @@
         {
           "file": "src/results/table.cpp",
           "find": "    if (auto admitted = admit_file(file, host, options); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);",
-          "replace": "    if (auto admitted = admit_file(file, host, {.iteration = true, .host_heading = options.host_heading}); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);"
+          "replace": "    if (auto admitted = admit_file(file, host, [&options] { TableOptions o = options; o.iteration = true; return o; }()); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);"
         }
       ],
       "preset": "release",
@@ -12287,6 +12287,139 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Verdicts\\.ATableAWaitingTargetNamesPublishesNoFigureOfIt",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-quote-anywhere",
+      "kind": "check",
+      "covers": "each quote of results/stated.csv is in a counted \"Measured\" line of its target that names its host",
+      "bug": "A quote is taken whether or not its line holds it, so a row can quote words no line says.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "on, [&quote](const MeasuredLine* m) { return m->text.contains(quote); });",
+          "replace": "on, [&quote](const MeasuredLine* m) { return !quote.empty() || m->text.contains(quote); });"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesARowNoWordsOfItsLineState \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-other-outcome",
+      "kind": "check",
+      "covers": "a quote with a verdict word of the other outcome than its row's is refused",
+      "bug": "A met row may quote \"missed\", so a verdict swapped between two conditions of one line passes.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (w.met != (row.verdict == \"met\")) {",
+          "replace": "if (w.met != (row.verdict == \"met\") && w.begin > w.end) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-condition-word",
+      "kind": "check",
+      "covers": "every word of a row's condition is a word of one of its quotes",
+      "bug": "The condition is not read against the quotes, so quotes swapped between two conditions, with their verdicts, pass.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (std::ranges::find(held, word) == held.end()) {",
+          "replace": "if (std::ranges::find(held, word) == held.end() && held.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-coverage",
+      "kind": "check",
+      "covers": "every verdict word of a target's counted lines on a host lies inside a quote of one of its rows",
+      "bug": "A verdict word that no row quotes is let through, so a line can state a verdict no row gives.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (!covered[w.begin]) {",
+          "replace": "if (!covered[w.begin] && covered.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesAVerdictWordNoRowQuotes \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-orphan",
+      "kind": "check",
+      "covers": "a row of results/stated.csv with no met or missed row in results/verdicts.csv is refused",
+      "bug": "An orphan quote row is kept, so quotes outlive the verdict they stated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (row_of(s) == rows.end()) {",
+          "replace": "if (row_of(s) == rows.end() && rows.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesQuotesWithNoVerdictWordOrNoRow \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-not-run",
+      "kind": "check",
+      "covers": "render_docs checks results/stated.csv against the verdicts and the lines",
+      "bug": "The quotes are parsed and never checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        check_stated(*verdicts, *stated, lines)}) {",
+          "replace": "        check_stated(*verdicts, *stated, lines).or_else([](const std::string&) -> std::expected<void, std::string> { return {}; })}) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-file-optional",
+      "kind": "check",
+      "covers": "the docs tool needs results/stated.csv",
+      "bug": "A missing results/stated.csv is read as empty text, and the refusal no longer says the file is missing.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "if (!fs::is_regular_file(stated)) {",
+          "replace": "if (!fs::is_regular_file(stated) && stated.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheStatedQuotesAndNeedsThem",
       "timeout_s": 300
     }
   ]

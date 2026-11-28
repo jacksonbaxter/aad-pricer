@@ -5,7 +5,8 @@
 //                          oracle runs RESULTS.md shows side by side
 //   results/verdicts.csv   every verdict BENCHMARKS.md's "Measured" lines state, one row each
 //   results/run_conditions.csv   the conditions of each run that no file's header records
-//   BENCHMARKS.md          each target's heading, quoted as the target's name, and its
+//   results/stated.csv     for each met or missed verdict row, the words of its line that state it
+//   BENCHMARKS.md         each target's heading, quoted as the target's name, and its
 //                          "Measured" lines, which verdicts.csv must answer row for row
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
 //                          reports
@@ -183,9 +184,33 @@ struct MeasuredLine {
   bool not_counted = false;
   bool waiting = false;
   bool negated = false;  // a verdict word just after "not" or "never", which render_docs refuses
+  std::string text;      // the line from "Measured" or "Waiting" on
 };
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks);
+
+// One line of results/stated.csv: the words of BENCHMARKS.md that state a met or missed row of
+// results/verdicts.csv, keyed by the row's target, host and condition, which hold no comma.
+// `quotes` is the rest of the line split at " ... ", each a piece of text copied from a counted
+// "Measured" line of the target that names the host (or names none, for a row on `any`).
+// render_docs refuses: a quote no such line holds; a quote with a verdict word of the other
+// outcome; quotes with no verdict word; a word (a run of letters and digits) of the condition
+// that is no word of the quotes; a verdict word of those lines that no quote of a row of the
+// same target and host covers; and a row here without its met or missed row, or the reverse.
+// So a verdict swapped between two conditions of one target, or a row added beside them, is
+// refused by its words, not only by the target and host.
+inline constexpr std::string_view kStatedHeader = "target,host,condition,stated";
+inline constexpr std::string_view kQuoteSeparator = " ... ";
+
+struct StatedRow {
+  std::string target;
+  std::string host;
+  std::string condition;
+  std::vector<std::string> quotes;
+};
+
+// Empty text, or text of comments alone, is no row.
+std::expected<std::vector<StatedRow>, std::string> parse_stated(std::string_view text);
 
 // One line of results/run_conditions.csv: the conditions one run of a host's steps ran under,
 // which no results file's header records (what else on the machine was suspended, stopped or
@@ -227,6 +252,7 @@ struct DocsInputs {
   std::string spec;
   std::string verdicts;
   std::string run_conditions;  // results/run_conditions.csv
+  std::string stated;          // results/stated.csv
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text
