@@ -81,6 +81,78 @@ what it costs.
 
 Window: about 15 minutes of timed window on linux-zen1.
 
+Added before the run: (2026-11-28) the scrambled order. The program is `aadp_simd_call_diagnosis`
+as at 7a612e5, built with the `release-avx2` preset from an export of the commit that adds this
+paragraph; the code of the three forms above is unchanged (`git diff fa7b9a1 7a612e5 --
+tests/simd/scalar_call_diagnosis.cpp` adds lines, and extends a comment and the output's
+description line to name the new forms). The bench's inverse-normal inputs are
+p = (j + 0.5) / 2^20 with j = 489,905 i mod 2^20 (bench/simd_bench.cpp's `MathInputs`;
+2,654,435,761 mod 2^20), and the scalar kernel branches once, on
+|p - 1/2| <= 0.425: 891,290 of the 1,048,576 values are central (85.0%), and in the scrambled
+order each of the 157,286 tail values comes alone, between central runs of 1, 10 or 12 values, so
+the branch changes direction 314,571 times a call (0.30 a value). One more form, for the inverse
+normal only: `scalar-inline-sorted`, the same loop over the same values in ascending order, where
+the branch changes direction twice a call. Before timing, each run checks that its inputs are
+ascending and that its output is the scrambled form's as a multiset: both outputs sorted
+ascending by value, then equal bit for bit (no output is zero, so a -0 and a +0 cannot trade
+places). It is one of the bit checks every run records, so the validity rule above covers it. In
+each of the five rounds it runs after the inverse normal's three forms, with their flags, the
+filter `^simd-call\.inverse-normal-scalar-inline-sorted/` and the file name
+`simd-call-inverse-normal-scalar-inline-sorted`. After the timing rounds, still iteration only and
+not reportable, four runs under registration 2's wrapper W, in the diagnosis's place on
+`scripts/run_bench.sh`'s command line (`"$W" <name> --count-wrap=<the diagnosis> ...`), with
+`--batches=50` at `--repetitions=1` and at `--repetitions=5`, filtered to the inverse normal's
+`scalar-inline` and to its `scalar-inline-sorted`, file names
+`simd-call-count-inverse-normal-scalar-inline-r<R>` and
+`simd-call-count-inverse-normal-scalar-inline-sorted-r<R>`, filed with the others under
+`results/linux-zen1/iteration/`. Figures: S = C(inverse normal, scalar-inline) - C(inverse normal,
+scalar-inline-sorted), cycles a value; M = the mispredicted branches a value of the scrambled form
+less the sorted form's, each (count at 5 - count at 1) / 200 calls / 2^20; and S / M, cycles a
+mispredicted branch, given only if M is above 0.05 a value, below which a difference of two counts
+carries too little to divide by. None of them enters the verdict on the call. Predictions: M
+between 0.10 and 0.40 a value, and the sorted form's misses below 0.005 a value, since a predictor
+that missed every change of direction would miss 0.30 a value, any branch the compiler makes of
+the tail code's choices between the lower and the upper tail (`SelectForm` in
+src/math/inverse_normal.hpp) adds some, and the central runs' few lengths let part of the pattern
+be learnt; S between 1.5 and 8 cycles a value; S / M between 8 and 25 cycles, since a
+mispredicted branch costs Zen 1 the refill of its front end, of the order of 15 to 20 cycles,
+part of which overlaps the independent values in flight. What this will not establish: the same
+for the pricer's own draws, which come in another order, or for any other kernel.
+
+Added before the run: (2026-11-28) two forms behind `MC-1`'s note. `BENCHMARKS.md` explains the
+pricer's paths per second against the published 1.044 million for the 252-fixing Asian with an
+iteration note of ae08e87 (`docs/NOTES.md`, "Profile on the Linux host"): the other author's loop
+times one `std::exp` and one add a step over normals drawn before the timed calls, ours draws and
+inverts inside the loop, and our `exp` cost about twice glibc's. Two more forms put figures behind
+both statements; neither enters the verdict on the call. `exp-libm`: the C library's `std::exp` in
+the `scalar-inline` loop over exp's inputs. It need not give `math::exp`'s bits: `math::exp`'s
+stated target is below 1 ULP of the exact value and the C library's is taken to be as good, so
+the two may differ by up to 2 ULP, the bound each run checks, and the largest difference is
+recorded (an untimed full-size run of the program on linux-zen1 found 12,783 of the 1,048,576
+values 1 ULP apart and none further). Figure: C(exp, libm) beside C(exp, scalar-inline).
+`reference-loop`: that loop, rebuilt from the note's description, on `mc-asian252`'s contract
+and market (S0 = K = 100, vol 20%, r 3%, q 0, T = 1, 252 fixings): per path,
+price = price x exp(drift + vol sqrt(dt) z) and running = running + price at each of 252 steps,
+and the payoff max(running / 252 - K, 0) at the end, the drift (r - vol^2 / 2) dt, which the
+description leaves unstated; 16,384 paths a call, over 4,128,768 normals drawn before any timed
+call (Philox4x32-10 at seed 20261128 through `math::inverse_normal`). It is a rebuild from a
+description, not the other author's code, and its draws are of another generator than theirs
+(`std::mt19937_64` and `std::normal_distribution`). Each run checks its discounted price against
+the bench's own for `mc-asian252`, 5.2696 (SE 0.0138,
+`results/linux-zen1/mc-asian252-20261117T075630Z.txt`, 300,000 paths), within 4 combined
+standard errors; the untimed run gave 5.3633 (SE 0.0607), 1.5 of them. Figure: cycles a path
+step, the median over the 5 runs of perf_cycles / (calls x 16,384 x 252). In each round
+`exp-libm` runs after exp's three forms and `reference-loop` last, with the others' flags, filters
+`^simd-call\.exp-libm/` and `^simd-call\.reference-loop/`, file names `simd-call-exp-libm` and
+`simd-call-reference-loop`. Predictions, from the note's own figures (ae08e87, iteration only:
+glibc's `exp` 18.9 cycles a value against our 43.9, and the rebuilt loop 23.4 cycles a path step):
+C(exp, libm) between 16 and 24 cycles a value, and C(exp, scalar-inline) between 1.8 and 2.7 times
+it; the reference loop between 20 and 28 cycles a path step. What these will not establish: the
+other author's figure on their hardware; anything on mac-m4max.
+
+Added before the run: (2026-11-28) window. With the three added forms, 75 timing runs and the 4
+counted runs: about 22 minutes of timed window on linux-zen1.
+
 ## 2. Branch counts of the reported run's bench binaries (linux-zen1)
 
 What it asks. How many branches, and how many mispredicted branches, do the scalar and lane
@@ -192,6 +264,71 @@ cannot be read without privileges.
 Window: about 70 minutes of timed window on linux-zen1, most of it the aad bench's checks and the
 warm-up and sizing of every variant before the filtered one runs.
 
+Added before the run: (2026-11-28) the figures above, each prediction's judgement and the figures
+of the additions below are computed by `scripts/branch_counts.py`, as at 7a612e5, from the
+stamped files.
+
+Added before the run: (2026-11-28) where the files go. Every `br-` file, wrapped or plain, those
+of the addition below included, is filed under `results/linux-zen1/counters/` rather than in
+`results/linux-zen1/`: each runs under the wrapper or is filtered to one variant, and the results
+pages' tool neither renders such a file nor may take it as a workload's latest. The runner moves
+each stamped file there after its step and logs the file's sha256 before and after the move.
+`scripts/branch_counts.py` reads that folder, and its summary, `branch-counts-summary.txt`, is
+there, as report sections in the results-file syntax; a test recomputes the summary from the
+folder and fails on any difference, on a file it does not account for and on a registered run
+that is missing.
+
+Added before the run: (2026-11-28) the AVX2 build's `aad4-asian12`. The same four variants of
+`aad4-asian12`, price, tape-record, tape and hand, also run in the reported run's
+`build/release-avx2/bin/aadp_bench_aad` (sha256
+1f1142acea10f59e31a2777b7567f35150c81b5f68cf68eeece830192e35c5d7), whose hash the runner checks
+before and after every step as it does the two above, at 1 and at the published repetitions with
+the published batches (3 and 20, as in `results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt`),
+with one plain twin, `br-plain-aad4-asian12-avx2-price-r3`:
+
+```sh
+avx2() {  # variant, repetitions
+  run release-avx2 "br-aad4-asian12-avx2-$1-r$2" aadp_bench_aad --aadp-workload=aad4-asian12 \
+    --aadp-require-valid --batches=20 --repetitions="$2" "--benchmark_filter=^aad4-asian12\.$1/"
+}
+for r in 1 3; do for v in price tape-record tape hand; do avx2 $v $r; done; done
+```
+
+Its purpose is the price variant's cycles a path step in the build whose scalar kernels were
+timed alone, so that one build gives the remainder R = P - G - (I - c_I) - (E - c_E), cycles a
+path step. P is the plain twin's `perf_cycles` over its calls x 300,000 paths x 12 steps. G, I and
+E are that build's published scalar `simd-math` rows: 18.25 cycles a Philox4x32-10 block
+(`simd-math-philox-scalar-20261117T104150Z`), 55.66 a value of the inverse normal and 44.74 of
+exp; a path step of the price draws one block (src/pricer/draws.hpp), one inverse normal and one
+exp. c_I and c_E are the call registration 1 measures in each published row, C(k, indirect) -
+C(k, scalar-inline), read from its summary. The script computes R only if registration 1's
+summary is present and its verdict table says valid, and its summary says which of absent,
+unreadable, not valid or computed holds. R is what a path step costs beyond its three kernels:
+the step's law and its multiply and add (src/pricer/kernels.hpp, `Advance`), the add of the
+running sum, the path's payoff and sums, the loops and the batch's bookkeeping, less whatever the
+core overlaps between one step's kernels and the next's. The figures above apply to the four
+variants as to the others; none of this changes a figure or a prediction above.
+
+Predictions. IPC: price and hand 0.7 to 1.2, tape-record and tape 0.9 to 1.8, each range below
+the `release` build's, since the build's scalar code (`-march=x86-64-v3 -ffp-contract=off`, no
+contraction into FMA) does the same work in fewer instructions, the three-operand VEX forms
+sparing SSE2's register copies, in about the same cycles, which the kernels' chains of dependent
+operations set. R positive, between 30 and 90 cycles a path step: the published file's price,
+0.1717 s a call, is about 169 cycles a path step at its highest frequency reading (3.54 GHz), and
+169 - 18.25 - 55.66 - 44.74 leaves about 50, to which the two calls of 2 to 5 cycles each are
+added back; the range allows for that conversion of time to cycles and for overlap between steps.
+What it will not establish: how R divides among its parts; anything of the `release` build.
+
+Added before the run: (2026-11-28) on "(no bench workload prices it)" above: it is true of the two
+timing benches only, bench/aad_workloads.cpp and bench/simd_bench.cpp, whose barrier workloads
+price the smoothed indicator and one-step survival. The QuantLib comparison prices the hard
+indicator (bench/quantlib/compare.cpp, lines 240 and 244, under GBM; bench/quantlib/
+local_vol_rows.cpp, line 144, under local volatility), inside one program with QuantLib's engines
+and its other rows, so a count around that program would isolate nothing about the indicator.
+
+Added before the run: (2026-11-28) window. With the nine runs of the AVX2 build's `aad4-asian12`,
+about 2.5 minutes each: about 92 minutes of timed window on linux-zen1.
+
 ## 3. The barrier treatments' bias under exact GBM steps (linux-zen1)
 
 What it asks. For BGK's down-and-out call (S0 = K = 100, H = 95, sigma 0.3, r 0.1, q 0, T 0.2,
@@ -248,3 +385,55 @@ a failure to detect a bias at this N, not a proof that there is none.
 
 Window: not timed, about 3 minutes of work on two threads; as a reported run on the host it goes
 in a window of this project's own, about 10 minutes.
+
+## 4. A plain rerun of `lw-worst` (linux-zen1)
+
+What it asks. Is the `price` variant of the reported run's `lw-worst` file at 8bb2116
+(`results/linux-zen1/lw-worst-20261117T083521Z.txt`) a sound measurement? It took 0.4675 ms a
+call, over repetitions of 0.356, 0.479 and 0.568 ms (cv 22.8%), while in the same process the
+bumps, 201 and 101 pricings with the same primal, took 26.61 and 13.31 ms, 0.132 ms a pricing,
+and every other variant's cv was under 0.5%.
+
+The binary. The reported run's own `build/release/bin/aadp_bench_aad` in its 8bb2116 export, not
+rebuilt (sha256 6a22e74d067677a0e85ec538437ad4a6bf802b84616a181d0098524d192ff9e2). The runner
+computes its sha256 before and after the step and stops if either differs from this one.
+
+The run. Once, on linux-zen1, from that export's root, through its `scripts/run_bench.sh`
+(measure.sh, pinned to cpu4, cpu5 meant idle), reportable, with the published file's exact
+command, and so its batches and repetitions:
+
+```sh
+scripts/run_bench.sh build/release/bin/aadp_bench_aad lw-worst --aadp-workload=lw-worst \
+  --aadp-require-valid --batches=200 --repetitions=3
+```
+
+Its stamped file is committed in `results/linux-zen1/` beside the first. A run that is cut off or
+fails is withdrawn with its reason, not resumed part-way, and is this registration's run.
+
+Validity, applied to both files alike. A file is sound when the cv of every variant's manual time
+over its 3 repetitions is under 1%, and the central bumps' mean time is within 2% of 201 times
+the price's and the forward bumps' within 2% of 101 times. The first file's price cv is 22.8%,
+and its bumps take 56.9 and 28.5 times its price: it is not sound.
+
+The rule. If the rerun is sound, its ratios are the ones the hand-written lines of the results
+pages read beside the other author's range, 32 to 33 (Hogan, ACM TOMS 40(4), 2014, Table I: Adept,
+32 thread-unsafe and 33 thread-safe), and the first file stays published, described as unsound
+by this rule. If the rerun is not sound, both files are published, no ratio is read beside the
+range, and the pages say that the slow price reproduces. There is no third run. Under either
+outcome the generated tables read the rerun as the latest `lw-worst` file of linux-zen1, and the
+first stays in the repository and in the Files table; the rule decides only which ratio the
+hand-written lines read and how each file is described.
+
+Predictions. The rerun is sound: the price's mean between 0.120 and 0.145 ms a call with its cv
+under 1%, and both bumps within 2% of their pricings; tape over price between 80 and 100, near
+91, well outside 32 to 33; hand over price between 2.0 and 2.5. The reasoning: inside the bumps
+the same primal took 0.132 ms a pricing in that very process, and the price variant took
+0.1355 ms at d1596e0 on this host; against 0.132 ms the first file's tape, 12.10 ms, is 91 times,
+and its hand adjoint, 0.294 ms, 2.2 times. Every other variant of the first file has a cv under
+0.5%, so a disturbance, if that is what it was, touched the price variant's calls alone; against
+that reading, its three repetitions rise steadily, from 0.356 to 0.568 ms.
+
+What it will not establish: why the first run's price was slow; anything on mac-m4max.
+
+Window: about 2 minutes of timed window on linux-zen1 (the published step ran 59 s). The four
+registrations, with their additions, in one window of this project's own: about 125 minutes.
