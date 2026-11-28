@@ -244,7 +244,7 @@ TEST(EssviFit, ErrorsAreValues) {
   bad[0].quotes.resize(4);
   EXPECT_EQ(FitEssviSurface(bad).error().fit.code, FitErrorCode::kTooFewStrikes);
   bad = good;
-  bad[0].quotes[0].price = 1e9;  // above the discounted forward: no implied vol
+  bad[0].quotes[0].price = 1e9;  // above the put's maximum, the discounted strike: no implied vol
   EXPECT_EQ(FitEssviSurface(bad).error().fit.code, FitErrorCode::kNoImpliedVol);
   for (const auto code : {EssviFitErrorCode::kSliceCount, EssviFitErrorCode::kExpiryOrder,
                           EssviFitErrorCode::kSlice, EssviFitErrorCode::kNoFeasibleStart}) {
