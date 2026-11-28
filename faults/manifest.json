@@ -12224,7 +12224,7 @@
       "targets": ["aadp_compile_fail_tape_copy_control"],
       "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_tape_copy$", "--output-on-failure"],
       "detect": "test",
-      "reason": "run_compile_fail: the misuse aadp_compile_fail_tape_copy_misuse built: nothing refused it",
+      "reason": "run_compile_fail:\\s+the\\s+misuse\\s+aadp_compile_fail_tape_copy_misuse\\s+built:\\s+nothing\\s+refused\\s+it",
       "timeout_s": 300
     },
     {
@@ -12243,7 +12243,7 @@
       "targets": ["aadp_compile_fail_tape_scope_conversion_control"],
       "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_tape_scope_conversion$", "--output-on-failure"],
       "detect": "test",
-      "reason": "run_compile_fail: the misuse aadp_compile_fail_tape_scope_conversion_misuse built: nothing refused it",
+      "reason": "run_compile_fail:\\s+the\\s+misuse\\s+aadp_compile_fail_tape_scope_conversion_misuse\\s+built:\\s+nothing\\s+refused\\s+it",
       "timeout_s": 300
     },
     {
@@ -12262,7 +12262,7 @@
       "targets": ["aadp_compile_fail_real_forged_index_control"],
       "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_real_forged_index$", "--output-on-failure"],
       "detect": "test",
-      "reason": "run_compile_fail: the misuse aadp_compile_fail_real_forged_index_misuse built: nothing refused it",
+      "reason": "run_compile_fail:\\s+the\\s+misuse\\s+aadp_compile_fail_real_forged_index_misuse\\s+built:\\s+nothing\\s+refused\\s+it",
       "timeout_s": 300
     },
     {
@@ -12281,7 +12281,7 @@
       "targets": ["aadp_compile_fail_dual_absolute_float_control"],
       "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_dual_absolute_float$", "--output-on-failure"],
       "detect": "test",
-      "reason": "run_compile_fail: the misuse aadp_compile_fail_dual_absolute_float_misuse built: nothing refused it",
+      "reason": "run_compile_fail:\\s+the\\s+misuse\\s+aadp_compile_fail_dual_absolute_float_misuse\\s+built:\\s+nothing\\s+refused\\s+it",
       "timeout_s": 300
     }
   ]
