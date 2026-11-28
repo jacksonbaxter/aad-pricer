@@ -12333,6 +12333,111 @@
       "reason": "^FAILED \\.github/workflows/ci\\.yml:\\d+: a ctest run with --output-junit keeps 1024 bytes \\(ctest's default\\)",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "run-oracles-fingerprint-no-data",
+      "kind": "check",
+      "covers": "aadp_run_oracles fingerprint refuses to run without the chain",
+      "bug": "Without --data the fingerprint command writes its file without the surface rows and exits 0, though the file stands for every plan row.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/main.cpp",
+          "find": "    if (!surface) {\n      std::fprintf(stderr,\n                   \"fingerprint needs --data: without the chain the surface rows would be \"\n                   \"left out of the file\\n\");\n      return 2;\n    }\n",
+          "replace": ""
+        },
+        {
+          "file": "tools/run_oracles/main.cpp",
+          "find": "LoadReferences(arguments), &*surface, threads));\n",
+          "replace": "LoadReferences(arguments),\n                              surface ? &*surface : nullptr, threads));\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_run_oracles", "aadp_run_oracles_tool_test"],
+      "command": ["{build}/bin/aadp_run_oracles_tool_test", "--gtest_filter=RunOraclesTool.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunOraclesTool\\.AFingerprintWithoutTheChainIsRefused(?: \\(|$)",
+      "timeout_s": 600
+    },
+    {
+      "id": "run-oracles-fingerprint-k",
+      "kind": "check",
+      "covers": "Fingerprint raises the plan's row count error",
+      "bug": "The production run's report goes to a discarded stream, so a plan whose row count is not its K gives a fingerprint as if it were whole.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/production.cpp",
+          "find": "  if (summary.rows != summary.declared_k) {\n    throw std::runtime_error(Format(\"fingerprint: the plan has %zu rows, its K is %zu\",\n                                    summary.rows, summary.declared_k));\n  }\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_fingerprint_plan_test"],
+      "command": ["{build}/bin/aadp_fingerprint_plan_test"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FingerprintPlan\\.RefusesARowCountThatIsNotK(?: \\(|$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-oracles-fingerprint-critical",
+      "kind": "check",
+      "covers": "Fingerprint raises the plan's critical value error",
+      "bug": "The production run's report goes to a discarded stream, so a plan whose critical value is not its own gives a fingerprint as if it were sound.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/production.cpp",
+          "find": "  if (!summary.critical_matches_plan) {\n    throw std::runtime_error(Format(\"fingerprint: the critical value is %.6f, the plan's %.6f\",\n                                    summary.critical, plan.header.critical));\n  }\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_fingerprint_plan_test"],
+      "command": ["{build}/bin/aadp_fingerprint_plan_test"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FingerprintPlan\\.RefusesACriticalValueThatIsNotItsOwn(?: \\(|$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-oracles-pilot-no-reference",
+      "kind": "check",
+      "covers": "RunPilot refuses a run row with no reference",
+      "bug": "The pilot logs a row whose reference is not in the table and goes on without it, so the plan made from that pilot lacks the row and still exits 0.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/runner.cpp",
+          "find": "    if (!FiniteDifferenceStep(row.reference) && references.Find(row.reference) == nullptr) {\n      throw no_reference(row);\n    }\n",
+          "replace": ""
+        },
+        {
+          "file": "tools/run_oracles/runner.cpp",
+          "find": "      if (reference == nullptr) throw no_reference(row);\n",
+          "replace": "      (void)no_reference;\n      if (reference == nullptr) continue;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_runner_test"],
+      "command": ["{build}/bin/aadp_runner_test", "--gtest_filter=Pilot.*:BuildPlan.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Pilot\\.RefusesARunRowWithNoReference(?: \\(|$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-oracles-emit-plan-no-pilot-row",
+      "kind": "check",
+      "covers": "BuildPlan refuses a run row with no pilot row",
+      "bug": "emit-plan leaves out a run row the pilot file lacks, so the plan has fewer rows than its K and the command exits 0.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/runner.cpp",
+          "find": "      if (found == by_id.end()) throw std::runtime_error(\"emit-plan: no pilot row for \" + row.id);\n",
+          "replace": "      if (found == by_id.end()) continue;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_runner_test"],
+      "command": ["{build}/bin/aadp_runner_test", "--gtest_filter=Pilot.*:BuildPlan.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BuildPlan\\.RefusesARunRowWithNoPilotRow(?: \\(|$)",
+      "timeout_s": 300
     }
   ]
 }

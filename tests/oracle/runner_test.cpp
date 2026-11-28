@@ -10,6 +10,7 @@
 #include <ios>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -384,6 +385,44 @@ TEST(BuildPlan, AppliesTheStatedRule) {
   const auto decoded = DecodePlan(EncodePlan(plan));
   ASSERT_TRUE(decoded.has_value()) << decoded.error().message;
   EXPECT_EQ(*decoded, plan);
+}
+
+// A run row with no pilot row would leave the plan one row short of its K, so it is refused.
+TEST(BuildPlan, RefusesARunRowWithNoPilotRow) {
+  const std::vector<PlanTemplateRow> rows = {{.id = "a.value",
+                                              .instrument = kInstrument,
+                                              .greek = "value",
+                                              .reference = "REF",
+                                              .paths = 6400,
+                                              .status = RowStatus::kRun}};
+  PilotFile pilot;
+  pilot.config.seed = 7;
+  pilot.config.batches = 64;
+  try {
+    (void)BuildPlan(rows, References(1.0), pilot, 9);
+    FAIL() << "a plan was built without the row's pilot";
+  } catch (const std::runtime_error& error) {
+    EXPECT_STREQ(error.what(), "emit-plan: no pilot row for a.value");
+  }
+}
+
+// A run row whose reference is not in the table would have no pilot row, so the pilot refuses it.
+TEST(Pilot, RefusesARunRowWithNoReference) {
+  const std::vector<PlanTemplateRow> rows = {{.id = "a.value",
+                                              .instrument = kInstrument,
+                                              .greek = "value",
+                                              .reference = "ABSENT",
+                                              .paths = 6400,
+                                              .status = RowStatus::kRun}};
+  PilotConfig config;
+  config.seed = 7;
+  std::ostringstream log;
+  try {
+    (void)RunPilot(rows, References(1.0), config, log);
+    FAIL() << "the pilot ran a row with no reference";
+  } catch (const std::runtime_error& error) {
+    EXPECT_STREQ(error.what(), "pilot: no reference ABSENT for a.value");
+  }
 }
 
 TEST(Pilot, FileRoundTrips) {

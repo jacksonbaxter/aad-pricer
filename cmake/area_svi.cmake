@@ -257,6 +257,11 @@ if(TARGET aadp_math AND TARGET aadp_lets_be_rational)
       SOURCES tests/oracle/stage8_plan_test.cpp
       LINK aadp_run_oracles_stage8 aadp_test_support
       LABELS oracle)
+    # The fingerprint refuses a plan whose rows are not K or whose critical value is not its own.
+    aadp_test(aadp_fingerprint_plan_test
+      SOURCES tests/oracle/fingerprint_plan_test.cpp
+      LINK aadp_run_oracles_stage8
+      LABELS oracle)
     # Skips, visibly, when data/ has no capture.
     aadp_test(aadp_svi_rows_realdata_test
       SOURCES tests/svi/svi_rows_realdata_test.cpp

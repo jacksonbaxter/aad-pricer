@@ -97,6 +97,8 @@ struct PilotConfig {
   std::uint32_t threads = 1;
 };
 
+// Throws std::runtime_error, before running anything, on a run row whose reference is neither a
+// finite difference nor in the table: the plan needs a pilot row for each.
 std::vector<PilotRow> RunPilot(const std::vector<PlanTemplateRow>& rows,
                                const ReferenceTable& references, const PilotConfig& config,
                                std::ostream& log);
@@ -150,7 +152,8 @@ double LadderB(const BatchStatistics& two_h, double critical);
 // Stage 8's rows (docs/NOTES.md, "Stage 8"), from its own pilot and ladder: ceiling_factor on the
 // 12 knock-in rows, with the reference's b; fd_ceiling_factor on the 45 surface rows, with b by the
 // FD formula from Delta_l* and the reference "FD:<h*>". A row whose ladder did not settle is
-// unresolved, at "FD:<h_8>". Without stage8 those rows stay awaiting-phase3.
+// unresolved, at "FD:<h_8>". Without stage8 those rows stay awaiting-phase3. Throws
+// std::runtime_error on a run row with no pilot row, which would leave the plan short of its K.
 Plan BuildPlan(const std::vector<PlanTemplateRow>& rows, const ReferenceTable& references,
                const PilotFile& pilot, std::uint64_t measured_seed,
                const Stage8Inputs* stage8 = nullptr);
