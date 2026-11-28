@@ -12313,6 +12313,46 @@
       "reason": "FAILED: log: delta 4% is outside",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "barrier-bias-report-delta-greek",
+      "kind": "check",
+      "covers": "the bias report's delta column is the tape's delta, judged against the delta references",
+      "bug": "The report takes the vega for the delta, so every delta row is judged on the wrong Greek.",
+      "edits": [
+        {
+          "file": "tools/barrier_bias_report/main.cpp",
+          "find": "{&estimate->Of(ad::Greek::kDelta), &row.delta}",
+          "replace": "{&estimate->Of(ad::Greek::kVega), &row.delta}"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_barrier_bias_report"],
+      "command": ["{build}/bin/aadp_barrier_bias_report", "--paths", "65536", "--seed", "20261130", "--threads", "2", "--require-holds"],
+      "detect": "test",
+      "reason": "expectation failed: bridge, delta",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "barrier-bias-report-biased-reads-unbiased",
+      "kind": "check",
+      "covers": "the bias report requires the bridge on the discrete contract to be detected as biased",
+      "bug": "A biased expectation is judged as an unbiased one, so the refused misuse would have to pass.",
+      "edits": [
+        {
+          "file": "tools/barrier_bias_report/main.cpp",
+          "find": "    case Expect::kBiased:\n      return !within;\n",
+          "replace": "    case Expect::kBiased:\n      return within;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_barrier_bias_report"],
+      "command": ["{build}/bin/aadp_barrier_bias_report", "--paths", "65536", "--seed", "20261130", "--threads", "2", "--require-holds"],
+      "detect": "test",
+      "reason": "expectation failed: bridge-on-the-discrete-contract, value",
+      "mutated_exit": 1,
+      "timeout_s": 300
     }
   ]
 }
