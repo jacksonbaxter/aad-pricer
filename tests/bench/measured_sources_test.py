@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""The measured-sources check (scripts/check_measured_sources.py): its rules on hand-made text,
+then check and history on scratch trees.
+
+    python3 -I tests/bench/measured_sources_test.py <scratch-dir>
+
+The scratch directory is emptied. history runs on a scratch git repository of its own, with
+git's repository-location variables cleared first. Exit 0 when every case gives its expected
+result. Standard library only.
+"""
+
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "..", "scripts"))
+
+sys.dont_write_bytecode = True  # no scripts/__pycache__ in the tracked tree
+sys.path.insert(0, SCRIPTS)
+import check_measured_sources as cms  # noqa: E402
+import git_environment  # noqa: E402
+
+FAILURES = []
+
+
+def expect(name, condition):
+    print(("ok   " if condition else "FAIL ") + name)
+    if not condition:
+        FAILURES.append(name)
+
+
+def digest(text, rule="c"):
+    return cms.digest(text, rule)
+
+
+def lex_error(text, rule="c"):
+    try:
+        cms.normalise(text, rule)
+    except cms.LexError:
+        return True
+    return False
+
+
+BASE = (
+    "// header comment\n"
+    "#include \"ad/a.hpp\"  // trailing\n"
+    "/* block\n   over two lines */ int x = 1'000'000;  // digits\n"
+    "const char* s = \"// not a comment /* nor this */\";\n"
+    "const char* r = R\"d(raw // kept\n/* kept */)d\";\n"
+    "const char* u = u8R\"(also raw // kept)\";\n"
+    "char q = '\"';  char slash = '/';\n"
+    "int y = x / 2;  // \\\n"
+    "continued comment line\n"
+    "int z = __LINE__;\n"
+)
+
+
+def rule_cases():
+    lines, sha = digest(BASE)
+    expect("c: the text has as many lines as the source", lines == BASE.count("\n"))
+    stripped = cms.normalise(BASE, "c")
+    expect("c: a // comment goes", "header comment" not in stripped and "trailing" not in stripped)
+    expect("c: a block comment goes and keeps its newline", "block" not in stripped and
+           stripped.split("\n")[3].strip().startswith("int x = 1'000'000;"))
+    expect("c: digit separators are code", "1'000'000" in stripped and "digits" not in stripped)
+    expect("c: // and /* in a string are kept", "// not a comment /* nor this */" in stripped)
+    expect("c: a raw string is kept, // and /* inside it too",
+           "raw // kept\n/* kept */)d\"" in stripped)
+    expect("c: a prefixed raw string is kept", "also raw // kept" in stripped)
+    expect("c: quote and slash character literals are code", "'\"'" in stripped and
+           "'/'" in stripped)
+    expect("c: a // comment ending in a backslash goes on to the next line",
+           "continued comment line" not in stripped and stripped.split("\n")[10] == "")
+    expect("c: code after it stays where it was", stripped.split("\n")[11] == "int z = __LINE__;")
+
+    edits = {
+        "a comment reworded": BASE.replace("header comment", "another header"),
+        "a block comment reworded": BASE.replace("over two lines", "over two lines, said again"),
+        "a trailing comment added": BASE.replace("int z = __LINE__;", "int z = __LINE__;  // new"),
+    }
+    for name, text in edits.items():
+        expect(f"c: {name} changes nothing", digest(text) == (lines, sha))
+    mutations = {
+        "a changed token": BASE.replace("x / 2", "x / 3"),
+        "a changed operator": BASE.replace("x / 2", "x * 2"),
+        "an added line": BASE.replace("int z", "\nint z"),
+        "a removed line": BASE.replace("continued comment line\n", ""),
+        "a changed string": BASE.replace("nor this", "nor that"),
+        "a changed comment-like text in a raw string": BASE.replace("/* kept */", "/* kept! */"),
+        "a changed // in a prefixed raw string": BASE.replace("also raw // kept", "also raw //"),
+        "a changed character literal": BASE.replace("'/'", "'*'"),
+        "a digit separator moved": BASE.replace("1'000'000", "10'000'00"),
+        "a comment turned into code": BASE.replace("// header comment", "int header_comment;"),
+        "code turned into a comment": BASE.replace("int z = __LINE__;", "// int z = __LINE__;"),
+        "a line joined by a backslash": BASE.replace("int y = x / 2;  // \\\n"
+                                                     "continued comment line\n",
+                                                     "int y = x / 2;  //\n"
+                                                     "continued comment line\n"),
+    }
+    for name, text in mutations.items():
+        expect(f"c: {name} is a difference", digest(text) != (lines, sha))
+    expect("c: an unterminated string cannot be read", lex_error('const char* s = "open;\n'))
+    expect("c: an unterminated raw string cannot be read", lex_error('auto r = R"x(open)y";\n'))
+    expect("c: an unterminated block comment cannot be read", lex_error("/* open\n"))
+
+    shell = "#!/bin/bash\n# a comment\n  # indented\necho '#not' # kept\n#[[ kept ]]\nx=1\n"
+    norm = cms.normalise(shell, "hash")
+    expect("hash: the #! line stays", norm.startswith("#!/bin/bash\n"))
+    expect("hash: whole-line comments go and keep their lines",
+           norm.split("\n")[1:3] == ["", ""] and norm.count("\n") == shell.count("\n"))
+    expect("hash: a # after code is kept as code", "echo '#not' # kept" in norm)
+    expect("hash: a bracket comment is kept", "#[[ kept ]]" in norm)
+    expect("hash: a changed command is a difference",
+           digest(shell, "hash") != digest(shell.replace("x=1", "x=2"), "hash"))
+    expect("hash: a reworded comment changes nothing",
+           digest(shell, "hash") == digest(shell.replace("a comment", "other words"), "hash"))
+    expect("hash: a reworded trailing comment is a difference",
+           digest(shell, "hash") != digest(shell.replace("# kept", "# words"), "hash"))
+
+    bench = ("x=1\n# look-up\nmeasure=\nfor c in a b; do\n  measure=$c\ndone\n"
+             "reason=\ncommand=(\"$measure\" bin)\n")
+    other = ("x=1\n# look-up, said otherwise\nmeasure=\n[[ -x ${A:-} ]] && measure=$A\n"
+             "reason=\ncommand=(\"$measure\" bin)\n")
+    expect("lookup: another wrapper look-up between the anchors changes nothing",
+           digest(bench, "lookup") == digest(other, "lookup"))
+    expect("lookup: a comment that grows by lines changes nothing",
+           digest(bench, "lookup") == digest(bench.replace("# look-up\n", "# a\n# b\n\n# c\n"),
+                                             "lookup"))
+    expect("lookup: a changed command after the look-up is a difference",
+           digest(bench, "lookup") != digest(bench.replace("bin)", "bin --x)"), "lookup"))
+    expect("lookup: a changed line before the look-up is a difference",
+           digest(bench, "lookup") != digest(bench.replace("x=1", "x=2"), "lookup"))
+    expect("lookup: no opening anchor cannot be read", lex_error(bench.replace("measure=\n", ""),
+                                                                 "lookup"))
+    expect("lookup: no closing anchor cannot be read", lex_error(bench.replace("reason=", "r="),
+                                                                 "lookup"))
+    expect("exact: a reworded comment is a difference",
+           digest(BASE, "exact") != digest(BASE.replace("header comment", "x"), "exact"))
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as h:
+        h.write(text)
+
+
+def run(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            code = cms.main(list(args))
+        except SystemExit as e:
+            if isinstance(e.code, str):
+                print(e.code)  # as the script's own entry point prints it
+            code = e.code if isinstance(e.code, int) else 2
+    return code, out.getvalue()
+
+
+def table(root, rows, header="# a scratch table\n"):
+    path = os.path.join(root, cms.TABLE)
+    with open(path, "w", encoding="utf-8") as h:
+        h.write(header + ",".join(cms.COLUMNS) + "\n")
+        for r in rows:
+            h.write(",".join(r) + "\n")
+    return path
+
+
+def row(root, path, cls, measured, pinned, rule="c", why="scratch"):
+    with open(os.path.join(root, path), encoding="utf-8") as h:
+        lines, sha = cms.digest(h.read(), rule)
+    return [path, cls, measured, pinned, rule, str(lines), sha, why]
+
+
+def tree_cases(scratch):
+    """check on an export: no .git, so every file but build/ and data/ is in the tree."""
+    root = os.path.join(scratch, "export")
+    write(os.path.join(root, "src/ad/a.hpp"), "// a\n#include \"ad/b.hpp\"\nint a = 1;\n")
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 2;  // b\n")
+    write(os.path.join(root, "src/results/s.cpp"), "int s = 3;\n")
+    write(os.path.join(root, "build/ignored.cpp"), "int ignored;\n")
+    os.makedirs(os.path.join(root, "scripts"), exist_ok=True)
+    m, p = "a" * 40, "b" * 40
+    rows = [row(root, "src/ad/a.hpp", "timed", m, m), row(root, "src/ad/b.hpp", "timed", m, m),
+            row(root, "src/results/s.cpp", "stamping", m, p, why="p: a recorded change")]
+    table(root, rows)
+    code, out = run("check", "--root", root)
+    expect("check: an export as recorded passes", code == 0)
+    expect("check: its summary lists the stamping file that differs from its measured commit",
+           "src/results/s.cpp: measured aaaaaaa, now bbbbbbb: p: a recorded change" in out)
+
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 2;  // b, reworded\n")
+    expect("check: a reworded comment passes", run("check", "--root", root)[0] == 0)
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 3;  // b\n")
+    code, out = run("check", "--root", root)
+    expect("check: a one-token change in a timed file fails, naming it",
+           code == 1 and "FAIL src/ad/b.hpp: timed, differs from aaaaaaa" in out)
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 2;  // b\n")
+    write(os.path.join(root, "src/results/s.cpp"), "int s = 4;\n")
+    code, out = run("check", "--root", root)
+    expect("check: an unrecorded change in a stamping file fails, naming it",
+           code == 1 and "FAIL src/results/s.cpp: stamping, differs from bbbbbbb" in out)
+    write(os.path.join(root, "src/results/s.cpp"), "int s = 3;\n")
+    write(os.path.join(root, "src/ad/c.hpp"), "int c;\n")
+    code, out = run("check", "--root", root)
+    expect("check: a measured file the table does not list fails",
+           code == 1 and "FAIL src/ad/c.hpp: a measured file that the table does not list" in out)
+    os.remove(os.path.join(root, "src/ad/c.hpp"))
+    write(os.path.join(root, "src/oracle/d.hpp"), "int d;\n")
+    write(os.path.join(root, "src/ad/a.hpp"), "// a\n#include \"oracle/d.hpp\"\nint a = 1;\n")
+    code, out = run("check", "--root", root)
+    expect("check: an included header the table does not list fails",
+           code == 1 and "FAIL src/oracle/d.hpp: included by src/ad/a.hpp" in out)
+    write(os.path.join(root, "src/ad/a.hpp"), "// a\n#include \"ad/b.hpp\"\nint a = 1;\n")
+    os.remove(os.path.join(root, "src/ad/b.hpp"))
+    code, out = run("check", "--root", root)
+    expect("check: a listed file missing from the tree fails",
+           code == 1 and "FAIL src/ad/b.hpp: in the table, missing from the tree" in out)
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 2;  // b\n")
+    expect("check: the export passes again", run("check", "--root", root)[0] == 0)
+
+    bad = [r[:] for r in rows]
+    bad[0][3] = p
+    table(root, bad)
+    code, out = run("check", "--root", root)
+    expect("check: a timed row pinned off its measured commit is refused",
+           code == 2 and "a timed row is pinned to its measured commit" in out)
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root, "-c", "user.name=scratch",
+                           "-c", "user.email=scratch@example.invalid", "-c", "commit.gpgsign=false",
+                           "-c", "core.hooksPath=" + os.devnull,
+                           *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def history_cases(scratch):
+    root = os.path.join(scratch, "repo")
+    os.makedirs(root)
+    git(root, "init", "-q")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;  // first\n")
+    write(os.path.join(root, "scripts/.keep"), "")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "measured")
+    measured = git(root, "rev-parse", "HEAD")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;  // reworded\n")
+    git(root, "commit", "-q", "-am", "a comment")
+    table(root, [row(root, "src/ad/a.hpp", "timed", measured, measured)])
+    expect("history: a table that its measured commit gives passes",
+           run("history", "--root", root)[0] == 0)
+    expect("check: the reworded comment passes against it", run("check", "--root", root)[0] == 0)
+
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 2;  // reworded\n")
+    forged = row(root, "src/ad/a.hpp", "timed", measured, measured)
+    table(root, [forged])
+    expect("check: a table rehashed from a changed tree passes check alone",
+           run("check", "--root", root)[0] == 0)
+    code, out = run("history", "--root", root)
+    expect("history: it fails, since the measured commit gives another hash",
+           code == 1 and "FAIL src/ad/a.hpp at " + measured[:7] in out)
+
+    table(root, [row(root, "src/ad/a.hpp", "timed", "c" * 40, "c" * 40)])
+    code, out = run("history", "--root", root)
+    expect("history: a commit that is not in the repository skips with 77, saying so",
+           code == cms.SKIP and "is not in this repository; nothing judged" in out)
+
+    write(os.path.join(root, "src/results/s.cpp"), "int s = 5;\n")
+    rows = [row(root, "src/ad/a.hpp", "timed", measured, measured),
+            row(root, "src/results/s.cpp", "stamping", measured, cms.UNCOMMITTED, why="new")]
+    rows[0][5], rows[0][6] = "0", "0"
+    rows[1][5], rows[1][6] = "0", "0"
+    table(root, rows)
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;  // reworded\n")
+    expect("write: fills an uncommitted stamping row from the tree",
+           run("write", "--root", root)[0] == 0 and run("check", "--root", root)[0] == 0)
+    code, out = run("history", "--root", root)
+    expect("history: an uncommitted row fails until it is pinned",
+           code == 1 and "src/results/s.cpp: pinned to no commit yet" in out)
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: measured_sources_test.py <scratch-dir>")
+        return 2
+    git_environment.clear()
+    scratch = os.path.abspath(sys.argv[1])
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch)
+    rule_cases()
+    tree_cases(scratch)
+    history_cases(scratch)
+    print(f"measured_sources_test: {len(FAILURES)} failure(s)")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

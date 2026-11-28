@@ -59,3 +59,20 @@ if(AADP_BUILD_TESTS AND TARGET aadp_bench_aad)
   set_tests_properties(aadp_bench_aad_smoke_reduced_size_not_a_result PROPERTIES
     LABELS "bench;threads;tsan")
 endif()
+
+if(AADP_BUILD_TESTS)
+  # The code the reported runs measured, comments aside, against scripts/measured_sources.csv,
+  # and the check's own rules and modes on scratch trees. The check against the pinned commits
+  # themselves needs history, which CI's measured-sources job has.
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME aadp_measured_sources
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/check_measured_sources.py"
+      check
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_measured_sources PROPERTIES LABELS "unit;fast")
+  add_test(NAME aadp_measured_sources_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/bench/measured_sources_test.py"
+      "${PROJECT_BINARY_DIR}/bench-test-scratch/measured-sources"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_measured_sources_script PROPERTIES LABELS "unit;fast")
+endif()

@@ -12113,6 +12113,86 @@
       "reason": "^FAILED verify_commits\\.sh: it reads its own history$",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-timed-token",
+      "kind": "check",
+      "covers": "measured code differs from its measured commit outside comments, scripts/check_measured_sources.py",
+      "bug": "One token of a timed file changes: the tape's passive index is 1, not 0.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "inline constexpr Index kPassiveIndex = 0;",
+          "replace": "inline constexpr Index kPassiveIndex = 1;"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "scripts/check_measured_sources.py", "check"],
+      "detect": "test",
+      "reason": "^check_measured_sources: FAIL src/ad/tape\\.hpp: timed, differs from 8bb2116 outside its comments",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-stamping-unrecorded",
+      "kind": "check",
+      "covers": "a stamping file changes only as a recorded change, scripts/check_measured_sources.py",
+      "bug": "A stamping file changes with no new row: read_provenance copies the list of git's location variables instead of reading it in place.",
+      "edits": [
+        {
+          "file": "src/results/provenance.cpp",
+          "find": "  const auto& names = git_location_variables();",
+          "replace": "  const auto names = git_location_variables();"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "scripts/check_measured_sources.py", "check"],
+      "detect": "test",
+      "reason": "^check_measured_sources: FAIL src/results/provenance\\.cpp: stamping, differs from b030916 outside its comments",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-string-literal",
+      "kind": "check",
+      "covers": "the check's comment stripper keeps string literals, tests/bench/measured_sources_test.py",
+      "bug": "The stripper no longer reads string literals, so a // inside one is taken for a comment.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if c == '\"':",
+          "replace": "        if c == '\"' and False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/measured_sources_test.py", "build/fault-measured-sources"],
+      "detect": "test",
+      "reason": "^FAIL c: // and /\\* in a string are kept$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-continued-comment",
+      "kind": "check",
+      "covers": "the check's comment stripper continues a // comment over a trailing backslash, tests/bench/measured_sources_test.py",
+      "bug": "The stripper ends a // comment at the newline even after a backslash, so the next line, which the compiler reads as comment, is held as code.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "                    if j > start + 1 and text[j] == \"\\\\\":",
+          "replace": "                    if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/measured_sources_test.py", "build/fault-measured-sources"],
+      "detect": "test",
+      "reason": "^FAIL c: a // comment ending in a backslash goes on to the next line$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
