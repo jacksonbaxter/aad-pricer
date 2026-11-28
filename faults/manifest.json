@@ -12347,6 +12347,44 @@
       "detect": "test",
       "reason": "(?s)inverse_normal at -?[01]: taped [a-z|]+, double none, partials divbyzero\\|underflow.*\\[  FAILED  \\] TapeParity\\.ExceptionFlagsMatchDoubleAtSpecialInputs \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "pricer-min-volatility-zero",
+      "kind": "check",
+      "covers": "sigma 0 and just below the minimum are refused, tests/pricer/contract_test.cpp",
+      "bug": "The volatility minimum is 0, so a market with sigma 0 reaches the kernels' 1 / sd.",
+      "edits": [
+        {
+          "file": "src/pricer/contract.hpp",
+          "find": "inline constexpr double kMinVolatility = 1e-4;",
+          "replace": "inline constexpr double kMinVolatility = 0.0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_pricer_contract_test"],
+      "command": ["{build}/bin/aadp_pricer_contract_test", "--gtest_filter=PricerValidate.RefusesEveryBadField"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+Validate\\(european, m\\).*ContractError::kVolatility.*\\[  FAILED  \\] PricerValidate\\.RefusesEveryBadField \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "pricer-min-maturity-zero",
+      "kind": "check",
+      "covers": "maturity 0 and just below the minimum are refused, tests/pricer/contract_test.cpp",
+      "bug": "The maturity minimum is 0, so a market maturing now is accepted.",
+      "edits": [
+        {
+          "file": "src/pricer/contract.hpp",
+          "find": "inline constexpr double kMinMaturity = 1e-6;",
+          "replace": "inline constexpr double kMinMaturity = 0.0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_pricer_contract_test"],
+      "command": ["{build}/bin/aadp_pricer_contract_test", "--gtest_filter=PricerValidate.RefusesEveryBadField"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+Validate\\(european, m\\).*ContractError::kMaturity.*\\[  FAILED  \\] PricerValidate\\.RefusesEveryBadField \\(",
+      "timeout_s": 300
     }
   ]
 }
