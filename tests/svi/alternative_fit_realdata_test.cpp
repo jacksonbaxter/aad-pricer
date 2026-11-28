@@ -116,7 +116,7 @@ TEST(RealAlternativeFits, EveryAlternativeStartFitOfTheCheckConverges) {
       ASSERT_TRUE(fit.has_value()) << slice.expiry << ": " << FitErrorName(fit.error().code);
       EXPECT_TRUE(fit->converged) << slice.expiry << " grid_m " << alt.grid_m << " grid_sigma "
                                   << alt.grid_sigma << ": did not converge";
-      converged += fit->converged ? 1 : 0;
+      converged += fit->converged ? 1U : 0U;
       const std::array<double, 5> got = AsArray(fit->params);
       for (std::size_t p = 0; p < 5; ++p) refit[p] = std::max(refit[p], std::abs(got[p] - base[p]));
     }
@@ -145,7 +145,7 @@ TEST(RealAlternativeFits, EveryAlternativeStartFitKeepsTheActiveBounds) {
       const std::vector<Bound> got = fit->ActiveBounds();
       EXPECT_EQ(got, base) << slice.expiry << " grid_m " << alt.grid_m << " grid_sigma "
                            << alt.grid_sigma << ": the active bounds differ from the fit's";
-      same += got == base ? 1 : 0;
+      same += got == base ? 1U : 0U;
     }
   }
   std::printf("alternative start fits with the fit's active bounds: %zu of %zu\n", same,
