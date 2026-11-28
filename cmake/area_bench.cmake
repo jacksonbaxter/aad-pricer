@@ -151,3 +151,20 @@ aadp_fuzz(fuzz_results_json
   SOURCES fuzz/fuzz_results_json.cpp
   LINK aadp_results
   CORPUS fuzz/fuzz_results_json_seeds)
+
+# Linux only: counts a whole benchmark run's instructions, branches and branch misses, user space,
+# around a benchmark binary that is not changed, in place of it on run_bench.sh's command line.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  aadp_tool(aadp_count_branches
+    SOURCES tools/count_branches/main.cpp
+    LINK aadp_results)
+  if(AADP_BUILD_TESTS AND TARGET aadp_harness_selftest AND TARGET aadp_results_stamp)
+    add_test(NAME aadp_count_branches_script
+      COMMAND bash "${PROJECT_SOURCE_DIR}/tests/bench/count_branches_test.sh"
+        "$<TARGET_FILE:aadp_count_branches>" "$<TARGET_FILE:aadp_harness_selftest>"
+        "${_aadp_bench_scratch}/count-branches"
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(aadp_count_branches_script PROPERTIES LABELS "unit;cli")
+    add_dependencies(aadp_count_branches aadp_results_stamp)
+  endif()
+endif()

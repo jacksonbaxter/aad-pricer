@@ -12153,6 +12153,106 @@
       "reason": "\\[  FAILED  \\] RealAlternativeFits\\.EveryAlternativeStartFitKeepsTheActiveBounds",
       "timeout_s": 300,
       "data": true
+    },
+    {
+      "id": "count-branches-never-enabled",
+      "kind": "check",
+      "covers": "the branch-counter wrapper's counts follow the wrapped run",
+      "bug": "The wrapper opens its counters disabled and never enables them at exec, so every count is zero.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  attr.enable_on_exec = group_fd == -1 ? 1 : 0;\n",
+          "replace": "  attr.enable_on_exec = 0;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: a run of 200 timed calls retires over a million instructions",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-failure-swallowed",
+      "kind": "check",
+      "covers": "the branch-counter wrapper passes the wrapped binary's failure through",
+      "bug": "The wrapper exits 0 when the wrapped binary failed.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  if (child_exit != 0) return child_exit;\n",
+          "replace": "  if (child_exit != 0) return 0;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: the binary's own failure is passed through",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-sha256-round",
+      "kind": "check",
+      "covers": "the branch-counter wrapper names the wrapped binary by its true sha256",
+      "bug": "The last SHA-256 round constant is off by one, so the digest names no file.",
+      "edits": [
+        {
+          "file": "tools/count_branches/sha256.hpp",
+          "find": "        0xc67178f2};",
+          "replace": "        0xc67178f3};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: it gives the wrapped binary's sha256",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-signal-not-passed",
+      "kind": "check",
+      "covers": "the branch-counter wrapper passes SIGTERM on to the wrapped binary",
+      "bug": "The wrapper handles SIGUSR2 instead of SIGTERM, so SIGTERM from measure.sh kills it and the binary's output is lost.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  for (const int signal_number : {SIGTERM, SIGINT, SIGHUP}) {\n",
+          "replace": "  for (const int signal_number : {SIGUSR2}) {\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: after SIGTERM the wrapper still writes the binary's output",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-orphan",
+      "kind": "check",
+      "covers": "the wrapped binary does not outlive a killed branch-counter wrapper",
+      "bug": "The child sets no parent-death signal, so a SIGKILL of the wrapper leaves the binary running.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  if (prctl(PR_SET_PDEATHSIG, SIGTERM) != 0 || getppid() != parent) _exit(127);\n",
+          "replace": "  (void)parent;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: a SIGKILL of the wrapper still ends the binary",
+      "mutated_exit": 1,
+      "timeout_s": 300
     }
   ]
 }
