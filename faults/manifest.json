@@ -12270,6 +12270,25 @@
       "detect": "test",
       "reason": "(?s)Value of: WithinBound\\(own\\.value \\+ drift, reference, t\\.value\\.bound\\).*\\[  FAILED  \\] PathAgreement\\.BoundSeesAnErrorJustBeyondIt \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "oracle-surface-floored-rows-unresolved",
+      "kind": "oracle",
+      "covers": "surface B's resolved row count, tests/svi/svi_rows_test.cpp",
+      "bug": "A row of a surface whose tape run floors any path is marked unresolved, so surface B compares nothing.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/production.cpp",
+          "find": "    row.outcome = ApplyLadderRule(h, d, critical);\n",
+          "replace": "    row.outcome = ApplyLadderRule(h, d, critical);\n    if (pilot.base.paths_with_floor > 0) row.outcome.resolved = false;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_rows_test"],
+      "command": ["{build}/bin/aadp_svi_rows_test", "--gtest_filter=SviRows.SurfaceBEveryResolvedRowPasses"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+t\\.resolved\\s+Which is: 0\\s+45U.*\\[  FAILED  \\] SviRows\\.SurfaceBEveryResolvedRowPasses \\(",
+      "timeout_s": 1200
     }
   ]
 }
