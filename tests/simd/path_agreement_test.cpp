@@ -1,4 +1,4 @@
-// Check 1 of stage 5a, path by path: lane i of EvaluateLanes on LaneReal gives the value and the
+// Check 1 (simd area), path by path: lane i of EvaluateLanes on LaneReal gives the value and the
 // weight pricer::EvaluatePath<double> gives path first + i, bit for bit, on every product and
 // treatment, at every width this build can run, on draws from the lane Philox. And the lane
 // kernels with Real = double are the scalar kernels again, bit for bit.

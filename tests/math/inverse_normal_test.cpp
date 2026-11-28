@@ -94,8 +94,9 @@ TEST(MathInverseNormal, FrozenReferenceMatchesTheTable) {
   ReportAndCheck("frozen reference src/rng/normal.hpp", &aadp::inverse_normal);
 }
 
-// Where Phase 2's test against its erfc-polished reference saw its largest errors, 8.40e-16,
-// 8.47e-16 and 7.45e-16. The table holds these exact p, so AS241's own error there is printed.
+// Where tests/oracle/inverse_normal_test.cpp, against its erfc-polished reference, saw its
+// largest errors (docs/NOTES.md, "What Phase 2 found"): 8.40e-16, 8.47e-16 and 7.45e-16. The
+// table holds these exact p, so AS241's own error there is printed.
 TEST(MathInverseNormal, Phase2WorstPointsAreSeparated) {
   for (const double p : {0x1.3559c49774256p-1, 0x1.5fe4df4c60464p-33, 0x1.e2aec6f91d1f0p-597}) {
     bool found = false;

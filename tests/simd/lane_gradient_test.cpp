@@ -2,7 +2,7 @@
 // (docs/NOTES.md, "Vector tape: design and oracle", oracle items 1, 2, 4 and 5). No tolerance:
 // 1. per path: every lane's value and gradient after its own set-up sweep are
 //    PathGradient::Evaluate's for that path, on every product and treatment of tests/ad/cases.hpp
-//    at 1, 12 and 50 steps, and on stage 5a's wild and dying markets;
+//    at 1, 12 and 50 steps, and on the wild and dying markets of path_agreement_test.cpp;
 // 2. block sums: PriceWithGradientLanes gives PriceWithGradient's estimate (value and Greeks:
 //    mean, SE, every batch mean) on 1, 2, 3 and 8 threads, with no fallback;
 // 4. the dot product on priced paths: each lane's two sides are the scalar tape's bits, and within
@@ -70,9 +70,9 @@ struct NamedMarket {
   std::uint32_t steps;
 };
 
-// tests/ad/cases.hpp's market at 1, 12 and 50 steps, and stage 5a's wild and dying markets: the
-// dying one drives every one-step path through the barrier, so the guard below 2^-1000 and the
-// dead-path Selects run.
+// tests/ad/cases.hpp's market at 1, 12 and 50 steps, and the wild and dying markets of
+// tests/simd/path_agreement_test.cpp: the dying one drives every one-step path through the
+// barrier, so the guard below 2^-1000 and the dead-path Selects run.
 constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "cases", .market = ad::testing::kMarket, .steps = 1},
     {.name = "cases", .market = ad::testing::kMarket, .steps = 12},

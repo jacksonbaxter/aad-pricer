@@ -134,7 +134,8 @@ TEST(QlCompareReferences, EveryComparisonHasItsReference) {
   EXPECT_EQ(refs["R7.H095/quantlib"].value, 4.906789035411);
   EXPECT_EQ(refs["R7.H099/ours"].value, 2.336386895814);
   EXPECT_EQ(refs["R5.H095/ours"].value, 4.397502559963);
-  // H 90, 97, 99 by closed form, against Phase 1's E32 and the quadrature tool's own BGK form.
+  // H 90, 97, 99 by closed form, against the values of docs/NOTES.md, "Stage 10", row R5, and
+  // the quadrature tool's own BGK form.
   EXPECT_NEAR(refs["R6.H090/ours"].value, 5.9772419956, 1e-10);
   EXPECT_NEAR(refs["R5.H097/quantlib"].value, 3.0595633046, 1e-10);
   EXPECT_NEAR(refs["R5.H099/ours"].value, 1.1707930349, 1e-10);

@@ -1,4 +1,4 @@
-// Check 1 of stage 5a: every lane kernel of src/simd/lane_math.hpp gives the bits of its scalar
+// Check 1 (simd area): every lane kernel of src/simd/lane_math.hpp gives the bits of its scalar
 // twin, on every lane, at every width this build can run. No tolerance: the target is bit-identical
 // (src/math/common.hpp gives the conditions, lane_math.hpp how the lanes keep them).
 //

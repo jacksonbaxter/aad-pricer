@@ -3,9 +3,9 @@
 //   test-suite/europeanoption.cpp, testGreekValues.
 // - O4: QuantLib 5d6defcc test-suite/asianoptions.cpp:429 (5.3425606635).
 // - Barrier table: Haug 1998 p. 72, as carried by QuantLib 5d6defcc
-//   test-suite/barrieroption.cpp, testHaugValues. The 48 European rows with H != S that
-//   crosscheck.py checked. The other 24 have the spot on the barrier.
-// - Beaglehole 5.477 and Babsiri rows: crosscheck.py, section 4.
+//   test-suite/barrieroption.cpp, testHaugValues. The 48 European rows with H != S, which a
+//   second, unpublished implementation checked. The other 24 have the spot on the barrier.
+// - Beaglehole 5.477 and Babsiri rows: that second implementation.
 // - O7: BGK 1997 Table 2.1, 4.398, closed form 4.3975025600.
 #include <gtest/gtest.h>
 
@@ -458,7 +458,7 @@ TEST(BarrierClosedForm, HaugTable) {
                            << static_cast<int>(row.option_type) << " H=" << row.barrier
                            << " K=" << row.strike << " v=" << row.sigma;
   }
-  // crosscheck.py: worst 6.3e-5, at the UpOut put H=105 K=90 v=0.30 row.
+  // The second implementation: worst 6.3e-5, at the UpOut put H=105 K=90 v=0.30 row.
   EXPECT_LT(worst, 7e-5);
 }
 
@@ -483,7 +483,7 @@ TEST(BarrierClosedForm, BeagleholeAndBabsiri) {
 }
 
 // Without a rebate, in plus out is vanilla, in all eight cases and on both sides of the strike.
-// This is the identity the Phase 3 knock-in parity rows rest on.
+// This is the identity the knock-in parity rows of docs/NOTES.md, "Stage 8", rest on.
 TEST(BarrierClosedForm, InOutParity) {
   const auto m = Market(100, 0.25, 0.08, 0.04, 0.5);
   for (OptionType option : {OptionType::kCall, OptionType::kPut}) {

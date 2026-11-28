@@ -1,4 +1,4 @@
-// Check 4 of stage 5a: the SIMD kernels against the scalar ones on arbitrary inputs, at every lane
+// Check 4 (simd area): the SIMD kernels against the scalar ones on arbitrary inputs, at every lane
 // width the build can run. Byte 0 picks what is driven by the rest, little-endian:
 //
 //   0  math     up to 64 f64: every lane kernel (exp, log, sqrt, inverse normal, normal CDF)

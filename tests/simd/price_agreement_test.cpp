@@ -1,4 +1,4 @@
-// Check 3 of stage 5a: PriceLanes gives Price()'s estimate, bit for bit (mean, SE and every batch
+// Check 3 (simd area): PriceLanes gives Price()'s estimate, bit for bit (mean, SE and every batch
 // mean), on every product and treatment, at every lane width this build can run, on 1, 2, 3 and 8
 // threads. Each batch is three blocks and a part block of 17 paths, so a lane group runs past a
 // block's end at every width above one, and workers take blocks out of order.

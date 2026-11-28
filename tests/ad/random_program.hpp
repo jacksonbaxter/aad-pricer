@@ -349,7 +349,7 @@ inline StepTerms Terms(const Step& s, const std::vector<double>& v, double a, do
       break;
     case Op::kExp:
       t.da = std::fabs(y);
-      t.rounding = 4.0;  // 0.613 ULP (stage 1a), at most 2 u |y| per ULP
+      t.rounding = 4.0;  // 0.613 ULP (docs/NOTES.md, "Math kernels"), at most 2 u |y| per ULP
       break;
     case Op::kLog:
       t.da = 1.0 / std::fabs(a);

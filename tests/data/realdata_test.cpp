@@ -263,7 +263,7 @@ TEST(RealFutures, TxSettlementsAndThePublishedForwards) {
   EXPECT_LE(std::abs(22792.92 - settlements["202412"]), kPublishedGap);
 }
 
-// Phase 1's chain profile of the parity forwards (not published), at the precision
+// The chain's first profile (not published): its parity forwards, at the precision
 // it printed (Python repr of a double).
 struct PhaseOneParity {
   std::string_view expiry;
@@ -456,8 +456,8 @@ TEST(RealCalibrationSet, RegressedForwardsGiveThePublishedCounts) {
   }
 }
 
-// profile_recommended.txt: fly_triples 61, 47, 60; fly0 15, 19, 17; flyT 3, 13, 7. BENCHMARKS.md
-// section 11 has the totals, 168, 51 and 23.
+// docs/NOTES.md, "Stage 6b results": triples 61, 47, 60; non-convex 15, 19, 17; beyond half a
+// tick 3, 13, 7. BENCHMARKS.md section 11 has the totals, 168, 51 and 23.
 TEST(RealCalibrationSet, InputButterflyCountsMatchPhaseOne) {
   AADP_LOAD_OR_SKIP(bytes, kOptionsFile);
   const auto file = read_options(*bytes);
