@@ -509,3 +509,17 @@ From this paragraph on, no registered program is executed on registered inputs b
 window: the runner is tested against stand-ins. The commit that adds this paragraph changes this
 page alone: `git diff --stat` from b61e52b to it shows one file, docs/REGISTERED-RUNS.md, with 40
 lines added and none removed. The export of the window's programs stays that of b61e52b.
+
+Added before the run: (2026-11-28) a correction to the paragraph above, which says "Every rule
+and first prediction on this page was committed before any of this could inform it". That holds
+for the rules and first predictions of entries 1, 2 and 3, committed at 00:20Z to 00:23Z, before
+every run listed there but two: entry 3's declared smoke, run at 00:01Z and at 00:18Z, before
+entry 3's commit at 00:23Z, whose table is the one entry 3 says was seen (it ran again at 00:33Z
+among the samples and in later checks, after that commit); and the test suite's small run of the
+diagnosis, run by the checks of 00:00Z and 00:16Z, of which only pass lines were read. The
+additions to entries 1 and 2 and entry 4, committed at 01:07Z (5423c35), came after the samples of
+00:33Z to 00:36Z and the full-size run of 00:43Z, in which the only figures read were the three
+counts and the two check lines given above, and before the dry run of 01:20Z. The commit that
+adds this paragraph changes this page alone: `git diff --stat` from 5729829 to it shows one file,
+docs/REGISTERED-RUNS.md, with 14 lines added and none removed. The export of the window's
+programs stays that of b61e52b.
