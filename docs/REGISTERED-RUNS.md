@@ -191,3 +191,60 @@ cannot be read without privileges.
 
 Window: about 70 minutes of timed window on linux-zen1, most of it the aad bench's checks and the
 warm-up and sizing of every variant before the filtered one runs.
+
+## 3. The barrier treatments' bias under exact GBM steps (linux-zen1)
+
+What it asks. For BGK's down-and-out call (S0 = K = 100, H = 95, sigma 0.3, r 0.1, q 0, T 0.2,
+50 dates), how far is each barrier treatment's value and pathwise delta from the reference for
+the contract it prices, in standard errors? docs/NOTES.md holds a development table of this
+(5036729, seed 20261109, iteration only); this is the run a published table rests on.
+
+The program. `aadp_barrier_bias_report` (tools/barrier_bias_report) at 56fb6d2, built with the
+`release` preset from an export of the commit of this registration. None of the pricer, the
+tape, the math kernels or the random number generator has changed since 8bb2116:
+`git diff 8bb2116 56fb6d2 -- src/pricer src/ad src/math src/rng src/mc` is empty. It has the development tool's nine rows,
+references (`references/oracle_values.csv` O5, O6, O7, CB095.delta and DB095.naive), expectations
+and judgement, with one difference: value and delta come from `ad::PriceWithGradient`, the
+production pricer and its tape. The development table used a test-side forward-mode type for the
+delta; the published one uses the tape so that it rests on the code a reader runs, and the value
+is `Price()`'s, bit for bit.
+
+The run. On linux-zen1, through `scripts/run_bench.sh` (measure.sh, pinned to cpus 4 and 6),
+reportable, once:
+
+```sh
+AADP_PIN_CPUS=4,6 scripts/run_bench.sh build/release/bin/aadp_barrier_bias_report barrier-bias \
+  --paths 4194304 --seed 271828 --threads 2
+```
+
+N = 4,194,304 paths in 64 batches, seed 271828, which has never been run on this table. The
+figures are the same bits for any thread count. Output: one stamped report file
+`results/linux-zen1/barrier-bias-<UTC stamp>.txt`, with the table `report_barrier_bias` (per row:
+value, SE, reference, bias, bias over SE, expectation and whether it holds, then the same for the
+delta) and the verdict table `report_barrier_bias_verdict`.
+
+The rule. Each expectation is judged by |bias| <= t SE, with t the Bonferroni critical value over
+the 9 expectations at a family-wise alpha of 0.01 and 64 batches. Unbiased (must hold): the
+bridge's value and delta against the continuous closed form (O7, CB095.delta), the sampled
+crossing's value against O7, one-step survival's value and delta against the discrete values (O5,
+O6), the hard indicator's value against O5, and its delta against the naive limit (DB095.naive).
+Biased (|bias| > t SE must hold): the bridge priced on the continuous contract against the
+discrete value O5, and the hard indicator's delta against O6. Measured, nothing asserted: the
+sampled crossing's delta, the bridge-on-discrete delta, and the smoothed indicator at half-widths
+0.005, 0.01 and 0.02 of S0. The verdict cell says whether every expectation holds.
+
+Predictions. Every expectation holds, so the verdict is "every-expectation-holds". From the
+development table (bias over SE at the same N, another seed), allowing for this seed's noise of
+about one SE in each bias and about 9% in each SE: the smoothed value at 0.005, 0.01 and 0.02 of
+S0 between -7.6 and -1.4, -22.9 and -10.5, and -79.4 and -44.4, and about quadratic in the width,
+bias(0.02) / bias(0.01) between 3.0 and 4.5; the bridge on the discrete contract between -135
+and -80; the hard indicator's delta against O6 between -2,100 and -1,100. The smoke test's table
+at 2^16 paths on seed 20261130 has been seen; scaled to this N its hard-indicator delta is about
+-1,840 SE, and the last range was widened from -1,830 to -1,100 to take it in.
+
+What it will not establish: anything under Euler steps or local volatility (the published
+`lv-bias` covers that), any other contract or barrier distance; and a pass of an unbiased row is
+a failure to detect a bias at this N, not a proof that there is none.
+
+Window: not timed, about 3 minutes of work on two threads; as a reported run on the host it goes
+in a window of this project's own, about 10 minutes.
