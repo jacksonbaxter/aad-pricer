@@ -12213,6 +12213,44 @@
       "detect": "build",
       "reason": "memory_test\\.cpp:\\d+:\\d+: error: static assertion failed.*MEM-1: a statement is 1 byte",
       "timeout_s": 300
+    },
+    {
+      "id": "simd-one-step-guard-lanes-off",
+      "kind": "oracle",
+      "covers": "the one-step guard below 2^-1000 per lane, tests/simd/lane_gradient_test.cpp",
+      "bug": "The vector tape's one-step survival drops the guard, so a lane whose q is below 2^-1000 keeps q's derivative where the scalar tape drops it.",
+      "edits": [
+        {
+          "file": "src/simd/lane_kernels.hpp",
+          "find": "    const Real drawn = Select(Value(q) < 0x1p-1000, Real(Value(q)), q);",
+          "replace": "    const Real drawn = q;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_lane_gradient_test"],
+      "command": ["{build}/bin/aadp_simd_lane_gradient_test", "--gtest_filter=LaneGradient.PerPathGradientsAreTheScalarTapesBits"],
+      "detect": "test",
+      "reason": "(?s)down-out discrete one-step on fringe at 1 steps, \\d+ lanes, path \\d+: .*\\[  FAILED  \\] LaneGradient\\.PerPathGradientsAreTheScalarTapesBits \\(",
+      "timeout_s": 600
+    },
+    {
+      "id": "simd-fringe-market-off-the-fringe",
+      "kind": "check",
+      "covers": "the fringe market's reach of the one-step guard, tests/simd/lane_gradient_test.cpp",
+      "bug": "The fringe market's dividend yield moves so that its one-step survival falls below 2^-1000 on every path, and the lanes that keep q's derivative vanish from the comparison.",
+      "edits": [
+        {
+          "file": "tests/simd/lane_gradient_test.cpp",
+          "find": "     .market = {.spot = 100.0, .sigma = 0.01, .r = 0.0, .q = 0.42226, .maturity = 1.0},",
+          "replace": "     .market = {.spot = 100.0, .sigma = 0.01, .r = 0.0, .q = 0.5, .maturity = 1.0},"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_lane_gradient_test"],
+      "command": ["{build}/bin/aadp_simd_lane_gradient_test", "--gtest_filter=LaneGradient.TheFringeMarketSplitsGroupsAtTheOneStepGuard"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(p\\) > \\(0x1p-1000\\).*\\[  FAILED  \\] LaneGradient\\.TheFringeMarketSplitsGroupsAtTheOneStepGuard \\(",
+      "timeout_s": 300
     }
   ]
 }

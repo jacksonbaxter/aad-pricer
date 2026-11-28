@@ -2,7 +2,8 @@
 // (docs/NOTES.md, "Vector tape: design and oracle", oracle items 1, 2, 4 and 5). No tolerance:
 // 1. per path: every lane's value and gradient after its own set-up sweep are
 //    PathGradient::Evaluate's for that path, on every product and treatment of tests/ad/cases.hpp
-//    at 1, 12 and 50 steps, and on stage 5a's wild and dying markets;
+//    at 1, 12 and 50 steps, on stage 5a's wild and dying markets, and on a market at the one-step
+//    guard's fringe;
 // 2. block sums: PriceWithGradientLanes gives PriceWithGradient's estimate (value and Greeks:
 //    mean, SE, every batch mean) on 1, 2, 3 and 8 threads, with no fallback;
 // 4. the dot product on priced paths: each lane's two sides are the scalar tape's bits, and within
@@ -34,7 +35,10 @@
 #include "pricer/contract.hpp"
 #include "pricer/draws.hpp"
 #include "pricer/kernels.hpp"
+#include "pricer/model.hpp"
+#include "pricer/normal_cdf.hpp"
 #include "pricer/pricer.hpp"
+#include "pricer/real_ops.hpp"
 #include "pricer/runner.hpp"
 #include "simd/lane_kernels.hpp"
 #include "simd/lane_path_gradient.hpp"
@@ -70,9 +74,12 @@ struct NamedMarket {
   std::uint32_t steps;
 };
 
-// tests/ad/cases.hpp's market at 1, 12 and 50 steps, and stage 5a's wild and dying markets: the
-// dying one drives every one-step path through the barrier, so the guard below 2^-1000 and the
-// dead-path Selects run.
+// tests/ad/cases.hpp's market at 1, 12 and 50 steps, stage 5a's wild and dying markets, and a
+// fringe market. The dying one drives every one-step path through the barrier, so the dead-path
+// Selects run; its survival p is exactly 0, so q = p v never lies in (0, 2^-1000) there. On the
+// fringe one a one-step down barrier's p is about 2^-999.5, so q falls below 2^-1000 on about
+// seven paths in ten and not on the rest: the guard drops q's derivative on some lanes of a group
+// and keeps it on others (counted in TheFringeMarketSplitsGroupsAtTheOneStepGuard).
 constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "cases", .market = ad::testing::kMarket, .steps = 1},
     {.name = "cases", .market = ad::testing::kMarket, .steps = 12},
@@ -83,6 +90,10 @@ constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "dying",
      .market = {.spot = 100.0, .sigma = 1e-4, .r = -1.0, .q = 1.0, .maturity = 1.0},
      .steps = 12},
+    // a = (log(100 / 95) + (0 - 0.42226 - 0.01^2 / 2)) / 0.01 = -37.1017, p = Phi(a) = 2^-999.4996.
+    {.name = "fringe",
+     .market = {.spot = 100.0, .sigma = 0.01, .r = 0.0, .q = 0.42226, .maturity = 1.0},
+     .steps = 1},
 });
 
 struct ScalarPath {
@@ -175,6 +186,51 @@ TEST(LaneGradient, PerPathGradientsAreTheScalarTapesBits) {
       EXPECT_EQ(tally.fallbacks, 0U);
     });
   }
+}
+
+// The fringe market reaches the one-step guard below 2^-1000 on some lanes of a group and not on
+// the others, at every width, so the per-lane gradients above compare both sides of it within one
+// group. Counted here from the scalar kernel's own step law, so the case cannot vanish unseen.
+TEST(LaneGradient, TheFringeMarketSplitsGroupsAtTheOneStepGuard) {
+  const NamedMarket& m = kMarkets.back();
+  ASSERT_STREQ(m.name, "fringe");
+  const Contract c =
+      ad::testing::WithBarrier(pricer::Direction::kDown, pricer::Knock::kOut,
+                               pricer::Monitoring::kDiscrete, pricer::Treatment::kOneStep, m.steps);
+  const pricer::GbmModel<double> model(m.market, c.steps);
+  const pricer::StepLaw<double> law = model.Law(0, model.LogSpot());
+  const double gap =
+      pricer::kernel_detail::Gap(c.barrier.direction, law.mean, pricer::Log(c.barrier.level));
+  const double p = pricer::NormalCdf(gap / law.sd);
+  ASSERT_GT(p, 0x1p-1000);
+  ASSERT_LT(p, 0x1p-999);
+  std::vector<double> normal(c.steps);
+  std::vector<double> crossing(c.steps);
+  ForEachWidth([&](auto d) {
+    using D = decltype(d);
+    constexpr std::size_t kLanes = hn::MaxLanes(D());
+    std::size_t fired = 0;
+    std::size_t kept = 0;
+    std::size_t split_groups = 0;
+    for (std::uint64_t group = 0; group + kLanes <= kPaths; group += kLanes) {
+      std::size_t fired_here = 0;
+      for (std::size_t lane = 0; lane < kLanes; ++lane) {
+        pricer::FillPath(kSeed, kFirstPath + group + lane, normal, crossing);
+        const double q = p * (1.0 - normal[0]);
+        if (q > 0.0 && q < 0x1p-1000) ++fired_here;
+      }
+      fired += fired_here;
+      kept += kLanes - fired_here;
+      if (fired_here != 0 && fired_here != kLanes) ++split_groups;
+    }
+    std::printf(
+        "measured, %zu lanes, fringe market: p = %.6g (2^%.4f); %zu paths below the guard, %zu "
+        "above it, %zu groups split\n",
+        kLanes, p, std::log2(p), fired, kept, split_groups);
+    EXPECT_GT(fired, 0U) << kLanes << " lanes";
+    EXPECT_GT(kept, 0U) << kLanes << " lanes";
+    if (kLanes > 1) EXPECT_GT(split_groups, 0U) << kLanes << " lanes";
+  });
 }
 
 // dot_product_test.cpp's bound, from the scalar tape's absolute sweeps.
