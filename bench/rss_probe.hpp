@@ -11,7 +11,7 @@
 // Why the child reports and the parent does not read wait4's ru_maxrss: on Linux that figure is
 // the process's signal->maxrss, and exec folds the high-water RSS of the old address space into
 // it. glibc's posix_spawn runs the child in the parent's address space until exec (CLONE_VM |
-// CLONE_VFORK), so every child "peaked" at the parent's RSS. Found on linux-zen1 in stage 3b:
+// CLONE_VFORK), so every child "peaked" at the parent's RSS. Found on linux-zen1:
 // every variant and the idle child read the same 4.1 MiB. VmHWM in /proc/self/status belongs to
 // the address space exec made, so it is the child's own. macOS has no such inheritance, and there
 // the child reports getrusage(RUSAGE_SELF), the figure wait4 gave.

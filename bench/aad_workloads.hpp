@@ -4,9 +4,9 @@
 // path count, batches, threads and kernels, in the same binary: common random numbers throughout.
 //   price         Price(): value only, the scalar primal. The denominator of every multiple.
 //   tape          PriceWithGradient(): value and five Greeks, the plain tape.
-//   tape-skip     the same with the tape's zero-adjoint skip (EVIDENCE B9), timed apart.
+//   tape-skip     the same with the tape's zero-adjoint skip (bar item B9), timed apart.
 //   tape-record   the tape recording every path and rewinding, with no sweep: the record part of
-//                 tape, so reverse = tape - tape-record (EVIDENCE B31).
+//                 tape, so reverse = tape - tape-record (bar item B31).
 //   hand          the hand-written pathwise adjoint, where one exists (src/ad/hand_adjoint.hpp).
 //   bump-central  2 N + 1 revaluations, N = 5 (src/pricer/bump.hpp), at the studied steps.
 //   bump-forward  N + 1 revaluations.
@@ -152,7 +152,7 @@ struct VariantResult {
 using Runner = std::function<VariantResult()>;
 Runner MakeRunner(const Workload& workload, Variant variant, const pricer::RunConfig& config);
 
-// The tape's own report of one path (Lax-Wendroff: one run), after the set-up (EVIDENCE B3).
+// The tape's own report of one path (Lax-Wendroff: one run), after the set-up (bar item B3).
 struct TapeShape {
   std::size_t setup_statements = 0;
   std::size_t statements_per_path = 0;  // Largest over the paths sampled

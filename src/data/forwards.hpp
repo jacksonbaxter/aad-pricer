@@ -13,8 +13,8 @@
 #include "data/taifex_options.hpp"
 
 // Forward, discount factor and time to expiry for each TXO expiry, as docs/NOTES.md, "Stage 6b",
-// defines them, after Phase 1's chain profile. Everything here is computed from settlements,
-// which are not tradable prices.
+// defines them, after the chain's first profile (not published). Everything here is computed
+// from settlements, which are not tradable prices.
 namespace aadp {
 
 // One strike's settlement C - P.
@@ -23,9 +23,9 @@ struct ParityPoint {
   double call_minus_put = 0.0;
 };
 
-// Phase 1's settle_all: every strike of the expiry with both a call and a put row of contract TXO
-// in the regular session, both settled, in increasing strike. If a strike had two rows for one
-// right, the later one would count, as in Phase 1's script; the capture has none.
+// The first profile's settle_all: every strike of the expiry with both a call and a put row of
+// contract TXO in the regular session, both settled, in increasing strike. If a strike had two
+// rows for one right, the later one would count, as in that profile; the capture has none.
 std::vector<ParityPoint> settlement_parity_points(std::span<const taifex::OptionRow> rows,
                                                   std::string_view expiry);
 
@@ -37,7 +37,7 @@ struct ParityFit {
   // Standard errors from the residual variance over n - 2; the forward's by the delta method.
   double forward_se = 0.0;
   double discount_se = 0.0;
-  // sqrt(sum of squared residuals / n), divided by n as Phase 1's script does.
+  // sqrt(sum of squared residuals / n), divided by n as the first profile does.
   double rms_residual = 0.0;
   // rms_residual / sqrt(2): the noise of one leg, if the call and the put carry independent
   // noise of the same size.
@@ -68,7 +68,7 @@ inline constexpr int kExpiryMinutes = (13 * 60) + 30;
 inline constexpr double kSecondsPerYear = 365.0 * 86400.0;  // ACT/365, in seconds.
 
 // The last trading day of each TXO expiry listed on the trade date, YYYYMMDD, from TAIFEX's final
-// settlement table, as Phase 1 confirmed them.
+// settlement table (docs/NOTES.md, "What the data is").
 std::optional<std::int32_t> txo_expiry_date(std::string_view expiry);
 
 // Seconds from 13:45 on the trade date to 13:30 on the expiry date. Empty for an unknown expiry.

@@ -21,9 +21,9 @@
 // through at most T statements (the tape's count for that path), and each statement's result is
 // within kRoundingsPerStatement units of round-off of its exact value given its operands: one for
 // + - * /, 1.23 for exp (0.613 ULP), 1.68 for log (0.840 ULP), 7.6 for the inverse normal
-// (8.39e-16 relative), all from stage 1a, so 8 covers every kernel operation. A batch mean adds
-// P - 1 additions and a division, and the mean over batches B more. So with
-// n = 8 T + P + B and gamma_n = n u / (1 - n u), u = 2^-53,
+// (8.39e-16 relative), all from docs/NOTES.md, "Math kernels", so 8 covers every kernel
+// operation. A batch mean adds P - 1 additions and a division, and the mean over batches B more.
+// So with n = 8 T + P + B and gamma_n = n u / (1 - n u), u = 2^-53,
 //   R = gamma_n (mean|V+| + mean|V-|) / |x+ - x-|.
 // That is a first-order count of one loss per operation at the scale of the values, not a proof:
 // it does not follow how an early loss is amplified along the path. So the study also checks it:

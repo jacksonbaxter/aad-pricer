@@ -18,7 +18,7 @@ inline constexpr std::string_view kCalibrationContract = "TXO";
 // A project choice, not a TAIFEX rule: half a tick is then at most 5% of the price.
 inline constexpr double kMinSettlementPoints = 1.0;
 
-// Forwards come from the caller, because the parity regression that produces them is Phase 3.
+// Forwards come from the caller; the parity regression that produces them is data/forwards.hpp's.
 struct ExpiryForward {
   std::string expiry;
   double forward;
@@ -64,7 +64,7 @@ struct ButterflyCounts {
   std::size_t beyond_half_tick = 0;
 };
 
-// Phase 1's input butterfly count (chain-verify/scripts/profile_recommended.py), stated in
+// The input butterfly count of the chain's first profile (not published), stated in
 // docs/NOTES.md, "Stage 6b". For each right, strikes in increasing order, every three adjacent
 // points: with w = (K3 - K2) / (K3 - K1), the excess is P2 - (w P1 + (1 - w) P3). Non-convex:
 // excess above kButterflyGuard. Beyond half a tick: above w h1 + h2 + (1 - w) h3 + kButterflyGuard,

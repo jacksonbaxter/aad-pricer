@@ -1,10 +1,10 @@
-// The AAD tables (Phase 3): for each `aad_<workload>` section of a results file, the cost of every
+// The AAD tables: for each `aad_<workload>` section of a results file, the cost of every
 // variant against the scalar primal and the accuracy it buys. The section is written by
 // bench/aad_checks.cpp (RenderSection), whose header comment states each check's bound.
 //
 // Cost: time per run (Google Benchmark's mean real time of one batch, which is one run of all the
 // workload's paths), paths per second, the multiple of the scalar primal's time, the slot for the
-// multiple of the fastest (SIMD) primal that stage 5 fills, peak RSS of a fresh process running
+// multiple of the fastest (SIMD) primal if the file has lanes, peak RSS of a fresh process running
 // that variant alone and its ratio to the primal's, tape bytes per path, and the share of the
 // tape's time that is the reverse sweep (tape - tape-record). Beside them: the fraction of paths
 // with a nonzero payoff, since a tape skips nothing on those paths and a bump differences them all.

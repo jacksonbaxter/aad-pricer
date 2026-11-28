@@ -3,10 +3,10 @@
 //
 // Every engine runs PseudoRandom (Mersenne Twister and Acklam's inverse), no Brownian bridge, no
 // antithetic paths, a fixed sample count and a nonzero seed, on a fixed evaluation date with flat
-// continuous curves and a constant Black volatility (quantlib-compare/EVIDENCE.md, "Comparison
-// protocol"). Default: QuantLib's statistics class, which stores every sample, and no
+// continuous curves and a constant Black volatility (docs/NOTES.md, "Stage 10"). Default:
+// QuantLib's statistics class, which stores every sample, and no
 // extrapolation flag. Tuned: IncrementalStatistics and enableExtrapolation() on every term
-// structure the engine reads (E38, E41); its LTO comes from the build, not from here.
+// structure the engine reads; its LTO comes from the build, not from here.
 #ifndef AADP_BENCH_QUANTLIB_QUANTLIB_SIDE_HPP_
 #define AADP_BENCH_QUANTLIB_QUANTLIB_SIDE_HPP_
 
@@ -31,7 +31,7 @@ struct Npv {
 };
 
 // One instrument with its engine, built outside anything timed. Each Price() forces a fresh
-// calculation, so a repeat on the same seed runs the same paths again (EVIDENCE E28).
+// calculation, so a repeat on the same seed runs the same paths again.
 class Pricer {
  public:
   struct Impl;
@@ -42,7 +42,7 @@ class Pricer {
   Pricer& operator=(const Pricer&) = delete;
   ~Pricer();
 
-  // A new engine on this seed, which must not be 0 (a clock seed, EVIDENCE E5).
+  // A new engine on this seed, which must not be 0 (QuantLib takes 0 for a clock seed).
   void SetSeed(std::uint64_t seed);
   Npv Price();
   // (NPV(S0 + h) - NPV(S0 - h)) / 2h on the current seed: common random numbers. Leaves S0.

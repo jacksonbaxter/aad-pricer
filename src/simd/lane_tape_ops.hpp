@@ -2,7 +2,7 @@
 // argument-dependent lookup.
 //
 // Each is src/ad/real.hpp's operation lane by lane: the values are lane_real.hpp's, so each lane
-// has the scalar's bits (stage 5a), and the partials are real.hpp's formulas on them, in its
+// has the scalar's bits, and the partials are real.hpp's formulas on them, in its
 // order, with no MulAdd. An operand passive in every lane is not recorded, as there; one active in
 // some lanes is recorded with its lane mask, and the result is active in the union of its
 // operands' lanes. Comparisons give an hn::Mask, so a kernel can only Select on them.

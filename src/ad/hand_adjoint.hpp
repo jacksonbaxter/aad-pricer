@@ -37,14 +37,14 @@
 //   - the forward pass stores only S_i and z_i (the European only z_i) in two buffers per worker,
 //     allocated once, and the reverse pass reads them back as three running sums in registers;
 //   - a path out of the money skips the reverse pass, because every adjoint on it is zero. The
-//     tape sweeps such a path anyway (it has no zero-adjoint skip, EVIDENCE B9), so the hand
+//     tape sweeps such a path anyway (it has no zero-adjoint skip, bar item B9), so the hand
 //     adjoint's cost falls with the fraction of paths in the money, which a timing must report;
 //   - the set-up's adjoint runs once per block of 1,024 paths, on the block's sums, and its
 //     partials are computed once per run.
-// It is still the reverse mode the brief asks for. For a one-factor model the same derivative
-// also comes out of a forward pass alone, as running sums of S_i, i S_i and S_i (z_1 + ... + z_i),
-// with nothing stored; that would be the pathwise tangent method, not an adjoint, and is not
-// what AAD-5 compares.
+// It is still a reverse mode, the hand-written adjoint of AAD-5 (BENCHMARKS.md). For a
+// one-factor model the same derivative also comes out of a forward pass alone, as running sums
+// of S_i, i S_i and S_i (z_1 + ... + z_i), with nothing stored; that would be the pathwise
+// tangent method, not an adjoint, and is not what AAD-5 compares.
 #ifndef AADP_AD_HAND_ADJOINT_HPP_
 #define AADP_AD_HAND_ADJOINT_HPP_
 

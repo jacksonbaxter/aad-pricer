@@ -1,8 +1,8 @@
 // The QuantLib comparison's rows, references, tolerance and metrics (docs/NOTES.md, "Stage 10"),
 // with no QuantLib in it, so every build compiles and tests it.
 //
-// A case is one contract of a protocol row (quantlib-compare/EVIDENCE.md, "Comparison
-// protocol"); a comparison is one engine on one case, judged against the case's reference by the
+// A case is one contract of a protocol row (the rows of docs/NOTES.md, "Stage 10"); a
+// comparison is one engine on one case, judged against the case's reference by the
 // section 10 rule. There are 42: R1 2, R2 6, R3 2, R4 2, R5 10, R6 5, R7 10, R9a 2, R9b 3. R6 has
 // no QuantLib comparison, since QuantLib has no survival-weight mode and its estimator is R5's.
 // R8 is a recorded non-comparison, and R10 to R12 are speed or sanity rows (local_vol_rows.hpp).

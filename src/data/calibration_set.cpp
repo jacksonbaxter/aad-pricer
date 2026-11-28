@@ -76,7 +76,7 @@ ButterflyCounts count_butterflies(std::span<const StrikePrice> points) {
       const StrikePrice& p1 = side[i - 2];
       const StrikePrice& p2 = side[i - 1];
       const StrikePrice& p3 = side[i];
-      // Operation order as in Phase 1's script, so a value at the guard rounds the same way.
+      // Operation order as in the chain's first profile, so a value at the guard rounds alike.
       const double w = (p3.strike - p2.strike) / (p3.strike - p1.strike);
       const double excess = p2.price - ((w * p1.price) + ((1.0 - w) * p3.price));
       const double band = (w * settlement_tick(p1.price) / 2.0) +

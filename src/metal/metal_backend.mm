@@ -109,7 +109,7 @@ std::string_view StatusName(MTLCommandBufferStatus status) {
   return "unknown";
 }
 
-// Every buffer is checked, not just the last: a buffer the system aborts (a timeout, E66) reports
+// Every buffer is checked, not just the last: a buffer the system aborts (a timeout, say) reports
 // it only in its own status and error.
 std::expected<double, std::string> Finished(id<MTLCommandBuffer> buffer, std::size_t index) {
   [buffer waitUntilCompleted];

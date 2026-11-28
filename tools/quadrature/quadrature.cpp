@@ -654,7 +654,7 @@ void AddDiscreteKnockIn(std::vector<ReferenceRow>& rows, std::vector<std::string
 }
 
 // P3.KIC: the Reiner-Rubinstein down-and-in over Dual (Haug's C term, K >= H), guarded by parity
-// with the CB095 down-and-out, by BGK's identity, which shares no code with it, and by E31.
+// with the CB095 down-and-out, by BGK's identity (no shared code) and by El Babsiri and Noel.
 void AddContinuousKnockIn(std::vector<ReferenceRow>& rows, std::vector<std::string>& failures) {
   const MarketParams<double> m = KnockInMarket();
   const MarketParams<test::Dual> active = test::ActiveMarket(m);

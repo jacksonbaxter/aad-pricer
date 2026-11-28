@@ -89,7 +89,7 @@ inline std::vector<std::string_view> Lines(std::string_view input) {
   return lines;
 }
 
-// Shortest that round-trips, because %.17g does.
+// %.17g: 17 significant digits, which round-trip any double; not the shortest form.
 std::string FormatDouble(double value);
 
 }  // namespace aadp::decode

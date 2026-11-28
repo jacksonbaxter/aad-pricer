@@ -118,7 +118,7 @@ inline constexpr auto kPerfHeaderKeys = std::to_array<std::string_view>({
 });
 
 // The CPUs a run means to leave idle, such as cpu5, the SMT sibling of linux-zen1's cpu4: a
-// list and "(not enforced)", or "none". The harness writes it since Phase 3 stage 3b and the stamp
+// list and "(not enforced)", or "none". The harness writes it, and the stamp
 // requires it on linux-zen1. It is not in kRunHeaderKeys, so files stamped before it still read.
 inline constexpr std::string_view kMeantIdleCpusKey = "meant_idle_cpus";
 inline constexpr std::string_view kNotEnforced = " (not enforced)";

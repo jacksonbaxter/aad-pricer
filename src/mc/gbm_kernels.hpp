@@ -1,5 +1,5 @@
 // Minimal path kernels for the oracles: GBM with exact log-normal steps, one uniform per step.
-// A stub, not the pricer. Phase 3 replaces it and keeps the oracles.
+// Not the pricer: the reference the pricer's kernels (src/pricer/kernels.hpp) are checked against.
 //
 // Each kernel is templated on Real and returns one discounted payoff for one path. S0, sigma,
 // r, q and T are Real. Monitoring and fixing dates are t_i = i T / m, i = 1..m, so they scale
