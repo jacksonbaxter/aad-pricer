@@ -567,7 +567,8 @@ def inverse_normal_inputs(rng):
     for anchor in (0.075, 0.925, to_double(D(-25).exp()), to_double(1 - D(-25).exp())):
         for p in ulp_neighbours(anchor, 8):
             add(p)
-    # Where the Phase 2 test against an erfc reference saw its largest errors, one per region.
+    # Where tests/oracle/inverse_normal_test.cpp, against an erfc reference, saw its largest
+    # errors, one per region (docs/NOTES.md, "What Phase 2 found").
     for p in PHASE2_WORST:
         for q in ulp_neighbours(p, 2):
             add(q)
@@ -584,8 +585,8 @@ def inverse_normal_inputs(rng):
 SURVEY_WORST = [float.fromhex(h) for h in ("0x1.68275371d863ap-2", "0x1.ffffffffd669ep-1",
                                             "0x1.4f72c68e4f73ep-619")]
 
-# From the Phase 2 printout of tests/oracle/inverse_normal_test.cpp,
-# MatchesErfcReferenceInEveryRegion, recomputed on its points as exact doubles.
+# From the printout of tests/oracle/inverse_normal_test.cpp, MatchesErfcReferenceInEveryRegion
+# (docs/NOTES.md, "What Phase 2 found"), recomputed on its points as exact doubles.
 PHASE2_WORST = [float.fromhex(h) for h in ("0x1.3559c49774256p-1", "0x1.5fe4df4c60464p-33",
                                             "0x1.e2aec6f91d1fp-597")]
 

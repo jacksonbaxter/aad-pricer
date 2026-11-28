@@ -7,9 +7,9 @@
     python3 -I scripts/curate_quantlib_accuracy.py validate-if-present <curated csv>
 
 The raw output is what `aadp_bench_quantlib accuracy --ceilings bench/quantlib/ceilings.csv
---out <file>` writes, run through heavy.sh as registered (docs/NOTES.md, "Stage 10", and "The
-QuantLib and Metal report emitters"). The curated file is its 42 accuracy rows as CSV under a
-comment header, on the precedent of references/measured_results_run2.csv.
+--out <file>` writes, run under the machine's lock wrapper as registered (docs/NOTES.md,
+"Stage 10", and "The QuantLib and Metal report emitters"). The curated file is its 42 accuracy
+rows as CSV under a comment header, on the precedent of references/measured_results_run2.csv.
 
 curate refuses a raw output that is not the registered run: another N, seed, B, K, critical value
 or ceilings file, a tree that is neither clean nor exported, a missing, repeated, extra or
