@@ -96,10 +96,10 @@ Data, facts of the real file that differ from what research assumed:
 - Numbers go through a hand-written strict decimal parser, tested against `strtod`. `from_chars` for `double` needs a dylib symbol older macOS may lack, and it accepts `inf` and `nan`.
 
 Benchmarks and hosts:
-- zsh's `BG_NICE` silently niced the first `debian` proof run to +5. That run was discarded, and the stamp tool now refuses any nice value other than 0.
+- zsh's `BG_NICE` silently niced the first `linux-zen1` proof run to +5. That run was discarded, and the stamp tool now refuses any nice value other than 0.
 - `measure.sh` reports `cpus=` from its `taskset` argument, not the real mask, so the stamp tool cross-checks it against the mask read back in the process.
-- `cpuinfo_max_freq` on `debian` says 2.0 GHz while cpu4 ran at 3.59 GHz with boost on. Record the observed frequency, not the nominal one.
-- On `debian` the raw TSC moves in steps of 20 ticks and the smallest observed delta was 40, which is about 20 ns.
+- `cpuinfo_max_freq` on `linux-zen1` says 2.0 GHz while cpu4 ran at 3.59 GHz with boost on. Record the observed frequency, not the nominal one.
+- On `linux-zen1` the raw TSC moves in steps of 20 ticks and the smallest observed delta was 40, which is about 20 ns.
 - Google Benchmark's JSON context carries the host name and the absolute executable path, and `measure.sh` lines carry `host=`. The stamp tool drops these and refuses to write if a home path, IP address or the hostname survives. Fuzzing found two leaks in that code before it was finished.
 
 ### Phase 2 checks, CI and interruptions
@@ -503,7 +503,7 @@ Rule slips: two zsh redirections on the Mac, both empty and both writing to `/tm
 - bb7b26f also prints every finding in the tidy log, since CI's log named only the files, and uploads the full logs when the job fails (`actions/upload-artifact` pinned to cf430e0, v7.0.2).
 - `scripts/check.sh` passes 13 of 13 at 54933ed, with 100 of 100 faults caught. These fixes reached GitHub with stages 4 and 5a, in the push up to 065e5b6.
 - Run 41884006533 at 065e5b6 passed 16 of 21 jobs. The four macOS jobs failed `PerfCounters.MacOsCountersAreProcessWideAndLabelled`: GitHub's macOS runners are virtual machines (the runner-images repo builds them as VM images; the jobs now print `kern.hv_vmm_present`), and there `proc_pid_rusage` leaves `ri_cycles` and `ri_instructions` still. Cycle and instruction counts cannot come from a GitHub macOS runner. The harness already wrote such a counter as `missing`; its note now says `unavailable`, which counter, the value it stayed at and whether the host is a VM. The test reads `kern.hv_vmm_present` itself: where it is 0, as on the measurement Mac, both counters must count; on a VM, each counter must count or be labelled unavailable with that reason. `HarnessSelftest.MacOsHeaderNeverWritesAStuckCounterAsACount` checks the same in the header, and the fault `bench-darwin-stuck-counter`, a counter that stayed still reported as a count of 0, is caught on every host. No test is skipped for this.
-- Run 41884006533 also failed `linux-tsan`: `HarnessSelftest.RefusesAHistogramOfBatchesTooShortToResolve` and run_bench.sh's failed-run check relied on one unit of work (16 multiply-adds) being below the gate. Under Linux TSan it takes about 200 ns, at the gate of 100 to 200 ns: on debian the test failed too and the script check passed only because its median, 190 ns, fell under that run's 200 ns gate. Both now use the selftest's `--no-work`, a batch of two timer reads, 60 ns there.
+- Run 41884006533 also failed `linux-tsan`: `HarnessSelftest.RefusesAHistogramOfBatchesTooShortToResolve` and run_bench.sh's failed-run check relied on one unit of work (16 multiply-adds) being below the gate. Under Linux TSan it takes about 200 ns, at the gate of 100 to 200 ns: on `linux-zen1` the test failed too and the script check passed only because its median, 190 ns, fell under that run's 200 ns gate. Both now use the selftest's `--no-work`, a batch of two timer reads, 60 ns there.
 - The macOS runners start a job at nice -10, which the stamp tool refuses, so `aadp_run_bench_script` failed there. The test steps raise niceness by the measured offset to 0, and print both levels.
 - CI's Linux clang jobs (debug, release, asan-ubsan, tsan, avx2, the lane jobs, fuzz-smoke and `clang-tidy`) now use libc++ from the pinned LLVM 23.1.4 release, as the Linux host does: the setup action writes the host's `clang++.cfg` (`-stdlib=libc++` and a link-time rpath to `lib/x86_64-unknown-linux-gnu`), checks that the release ships libc++ there, and probes which library a program gets. The GCC jobs stay on libstdc++, and `clang-tidy-libstdcxx` keeps tidy on it, since its findings differ by library.
 - The `check-actionlint` fault matched twice once 065e5b6 added the lane matrix's second `runs-on` line, so it silently stopped applying. dca8324 makes its find unique again.
@@ -1769,7 +1769,7 @@ R8 is not a comparison: QuantLib has no exact deterministic engine for a barrier
 
 The LTO build's smoke (2^16, seed 20261114) gives the default build's estimates and SEs on every line. That is QuantLib's default and tuned columns, and ours, the same in every printed digit, so ThinLTO changed no result.
 
-debian, `linux-zen1`. The `quantlib` preset was built at 9180dc3 through `heavy.sh` at `-j2`, pinned to cpus 6 and 7, with LLVM 23.1.4 from the toolchain.
+On `linux-zen1`, the `quantlib` preset was built at 9180dc3 through `heavy.sh` at `-j2`, pinned to cpus 6 and 7, with LLVM 23.1.4 from the toolchain.
 - Configure took 50 s. QuantLib, Boost's headers and the bench took 2,094 s.
 - The flag check passes there: QuantLib's unit and the bench's all have `-ffp-contract=off -O3 -DNDEBUG`.
 - `aadp_qlcompare_test` passes 12 of 12.
