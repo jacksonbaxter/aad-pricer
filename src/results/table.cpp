@@ -143,7 +143,7 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
     const auto values = parse_histogram_body(section.body);
     const auto mean = benchmark_mean_time(*json, name);
     if (!mean) {
-      return std::unexpected("no benchmark entry for " + name);
+      return std::unexpected(mean.error());
     }
     rows += "| ";
     rows += cell(name) + " | " + build + " | " + cell(file.required("repetitions")) + " | " +
@@ -161,12 +161,14 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
 
 }  // namespace
 
-std::optional<std::string> benchmark_mean_time(const JsonValue& root, std::string_view name) {
+std::expected<std::string, std::string> benchmark_mean_time(const JsonValue& root,
+                                                            std::string_view name) {
   const JsonValue* list = find_member(root, "benchmarks");
   if (list == nullptr) {
-    return std::nullopt;
+    return std::unexpected("no benchmark entry for " + std::string(name));
   }
-  std::optional<std::string> single;
+  std::optional<std::string> mean;
+  std::vector<std::string> runs;
   const std::string prefix = std::string(name) + "/";
   for (const JsonValue& entry : list->items) {
     const JsonValue* run_name = find_member(entry, "run_name");
@@ -175,15 +177,29 @@ std::optional<std::string> benchmark_mean_time(const JsonValue& root, std::strin
         !(run_name->text == name || run_name->text.starts_with(prefix))) {
       continue;
     }
+    const JsonValue* unit = find_member(entry, "time_unit");
+    if (unit == nullptr || unit->text != "ns") {
+      return std::unexpected(std::string(name) + "'s time_unit is " +
+                             (unit == nullptr ? std::string("absent") : unit->text) + ", not ns");
+    }
     const JsonValue* aggregate = find_member(entry, "aggregate_name");
     if (aggregate != nullptr && aggregate->text == "mean") {
-      return real_time->text;
-    }
-    if (aggregate == nullptr) {
-      single = real_time->text;
+      mean = real_time->text;
+    } else if (aggregate == nullptr) {
+      runs.push_back(real_time->text);
     }
   }
-  return single;
+  if (mean) {
+    return *mean;
+  }
+  if (runs.size() == 1) {
+    return runs.front();
+  }
+  if (runs.empty()) {
+    return std::unexpected("no benchmark entry for " + std::string(name));
+  }
+  return std::unexpected(std::string(name) + " has " + std::to_string(runs.size()) +
+                         " runs and no mean aggregate");
 }
 
 std::expected<std::string, std::string> render_report_tables(std::span<const ResultsFile> files,

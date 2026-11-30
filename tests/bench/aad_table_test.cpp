@@ -31,13 +31,14 @@ using Times = std::vector<std::pair<std::string_view, std::string_view>>;
 
 std::string benchmark_json(const Times& extra = {}) {
   std::string entries = R"({"run_name": "harness_selftest/manual_time", "aggregate_name": "mean", )"
-                        R"("real_time": 4100.5})";
+                        R"("time_unit": "ns", "real_time": 4100.5})";
   Times times = {
       {"w.price", "1e6"}, {"w.tape", "4e6"}, {"w.tape-record", "3e6"}, {"w.bump-central", "11e6"}};
   times.insert(times.end(), extra.begin(), extra.end());
   for (const auto& [name, ns] : times) {
     entries += R"(, {"run_name": ")" + std::string(name) +
-               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", "real_time": )" +
+               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", )"
+               R"("time_unit": "ns", "real_time": )" +
                std::string(ns) + "}";
   }
   return "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n  \"benchmarks\": [" +

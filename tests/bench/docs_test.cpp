@@ -127,12 +127,13 @@ std::string section(std::string_view targets = "AAD-1, AAD-5, MC-1", bool valid 
 
 std::string benchmark_json(std::string_view price_ns) {
   std::string entries = R"({"run_name": "harness_selftest/manual_time", "aggregate_name": "mean", )"
-                        R"("real_time": 4100.5})";
+                        R"("time_unit": "ns", "real_time": 4100.5})";
   const std::vector<std::pair<std::string_view, std::string_view>> times = {
       {"w.price", price_ns}, {"w.tape", "4e6"}, {"w.hand", "2.5e6"}};
   for (const auto& [name, ns] : times) {
     entries += R"(, {"run_name": ")" + std::string(name) +
-               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", "real_time": )" +
+               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", )"
+               R"("time_unit": "ns", "real_time": )" +
                std::string(ns) + "}";
   }
   return "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n  \"benchmarks\": [" +

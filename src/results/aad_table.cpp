@@ -414,9 +414,12 @@ std::expected<std::map<std::string, double, std::less<>>, std::string> variant_t
   std::map<std::string, double, std::less<>> times;
   for (const auto& [variant, name] : section.benchmarks) {
     const auto mean = benchmark_mean_time(json, name);
-    const auto ns = mean ? parse_number(*mean) : std::nullopt;
+    if (!mean) {
+      return std::unexpected(mean.error());
+    }
+    const auto ns = parse_number(*mean);
     if (!ns || !(*ns > 0.0)) {
-      return std::unexpected("no benchmark entry for " + name);
+      return std::unexpected("the time of " + name + " is not a positive number");
     }
     times[variant] = *ns;
   }

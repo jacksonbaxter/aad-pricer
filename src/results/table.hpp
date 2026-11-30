@@ -44,8 +44,11 @@ std::expected<std::string, std::string> render_report_tables(std::span<const Res
 std::expected<std::string, std::string> render_tables(std::span<const ResultsFile> files,
                                                       const TableOptions& options = {});
 
-// Google Benchmark's mean real time of `name` across repetitions, or the single run's.
-std::optional<std::string> benchmark_mean_time(const JsonValue& root, std::string_view name);
+// Google Benchmark's mean real time of `name` in ns: its mean aggregate, or the run's own time
+// when there is one run and no aggregate. Refuses an entry whose time_unit is not "ns", and
+// several runs with no mean aggregate.
+std::expected<std::string, std::string> benchmark_mean_time(const JsonValue& root,
+                                                            std::string_view name);
 
 }  // namespace aadp::results
 

@@ -12535,6 +12535,44 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Verdicts\\.ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "table-mean-time-unit",
+      "kind": "check",
+      "covers": "a benchmark time is read as nanoseconds only when its JSON entry says ns",
+      "bug": "time_unit is not read, so a time in us or ms enters the tables and the headline as ns.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "if (unit == nullptr || unit->text != \"ns\") {",
+          "replace": "if (unit == nullptr && unit != nullptr) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.MeanTimeIsNanosecondsAndTheMeanAggregate \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-mean-time-last-run",
+      "kind": "check",
+      "covers": "several runs of a benchmark with no mean aggregate are refused",
+      "bug": "The first run stands for the mean of several, as the last one once did.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  if (runs.size() == 1) {",
+          "replace": "  if (!runs.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.MeanTimeIsNanosecondsAndTheMeanAggregate \\(",
+      "timeout_s": 300
     }
   ]
 }
