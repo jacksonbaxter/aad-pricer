@@ -3,9 +3,11 @@
 #
 #   aadp_header_alone   one generated translation unit per header, which includes it twice: each
 #                       header compiles alone, and its include guard holds. Part of the build.
-#   aadp_header_link    a program of two generated translation units that each include every
-#                       header, the second in reverse order: it links only if no header defines
-#                       a symbol that is not inline. Built, and run by ctest.
+#   aadp_header_link    a program of four generated translation units, two pairs, each pair
+#                       one unit in order and one in reverse order; every header is in at least
+#                       two of them, and every two headers share a unit unless they are kept
+#                       apart below: it links only if no header defines a symbol that is not
+#                       inline. Built, and run by ctest.
 #   aadp_compile_fail_* misuse that the tape's types refuse at compile time, each beside a control
 #                       that differs only in the misuse (tests/compile_fail/).
 #
@@ -19,10 +21,24 @@
 # as "<path under src/>: <reason>" and left out of both header targets.
 set(_aadp_header_exclusions)
 
+# Two groups of headers that cannot share a translation unit, each compiling alone. Under GCC's
+# -Wshadow, which the project's warnings make an error, the enumerator SetupError::kSpan of
+# src/f32/cpu_pricer.hpp shadows the namespace constant kSpan of src/f32/contracts.hpp. Both are
+# measured code and are left as they are. The first group is cpu_pricer.hpp with the headers that
+# include it; the first pair of link units leaves it out, the second pair leaves out the second
+# group, so every other pair of headers still meets in a unit and every header is in two.
+set(_aadp_header_apart_first f32/cpu_pricer.hpp f32/paired.hpp metal/metal_backend.hpp)
+set(_aadp_header_apart_second f32/contracts.hpp)
+
 if(AADP_BUILD_TESTS)
   file(GLOB_RECURSE _aadp_headers RELATIVE "${PROJECT_SOURCE_DIR}/src" CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/src/*.hpp")
   list(SORT _aadp_headers)
+  foreach(_apart IN LISTS _aadp_header_apart_first _aadp_header_apart_second)
+    if(NOT _apart IN_LIST _aadp_headers)
+      message(FATAL_ERROR "Header test: ${_apart}, kept apart above, is not a header of src/")
+    endif()
+  endforeach()
   foreach(_exclusion IN LISTS _aadp_header_exclusions)
     string(REGEX REPLACE ":.*" "" _excluded "${_exclusion}")
     list(REMOVE_ITEM _aadp_headers "${_excluded}")
@@ -53,24 +69,35 @@ if(AADP_BUILD_TESTS)
 
   set(_aadp_header_dir "${PROJECT_BINARY_DIR}/header_test")
   set(_aadp_alone_sources)
-  set(_aadp_forward "")
-  set(_aadp_backward "")
+  set(_aadp_forward_first "")
+  set(_aadp_backward_first "")
+  set(_aadp_forward_second "")
+  set(_aadp_backward_second "")
   foreach(_header IN LISTS _aadp_headers)
     string(REPLACE "/" "__" _name "${_header}")
     set(_unit "${_aadp_header_dir}/alone/${_name}.cpp")
     file(CONFIGURE OUTPUT "${_unit}"
       CONTENT "#include \"${_header}\"\n#include \"${_header}\"\n")
     list(APPEND _aadp_alone_sources "${_unit}")
-    string(APPEND _aadp_forward "#include \"${_header}\"\n")
-    string(PREPEND _aadp_backward "#include \"${_header}\"\n")
+    if(NOT _header IN_LIST _aadp_header_apart_first)
+      string(APPEND _aadp_forward_first "#include \"${_header}\"\n")
+      string(PREPEND _aadp_backward_first "#include \"${_header}\"\n")
+    endif()
+    if(NOT _header IN_LIST _aadp_header_apart_second)
+      string(APPEND _aadp_forward_second "#include \"${_header}\"\n")
+      string(PREPEND _aadp_backward_second "#include \"${_header}\"\n")
+    endif()
   endforeach()
-  file(CONFIGURE OUTPUT "${_aadp_header_dir}/link_first.cpp" CONTENT "${_aadp_forward}")
+  file(CONFIGURE OUTPUT "${_aadp_header_dir}/link_first.cpp" CONTENT "${_aadp_forward_first}")
   file(CONFIGURE OUTPUT "${_aadp_header_dir}/link_second.cpp"
-    CONTENT "${_aadp_backward}\nint main() { return 0; }\n")
+    CONTENT "${_aadp_backward_first}\nint main() { return 0; }\n")
+  file(CONFIGURE OUTPUT "${_aadp_header_dir}/link_third.cpp" CONTENT "${_aadp_forward_second}")
+  file(CONFIGURE OUTPUT "${_aadp_header_dir}/link_fourth.cpp" CONTENT "${_aadp_backward_second}")
 
   add_library(aadp_header_alone OBJECT ${_aadp_alone_sources})
   add_executable(aadp_header_link
-    "${_aadp_header_dir}/link_first.cpp" "${_aadp_header_dir}/link_second.cpp")
+    "${_aadp_header_dir}/link_first.cpp" "${_aadp_header_dir}/link_second.cpp"
+    "${_aadp_header_dir}/link_third.cpp" "${_aadp_header_dir}/link_fourth.cpp")
   set_target_properties(aadp_header_link PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
   foreach(_target IN ITEMS aadp_header_alone aadp_header_link)
