@@ -134,3 +134,36 @@ if(TARGET aadp_simd_fallback_cost)
   set_tests_properties(aadp_simd_fallback_cost_smoke_not_a_result PROPERTIES
     LABELS "bench;simd")
 endif()
+
+# Test-side, iteration only: what the scalar math variants of aadp_bench_simd pay for calling each
+# kernel through a pointer, against the same kernel called directly, on the bench's own inputs.
+if(AADP_BUILD_TESTS AND TARGET aadp_bench_harness AND TARGET aadp_simd)
+  aadp_bench(aadp_simd_call_diagnosis
+    SOURCES tests/simd/scalar_call_diagnosis.cpp
+    LINK aadp_simd aadp_bench_harness
+    CUSTOM_MAIN)
+endif()
+if(AADP_BUILD_TESTS AND TARGET aadp_simd_call_diagnosis)
+  add_test(NAME aadp_simd_call_diagnosis_smoke_not_a_result
+    COMMAND aadp_simd_call_diagnosis --aadp-scale=500 --aadp-require-valid --batches=1
+      --repetitions=1 --warmup-ms=0 --gb-warmup-s=0.001
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_call_diagnosis_smoke_not_a_result PROPERTIES
+    LABELS "bench;simd")
+endif()
+
+# The diagnosis's registered verdict: its script on hand-worked files (read back through
+# aadp_report_cell), and the committed summary in results/linux-zen1/iteration/ recomputed from the
+# committed files there, byte for byte, with every file of the folder accounted for.
+if(AADP_BUILD_TESTS AND TARGET aadp_report_cell)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME aadp_simd_call_verdict_script
+    COMMAND "${Python3_EXECUTABLE}" -I tests/simd/simd_call_verdict_test.py
+      "${PROJECT_BINARY_DIR}/simd-call-verdict-test" "$<TARGET_FILE:aadp_report_cell>"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_call_verdict_script PROPERTIES LABELS "unit;simd")
+  add_test(NAME aadp_simd_call_summary_current
+    COMMAND "${Python3_EXECUTABLE}" -I scripts/simd_call_verdict.py --check
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_call_summary_current PROPERTIES LABELS "unit;simd")
+endif()

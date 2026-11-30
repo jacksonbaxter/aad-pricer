@@ -216,3 +216,19 @@ if(TARGET aadp_rng)
     set_tests_properties(aadp_pricer_normal_cdf_reference_current PROPERTIES LABELS "pricer")
   endif()
 endif()
+
+# The bias of each barrier treatment under exact GBM steps, as a report file for run_bench.sh: the
+# same rows, references and expectations as aadp_pricer_bias, value and delta by the production
+# tape. ctest runs it small, so its expectations are checked on every build; not a result.
+if(TARGET aadp_ad AND TARGET aadp_oracle_lib AND TARGET aadp_run_header)
+  aadp_tool(aadp_barrier_bias_report
+    SOURCES tools/barrier_bias_report/main.cpp
+    LINK aadp_ad aadp_oracle_lib aadp_run_header)
+  if(AADP_BUILD_TESTS)
+    add_test(NAME aadp_barrier_bias_report_smoke_reduced_size_not_a_result
+      COMMAND aadp_barrier_bias_report --paths 65536 --seed 20261130 --threads 2 --require-holds
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(aadp_barrier_bias_report_smoke_reduced_size_not_a_result PROPERTIES
+      LABELS "pricer;smoke")
+  endif()
+endif()

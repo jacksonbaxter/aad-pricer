@@ -14,8 +14,8 @@ permissions:
 env:
   AADP_JOBS: "4"
   AADP_FUZZ_SECONDS: "30"
-  # Counters depend on the runner's kernel settings. The test skips itself without them.
-  ALLOWED_SKIPS: '^PerfCounters\.EachRegionReportsItsOwnTimes$'
+  # Counters depend on the runner's kernel settings. The tests skip themselves without them.
+  ALLOWED_SKIPS: '^PerfCounters\.EachRegionReportsItsOwnTimes$|^aadp_count_branches_script$'
 
 jobs:
   build-test:

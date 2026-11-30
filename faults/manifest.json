@@ -12229,6 +12229,486 @@
       "reason": "invariant failed: g is not eq\\. \\(2\\.1\\) of Gatheral and Jacquier",
       "timeout_s": 180,
       "output_files": ["build/fuzz/fault-fuzz/lv-fuzz-durrleman-curvature/*", "build/fuzz/fault-fuzz/lv-fuzz-durrleman-curvature/corpus/*"]
+    },
+    {
+      "id": "svi-alternative-grid-unconverged",
+      "kind": "check",
+      "covers": "real chain: the check's alternative start fits converge",
+      "bug": "A fit from an alternative start grid reports that it did not converge.",
+      "edits": [
+        {
+          "file": "src/svi/fit.cpp",
+          "find": "  r.converged = best.converged && inner.converged;\n",
+          "replace": "  r.converged = best.converged && inner.converged && options.grid_m != 8;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_alternative_fit_realdata_test"],
+      "command": ["{build}/bin/aadp_svi_alternative_fit_realdata_test", "--gtest_filter=RealAlternativeFits.EveryAlternativeStartFitOfTheCheckConverges"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RealAlternativeFits\\.EveryAlternativeStartFitOfTheCheckConverges",
+      "timeout_s": 300,
+      "data": true
+    },
+    {
+      "id": "svi-alternative-grid-bounds",
+      "kind": "check",
+      "covers": "real chain: the check's alternative start fits keep the fit's active bounds",
+      "bug": "A fit from an alternative start grid reports the slope bound as inactive.",
+      "edits": [
+        {
+          "file": "src/svi/fit.cpp",
+          "find": "  FillBounds(r, options);\n",
+          "replace": "  FillBounds(r, options);\n  if (options.grid_sigma == 8) r.bounds[static_cast<std::size_t>(Bound::kSlope)].active = false;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_alternative_fit_realdata_test"],
+      "command": ["{build}/bin/aadp_svi_alternative_fit_realdata_test", "--gtest_filter=RealAlternativeFits.EveryAlternativeStartFitKeepsTheActiveBounds"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RealAlternativeFits\\.EveryAlternativeStartFitKeepsTheActiveBounds",
+      "timeout_s": 300,
+      "data": true
+    },
+    {
+      "id": "count-branches-never-enabled",
+      "kind": "check",
+      "covers": "the branch-counter wrapper's counts follow the wrapped run",
+      "bug": "The wrapper opens its counters disabled and never enables them at exec, so every count is zero.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  attr.enable_on_exec = group_fd == -1 ? 1 : 0;\n",
+          "replace": "  attr.enable_on_exec = 0;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: a run of 200 timed calls retires over a million instructions",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-failure-swallowed",
+      "kind": "check",
+      "covers": "the branch-counter wrapper passes the wrapped binary's failure through",
+      "bug": "The wrapper exits 0 when the wrapped binary failed.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  if (child_exit != 0) return child_exit;\n",
+          "replace": "  if (child_exit != 0) return 0;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: the binary's own failure is passed through",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-sha256-round",
+      "kind": "check",
+      "covers": "the branch-counter wrapper names the wrapped binary by its true sha256",
+      "bug": "The last SHA-256 round constant is off by one, so the digest names no file.",
+      "edits": [
+        {
+          "file": "tools/count_branches/sha256.hpp",
+          "find": "        0xc67178f2};",
+          "replace": "        0xc67178f3};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: it gives the wrapped binary's sha256",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-signal-not-passed",
+      "kind": "check",
+      "covers": "the branch-counter wrapper passes SIGTERM on to the wrapped binary",
+      "bug": "The wrapper handles SIGUSR2 instead of SIGTERM, so SIGTERM from measure.sh kills it and the binary's output is lost.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  for (const int signal_number : {SIGTERM, SIGINT, SIGHUP}) {\n",
+          "replace": "  for (const int signal_number : {SIGUSR2}) {\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: after SIGTERM the wrapper still writes the binary's output",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "count-branches-orphan",
+      "kind": "check",
+      "covers": "the wrapped binary does not outlive a killed branch-counter wrapper",
+      "bug": "The child sets no parent-death signal, so a SIGKILL of the wrapper leaves the binary running.",
+      "edits": [
+        {
+          "file": "tools/count_branches/main.cpp",
+          "find": "  if (prctl(PR_SET_PDEATHSIG, SIGTERM) != 0 || getppid() != parent) _exit(127);\n",
+          "replace": "  (void)parent;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_count_branches", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["bash", "tests/bench/count_branches_test.sh", "{build}/bin/aadp_count_branches", "{build}/bin/aadp_harness_selftest", "{build}/bench-test-scratch/count-branches-fault"],
+      "detect": "test",
+      "reason": "FAILED: a SIGKILL of the wrapper still ends the binary",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-direct-bits",
+      "kind": "check",
+      "covers": "the call diagnosis checks each array form's output against the indirect form, bit for bit",
+      "bug": "The direct form scales each value by one ulp, so its timing is of different arithmetic.",
+      "edits": [
+        {
+          "file": "tests/simd/scalar_call_diagnosis.cpp",
+          "find": "void Direct(std::span<const double> in, std::span<double> out) {\n  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]);\n",
+          "replace": "void Direct(std::span<const double> in, std::span<double> out) {\n  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]) * (1.0 + 0x1p-52);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_call_diagnosis"],
+      "command": ["{build}/bin/aadp_simd_call_diagnosis", "--aadp-scale=500", "--aadp-require-valid", "--batches=1", "--repetitions=1", "--warmup-ms=0", "--gb-warmup-s=0.001"],
+      "detect": "test",
+      "reason": "a form's output is not the indirect form's",
+      "mutated_exit": 9,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-verdict-median",
+      "kind": "check",
+      "covers": "the call verdict's C(k, form) is the median of the five runs, as registered",
+      "bug": "The verdict takes the mean of the runs, so one slow run moves C.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "        c = {f: statistics.median(r[\"per_value\"] for r in runs[(kernel, f)]) for f in FORMS}",
+          "replace": "        c = {f: statistics.mean(r[\"per_value\"] for r in runs[(kernel, f)]) for f in FORMS}"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: exp: medians",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-call-verdict-factor",
+      "kind": "check",
+      "covers": "the call verdict's rule is |delta| <= 2 s, as registered",
+      "bug": "The verdict allows three times the spread, so a 4% call cost on a 1.5% spread passes.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "        within = abs(delta) <= 2.0 * s",
+          "replace": "        within = abs(delta) <= 3.0 * s"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: log: delta 4% is outside",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "barrier-bias-report-delta-greek",
+      "kind": "check",
+      "covers": "the bias report's delta column is the tape's delta, judged against the delta references",
+      "bug": "The report takes the vega for the delta, so every delta row is judged on the wrong Greek.",
+      "edits": [
+        {
+          "file": "tools/barrier_bias_report/main.cpp",
+          "find": "{&estimate->Of(ad::Greek::kDelta), &row.delta}",
+          "replace": "{&estimate->Of(ad::Greek::kVega), &row.delta}"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_barrier_bias_report"],
+      "command": ["{build}/bin/aadp_barrier_bias_report", "--paths", "65536", "--seed", "20261130", "--threads", "2", "--require-holds"],
+      "detect": "test",
+      "reason": "expectation failed: bridge, delta",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "barrier-bias-report-biased-reads-unbiased",
+      "kind": "check",
+      "covers": "the bias report requires the bridge on the discrete contract to be detected as biased",
+      "bug": "A biased expectation is judged as an unbiased one, so the refused misuse would have to pass.",
+      "edits": [
+        {
+          "file": "tools/barrier_bias_report/main.cpp",
+          "find": "    case Expect::kBiased:\n      return !within;\n",
+          "replace": "    case Expect::kBiased:\n      return within;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_barrier_bias_report"],
+      "command": ["{build}/bin/aadp_barrier_bias_report", "--paths", "65536", "--seed", "20261130", "--threads", "2", "--require-holds"],
+      "detect": "test",
+      "reason": "expectation failed: bridge-on-the-discrete-contract, value",
+      "mutated_exit": 1,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-sorted-not-sorted",
+      "kind": "check",
+      "covers": "the call diagnosis checks that the sorted inverse-normal form's inputs are in ascending order",
+      "bug": "The sorted form keeps the scrambled order, so its timing is the scrambled form's again.",
+      "edits": [
+        {
+          "file": "tests/simd/scalar_call_diagnosis.cpp",
+          "find": "  std::ranges::sort(*in);\n  const auto out",
+          "replace": "  const auto out"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_call_diagnosis"],
+      "command": ["{build}/bin/aadp_simd_call_diagnosis", "--aadp-scale=500", "--aadp-require-valid", "--batches=1", "--repetitions=1", "--warmup-ms=0", "--gb-warmup-s=0.001"],
+      "detect": "test",
+      "reason": "inverse-normal-scalar-inline-sorted-multiset FAILED",
+      "mutated_exit": 9,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-libm-bound",
+      "kind": "check",
+      "covers": "the call diagnosis checks the libm form's exp within 2 ULP of the kernel's",
+      "bug": "The libm form scales each value by four ULP, so its timing is of other arithmetic.",
+      "edits": [
+        {
+          "file": "tests/simd/scalar_call_diagnosis.cpp",
+          "find": "inline double LibmExp(double x) { return std::exp(x); }",
+          "replace": "inline double LibmExp(double x) { return std::exp(x) * (1.0 + 0x1p-50); }"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_call_diagnosis"],
+      "command": ["{build}/bin/aadp_simd_call_diagnosis", "--aadp-scale=500", "--aadp-require-valid", "--batches=1", "--repetitions=1", "--warmup-ms=0", "--gb-warmup-s=0.001"],
+      "detect": "test",
+      "reason": "exp-libm-ulps FAILED",
+      "mutated_exit": 9,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-reference-loop-volatility",
+      "kind": "check",
+      "covers": "the call diagnosis checks the rebuilt reference loop's price against the bench's within the Monte Carlo error",
+      "bug": "The loop's step volatility is sigma dt, not sigma sqrt(dt), so it prices another market.",
+      "edits": [
+        {
+          "file": "tests/simd/scalar_call_diagnosis.cpp",
+          "find": "  const double vol = kSigma * std::sqrt(dt);",
+          "replace": "  const double vol = kSigma * dt;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_call_diagnosis"],
+      "command": ["{build}/bin/aadp_simd_call_diagnosis", "--aadp-require-valid", "--batches=1", "--repetitions=1", "--warmup-ms=0", "--gb-warmup-s=0.001", "--benchmark_filter=^simd-call\\.reference-loop/"],
+      "detect": "test",
+      "reason": "reference-loop-price FAILED",
+      "mutated_exit": 9,
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-call-verdict-miss-floor",
+      "kind": "check",
+      "covers": "the call summary gives cycles a mispredicted branch only when M is above the registered floor",
+      "bug": "S / M is given for any positive M, so a ratio of two noise-sized numbers reads as a figure.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "if m > MISS_FLOOR else \"below-floor\"",
+          "replace": "if m > 0.0 else \"below-floor\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: M at the floor or below",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-call-verdict-stray",
+      "kind": "check",
+      "covers": "the call summary refuses a file in its folder that is not a run of the diagnosis",
+      "bug": "Files of other names are skipped, so the folder can hold a run the summary is silent about.",
+      "edits": [
+        {
+          "file": "scripts/simd_call_verdict.py",
+          "find": "        if path.name == SUMMARY:\n            continue\n        key, workload, wrapped = classify(path)",
+          "replace": "        if path.name == SUMMARY or not path.name.startswith(\"simd-call-\"):\n            continue\n        key, workload, wrapped = classify(path)"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: a stray file in the folder is refused",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "report-summary-real-spelling",
+      "kind": "check",
+      "covers": "a summary's real cells take the one spelling of src/results/report.hpp",
+      "bug": "Every real cell is written with 17 digits, a spelling the report reader refuses.",
+      "edits": [
+        {
+          "file": "scripts/report_summary.py",
+          "find": "    for digits in range(1, 18):",
+          "replace": "    for digits in range(17, 18):"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_report_cell"],
+      "command": ["python3", "-I", "tests/simd/simd_call_verdict_test.py", "{build}/simd-call-verdict-fault", "{build}/bin/aadp_report_cell"],
+      "detect": "test",
+      "reason": "FAILED: the results area's report reader reads exp's delta",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "report-cell-wrong-column",
+      "kind": "check",
+      "covers": "aadp_report_cell prints the cell of the named column",
+      "bug": "The reader prints each row's first cell, whatever column is named.",
+      "edits": [
+        {
+          "file": "tools/report_cell/main.cpp",
+          "find": "    std::cout << row->cells[*column] << \"\\n\";",
+          "replace": "    std::cout << row->cells[0] << \"\\n\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_report_cell"],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault", "{build}/bin/aadp_report_cell"],
+      "detect": "test",
+      "reason": "FAILED: the results area's report reader reads a cell",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "branch-counts-pair-swapped",
+      "kind": "check",
+      "covers": "the branch counts pair each variant's run at 1 repetition against its run at the higher",
+      "bug": "The pair is taken the wrong way round, so every count a call has the wrong sign.",
+      "edits": [
+        {
+          "file": "scripts/branch_counts.py",
+          "find": "        low, high = found[(False, vid, 1)], found[(False, vid, v[\"reps\"])]",
+          "replace": "        high, low = found[(False, vid, 1)], found[(False, vid, v[\"reps\"])]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault"],
+      "detect": "test",
+      "reason": "FAILED: a complete set gives a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "branch-counts-multiplexed-used",
+      "kind": "check",
+      "covers": "the branch counts refuse a file whose wrapper says its counts were multiplexed",
+      "bug": "A file marked multiplexed is used, so scaled estimates pass for counts.",
+      "edits": [
+        {
+          "file": "scripts/report_summary.py",
+          "find": "    if fixed.get(\"multiplexed\") != \"no\":",
+          "replace": "    if fixed.get(\"multiplexed\") == \"never\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault"],
+      "detect": "test",
+      "reason": "FAILED: refused: a multiplexed file is not used",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "branch-counts-sha-unchecked",
+      "kind": "check",
+      "covers": "the branch counts refuse a wrapped binary whose sha256 is not the registered one",
+      "bug": "Any wrapped binary is accepted, so a rebuilt bench could stand in for the reported run's.",
+      "edits": [
+        {
+          "file": "scripts/branch_counts.py",
+          "find": "    if fixed.get(\"wrapped_sha256\") != SHA[(v[\"bench\"], v[\"build\"])]:",
+          "replace": "    if not fixed.get(\"wrapped_sha256\"):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault"],
+      "detect": "test",
+      "reason": "FAILED: refused: is not the registered one",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "branch-counts-stray",
+      "kind": "check",
+      "covers": "the branch counts refuse a file in their folder that is no registered run",
+      "bug": "Unregistered files are skipped, so the folder can hold a run the summary is silent about.",
+      "edits": [
+        {
+          "file": "scripts/branch_counts.py",
+          "find": "            raise Refused(f\"{path.name}: not a registered run's file; nothing else may be in the folder\")",
+          "replace": "            continue"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault"],
+      "detect": "test",
+      "reason": "FAILED: refused: a file that is no registered run",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "branch-counts-remainder-invalid",
+      "kind": "check",
+      "covers": "the remainder is computed only from a valid summary of the call diagnosis",
+      "bug": "An invalid call summary still feeds the remainder its calls.",
+      "edits": [
+        {
+          "file": "scripts/branch_counts.py",
+          "find": "    if verdict.get(\"valid\") != \"yes\":",
+          "replace": "    if verdict.get(\"valid\") == \"never\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/branch_counts_test.py", "{build}/branch-counts-fault"],
+      "detect": "test",
+      "reason": "FAILED: an invalid registration 1 summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

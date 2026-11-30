@@ -151,3 +151,42 @@ aadp_fuzz(fuzz_results_json
   SOURCES fuzz/fuzz_results_json.cpp
   LINK aadp_results
   CORPUS fuzz/fuzz_results_json_seeds)
+
+# Linux only: counts a whole benchmark run's instructions, branches and branch misses, user space,
+# around a benchmark binary that is not changed, in place of it on run_bench.sh's command line.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  aadp_tool(aadp_count_branches
+    SOURCES tools/count_branches/main.cpp
+    LINK aadp_results)
+  if(AADP_BUILD_TESTS AND TARGET aadp_harness_selftest AND TARGET aadp_results_stamp)
+    add_test(NAME aadp_count_branches_script
+      COMMAND bash "${PROJECT_SOURCE_DIR}/tests/bench/count_branches_test.sh"
+        "$<TARGET_FILE:aadp_count_branches>" "$<TARGET_FILE:aadp_harness_selftest>"
+        "${_aadp_bench_scratch}/count-branches"
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(aadp_count_branches_script PROPERTIES LABELS "unit;cli")
+    add_dependencies(aadp_count_branches aadp_results_stamp)
+  endif()
+endif()
+
+# One cell of a report file, read by the results area's own readers: shows that a summary written by
+# scripts/report_summary.py reads as the pages' tool reads a report, and is refused as a stamped run.
+aadp_tool(aadp_report_cell
+  SOURCES tools/report_cell/main.cpp
+  LINK aadp_results)
+
+# Registration 2's figures: the script on synthetic files (read back through aadp_report_cell), and
+# the summary in results/linux-zen1/counters/ recomputed from the files there, byte for byte, with
+# every file of the folder accounted for. Before the run it passes with a NO FILES YET line.
+if(AADP_BUILD_TESTS)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME aadp_branch_counts_script
+    COMMAND "${Python3_EXECUTABLE}" -I tests/bench/branch_counts_test.py
+      "${_aadp_bench_scratch}/branch-counts" "$<TARGET_FILE:aadp_report_cell>"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_branch_counts_script PROPERTIES LABELS "unit;cli")
+  add_test(NAME aadp_branch_counts_summary_current
+    COMMAND "${Python3_EXECUTABLE}" -I scripts/branch_counts.py --check
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_branch_counts_summary_current PROPERTIES LABELS "unit;cli")
+endif()
