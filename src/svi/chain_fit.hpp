@@ -64,7 +64,7 @@ struct SliceFit {
   double svi6_bp = 0.0;               // SVI-6, unweighted.
   double svi11_vol_points = 0.0;      // SVI-11, unweighted.
   ButterflyReport butterfly;          // stage 6a's checks on the fitted parameters, as fitted
-  ButterflyCounts model_butterflies;  // Phase 1's triple count on the model prices
+  ButterflyCounts model_butterflies;  // the first profile's triple count, on the model prices
 };
 
 struct CalendarPair {

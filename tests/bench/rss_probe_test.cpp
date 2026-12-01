@@ -1,6 +1,7 @@
 // The per-variant RSS probe. The two runs of the real binary check what went wrong on linux-zen1
-// in stage 3b, where every child read the parent's peak: an idle child must not inherit a large
-// parent's peak, and a variant that builds a tape must peak above an idle child.
+// (docs/NOTES.md, "Benchmarks"), where every child read the parent's peak: an idle child must
+// not inherit a large parent's peak, and a variant that builds a tape must peak above an idle
+// child.
 #include "rss_probe.hpp"
 
 #include <gtest/gtest.h>
@@ -29,8 +30,8 @@ TEST(RssProbe, RefusesAMissingOrBadReport) {
   }
 }
 
-// The bytes of a real line from debian: a tab, then spaces. Space-only padding was all the first
-// parser took, so on Linux every probe failed.
+// The bytes of a real line from linux-zen1: a tab, then spaces. Space-only padding was all the
+// first parser took, so on Linux every probe failed.
 TEST(RssProbe, ReadsVmHwmAsTheKernelWritesIt) {
   EXPECT_EQ(ParseVmHwm("Name:\tx\nVmPeak:\t   10000 kB\nVmHWM:\t    2304 kB\nVmRSS:\t    2000 kB\n")
                 .value_or(0),

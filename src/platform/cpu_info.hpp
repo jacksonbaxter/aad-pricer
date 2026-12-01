@@ -62,8 +62,8 @@ std::optional<std::string> describe_midr(std::string_view midr_text);
 std::string parse_os_release_field(std::string_view os_release, std::string_view key);
 
 // The header's os field for Linux. A distribution can share its name with the host, as
-// debian's does, and the privacy scan must then find nothing, so the name is withheld and the
-// version kept. Both the host name and the distribution are compared without case.
+// the Linux host's does, and the privacy scan must then find nothing, so the name is withheld
+// and the version kept. Both the host name and the distribution are compared without case.
 std::string describe_linux_os(std::string_view pretty_name, std::string_view version_id,
                               std::string_view hostname);
 

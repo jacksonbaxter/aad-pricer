@@ -8,7 +8,7 @@
 //
 // Every treatment needs only that law. One-step survival and the last-step digital condition on
 // it, the bridge reads its variance, and exact steps draw from it. So a log-Euler local-volatility
-// model (stage 7) plugs in by evaluating sigma_loc(t_i, exp x) inside Law, with no kernel change.
+// model plugs in by evaluating sigma_loc(t_i, exp x) inside Law, with no kernel change.
 // Under Euler the law is the scheme's, not the diffusion's, so the bridge then carries a bias of
 // first order in the step (Gobet 2000), which is measured there, not assumed away.
 #ifndef AADP_PRICER_MODEL_HPP_

@@ -44,8 +44,8 @@ struct UnaryCase {
   std::function<double(double)> derivative;  // On libm, written independently.
   std::vector<double> points;
   // The partial 1 / phi(z) of the inverse normal carries AS241's relative error e in z as
-  // z^2 e relative (d log phi / dz = -z), e below 1e-15 (stage 1a), so its allowance grows with
-  // z^2. Every other partial gets kAnalyticRelative.
+  // z^2 e relative (d log phi / dz = -z), e below 1e-15 (docs/NOTES.md, "Math kernels"), so its
+  // allowance grows with z^2. Every other partial gets kAnalyticRelative.
   bool scales_with_z_squared = false;
 };
 

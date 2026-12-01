@@ -28,8 +28,8 @@
 // real.hpp records, are swept by straight-line code, wider ones by a loop, in that same order.
 //
 // Threads. Each thread has at most one active tape, set by a TapeScope, and an operation on an
-// active Real records onto it. A second activation on a thread is an error (EVIDENCE B10). The
-// slot is thread_local; a build for the single-threaded timing of EVIDENCE B13 only
+// active Real records onto it. A second activation on a thread is an error (bar item B10). The
+// slot is thread_local; a build for the single-threaded timing of bar item B13 only
 // (cmake/AadpTapeKnobs.cmake) makes it a plain static, and there a tape activated on any thread
 // but the first is an error.
 #ifndef AADP_AD_TAPE_HPP_
@@ -55,7 +55,7 @@ inline constexpr std::size_t kMaxOperands = std::numeric_limits<OperandCount>::m
 
 // 2^13 entries: a statement chunk is 8 KiB and an operand chunk 96 KiB, so the 252-step paths of
 // this pricer fit in one of each, and a short path does not reserve megabytes. The shift is a
-// build knob (cmake/AadpTapeKnobs.cmake) for the chunk-size sweep of EVIDENCE B4 only: every
+// build knob (cmake/AadpTapeKnobs.cmake) for the chunk-size sweep of bar item B4 only: every
 // test, oracle and result assumes the default, 13 (docs/NOTES.md, "The tape's chunk size").
 inline constexpr std::size_t kChunkShift = AADP_TAPE_CHUNK_SHIFT;
 inline constexpr std::size_t kDefaultChunkShift = AADP_TAPE_CHUNK_SHIFT_DEFAULT;
@@ -112,7 +112,7 @@ struct Position {
   friend bool operator==(const Position&, const Position&) = default;
 };
 
-// What the tape holds, reported by the tape itself (EVIDENCE B3).
+// What the tape holds, reported by the tape itself (bar item B3).
 struct MemoryReport {
   std::size_t statements = 0;  // Excluding the reserved slot.
   std::size_t operands = 0;
@@ -155,7 +155,7 @@ class Tape {
 
   // Reverse sweep over [stop, from), described above.
   void SweepBack(const Position& from, const Position& stop);
-  // The same sweep with a zero-adjoint skip (EVIDENCE B9): a statement whose adjoint is zero
+  // The same sweep with a zero-adjoint skip (bar item B9): a statement whose adjoint is zero
   // propagates nothing, so its operands are not read. The result equals SweepBack's in value
   // wherever every partial is finite; only the sign of a zero can differ. It exists to be timed
   // against SweepBack (bench/aad_workloads.hpp), not as the default.

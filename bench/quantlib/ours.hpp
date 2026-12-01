@@ -28,7 +28,7 @@ std::expected<pricer::Estimate, std::string> RunOurs(const Comparison& compariso
 
 // R3: per path, the arithmetic payoff minus the geometric payoff on the same path plus the
 // geometric closed form over the same points, all discounted: QuantLib's control with coefficient
-// 1 (EVIDENCE E4). Precondition: an arithmetic Asian call that Validate accepts.
+// 1. Precondition: an arithmetic Asian call that Validate accepts.
 std::expected<pricer::Estimate, std::string> PriceControlVariate(
     const pricer::Contract& arithmetic, const pricer::Market<double>& market,
     const pricer::RunConfig& config);

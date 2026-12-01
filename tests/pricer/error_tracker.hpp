@@ -33,14 +33,15 @@ namespace aadp::pricer::testing {
 // The function accuracies the bound rests on, in ULP of the result unless stated. Each is a
 // measured maximum, or a premise that a test measures; none is fitted to this test's outcome.
 struct Accuracy {
-  // Stage 1a, tests/math/exp_log_test.cpp, against exact values: 0.613 and 0.840 ULP.
+  // tests/math/exp_log_test.cpp, against exact values: 0.613 and 0.840 ULP.
   static constexpr double kOwnExp = 0.613;
   static constexpr double kOwnLog = 0.840;
-  // Premise: libm's exp and log below 1 ULP. Checked on stage 1a's table in this test's suite.
+  // Premise: libm's exp and log below 1 ULP. Checked in this test's suite on the exact table of
+  // tests/math/reference_values.inc.
   static constexpr double kLibmExp = 1.0;
   static constexpr double kLibmLog = 1.0;
-  // AS241 relative error, own (stage 1a target 1.0e-15, measured 8.39e-16) and the reference on
-  // libm (measured 8.47e-16 in Phase 2): 1.0e-15 for each.
+  // AS241 relative error, own (target 1.0e-15, measured 8.39e-16) and the reference on libm
+  // (measured 8.47e-16, docs/NOTES.md, "Math kernels"): 1.0e-15 for each.
   static constexpr double kInverseNormalRelative = 1.0e-15;
   // erfc in ULP: own, target 4 (normal_cdf_test.cpp), and libm, premise 4 (measured there).
   static constexpr double kOwnErfc = 4.0;
@@ -169,9 +170,10 @@ inline Tracked Sqrt(const Tracked& a) {
 }
 
 // The central region is the same code and coefficients on both sides, so the same input gives
-// the same bits (stage 1a). Otherwise both are within kInverseNormalRelative of Phi^-1 at their
-// own argument, and Phi^-1 moves by at most d / phi over an input difference d, with phi taken at
-// the far end of the interval the first-order estimate gives.
+// the same bits (tests/math/inverse_normal_test.cpp). Otherwise both are within
+// kInverseNormalRelative of Phi^-1 at their own argument, and Phi^-1 moves by at most d / phi
+// over an input difference d, with phi taken at the far end of the interval the first-order
+// estimate gives.
 inline Tracked InverseNormal(const Tracked& p) {
   const double own = math::inverse_normal(p.own);
   const double ref = aadp::inverse_normal(p.ref);

@@ -33,17 +33,17 @@
 // Per block it is 1 / 1024 of a set-up sweep per path. tests/ad/thread_test.cpp counts the
 // set-up statements swept.
 //
-// EVIDENCE B11, B13 and B14 (BENCHMARKS.md section 14):
+// Bar items B11, B13 and B14 (BENCHMARKS.md section 14):
 //   B11  met, with no tolerance at all: the value, every Greek and every batch mean, hence each
 //        SE, are the same bits for 1, 2, 3 and 8 threads, and equal to a plain loop with no
 //        threads (tests/ad/thread_test.cpp). No skip-ahead is needed, since a path's uniforms
 //        depend only on (seed, path, step) (pricer/draws.hpp).
-//   B13  not met here: it is a timing, the slot in tape.hpp with and without thread_local, and
-//        timed benchmarks are stage 3's. Every recorded operation reads the slot once.
+//   B13  a timing, not a test: the slot in tape.hpp with and without thread_local, timed in
+//        docs/NOTES.md, "The thread-local slot". Every recorded operation reads the slot once.
 //   B14  met: each block's sums, Greeks included, go to that block's own slot, and the slots are
 //        merged in block order after every worker has joined (pricer/runner.hpp). The two
 //        reference designs, Stan's accumulate-into-parent and Savine's sum over per-worker
-//        models (EVIDENCE B14), group the sum by worker, so its bits can change with the thread
+//        models, group the sum by worker, so its bits can change with the thread
 //        count. Here nothing depends on which worker ran which block.
 #ifndef AADP_AD_GRADIENT_HPP_
 #define AADP_AD_GRADIENT_HPP_

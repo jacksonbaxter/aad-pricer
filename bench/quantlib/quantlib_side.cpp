@@ -88,8 +88,8 @@ namespace {
 // The fixed evaluation date. Any date would do: every time below is a day count on it.
 qlib::Date Today() { return {5, qlib::January, 2026}; }
 
-// Year fraction = days / base, so 60-day spacing on base 3000 gives t_k = k / 50 exactly
-// (EVIDENCE E17). A bench-only subclass through QuantLib's protected constructor.
+// Year fraction = days / base, so 60-day spacing on base 3000 gives t_k = k / 50 exactly.
+// A bench-only subclass through QuantLib's protected constructor.
 class FixedBaseDayCounter : public qlib::DayCounter {
  public:
   explicit FixedBaseDayCounter(double base)

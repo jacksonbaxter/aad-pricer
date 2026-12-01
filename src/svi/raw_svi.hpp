@@ -1,5 +1,5 @@
 // Raw SVI total implied variance, its first two derivatives in log-moneyness, the Durrleman
-// function g and d+-, templated on Real so that stage 7 can record them on the tape.
+// function g and d+-, templated on Real so that the tape can record them.
 //
 // Gatheral and Jacquier, "Arbitrage-free SVI volatility surfaces", arXiv 1204.0646:
 //   w(k)  = a + b (rho (k - m) + sqrt((k - m)^2 + sigma^2))                       eq. (3.1)

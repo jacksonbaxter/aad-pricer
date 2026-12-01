@@ -2,8 +2,8 @@
 // (docs/NOTES.md, "Vector tape: design and oracle", oracle items 1, 2, 4 and 5). No tolerance:
 // 1. per path: every lane's value and gradient after its own set-up sweep are
 //    PathGradient::Evaluate's for that path, on every product and treatment of tests/ad/cases.hpp
-//    at 1, 12 and 50 steps, on stage 5a's wild and dying markets, and on a market at the one-step
-//    guard's fringe;
+//    at 1, 12 and 50 steps, on the wild and dying markets of path_agreement_test.cpp, and on a
+//    market at the one-step guard's fringe;
 // 2. block sums: PriceWithGradientLanes gives PriceWithGradient's estimate (value and Greeks:
 //    mean, SE, every batch mean) on 1, 2, 3 and 8 threads, with no fallback;
 // 4. the dot product on priced paths: each lane's two sides are the scalar tape's bits, and within
@@ -74,14 +74,14 @@ struct NamedMarket {
   std::uint32_t steps;
 };
 
-// tests/ad/cases.hpp's market at 1, 12 and 50 steps, stage 5a's wild and dying markets, and a
-// fringe market. The dying one drives every one-step path through the barrier, so the dead-path
-// Selects run; its survival p is exactly 0, so q = p v never lies in (0, 2^-1000) there. On the
-// fringe one a one-step down barrier's p is about 2^-999.5, so q falls below 2^-1000 on about
-// seven paths in ten and not on the rest: the guard drops q's derivative on some lanes of a group
-// and keeps it on others. Its variance is large enough that most conditioned paths end above the
-// down-out call's strike, so the dropped derivative reaches the gradient (both counted in
-// TheFringeMarketSplitsGroupsAtTheOneStepGuard).
+// tests/ad/cases.hpp's market at 1, 12 and 50 steps, the wild and dying markets of
+// tests/simd/path_agreement_test.cpp, and a fringe market. The dying one drives every one-step path
+// through the barrier, so the dead-path Selects run; its survival p is exactly 0, so q = p v never
+// lies in (0, 2^-1000) there. On the fringe one a one-step down barrier's p is about 2^-999.5, so q
+// falls below 2^-1000 on about seven paths in ten and not on the rest: the guard drops q's
+// derivative on some lanes of a group and keeps it on others. Its variance is large enough that
+// most conditioned paths end above the down-out call's strike, so the dropped derivative reaches
+// the gradient (both counted in TheFringeMarketSplitsGroupsAtTheOneStepGuard).
 constexpr auto kMarkets = std::to_array<NamedMarket>({
     {.name = "cases", .market = ad::testing::kMarket, .steps = 1},
     {.name = "cases", .market = ad::testing::kMarket, .steps = 12},

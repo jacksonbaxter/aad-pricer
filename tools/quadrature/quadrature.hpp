@@ -91,7 +91,7 @@ inline constexpr double kKnockInGreekB = 1e-8;
 // Parity and the BGK identity, both closed forms in double.
 inline constexpr double kKnockInIdentity = 1e-11;
 
-// El Babsiri and Noel's down-and-in calls via QuantLib (EVIDENCE E31): S = K = 100, H = 90,
+// El Babsiri and Noel's down-and-in calls via QuantLib: S = K = 100, H = 90,
 // r = 0.05, q = 0.02, T = 1, no rebate. A guard on the closed form's knock-in branch, within
 // QuantLib's own analytic tolerance.
 struct BabsiriRow {

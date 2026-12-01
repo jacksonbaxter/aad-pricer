@@ -1,4 +1,4 @@
-// Check 2 of stage 5a: Philox4x32-10 on lanes. Known answers from Random123 (the vectors of
+// Check 2 (simd area): Philox4x32-10 on lanes. Known answers from Random123 (the vectors of
 // tests/oracle/philox_test.cpp, which cites the file and its hash), one vector per lane with its
 // own key, at every width; and lane i of a group drawing exactly what scalar path first + i draws,
 // for both uniforms of a step, across the 2^32 boundary of the path counter.

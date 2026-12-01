@@ -40,7 +40,7 @@ void selftest_workload(std::uint64_t units) {
 // The workload for --no-work: a batch is then a call and two timer reads, and the timer's
 // resolution is at least what one read costs, so the batch is below the gate (ten resolutions,
 // and at least 100 ns) on any host and under any instrumentation. One unit of real work is not:
-// under Linux TSan on GitHub's runners and on debian it takes about 200 ns, right at the gate.
+// under Linux TSan on GitHub's runners and on linux-zen1 it takes about 200 ns, right at the gate.
 void no_work(std::uint64_t /*units*/) {}
 
 }  // namespace

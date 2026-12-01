@@ -1,5 +1,5 @@
 // Critical values: NIST/SEMATECH e-Handbook section 7.4.7.3 gives t(.9875, 16) = 2.473. The
-// others are BENCHMARKS.md section 10 and research critical_values.py, by a different method
+// others are BENCHMARKS.md section 10 and a second, unpublished program, by a different method
 // (numerical integration of the density).
 #include "oracle/tolerance.hpp"
 

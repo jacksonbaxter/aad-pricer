@@ -1,4 +1,4 @@
-// Verification inside the benchmark run (EVIDENCE B33): before any timing counts, every variant of
+// Verification inside the benchmark run (bar item B33): before any timing counts, every variant of
 // a workload runs once at the benchmark's own size, and its results are checked. A failed check
 // marks the workload invalid in the results file (`valid no`, and the header's gradient_check),
 // and the table renders its rows as invalid.

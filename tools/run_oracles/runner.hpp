@@ -74,7 +74,7 @@ struct PlanTemplateRow {
   bool stage8 = false;
 };
 
-// Every comparison, Phase 3 rows included. K is the size of this list.
+// Every comparison, the 57 rows of stage 8 included. K is the size of this list.
 std::vector<PlanTemplateRow> PlanTemplate();
 
 // The reference field of a surface row before the ladder picks its step.

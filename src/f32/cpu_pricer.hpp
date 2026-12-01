@@ -28,7 +28,7 @@
 namespace aadp::f32 {
 
 // A float32 sum runs over one span at most: a running float32 sum stalls once its ulp passes the
-// terms (metal-gpu/EVIDENCE.md, E51), so longer sums are left to the host's double.
+// terms, so longer sums are left to the host's double.
 inline constexpr std::uint32_t kMaxSpan = 64;
 
 enum class SetupError : std::uint8_t { kNone, kContract, kProduct, kSpan };

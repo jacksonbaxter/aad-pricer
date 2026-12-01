@@ -516,6 +516,19 @@ jobs:
       # Every fault's edits still apply to this tree, with data/ for the one that reads a row.
       - run: python3 -I scripts/fault_injection.py --static
 
+  # The code the reported runs measured, comments aside: the tree against the table, and the
+  # table against the pinned commits, which needs the whole history.
+  measured-sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -I scripts/check_measured_sources.py check
+      - run: python3 -I scripts/check_measured_sources.py history
+
   actionlint:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

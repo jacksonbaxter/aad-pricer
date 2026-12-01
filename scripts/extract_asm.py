@@ -4,9 +4,10 @@
     python3 -I scripts/extract_asm.py --build <build dir> --label <label> --out <file>
 
 Reads <build dir>/bin/aadp_bench_aad, the binary the benchmark runs, its CMakeCache.txt for the
-compiler and SIMD target, and compile_commands.json for the bench unit's code-generation flags. Needs llvm-nm, llvm-cxxfilt and llvm-objdump on PATH (the toolchain's env.sh puts them
-there). Standard library only. Exit codes: 0 written, 1 a function or loop was not found, 2 could
-not run.
+compiler and SIMD target, and compile_commands.json for the bench unit's code-generation flags.
+Needs llvm-nm, llvm-cxxfilt and llvm-objdump on PATH (the toolchain's environment script puts
+them there). Standard library only. Exit codes: 0 written, 1 a function or loop was not found,
+2 could not run.
 
 For each function below it finds the loop named, prints a count of its instructions by kind, and
 an excerpt. Nothing in the output is a path or a host name: symbols are shortened, addresses are

@@ -5,12 +5,12 @@
 // The bound, stated before the comparison ran, is per path and per value: the error tracker
 // (error_tracker.hpp) runs the pricer's kernel on our functions and on libm's side by side, and
 // carries forward a bound on their difference from
-//   - stage 1a's measured errors of our exp (0.613 ULP) and log (0.840 ULP) against exact values,
-//     and the premise that libm's are below 1 ULP, checked here on stage 1a's table, so each
+//   - the measured errors of our exp (0.613 ULP) and log (0.840 ULP) against exact values,
+//     and the premise that libm's are below 1 ULP, checked here on that exact table, so each
 //     function call adds at most 1.613 or 1.840 ULP between the two sides;
-//   - AS241 within 1.0e-15 relative on each side (stage 1a target; measured 8.39e-16 for ours,
-//     8.47e-16 for the reference in Phase 2), except that in the central region the same input
-//     gives the same bits, as stage 1a showed;
+//   - AS241 within 1.0e-15 relative on each side (the target; measured 8.39e-16 for ours,
+//     8.47e-16 for the reference, docs/NOTES.md, "Math kernels"), except that in the central
+//     region the same input gives the same bits, as tests/math/inverse_normal_test.cpp shows;
 //   - erfc within 4 ULP on each side (normal_cdf_test.cpp measures both);
 //   - one rounding of each side per arithmetic operation.
 // Why that is the right bound: the kernels do the same operations in the same order, so those
@@ -237,7 +237,8 @@ TEST(PathAgreement, PricerMatchesTheReferenceWithinTheBound) {
   }
 }
 
-// The premises the bound takes from outside this test, measured on stage 1a's exact table.
+// The premises the bound takes from outside this test, measured on the exact table of
+// tests/math/reference_values.inc.
 TEST(PathAgreement, LibmPremisesHoldOnTheStage1aTable) {
   double exp_libm = 0.0;
   double exp_own = 0.0;

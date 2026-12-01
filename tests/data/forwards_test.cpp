@@ -145,7 +145,7 @@ TEST(TimeToExpiry, CalendarSecondsFromTheCloseToTheLastDayClose) {
   EXPECT_EQ(txo_seconds_to_expiry("202506"), (215 * 86400) - 900);
   EXPECT_FALSE(txo_seconds_to_expiry("202502").has_value());
   EXPECT_DOUBLE_EQ(txo_years_to_expiry("202411").value_or(0.0), 431100.0 / (365.0 * 86400.0));
-  // Phase 1's profile printed T to four places: 0.0137, 0.0328, 0.0904.
+  // docs/NOTES.md, "What the data is", gives T to four places: 0.0137, 0.0328, 0.0904.
   EXPECT_NEAR(txo_years_to_expiry("202411").value_or(0.0), 0.0137, 5e-5);
   EXPECT_NEAR(txo_years_to_expiry("202411W4").value_or(0.0), 0.0328, 5e-5);
   EXPECT_NEAR(txo_years_to_expiry("202412").value_or(0.0), 0.0904, 5e-5);

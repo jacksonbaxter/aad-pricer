@@ -3,10 +3,10 @@
 # by CMakeLists.txt; it also runs alone, as the check of its defaults and range:
 #   cmake [-DAAD_PRICER_TAPE_CHUNK_SHIFT=<n>] -P cmake/AadpTapeKnobs.cmake
 #
-# AAD_PRICER_TAPE_CHUNK_SHIFT: log2 of the entries in a statement or an operand chunk (EVIDENCE
+# AAD_PRICER_TAPE_CHUNK_SHIFT: log2 of the entries in a statement or an operand chunk (bar item
 # B4). Any value but the default is for the chunk-size sweep only.
 # AAD_PRICER_TAPE_SLOT_STATIC: the active tape's slot as a plain static instead of thread_local
-# (EVIDENCE B13), for a single-threaded timing only. The pricer is multi-threaded, so in such a
+# (bar item B13), for a single-threaded timing only. The pricer is multi-threaded, so in such a
 # build a tape activated on any thread but the first fails at once (TapeScope, src/ad/tape.cpp).
 
 # Not cached, so a changed default reaches tape_config.hpp and TapeConfig.TheKnobsAreAtTheirDefaults.

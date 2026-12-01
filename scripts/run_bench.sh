@@ -8,8 +8,12 @@
 # with the same run header as a benchmark binary and takes the same run flags, read by the same
 # code (src/results/run_header.hpp), so it runs here unchanged and the stamp applies the same rules.
 #
-# measure.sh is looked for in this order: $AADP_MEASURE, ../.orchestrator/measure.sh next to
-# the repo, $HOME/quant-projects/bin/measure.sh. Without it the run is marked not reportable.
+# The measuring wrapper is the program $AADP_MEASURE names, and nothing else is looked for: a
+# wrapper, measure.sh by name, that runs the command it is given with the machine to itself
+# (it takes an exclusive lock and waits for the load to fall), prints a start and an end load
+# line on stderr, and exits with the command's status, or 75 if it gave up waiting. Here it is
+# checked only to be an executable file; the stamp checks its load lines. Without one the run
+# is marked not reportable.
 # Set AADP_NOT_REPORTABLE=<reason> to mark an iteration run the same way.
 #
 # On linux-zen1 the binary runs under taskset -c 4, or taskset -c $AADP_PIN_CPUS for a threaded
@@ -81,13 +85,9 @@ fi
 source_root=${AADP_SOURCE_ROOT:-$repo}
 
 measure=
-for candidate in "${AADP_MEASURE:-}" "$repo/../.orchestrator/measure.sh" \
-  "$HOME/quant-projects/bin/measure.sh"; do
-  if [[ -n $candidate && -x $candidate ]]; then
-    measure=$candidate
-    break
-  fi
-done
+if [[ -n ${AADP_MEASURE:-} && -x $AADP_MEASURE ]]; then
+  measure=$AADP_MEASURE
+fi
 
 reason=
 if [[ -n ${AADP_NOT_REPORTABLE:-} ]]; then

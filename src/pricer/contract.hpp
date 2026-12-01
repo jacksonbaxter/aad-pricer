@@ -17,7 +17,7 @@
 // A knock-in is vanilla minus the knock-out with the same treatment, path by path.
 //
 // Digitals pay 1 at T, priced by conditional expectation over the last step (Giles, "Vibrato
-// Monte Carlo sensitivities", pp. 4-5; oracles E24).
+// Monte Carlo sensitivities", pp. 4-5).
 #ifndef AADP_PRICER_CONTRACT_HPP_
 #define AADP_PRICER_CONTRACT_HPP_
 

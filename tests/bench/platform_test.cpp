@@ -353,7 +353,7 @@ std::uint64_t thread_cpu_ns() {
          static_cast<std::uint64_t>(now.tv_nsec);
 }
 
-// Found on debian: the times kept growing across regions, while the counts did not.
+// Found on linux-zen1: the times kept growing across regions, while the counts did not.
 TEST(PerfCounters, EachRegionReportsItsOwnTimes) {
   PerfCounterSession session;
   // A per-thread counter is enabled only while its thread is on a CPU, so its enabled time follows

@@ -1,5 +1,5 @@
 // Which commit a run came from, taken when it runs, because a stale build must not be able to
-// misreport it. A git checkout answers with git. An export from debian_sync has no .git, only
+// misreport it. A git checkout answers with git. An export has no .git, only
 // the COMMIT file written into its root.
 #ifndef AADP_RESULTS_PROVENANCE_HPP_
 #define AADP_RESULTS_PROVENANCE_HPP_

@@ -76,7 +76,7 @@ std::expected<ParityFit, ParityError> fit_parity(std::span<const ParityPoint> po
       })) {
     return std::unexpected(ParityError::kNonFinite);
   }
-  // Centred sums, in the order of Phase 1's script.
+  // Centred sums, in the order of the chain's first profile.
   const auto count = static_cast<double>(n);
   double sum_x = 0.0;
   double sum_y = 0.0;

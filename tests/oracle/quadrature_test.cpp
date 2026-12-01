@@ -1,5 +1,6 @@
 // Pins BENCHMARKS.md section 9 against the committed tool. Derived values there were recomputed
-// by the research scripts, so a match here is two independently written programs agreeing.
+// by a second, unpublished program, so a match here is two independently written programs
+// agreeing.
 // Published tables: BGK 1997 Tables 2.1 and 2.4, BGK 1999 Table 1, Fusai and Meucci Table 6.
 #include "quadrature.hpp"
 
@@ -44,7 +45,7 @@ struct BgkRow {
   double naive;
 };
 
-// Value and delta to 10 decimals: BENCHMARKS.md and rerun/barrier.out. Naive: rerun/naive.out.
+// Value and delta to 10 decimals: BENCHMARKS.md and the second program. Naive: the second program.
 constexpr auto kBgkRows = std::to_array<BgkRow>({
     {.barrier = 85,
      .published_value = 6.322,
@@ -140,7 +141,7 @@ TEST(DiscreteBarrier, O8FourMonitors) {
   const BarrierResult gl = DiscreteDownOutGaussLegendre(in, {});
   EXPECT_NEAR(gl.value, 9.4905, 1e-4);      // BENCHMARKS.md reference and b.
   EXPECT_NEAR(gl.value, 9.49052, 2e-5);     // BGK 1999 published value.
-  EXPECT_NEAR(gl.value, 9.490535, 5.1e-7);  // crosscheck.py.
+  EXPECT_NEAR(gl.value, 9.490535, 5.1e-7);  // The second program.
 }
 
 TEST(DiscreteBarrier, StrikeBelowBarrierAgreesAcrossMethods) {

@@ -1,4 +1,4 @@
-# Targets for the simd area (Phase 3, stage 5a): the pricer's primal on Highway lanes. See
+# Targets for the simd area (docs/NOTES.md, "SIMD"): the pricer's primal on Highway lanes. See
 # cmake/AadpTargets.cmake for the helpers. It instantiates the pricer's kernels and model, so it
 # needs the pricer area.
 #

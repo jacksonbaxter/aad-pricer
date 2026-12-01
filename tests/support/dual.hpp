@@ -1,6 +1,6 @@
 // Forward-mode dual number with five tangents, one per first-order Greek input.
 //
-// This is a stand-in for the Phase 3 tape so the oracles can be proved first. It is not AAD:
+// This stands in for the tape of src/ad/, so the oracles could be proved first. It is not AAD:
 // it pushes tangents forward and records nothing. It lives under tests/ for that reason.
 //
 // Policy, checked by tests/oracle/dual_test.cpp against double:

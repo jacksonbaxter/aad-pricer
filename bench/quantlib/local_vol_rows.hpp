@@ -9,7 +9,7 @@
 // surface at 51 times and 111 spots, through QuantLib's FixedLocalVolSurface rule, which GridVol
 // restates: at a time on the grid, linear in spot with linear extrapolation; between two grid
 // times, each neighbour linear in spot with the spot held inside the grid, then linear in local
-// volatility in time; times clamped to the grid (quantlib-compare/EVIDENCE.md, E21).
+// volatility in time; times clamped to the grid.
 #ifndef AADP_BENCH_QUANTLIB_LOCAL_VOL_ROWS_HPP_
 #define AADP_BENCH_QUANTLIB_LOCAL_VOL_ROWS_HPP_
 
@@ -60,7 +60,7 @@ bool CloseEnough(double x, double y);
 std::expected<LocalVolGrid, std::string> BuildGrid(const SyntheticSurface& surface);
 
 // Log-Euler with the left point's grid volatility, as QuantLib's 5-argument process steps with an
-// external local volatility (EVIDENCE E18): mean x + (r - q - sigma^2 / 2) dt, sd sigma sqrt(dt).
+// external local volatility: mean x + (r - q - sigma^2 / 2) dt, sd sigma sqrt(dt).
 class GridModel {
  public:
   GridModel(const LocalVolGrid& grid, const pricer::Market<double>& market, std::uint32_t steps);
