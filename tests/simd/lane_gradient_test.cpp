@@ -239,7 +239,9 @@ TEST(LaneGradient, TheFringeMarketSplitsGroupsAtTheOneStepGuard) {
     EXPECT_GT(fired, 0U) << kLanes << " lanes";
     EXPECT_GT(kept, 0U) << kLanes << " lanes";
     EXPECT_GT(in_the_money, 0U) << kLanes << " lanes";
-    if (kLanes > 1) EXPECT_GT(split_groups, 0U) << kLanes << " lanes";
+    if (kLanes > 1) {
+      EXPECT_GT(split_groups, 0U) << kLanes << " lanes";
+    }
   });
 }
 
