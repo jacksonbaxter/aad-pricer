@@ -12174,7 +12174,7 @@
     {
       "id": "ad-tape-fourth-array",
       "kind": "oracle",
-      "covers": "MEM-2 measured from the heap bytes the tape holds, tests/ad/allocation_test.cpp",
+      "covers": "MEM-2 measured from the heap bytes the tape asks for, tests/ad/allocation_test.cpp",
       "bug": "The tape keeps a fourth array, every one-operand statement's value, which its memory report does not count.",
       "edits": [
         {
@@ -12192,7 +12192,7 @@
       "targets": ["aadp_ad_allocation_test"],
       "command": ["{build}/bin/aadp_ad_allocation_test", "--gtest_filter=TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone"],
       "detect": "test",
-      "reason": "(?s)Expected: \\(held - allocated\\) <= \\(kPointerBytes\\).*the tape holds bytes beyond its chunks and adjoints.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
+      "reason": "(?s)Expected: \\(requested - allocated\\) <= \\(kPointerBytes\\).*the tape asks for bytes beyond its chunks and adjoints.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
       "timeout_s": 300
     },
     {
@@ -12384,6 +12384,25 @@
       "command": ["{build}/bin/aadp_pricer_contract_test", "--gtest_filter=PricerValidate.RefusesEveryBadField"],
       "detect": "test",
       "reason": "(?s)Expected equality of these values:\\s+Validate\\(european, m\\).*ContractError::kMaturity.*\\[  FAILED  \\] PricerValidate\\.RefusesEveryBadField \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-tape-extra-small-block",
+      "kind": "oracle",
+      "covers": "MEM-2's bound on the bytes beyond the chunks and adjoints bites at kilobytes, tests/ad/allocation_test.cpp",
+      "bug": "The tape keeps one extra 8 KiB buffer, which its memory report does not count.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  std::vector<double> tangents_;\n",
+          "replace": "  std::vector<double> tangents_;\n  std::vector<unsigned char> scratch_ = std::vector<unsigned char>(8192);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_allocation_test"],
+      "command": ["{build}/bin/aadp_ad_allocation_test", "--gtest_filter=TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(requested - allocated\\) <= \\(kPointerBytes\\), actual: \\d+ vs 4096.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
       "timeout_s": 300
     }
   ]
