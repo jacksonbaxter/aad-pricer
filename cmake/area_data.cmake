@@ -48,6 +48,7 @@ if(AADP_BUILD_TESTS)
   set_tests_properties(data_fetch_script PROPERTIES LABELS "unit;fast")
 
   # The repo scan's notes-file rule: a tracked agent notes file fails it at any path.
+  # Also the scan's one user-name exception, the repository address in CITATION.cff.
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME data_repo_scan_script
     COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/scan_repo_test.py"

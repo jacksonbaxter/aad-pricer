@@ -27,6 +27,9 @@ Exceptions, each counted in the output so that none is silent:
   - User and host: a name that identifies nobody, such as the CI account or a host named after
     its distribution, or a name under three characters, is not searched for, and the output
     says so. A scan on such a machine is weaker than one on a personal machine.
+  - User: the account segment of the repository's own address, https://github.com/<name>/
+    aad-pricer, in CITATION.cff only, which must give it. The same name anywhere else in that
+    file, or the address in any other file, is still a finding.
   - Private note: the two .gitignore lines that keep the local settings file and the root notes
     file out, exact to the file. A notes file that git tracks is always a finding, at any path.
   - A mention of the research folder is not a note: docs and scripts name it on purpose.
@@ -84,6 +87,11 @@ ALLOWED_NOTE_LINES = {
     (".gitignore", b"/." + b"claude/settings.local.json"),
     (".gitignore", b"/CLAUDE" + b".md"),
 }
+
+# The citation file's repository address, around the account name it is hosted under.
+REPOSITORY_URL_FILE = "CITATION.cff"
+REPOSITORY_URL_BEFORE = b'"https://github.com/'
+REPOSITORY_URL_AFTER = b'/aad-pricer"'
 
 KINDS = (
     "home-path",
@@ -230,6 +238,15 @@ def read_tracked(root, path):
         raise CannotRun(f"cannot read a tracked file: {path}: {error}") from error
 
 
+def repository_url_account(path, content, match):
+    start, end = match.span()
+    return (
+        path == REPOSITORY_URL_FILE
+        and content[max(0, start - len(REPOSITORY_URL_BEFORE)) : start] == REPOSITORY_URL_BEFORE
+        and content[end : end + len(REPOSITORY_URL_AFTER)] == REPOSITORY_URL_AFTER
+    )
+
+
 def ipv4_verdict(path, octets, before):
     """Returns None for a true hit, or the name of the exception that covers it."""
     if max(octets) > 255:
@@ -281,7 +298,10 @@ class Scan:
                 self.excuse(reason)
         if self.user_pattern is not None:
             for match in self.user_pattern.finditer(content):
-                self.hit("user", path, line_for(match.start()))
+                if repository_url_account(path, content, match):
+                    self.excuse("user-repository-url")
+                else:
+                    self.hit("user", path, line_for(match.start()))
         if self.host_pattern is not None:
             for match in self.host_pattern.finditer(content):
                 self.hit("host", path, line_for(match.start()))

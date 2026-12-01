@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The repo scan (scripts/scan_repo.py) on agent notes files, in memory and in a scratch repo.
+Also, in memory, the one user-name exception: the account in CITATION.cff's repository address.
 
     python3 -I tests/data/scan_repo_test.py <scratch-dir>
 
@@ -51,7 +52,34 @@ def note_findings(path=None, content=None):
     return [kind for _, _, kind in scan.findings].count("private-note")
 
 
+# A made-up account name, searched as the current user's would be.
+ACCOUNT = "someaccount"
+CITATION_URL = b'repository-code: "https://github.com/' + ACCOUNT.encode() + b'/aad-pricer"\n'
+
+
+def user_findings(path, content):
+    scan = scan_repo.Scan(scan_repo.name_pattern([ACCOUNT]), None, None)
+    scan.scan_file(path, content)
+    return [kind for _, _, kind in scan.findings].count("user")
+
+
+def user_cases():
+    yield "the citation file's repository address is excused", user_findings(
+        "CITATION.cff", CITATION_URL
+    ), 0
+    yield "the same address in another file is a finding", user_findings(
+        "README.md", CITATION_URL
+    ), 1
+    yield "the name elsewhere in the citation file is a finding", user_findings(
+        "CITATION.cff", CITATION_URL + b'title: "' + ACCOUNT.upper().encode() + b'"\n'
+    ), 1
+    yield "another repository's address is a finding", user_findings(
+        "CITATION.cff", CITATION_URL.replace(b"/aad-pricer", b"/aad-pricer-fork")
+    ), 1
+
+
 def cases():
+    yield from user_cases()
     for path in NOTE_PATHS:
         yield f"tracked {path} is a finding", note_findings(path), 1
     for path in PLAIN_PATHS:

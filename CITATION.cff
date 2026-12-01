@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "aad-pricer"
+abstract: >-
+  A C++23 Monte Carlo pricer for path-dependent options with its own tape-based adjoint
+  algorithmic differentiation, an SVI volatility surface fitted to exchange settlement prices,
+  SIMD lanes, a GPU backend for prices, and a harness of oracles, seeded faults and fuzzers.
+authors:
+  - given-names: "Jackson"
+    family-names: "Baxter"
+repository-code: "https://github.com/jacksonbaxter/aad-pricer"
+license: MIT
+version: "0.1.0"
+keywords:
+  - "Monte Carlo"
+  - "automatic differentiation"
+  - "adjoint"
+  - "option pricing"
+  - "volatility surface"
