@@ -214,6 +214,10 @@ struct StatedRow {
 // Empty text, or text of comments alone, is no row.
 std::expected<std::vector<StatedRow>, std::string> parse_stated(std::string_view text);
 
+// The gtest names, "Suite.Name", of the lines of one test source file that begin "TEST(" or
+// "TEST_F(" with two identifiers.
+std::vector<std::string> test_names(std::string_view source);
+
 // One line of results/run_conditions.csv: the conditions one run of a host's steps ran under,
 // which no results file's header records (what else on the machine was suspended, stopped or
 // left running). The run is every results file of `host` whose run_started_at lies in
@@ -260,9 +264,11 @@ struct DocsFolder {
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
-  std::string run_conditions;  // results/run_conditions.csv
-  std::string stated;          // results/stated.csv
-  std::string folders_table;   // results/folders.csv
+  std::string run_conditions;           // results/run_conditions.csv
+  std::string stated;                   // results/stated.csv
+  std::vector<std::string> tests;       // test_names of every source file under tests/
+  std::vector<std::string> references;  // "references/<name>", every file under references/
+  std::string folders_table;            // results/folders.csv
   std::vector<DocsFolder> folders;
   std::string benchmarks;
   std::vector<DocsFile> files;

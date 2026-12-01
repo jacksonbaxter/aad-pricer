@@ -9488,7 +9488,7 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      return std::unexpected(file + \" is not results/\" + row.host + \"/<name>.txt\");",
+          "find": "      return std::unexpected(name + \" is not results/\" + row.host + \"/<name>.txt\");",
           "replace": "      continue;"
         }
       ],
@@ -12686,6 +12686,82 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Validate\\.TheStampsRulesAreReadBackFromTheStampedFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-test-name-unread",
+      "kind": "check",
+      "covers": "each test a verdicts row names is defined by a TEST or TEST_F line under tests/",
+      "bug": "A renamed or deleted test leaves its verdict standing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (row.basis == \"test\" && std::ranges::find(inputs.tests, name) == inputs.tests.end()) {",
+          "replace": "if (row.basis == \"test\" && inputs.tests.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATestRowNamesItsTestsAndACuratedFileIsNoTest \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-test-names-misread",
+      "kind": "check",
+      "covers": "the test names of a source file are read from its TEST and TEST_F lines",
+      "bug": "TEST_F lines are not read, so a fixture's tests are named by no source.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "} else if (line.starts_with(\"TEST_F(\")) {",
+          "replace": "} else if (line.starts_with(\"TEST_F( \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ReadsTheTestNamesOfASourceFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-reference-unread",
+      "kind": "check",
+      "covers": "a reference row's curated file is a file under references/",
+      "bug": "A reference row may name a file that is not there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::ranges::find(inputs.references, name) == inputs.references.end()) {",
+          "replace": "inputs.references.size() > 99) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATestRowNamesItsTestsAndACuratedFileIsNoTest \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-tool-reads-no-tests",
+      "kind": "check",
+      "covers": "the docs tool reads the test names of every source file under tests/",
+      "bug": "The tool reads no test file, so every test row is refused, or, with the check gone, none is checked.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "if (entry.is_regular_file() && entry.path().extension() == \".cpp\") {",
+          "replace": "if (entry.is_regular_file() && entry.path().extension() == \".cc\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsWritesBothFilesAndThenFindsThemCurrent",
       "timeout_s": 300
     }
   ]

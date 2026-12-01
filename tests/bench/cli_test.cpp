@@ -408,7 +408,10 @@ void docs_tree(const fs::path& root) {
          "id,estimate,reference,se,bound,verdict\nA,1,1,1,1,pass\nB,1,1,1,1,FAIL\n";
   std::ofstream(root / "results" / "verdicts.csv")
       << "target,host,condition,verdict,basis,files,headline,withdrawn,rerun,note\n"
-         "MEM-6,any,,met,test,,,,,a test\n";
+         "MEM-6,any,,met,test,TapeAllocation.NoHeapAllocationAfterWarmUp,,,,a test\n";
+  fs::create_directories(root / "tests" / "ad");
+  std::ofstream(root / "tests" / "ad" / "allocation_test.cpp")
+      << "TEST(TapeAllocation, NoHeapAllocationAfterWarmUp) {\n}\n";
   std::ofstream(root / "results" / "run_conditions.csv")
       << "host,from,to,files,run,conditions\n"
          "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,1,the one run,nothing stopped\n";
@@ -488,6 +491,16 @@ TEST(Table, DocsReadsTheRunConditionsAndNeedsThem) {
   fs::remove(dir / "repo" / "results" / "run_conditions.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "results/run_conditions.csv is missing");
+}
+
+TEST(Table, DocsReadsTheTestsUnderTests) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(dir / "repo" / "tests" / "ad" / "allocation_test.cpp")
+      << "TEST(TapeAllocation, Renamed) {\n}\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "names the test TapeAllocation.NoHeapAllocationAfterWarmUp, which no TEST");
 }
 
 TEST(Table, DocsReadsTheStatedQuotesAndNeedsThem) {

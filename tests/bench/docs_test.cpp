@@ -798,7 +798,8 @@ DocsInputs judged_inputs() {
   in.verdicts +=
       "AAD-1,linux-zen1,lanes,missed,files,results/linux-zen1/a.txt,,,,\n"
       "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,\n"
-      "RNG-3,any,,missed,test,,,,,the test\n";
+      "RNG-3,any,,missed,test,MathInverseNormal.ProductionMatchesTheTable,,,,the test\n";
+  in.tests = {"MathInverseNormal.ProductionMatchesTheTable", "Other.Test"};
   quote(in, "AAD-1,linux-zen1,", "");
   quote(in, "AAD-1,linux-zen1,scalar", "2 on scalar code, met");
   quote(in, "AAD-1,linux-zen1,lanes", "on lanes it misses");
@@ -983,6 +984,59 @@ TEST(Docs, RefusesAReportableFileThatTheStampsRulesRefuse) {
       << docs.error();
 }
 
+// A test row names the tests that hold it, each a TEST line under tests/; a curated file under
+// references/ has a basis of its own, and is not shown as a test.
+TEST(Verdicts, ATestRowNamesItsTestsAndACuratedFileIsNoTest) {
+  DocsInputs in = judged_inputs();
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "| the test `MathInverseNormal.ProductionMatchesTheTable` |"))
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "| a test |"));
+
+  in.verdicts =
+      swapped(in.verdicts, ",test,MathInverseNormal.ProductionMatchesTheTable,", ",test,,");
+  const auto unnamed = render_docs(in);
+  ASSERT_FALSE(unnamed.has_value());
+  EXPECT_TRUE(has(unnamed.error(), "a files, test or reference row names what holds it"))
+      << unnamed.error();
+
+  in = judged_inputs();
+  in.tests = {"Other.Test"};
+  const auto renamed = render_docs(in);
+  ASSERT_FALSE(renamed.has_value());
+  EXPECT_TRUE(has(renamed.error(),
+                  "RNG-3 on any names the test "
+                  "MathInverseNormal.ProductionMatchesTheTable, which no TEST or "
+                  "TEST_F line under tests/ defines"))
+      << renamed.error();
+
+  in = judged_inputs();
+  in.benchmarks += "\n### QL-2: accuracy\n- Measured on `mac-m4max`: met, in a curated file.\n";
+  in.verdicts += "QL-2,mac-m4max,,met,reference,references/q.csv,,,,curated\n";
+  quote(in, "QL-2,mac-m4max,", "met, in a curated file");
+  in.references = {"references/q.csv"};
+  const auto curated = render_docs(in);
+  ASSERT_TRUE(curated.has_value()) << curated.error();
+  EXPECT_TRUE(has(curated->results_md,
+                  "| the curated file [references/q.csv](references/q.csv), "
+                  "rerun by no check |"))
+      << curated->results_md;
+  EXPECT_TRUE(has(curated->results_md, "`mac-m4max`, from a curated file: 1 target judged."));
+  in.references.clear();
+  const auto missing = render_docs(in);
+  ASSERT_FALSE(missing.has_value());
+  EXPECT_TRUE(has(missing.error(), "names references/q.csv, which is not a file under references/"))
+      << missing.error();
+}
+
+TEST(Verdicts, ReadsTheTestNamesOfASourceFile) {
+  EXPECT_EQ(test_names("#include <x>\nTEST(Suite, OneName) {\n  TEST(Not, AtTheStart);\n"
+                       "TEST_F(Fixture, Two) {}\nTEST_P(Param, Three) {}\nTEST(Bad name, X) {}\n"
+                       "TEST(Suite,Spaceless) {}\n"),
+            (std::vector<std::string>{"Suite.OneName", "Fixture.Two", "Suite.Spaceless"}));
+}
+
 TEST(Verdicts, RefusesWhatIsNotAStatedFile) {
   EXPECT_TRUE(parse_stated("").has_value());
   const auto rows = parse_stated("target,host,condition,stated\nA-1,linux-zen1,c d,x, y ... z\n");
@@ -1030,7 +1084,8 @@ TEST(Verdicts, TheCountsNameEveryTargetAndTheTableEveryRow) {
           "| a note, with a comma |\n"))
       << r;
   EXPECT_TRUE(has(r,
-                  "| [RNG-3](BENCHMARKS.md#rng-3-accuracy) | any | - | missed | - | - | a test "
+                  "| [RNG-3](BENCHMARKS.md#rng-3-accuracy) | any | - | missed | - | - | the test "
+                  "`MathInverseNormal.ProductionMatchesTheTable` "
                   "| - | the test |\n"))
       << r;
   EXPECT_TRUE(has(r, "| linux-zen1 | - | none stated | - |")) << r;
@@ -1041,7 +1096,7 @@ TEST(Verdicts, RefusesAStatedVerdictLeftOut) {
   in.verdicts.erase(in.verdicts.find("AAD-1,linux-zen1,lanes"));
   in.verdicts +=
       "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,\n"
-      "RNG-3,any,,missed,test,,,,,the test\n";
+      "RNG-3,any,,missed,test,MathInverseNormal.ProductionMatchesTheTable,,,,the test\n";
   const auto missed = render_docs(in);
   ASSERT_FALSE(missed.has_value());
   EXPECT_TRUE(has(missed.error(),
@@ -1086,7 +1141,7 @@ TEST(Verdicts, RefusesARowNoLineStates) {
       << met.error();
 
   in = judged_inputs();
-  in.verdicts += "MEM-4,mac-m4max,,met,test,,,,,\n";
+  in.verdicts += "MEM-4,mac-m4max,,met,test,Other.Test,,,,\n";
   const auto host = render_docs(in);
   ASSERT_FALSE(host.has_value());
   EXPECT_TRUE(has(host.error(), "MEM-4 on mac-m4max has no \"Measured\" line")) << host.error();
@@ -1168,8 +1223,10 @@ TEST(Verdicts, RefusesWhatIsNotAVerdictsFile) {
   EXPECT_FALSE(parse_verdicts("target,host\n" + row + "\n").has_value());
   EXPECT_FALSE(parse_verdicts(header).has_value());
   const std::string two = "AAD-1,linux-zen1,lanes,met,files,results/linux-zen1/a.txt,,,,\n";
-  EXPECT_TRUE(parse_verdicts(header + two + "AAD-1,linux-zen1,scalar,met,test,,,,,\n").has_value());
-  EXPECT_TRUE(parse_verdicts(header + two + "AAD-1,mac-m4max,lanes,met,test,,,,,\n").has_value());
+  EXPECT_TRUE(
+      parse_verdicts(header + two + "AAD-1,linux-zen1,scalar,met,test,A.B,,,,\n").has_value());
+  EXPECT_TRUE(
+      parse_verdicts(header + two + "AAD-1,mac-m4max,lanes,met,test,A.B,,,,\n").has_value());
   const auto same = parse_verdicts(header + two + two);
   ASSERT_FALSE(same.has_value());
   EXPECT_TRUE(has(same.error(), "two rows of one condition")) << same.error();
@@ -1403,7 +1460,8 @@ TEST(RunConditions, EachFileVerdictAndHeadlineRowCarriesItsRunsConditions) {
                   "long-running processes of mine on the machine were suspended, and a daemon was "
                   "held stopped | a note, with a comma |\n"))
       << r;
-  EXPECT_TRUE(has(r, "| a test | - | the test |\n")) << r;  // a test has no run
+  EXPECT_TRUE(has(r, "| the test `MathInverseNormal.ProductionMatchesTheTable` | - | the test |\n"))
+      << r;  // a test has no run
   for (const std::string& page : {docs->headline, r}) {
     EXPECT_TRUE(has(page,
                     " Each row's run and its conditions, from "

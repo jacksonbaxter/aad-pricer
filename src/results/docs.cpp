@@ -558,17 +558,41 @@ std::expected<void, std::string> check_verdict_runs(const VerdictRow& row) {
 }
 
 // files cites results files and test none; pending, a waiting row's alone, cites none.
+// "Suite.Name": two identifiers, as gtest names a TEST or TEST_F.
+bool is_test_name(std::string_view name) {
+  const std::size_t dot = name.find('.');
+  const auto identifier = [](std::string_view part) {
+    return !part.empty() && !(part[0] >= '0' && part[0] <= '9') &&
+           std::ranges::all_of(part, [](char c) { return is_alnum(c) || c == '_'; });
+  };
+  return dot != std::string_view::npos && identifier(name.substr(0, dot)) &&
+         identifier(name.substr(dot + 1));
+}
+
 std::expected<void, std::string> check_verdict_basis(const VerdictRow& row) {
-  if (row.basis != "files" && row.basis != "test" && row.basis != "pending") {
-    return std::unexpected("a basis is files, test or pending");
+  if (row.basis != "files" && row.basis != "test" && row.basis != "reference" &&
+      row.basis != "pending") {
+    return std::unexpected("a basis is files, test, reference or pending");
   }
   if (is_waiting(row) != (row.basis == "pending")) {
     return std::unexpected("a waiting row's basis is pending, and only a waiting row's");
   }
-  if ((row.basis == "files") == row.files.empty() ||
+  if ((row.basis == "pending") != row.files.empty() ||
       (row.host == kAnyHost && row.basis != "test")) {
     return std::unexpected(
-        "a files row cites files and a test or pending row none; a row on any host is a test");
+        "a files, test or reference row names what holds it and a pending row nothing; a row on "
+        "any host is a test");
+  }
+  for (const std::string& name : row.files) {
+    if (row.basis == "files" && !is_results_path(name, row.host)) {
+      return std::unexpected(name + " is not results/" + row.host + "/<name>.txt");
+    }
+    if (row.basis == "test" && !is_test_name(name)) {
+      return std::unexpected(name + " is not a test's name, Suite.Name");
+    }
+    if (row.basis == "reference" && !is_reference_path(name)) {
+      return std::unexpected(name + " is not references/<name>.csv");
+    }
   }
   return {};
 }
@@ -586,11 +610,6 @@ std::expected<void, std::string> check_verdict_fields(const VerdictRow& row) {
   }
   if (auto basis = check_verdict_basis(row); !basis) {
     return basis;
-  }
-  for (const std::string& file : row.files) {
-    if (!is_results_path(file, row.host)) {
-      return std::unexpected(file + " is not results/" + row.host + "/<name>.txt");
-    }
   }
   const std::vector<std::string_view> headline = split(row.headline, ' ');
   if (!row.headline.empty() && (row.basis != "files" || headline.size() > 2 ||
@@ -899,6 +918,33 @@ std::expected<std::vector<StatedRow>, std::string> parse_stated(std::string_view
     rows.push_back(std::move(*row));
   }
   return rows;
+}
+
+std::vector<std::string> test_names(std::string_view source) {
+  std::vector<std::string> out;
+  for (std::string_view line : lines(source)) {
+    if (line.starts_with("TEST(")) {
+      line.remove_prefix(std::string_view("TEST(").size());
+    } else if (line.starts_with("TEST_F(")) {
+      line.remove_prefix(std::string_view("TEST_F(").size());
+    } else {
+      continue;
+    }
+    const std::size_t comma = line.find(',');
+    const std::size_t close = line.find(')');
+    if (comma == std::string_view::npos || close == std::string_view::npos || close < comma) {
+      continue;
+    }
+    std::string_view name = line.substr(comma + 1, close - comma - 1);
+    while (name.starts_with(' ')) {
+      name.remove_prefix(1);
+    }
+    const std::string full = std::string(line.substr(0, comma)) + "." + std::string(name);
+    if (is_test_name(full)) {
+      out.push_back(full);
+    }
+  }
+  return out;
 }
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks) {
@@ -1696,14 +1742,14 @@ std::string files_table(std::string_view label, const HostFiles& host,
 }
 
 bool cites_workload(const VerdictRow& row, const HostFiles& host, std::string_view workload) {
-  return std::ranges::any_of(row.files, [&](const std::string& path) {
-    const auto entry =
-        std::ranges::find(host.results, path.substr(path.rfind('/') + 1), &ResultsEntry::name);
-    return entry != host.results.end() &&
-           std::ranges::any_of(entry->workloads, [workload](const AadWorkload& w) {
-             return w.fields.at("workload") == workload;
-           });
-  });
+  return row.basis == "files" && std::ranges::any_of(row.files, [&](const std::string& path) {
+           const auto entry = std::ranges::find(host.results, path.substr(path.rfind('/') + 1),
+                                                &ResultsEntry::name);
+           return entry != host.results.end() &&
+                  std::ranges::any_of(entry->workloads, [workload](const AadWorkload& w) {
+                    return w.fields.at("workload") == workload;
+                  });
+         });
 }
 
 // The targets, first seen first, of the host's rows that are not waiting and cite a file of the
@@ -2085,8 +2131,23 @@ std::expected<void, std::string> check_cites_latest(const std::vector<VerdictRow
 }
 
 std::expected<void, std::string> check_cited_files(const std::vector<VerdictRow>& rows,
-                                                   const Hosts& hosts) {
+                                                   const Hosts& hosts, const DocsInputs& inputs) {
   for (const VerdictRow& row : rows) {
+    for (const std::string& name : row.files) {
+      if (row.basis == "test" && std::ranges::find(inputs.tests, name) == inputs.tests.end()) {
+        return std::unexpected("results/verdicts.csv: " + target_on({row.target, row.host}) +
+                               " names the test " + name +
+                               ", which no TEST or TEST_F line under tests/ defines");
+      }
+      if (row.basis == "reference" &&
+          std::ranges::find(inputs.references, name) == inputs.references.end()) {
+        return std::unexpected("results/verdicts.csv: " + target_on({row.target, row.host}) +
+                               " names " + name + ", which is not a file under references/");
+      }
+    }
+    if (row.basis != "files") {
+      continue;
+    }
     for (const std::string& path : row.files) {
       const std::string name = path.substr(path.rfind('/') + 1);
       const auto host = hosts.find(row.host);
@@ -2406,6 +2467,7 @@ struct HostTally {
   std::vector<std::string> waiting;      // each linked, with what waits
   std::map<std::string, std::string, std::less<>> none_conditions;  // what a none row says
   bool tests = false;
+  bool curated = false;  // a row rests on a curated file under references/
 };
 
 void add_commits(const VerdictRow& row, const HostFiles& files, std::vector<std::string>& out) {
@@ -2446,7 +2508,8 @@ HostTally tally_host(std::string_view host, const std::vector<VerdictRow>& rows,
       said += (said.empty() ? "" : "; ") + row.condition;
     }
     t.tests = t.tests || row.basis == "test";
-    if (!row.files.empty()) {
+    t.curated = t.curated || row.basis == "reference";
+    if (row.basis == "files") {
       add_commits(row, hosts.find(host)->second, t.commits);
     }
   }
@@ -2458,13 +2521,25 @@ std::string host_heading(std::string_view host, const HostTally& t) {
   if (host == kAnyHost) {
     return "By tests whose \"Measured\" line names no host";
   }
-  std::string out = "`" + std::string(host) + "`, from ";
+  std::vector<std::string> from;
   if (!t.commits.empty()) {
-    out += t.commits.size() == 1 ? "the files of commit " : "the files of commits ";
-    out += joined(t.commits);
-    out += t.tests ? " and from " : "";
+    from.push_back((t.commits.size() == 1 ? "the files of commit " : "the files of commits ") +
+                   joined(t.commits));
   }
-  return out + (t.tests ? "tests" : "");
+  if (t.curated) {
+    from.emplace_back("a curated file");
+  }
+  if (t.tests) {
+    from.emplace_back("tests");
+  }
+  std::string out = "`" + std::string(host) + "`, from ";
+  for (std::size_t i = 0; i < from.size(); ++i) {
+    if (i > 0) {
+      out += i + 1 == from.size() ? " and from " : ", from ";
+    }
+    out += from[i];
+  }
+  return out;
 }
 
 // " Met, 2: a and b." or " Met, 0."
@@ -2576,19 +2651,27 @@ std::string runs_cell(const VerdictRow& row) {
 }
 
 // A verdicts row's files cell: each file linked, or "a test".
+// A verdicts row's files cell: each file linked; the tests it names; the curated reference file,
+// linked, which no check reruns; or "none yet".
 std::string files_cell(const VerdictRow& row) {
-  if (row.basis == "test") {
-    return "a test";
-  }
   if (row.basis == "pending") {
     return "none yet";
   }
   std::string files;
   for (const std::string& path : row.files) {
     files += files.empty() ? "" : ", ";
-    files += file_link(row.host, path.substr(path.rfind('/') + 1));
+    if (row.basis == "test") {
+      files += "`" + path + "`";
+    } else if (row.basis == "reference") {
+      files += link(path);
+    } else {
+      files += file_link(row.host, path.substr(path.rfind('/') + 1));
+    }
   }
-  return files;
+  if (row.basis == "test") {
+    return (row.files.size() == 1 ? "the test " : "the tests ") + files;
+  }
+  return row.basis == "reference" ? "the curated file " + files + ", rerun by no check" : files;
 }
 
 // A verdicts row's run conditions cell: the run and conditions of each run its files are from,
@@ -2597,7 +2680,7 @@ std::string run_conditions_cell(const VerdictRow& row, const Hosts& hosts,
                                 const Conditions& conditions) {
   std::vector<std::string> parts;
   const auto host = hosts.find(row.host);
-  for (const std::string& path : row.files) {
+  for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
     const std::string name = path.substr(path.rfind('/') + 1);
     const auto entry = std::ranges::find(host->second.results, name, &ResultsEntry::name);
     const RunConditions* run = run_of(*entry, row.host, conditions);
@@ -2804,7 +2887,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     return std::unexpected(links.error());
   }
   for (const auto& checked :
-       {check_against_benchmarks(*verdicts, lines), check_cited_files(*verdicts, hosts),
+       {check_against_benchmarks(*verdicts, lines), check_cited_files(*verdicts, hosts, inputs),
         check_cites_latest(*verdicts, lines, hosts),
         check_against_headline(*verdicts, spec->rows, cells),
         check_stated(*verdicts, *stated, lines)}) {

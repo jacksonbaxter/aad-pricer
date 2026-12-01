@@ -155,6 +155,29 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
   return true;
 }
 
+// The test names of every .cpp file under tests/, and every file under references/, by its path
+// from the root.
+void read_names(const fs::path& root, aadp::results::DocsInputs& inputs) {
+  if (fs::is_directory(root / "tests")) {
+    for (const auto& entry : fs::recursive_directory_iterator(root / "tests")) {
+      if (entry.is_regular_file() && entry.path().extension() == ".cpp") {
+        for (std::string& name : aadp::results::test_names(slurp(entry.path()))) {
+          inputs.tests.push_back(std::move(name));
+        }
+      }
+    }
+  }
+  if (fs::is_directory(root / "references")) {
+    for (const auto& entry : fs::recursive_directory_iterator(root / "references")) {
+      if (entry.is_regular_file()) {
+        inputs.references.push_back(fs::relative(entry.path(), root).generic_string());
+      }
+    }
+  }
+  std::ranges::sort(inputs.tests);
+  std::ranges::sort(inputs.references);
+}
+
 // Compares or writes one generated file. Returns false on a difference.
 bool settle(const fs::path& path, std::string_view label, const std::string& wanted, bool write) {
   const std::string current = fs::exists(path) ? slurp(path) : std::string();
@@ -194,6 +217,7 @@ int run_docs(const fs::path& root, bool write) {
   }
   inputs.folders_table = slurp(folders);
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
+  read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;
   }
