@@ -16,9 +16,11 @@ same rule as a run, with each edit judged on the bytes the fault's earlier edits
 that only exists after an earlier edit is judged as the run would judge it. It reads the tree on
 disk, not HEAD, with the manifest in it, or --source and --manifest: the files git tracks there
 (every file but build/ and data/ when there is no .git), and data/ for a fault with data true. It
-prints a line for each fault that does not apply and a summary. Exit 0 every edit applies, 1 one
-does not (that fault would be not-applied), 2 none failed but one could not be judged: an edit
-that reads or edits data/ when data/ is missing. It judges the files as exported, and a run
+prints a line for each fault that does not apply and a summary. It also names each fault whose
+reason is a bare gtest name, the line "[  FAILED  ] Suite.Name" with nothing to end it, which a
+longer test name matches too. Exit 0 every edit applies, 1 one does not (that fault would be
+not-applied) or a reason is bare, 2 neither but an edit could not be judged: an edit that reads
+or edits data/ when data/ is missing. It judges the files as exported, and a run
 edits them after its baseline, so a fault whose baseline wrote a file it then edits would be
 judged on other bytes.
 
@@ -149,6 +151,10 @@ FAULT_KEYS = {
 }  # fmt: skip
 OPTIONAL_KEYS = {"baseline_exit", "mutated_exit", "configure", "git", "data", "output_files"}
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
+# A reason that is only gtest's "[  FAILED  ] Suite.Name" also matches Suite.NameAndMore, a test
+# the fault does not name. An anchored one ends the name: at gtest's " (", a parameter's "/<n>"
+# or ", where", or the end of the line.
+BARE_GTEST_REASON = re.compile(r"\^?\\\[  FAILED  \\\] [A-Za-z0-9_/]+\\\.[A-Za-z0-9_/]+")
 URL_HASH = re.compile(r"URL_HASH\s+SHA256=([0-9a-fA-F]{64})")
 LEAK = re.compile(
     r"(?<![A-Za-z0-9_.~-])/(?:Users|home|root)/[A-Za-z0-9._-]+"
@@ -854,11 +860,15 @@ def static_fault(tree, fault):
 
 
 def run_static(selected, root):
-    """Exit 0: every edit applies. 1: an edit does not, so that fault would be not-applied. 2: no
-    edit failed, but one could not be judged here."""
+    """Exit 0: every edit applies. 1: an edit does not, so that fault would be not-applied, or a
+    reason is a bare gtest name. 2: neither, but an edit could not be judged here."""
     tree = StaticTree(root)
-    counts = {"applies": 0, "not-applied": 0, "unjudged": 0}
+    counts = {"applies": 0, "not-applied": 0, "unjudged": 0, "bare-reason": 0}
     for fault in selected:
+        if BARE_GTEST_REASON.fullmatch(fault["reason"]):
+            counts["bare-reason"] += 1
+            why = "the reason does not end the test's name, so a longer name matches it too"
+            print(f"{fault['id']} | bare-reason | {why}", flush=True)
         problem = static_fault(tree, fault)
         if problem is None:
             counts["applies"] += 1
@@ -869,7 +879,7 @@ def run_static(selected, root):
     edits = sum(len(fault["edits"]) for fault in selected)
     summary = " ".join(f"{verdict}={count}" for verdict, count in counts.items())
     print(f"static: {len(selected)} faults, {edits} edits: {summary}")
-    if counts["not-applied"]:
+    if counts["not-applied"] or counts["bare-reason"]:
         return 1
     return 2 if counts["unjudged"] else 0
 

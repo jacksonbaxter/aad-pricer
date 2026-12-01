@@ -533,6 +533,25 @@ class Static(unittest.TestCase):
         self.assertIn("static: 4 faults, 4 edits: applies=1 not-applied=3 unjudged=0", done.stdout)
         self.assertFalse((project.root / "build").exists())
 
+    def test_a_bare_gtest_reason_is_named_and_fails(self):
+        edit = [swap("a + b", "a - b")]
+        project = Project(
+            "static-bare",
+            [
+                fault("bare", edit, reason=r"\[  FAILED  \] Adder\.Adds"),
+                fault("bare-start", edit, reason=r"^\[  FAILED  \] Adder\.Adds"),
+                fault("anchored", edit, reason=r"^\[  FAILED  \] Adder\.Adds(?:/\d+)?(?: \(|$)"),
+                fault("other", edit),
+            ],
+        ).committed()
+        done, rows = self.static(project)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertEqual(rows["bare"][0], "bare-reason")
+        self.assertEqual(rows["bare-start"][0], "bare-reason")
+        self.assertNotIn("anchored", rows)
+        self.assertNotIn("other", rows)
+        self.assertIn("applies=4 not-applied=0 unjudged=0 bare-reason=2", done.stdout)
+
     def test_the_tree_on_disk_is_judged_not_head(self):
         project = Project("static-disk", [fault("real", [swap("a + b", "a - b")])]).committed()
         self.assertEqual(self.static(project)[0].returncode, 0)

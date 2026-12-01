@@ -17,7 +17,7 @@
       "targets": ["aadp_closed_form_test"],
       "command": ["{build}/bin/aadp_closed_form_test", "--gtest_filter=BlackScholes.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BlackScholes\\.PutCallParity",
+      "reason": "^\\[  FAILED  \\] BlackScholes\\.PutCallParity(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -36,7 +36,7 @@
       "targets": ["aadp_closed_form_test"],
       "command": ["{build}/bin/aadp_closed_form_test", "--gtest_filter=BarrierClosedForm.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BarrierClosedForm\\.HaugTable",
+      "reason": "^\\[  FAILED  \\] BarrierClosedForm\\.HaugTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -55,7 +55,7 @@
       "targets": ["aadp_closed_form_test"],
       "command": ["{build}/bin/aadp_closed_form_test", "--gtest_filter=GeometricAsian.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] GeometricAsian\\.O4TenFixings",
+      "reason": "^\\[  FAILED  \\] GeometricAsian\\.O4TenFixings(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -74,7 +74,7 @@
       "targets": ["aadp_quadrature_test"],
       "command": ["{build}/bin/aadp_quadrature_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DiscreteBarrier\\.DividendEntersTheDrift",
+      "reason": "^\\[  FAILED  \\] DiscreteBarrier\\.DividendEntersTheDrift(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1089,7 +1089,7 @@
       "targets": ["all"],
       "command": ["python3", "-I", "scripts/run_tests.py", "ctest", "asan-ubsan", "--jobs", "{jobs}"],
       "detect": "test",
-      "reason": "AddressSanitizer: heap-buffer-overflow",
+      "reason": "AddressSanitizer: heap-buffer-overflow(?=[\\s\\S]*? \\S*/src/mc/batch_runner\\.hpp:\\d+:\\d+)",
       "timeout_s": 1800,
       "mutated_exit": 1,
       "data": true
@@ -1110,7 +1110,7 @@
       "targets": ["all"],
       "command": ["python3", "-I", "scripts/run_tests.py", "ctest", "asan-ubsan", "--jobs", "{jobs}"],
       "detect": "test",
-      "reason": "runtime error: signed integer overflow",
+      "reason": "src/data/decimal\\.cpp:\\d+:\\d+: runtime error: signed integer overflow",
       "timeout_s": 1800,
       "mutated_exit": 1,
       "data": true
@@ -1131,7 +1131,7 @@
       "targets": ["all"],
       "command": ["python3", "-I", "scripts/run_tests.py", "ctest", "tsan", "--jobs", "{jobs}"],
       "detect": "test",
-      "reason": "ThreadSanitizer: data race",
+      "reason": "SUMMARY: ThreadSanitizer: data race \\S*/src/mc/batch_runner\\.hpp:\\d+:\\d+",
       "timeout_s": 1800,
       "mutated_exit": 1,
       "data": true
@@ -1440,7 +1440,7 @@
       "targets": ["aadp_pricer_thread_test"],
       "command": ["{build}/bin/aadp_pricer_thread_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PricerThreads\\.SingleThreadRunIsThePlainLoop",
+      "reason": "^\\[  FAILED  \\] PricerThreads\\.SingleThreadRunIsThePlainLoop(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -1506,7 +1506,7 @@
         "--gtest_filter=PricerParity.KnockInIsVanillaLessKnockOutOnEveryPath"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PricerParity\\.KnockInIsVanillaLessKnockOutOnEveryPath",
+      "reason": "^\\[  FAILED  \\] PricerParity\\.KnockInIsVanillaLessKnockOutOnEveryPath(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1528,7 +1528,7 @@
         "--gtest_filter=NormalCdf.MatchesTheTableInEveryDomain"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] NormalCdf\\.MatchesTheTableInEveryDomain",
+      "reason": "^\\[  FAILED  \\] NormalCdf\\.MatchesTheTableInEveryDomain(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -1595,7 +1595,7 @@
         "--gtest_filter=TapeVsDual.EveryProductAndTreatmentAgreesPerPathWithinTheAssociationBound"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeVsDual\\.EveryProductAndTreatmentAgreesPerPathWithinTheAssociationBound",
+      "reason": "^\\[  FAILED  \\] TapeVsDual\\.EveryProductAndTreatmentAgreesPerPathWithinTheAssociationBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1746,7 +1746,7 @@
         "{build}/bin/aadp_ad_memory_test"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeMemory\\.BytesPerPathAndPeakAgainstMem1ToMem4",
+      "reason": "^\\[  FAILED  \\] TapeMemory\\.BytesPerPathAndPeakAgainstMem1ToMem4(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1769,7 +1769,7 @@
         "{build}/bin/aadp_ad_one_step_corner_test"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] OneStepCorner\\.AdjointAtPNearOneMeetsItsFourExpectations",
+      "reason": "^\\[  FAILED  \\] OneStepCorner\\.AdjointAtPNearOneMeetsItsFourExpectations(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1792,7 +1792,7 @@
         "{build}/bin/aadp_ad_oracle_equivalence_test"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] OracleEquivalence\\.TapeEstimatesEqualTheDualOnEveryRunRow",
+      "reason": "^\\[  FAILED  \\] OracleEquivalence\\.TapeEstimatesEqualTheDualOnEveryRunRow(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1815,7 +1815,7 @@
         "{build}/bin/aadp_ad_oracle_equivalence_test"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] OracleEquivalence\\.TapeEstimatesEqualTheDualOnEveryRunRow",
+      "reason": "^\\[  FAILED  \\] OracleEquivalence\\.TapeEstimatesEqualTheDualOnEveryRunRow(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1839,7 +1839,7 @@
         "--gtest_filter=TapeAllocation.NoHeapAllocationAfterWarmUp"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeAllocation\\.NoHeapAllocationAfterWarmUp",
+      "reason": "^\\[  FAILED  \\] TapeAllocation\\.NoHeapAllocationAfterWarmUp(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1863,7 +1863,7 @@
         "--gtest_filter=TapeDeathTest.ASecondActivationOnOneThreadIsAnError"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeDeathTest\\.ASecondActivationOnOneThreadIsAnError",
+      "reason": "^\\[  FAILED  \\] TapeDeathTest\\.ASecondActivationOnOneThreadIsAnError(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1887,7 +1887,7 @@
         "--gtest_filter=Tape.RecordsAtEveryChunkBoundaryPosition"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.RecordsAtEveryChunkBoundaryPosition",
+      "reason": "^\\[  FAILED  \\] Tape\\.RecordsAtEveryChunkBoundaryPosition(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1911,7 +1911,7 @@
         "--gtest_filter=Tape.SweepsStatementsOfEveryOperandCountInOrder"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder",
+      "reason": "^\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1935,7 +1935,7 @@
         "--gtest_filter=Tape.SweepsStatementsOfEveryOperandCountInOrder"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder",
+      "reason": "^\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1959,7 +1959,7 @@
         "--gtest_filter=Tape.SweepsStatementsOfEveryOperandCountInOrder"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder",
+      "reason": "^\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -1983,7 +1983,7 @@
         "--gtest_filter=Tape.SweepsStatementsOfEveryOperandCountInOrder"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder",
+      "reason": "^\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2007,7 +2007,7 @@
         "--gtest_filter=Tape.SweepsStatementsOfEveryOperandCountInOrder"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder",
+      "reason": "^\\[  FAILED  \\] Tape\\.SweepsStatementsOfEveryOperandCountInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2031,7 +2031,7 @@
         "--gtest_filter=TapeDeathTest.AStatementOfNoOrTooManyOperandsIsAnError"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeDeathTest\\.AStatementOfNoOrTooManyOperandsIsAnError",
+      "reason": "^\\[  FAILED  \\] TapeDeathTest\\.AStatementOfNoOrTooManyOperandsIsAnError(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2055,7 +2055,7 @@
         "--gtest_filter=TapeConfig.TheKnobsAreAtTheirDefaults"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeConfig\\.TheKnobsAreAtTheirDefaults",
+      "reason": "^\\[  FAILED  \\] TapeConfig\\.TheKnobsAreAtTheirDefaults(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2105,7 +2105,7 @@
         "--gtest_filter=TapeDeathTest.TheStaticSlotsGuardRefusesASecondThread"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeDeathTest\\.TheStaticSlotsGuardRefusesASecondThread",
+      "reason": "^\\[  FAILED  \\] TapeDeathTest\\.TheStaticSlotsGuardRefusesASecondThread(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2129,7 +2129,7 @@
         "--gtest_filter=TapeConfig.TheKnobsAreAtTheirDefaults"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeConfig\\.TheKnobsAreAtTheirDefaults",
+      "reason": "^\\[  FAILED  \\] TapeConfig\\.TheKnobsAreAtTheirDefaults(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2153,7 +2153,7 @@
         "--gtest_filter=OneStepCorner.GreeksStayFiniteWhenPTimesVIsNearZero"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] OneStepCorner\\.GreeksStayFiniteWhenPTimesVIsNearZero",
+      "reason": "^\\[  FAILED  \\] OneStepCorner\\.GreeksStayFiniteWhenPTimesVIsNearZero(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2206,7 +2206,7 @@
         "--gtest_filter=TapeThreads.OneTwoThreeAndEightThreadsGiveTheSameBitsForEveryGreek"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeThreads\\.OneTwoThreeAndEightThreadsGiveTheSameBitsForEveryGreek",
+      "reason": "^\\[  FAILED  \\] TapeThreads\\.OneTwoThreeAndEightThreadsGiveTheSameBitsForEveryGreek(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2230,7 +2230,7 @@
         "--gtest_filter=TapeThreads.SingleAndThreeThreadRunsAreThePlainLoopBlockByBlock"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeThreads\\.SingleAndThreeThreadRunsAreThePlainLoopBlockByBlock",
+      "reason": "^\\[  FAILED  \\] TapeThreads\\.SingleAndThreeThreadRunsAreThePlainLoopBlockByBlock(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2278,7 +2278,7 @@
         "--gtest_filter=TapeThreads.ManyShortPathsReuseEachTapeAcrossBlocks"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TapeThreads\\.ManyShortPathsReuseEachTapeAcrossBlocks",
+      "reason": "^\\[  FAILED  \\] TapeThreads\\.ManyShortPathsReuseEachTapeAcrossBlocks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2326,7 +2326,7 @@
         "--gtest_filter=HandAdjoint.RunMatchesPriceBitForBitAndTheTapeBatchByBatch"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] HandAdjoint\\.RunMatchesPriceBitForBitAndTheTapeBatchByBatch",
+      "reason": "^\\[  FAILED  \\] HandAdjoint\\.RunMatchesPriceBitForBitAndTheTapeBatchByBatch(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2350,7 +2350,7 @@
         "--gtest_filter=HandAdjointThreads.OneTwoThreeAndEightThreadsGiveTheSameBits"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] HandAdjointThreads\\.OneTwoThreeAndEightThreadsGiveTheSameBits",
+      "reason": "^\\[  FAILED  \\] HandAdjointThreads\\.OneTwoThreeAndEightThreadsGiveTheSameBits(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2374,7 +2374,7 @@
         "--gtest_filter=HandAdjoint.RefusesWhatItDoesNotPrice"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] HandAdjoint\\.RefusesWhatItDoesNotPrice",
+      "reason": "^\\[  FAILED  \\] HandAdjoint\\.RefusesWhatItDoesNotPrice(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2398,7 +2398,7 @@
         "--gtest_filter=Bump.MatchesTheClosedFormDifferenceQuotient"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Bump\\.MatchesTheClosedFormDifferenceQuotient",
+      "reason": "^\\[  FAILED  \\] Bump\\.MatchesTheClosedFormDifferenceQuotient(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2422,7 +2422,7 @@
         "--gtest_filter=Bump.MatchesTheClosedFormDifferenceQuotient"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Bump\\.MatchesTheClosedFormDifferenceQuotient",
+      "reason": "^\\[  FAILED  \\] Bump\\.MatchesTheClosedFormDifferenceQuotient(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2446,7 +2446,7 @@
         "--gtest_filter=AadChecks.TheBarrierBumpsDifferenceTheFunctionTheTapeDifferentiates"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadChecks\\.TheBarrierBumpsDifferenceTheFunctionTheTapeDifferentiates",
+      "reason": "^\\[  FAILED  \\] AadChecks\\.TheBarrierBumpsDifferenceTheFunctionTheTapeDifferentiates(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2501,7 +2501,7 @@
         "--gtest_filter=AadChecks.EveryCheckPassesOnEveryWorkloadAtASmallSize"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadChecks\\.EveryCheckPassesOnEveryWorkloadAtASmallSize",
+      "reason": "^\\[  FAILED  \\] AadChecks\\.EveryCheckPassesOnEveryWorkloadAtASmallSize(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -2525,7 +2525,7 @@
         "--gtest_filter=AadChecks.AHandAdjointOffByAMillionUlpsFails"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadChecks\\.AHandAdjointOffByAMillionUlpsFails",
+      "reason": "^\\[  FAILED  \\] AadChecks\\.AHandAdjointOffByAMillionUlpsFails(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2549,7 +2549,7 @@
         "--gtest_filter=AadChecks.TheLaxWendroffChecksPassAndCatchAWrongInput"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadChecks\\.TheLaxWendroffChecksPassAndCatchAWrongInput",
+      "reason": "^\\[  FAILED  \\] AadChecks\\.TheLaxWendroffChecksPassAndCatchAWrongInput(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2573,7 +2573,7 @@
         "--gtest_filter=LaxWendroffHand.GatherFormHasTheScatterFormsBits"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LaxWendroffHand\\.GatherFormHasTheScatterFormsBits",
+      "reason": "^\\[  FAILED  \\] LaxWendroffHand\\.GatherFormHasTheScatterFormsBits(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2597,7 +2597,7 @@
         "--gtest_filter=LaxWendroffHand.GatherFormHasTheScatterFormsBits"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LaxWendroffHand\\.GatherFormHasTheScatterFormsBits",
+      "reason": "^\\[  FAILED  \\] LaxWendroffHand\\.GatherFormHasTheScatterFormsBits(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2621,7 +2621,7 @@
         "--gtest_filter=AadChecks.AForwardBumpOffByItsTruncationFails"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadChecks\\.AForwardBumpOffByItsTruncationFails",
+      "reason": "^\\[  FAILED  \\] AadChecks\\.AForwardBumpOffByItsTruncationFails(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2645,7 +2645,7 @@
         "--gtest_filter=BumpStudy.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BumpStudy\\.OneStablePairAloneIsNotEnough",
+      "reason": "^\\[  FAILED  \\] BumpStudy\\.OneStablePairAloneIsNotEnough(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2669,7 +2669,7 @@
         "--gtest_filter=BumpStudy.ALiveStudyStabilisesAndItsRoundOffScaleHolds"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BumpStudy\\.ALiveStudyStabilisesAndItsRoundOffScaleHolds",
+      "reason": "^\\[  FAILED  \\] BumpStudy\\.ALiveStudyStabilisesAndItsRoundOffScaleHolds(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2718,7 +2718,7 @@
         "--gtest_filter=AadTable.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadTable\\.MarksAWorkloadWhoseCheckFailedInvalid",
+      "reason": "^\\[  FAILED  \\] AadTable\\.MarksAWorkloadWhoseCheckFailedInvalid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2742,7 +2742,7 @@
         "--gtest_filter=IterationTable.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] IterationTable\\.AdmitsAFileThatIsNotReportableUnderABanner",
+      "reason": "^\\[  FAILED  \\] IterationTable\\.AdmitsAFileThatIsNotReportableUnderABanner(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2766,7 +2766,7 @@
         "--gtest_filter=Stamp.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stamp\\.RefusesASecondPinnedCpuOutsideWhatMeasureReportedOn",
+      "reason": "^\\[  FAILED  \\] Stamp\\.RefusesASecondPinnedCpuOutsideWhatMeasureReportedOn(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2790,7 +2790,7 @@
         "--gtest_filter=Stamp.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stamp\\.RefusesAPinToThreeCpus",
+      "reason": "^\\[  FAILED  \\] Stamp\\.RefusesAPinToThreeCpus(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2814,7 +2814,7 @@
         "--gtest_filter=Stamp.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stamp\\.RefusesAZen1RunThatNamesNoIdleCpu",
+      "reason": "^\\[  FAILED  \\] Stamp\\.RefusesAZen1RunThatNamesNoIdleCpu(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2838,7 +2838,7 @@
         "--gtest_filter=Stamp.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stamp\\.RefusesAMeantIdleCpuInsideThePin",
+      "reason": "^\\[  FAILED  \\] Stamp\\.RefusesAMeantIdleCpuInsideThePin(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2863,7 +2863,7 @@
         "--gtest_filter=RssProbe.*"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RssProbe\\.AnIdleChildDoesNotInheritTheParentsPeak",
+      "reason": "^\\[  FAILED  \\] RssProbe\\.AnIdleChildDoesNotInheritTheParentsPeak(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2887,7 +2887,7 @@
         "--gtest_filter=SecondOrder.ValueGradientAndLanesAreExact"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.ValueGradientAndLanesAreExact",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.ValueGradientAndLanesAreExact(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2911,7 +2911,7 @@
         "--gtest_filter=SecondOrder.ThreadCountChangesNoBit"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.ThreadCountChangesNoBit",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.ThreadCountChangesNoBit(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2935,7 +2935,7 @@
         "--gtest_filter=SecondOrder.RefusesTreatmentsWithNoSecondOrderForm"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.RefusesTreatmentsWithNoSecondOrderForm",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.RefusesTreatmentsWithNoSecondOrderForm(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2959,7 +2959,7 @@
         "--gtest_filter=SecondOrder.CentralDifferencesOfTheTapesGradientAgreeWithinTheirBound"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.CentralDifferencesOfTheTapesGradientAgreeWithinTheirBound",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.CentralDifferencesOfTheTapesGradientAgreeWithinTheirBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -2983,7 +2983,7 @@
         "--gtest_filter=SecondOrder.VannaIsSymmetricPerPathToRoundOff"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.VannaIsSymmetricPerPathToRoundOff",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.VannaIsSymmetricPerPathToRoundOff(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -3007,7 +3007,7 @@
         "--gtest_filter=SecondOrder.RoundoffBoundIsFarBelowAMissingTerm"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SecondOrder\\.RoundoffBoundIsFarBelowAMissingTerm",
+      "reason": "^\\[  FAILED  \\] SecondOrder\\.RoundoffBoundIsFarBelowAMissingTerm(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -3610,7 +3610,7 @@
       "targets": ["aadp_platform_unit"],
       "command": ["{build}/bin/aadp_platform_unit", "--gtest_filter=PerfCounters.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PerfCounters\\.ADarwinCounterThatDidNotMoveIsUnavailableNotZero",
+      "reason": "^\\[  FAILED  \\] PerfCounters\\.ADarwinCounterThatDidNotMoveIsUnavailableNotZero(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -3899,7 +3899,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] AadTable\\.RendersTheLaneVariantsAgainstTheFastestPrimal",
+      "reason": "^\\[  FAILED  \\] AadTable\\.RendersTheLaneVariantsAgainstTheFastestPrimal(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -3918,7 +3918,7 @@
       "targets": ["aadp_platform_unit"],
       "command": ["{build}/bin/aadp_platform_unit", "--gtest_filter=FpDatapath.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FpDatapath\\.NamesZen1AndNothingElse",
+      "reason": "^\\[  FAILED  \\] FpDatapath\\.NamesZen1AndNothingElse(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -4017,7 +4017,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.PriceMatchesTheBlackScholesOracle"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.PriceMatchesTheBlackScholesOracle",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.PriceMatchesTheBlackScholesOracle(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4036,7 +4036,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.RoundTrips*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4055,7 +4055,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.RoundTrips*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4074,7 +4074,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.InvalidQuotes*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.InvalidQuotesGetNamedErrorValuesAndNaN",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.InvalidQuotesGetNamedErrorValuesAndNaN(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4093,7 +4093,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.Bounds*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.BoundsAreTheDiscountedOnesNotTheUndiscounted",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.BoundsAreTheDiscountedOnesNotTheUndiscounted(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4117,7 +4117,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.RoundTrips*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.RoundTripsAtTheAttainablePrecisionOverTheStatedGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4136,7 +4136,7 @@
       "targets": ["aadp_svi_implied_vol_test"],
       "command": ["{build}/bin/aadp_svi_implied_vol_test", "--gtest_filter=ImpliedVol.InvalidQuotes*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ImpliedVol\\.InvalidQuotesGetNamedErrorValuesAndNaN",
+      "reason": "^\\[  FAILED  \\] ImpliedVol\\.InvalidQuotesGetNamedErrorValuesAndNaN(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4173,7 +4173,7 @@
       "targets": ["aadp_svi_raw_svi_test"],
       "command": ["{build}/bin/aadp_svi_raw_svi_test", "--gtest_filter=RawSvi.TapeDerivatives*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RawSvi\\.TapeDerivativesInKAreTheClosedFormWPrimeAndWSecond",
+      "reason": "^\\[  FAILED  \\] RawSvi\\.TapeDerivativesInKAreTheClosedFormWPrimeAndWSecond(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4192,7 +4192,7 @@
       "targets": ["aadp_svi_raw_svi_test"],
       "command": ["{build}/bin/aadp_svi_raw_svi_test", "--gtest_filter=RawSvi.DurrlemanG*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RawSvi\\.DurrlemanGIsTheDensityOfTheCallPricesItImplies",
+      "reason": "^\\[  FAILED  \\] RawSvi\\.DurrlemanGIsTheDensityOfTheCallPricesItImplies(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4211,7 +4211,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Butterfly.Vogt*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Butterfly\\.VogtIsFlaggedWhereGJAndMMFindItsArbitrage",
+      "reason": "^\\[  FAILED  \\] Butterfly\\.VogtIsFlaggedWhereGJAndMMFindItsArbitrage(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4230,7 +4230,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Butterfly.SlopeTwo*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Butterfly\\.SlopeTwoPointTwoFiveIsRejectedAtTwoAndPassedByFour",
+      "reason": "^\\[  FAILED  \\] Butterfly\\.SlopeTwoPointTwoFiveIsRejectedAtTwoAndPassedByFour(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4249,7 +4249,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Butterfly.SlopeTwo*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Butterfly\\.SlopeTwoPointTwoFiveIsRejectedAtTwoAndPassedByFour",
+      "reason": "^\\[  FAILED  \\] Butterfly\\.SlopeTwoPointTwoFiveIsRejectedAtTwoAndPassedByFour(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4268,7 +4268,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Butterfly.Vogt*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Butterfly\\.VogtIsFlaggedWhereGJAndMMFindItsArbitrage",
+      "reason": "^\\[  FAILED  \\] Butterfly\\.VogtIsFlaggedWhereGJAndMMFindItsArbitrage(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4287,7 +4287,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=MartiniMingone.TypeFour*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] MartiniMingone\\.TypeFourAgreesWithTheGridOnBothSidesOfSigmaStar",
+      "reason": "^\\[  FAILED  \\] MartiniMingone\\.TypeFourAgreesWithTheGridOnBothSidesOfSigmaStar(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4306,7 +4306,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=MartiniMingone.VerdictIsSymmetric*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] MartiniMingone\\.VerdictIsSymmetricUnderReflection",
+      "reason": "^\\[  FAILED  \\] MartiniMingone\\.VerdictIsSymmetricUnderReflection(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4325,7 +4325,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Butterfly.InvalidAndNonPositive*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Butterfly\\.InvalidAndNonPositiveSlicesAreReportedNotEvaluated",
+      "reason": "^\\[  FAILED  \\] Butterfly\\.InvalidAndNonPositiveSlicesAreReportedNotEvaluated(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4344,7 +4344,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Calendar.CrossingNearTheMoney*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Calendar\\.CrossingNearTheMoneyIsCaughtByTheGrid",
+      "reason": "^\\[  FAILED  \\] Calendar\\.CrossingNearTheMoneyIsCaughtByTheGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4363,7 +4363,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Calendar.CrossingPastTheGrid*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Calendar\\.CrossingPastTheGridIsCaughtOnlyByTheAsymptotes",
+      "reason": "^\\[  FAILED  \\] Calendar\\.CrossingPastTheGridIsCaughtOnlyByTheAsymptotes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4382,7 +4382,7 @@
       "targets": ["aadp_svi_arbitrage_test"],
       "command": ["{build}/bin/aadp_svi_arbitrage_test", "--gtest_filter=Calendar.CrossingPastTheGrid*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Calendar\\.CrossingPastTheGridIsCaughtOnlyByTheAsymptotes",
+      "reason": "^\\[  FAILED  \\] Calendar\\.CrossingPastTheGridIsCaughtOnlyByTheAsymptotes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4441,7 +4441,7 @@
       "targets": ["aadp_data_tests"],
       "command": ["{build}/bin/aadp_data_tests", "--gtest_filter=FitParity.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitParity\\.RecoversForwardAndDiscountFromAnExactLine",
+      "reason": "^\\[  FAILED  \\] FitParity\\.RecoversForwardAndDiscountFromAnExactLine(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4460,7 +4460,7 @@
       "targets": ["aadp_data_realdata_tests"],
       "command": ["{build}/bin/aadp_data_realdata_tests", "--gtest_filter=RealParity.*:RealCalibrationSet.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealParity\\.SettleAllReproducesPhaseOne",
+      "reason": "^\\[  FAILED  \\] RealParity\\.SettleAllReproducesPhaseOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4480,7 +4480,7 @@
       "targets": ["aadp_data_realdata_tests"],
       "command": ["{build}/bin/aadp_data_realdata_tests", "--gtest_filter=RealParity.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealParity\\.SettleAllReproducesPhaseOne",
+      "reason": "^\\[  FAILED  \\] RealParity\\.SettleAllReproducesPhaseOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4500,7 +4500,7 @@
       "targets": ["aadp_data_realdata_tests"],
       "command": ["{build}/bin/aadp_data_realdata_tests", "--gtest_filter=RealParity.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealParity\\.SigmaLegBySettleAllAndPhaseOnesSettleNearRoute",
+      "reason": "^\\[  FAILED  \\] RealParity\\.SigmaLegBySettleAllAndPhaseOnesSettleNearRoute(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4520,7 +4520,7 @@
       "targets": ["aadp_data_tests"],
       "command": ["{build}/bin/aadp_data_tests", "--gtest_filter=TxSettlement.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TxSettlement\\.RegularOutrightOnly",
+      "reason": "^\\[  FAILED  \\] TxSettlement\\.RegularOutrightOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4539,7 +4539,7 @@
       "targets": ["aadp_data_tests"],
       "command": ["{build}/bin/aadp_data_tests", "--gtest_filter=TimeToExpiry.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TimeToExpiry\\.CalendarSecondsFromTheCloseToTheLastDayClose",
+      "reason": "^\\[  FAILED  \\] TimeToExpiry\\.CalendarSecondsFromTheCloseToTheLastDayClose(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4558,7 +4558,7 @@
       "targets": ["aadp_data_tests"],
       "command": ["{build}/bin/aadp_data_tests", "--gtest_filter=TimeToExpiry.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] TimeToExpiry\\.CalendarSecondsFromTheCloseToTheLastDayClose",
+      "reason": "^\\[  FAILED  \\] TimeToExpiry\\.CalendarSecondsFromTheCloseToTheLastDayClose(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4577,7 +4577,7 @@
       "targets": ["aadp_data_tests"],
       "command": ["{build}/bin/aadp_data_tests", "--gtest_filter=SettlementTick.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SettlementTick\\.RulesArticleSeven",
+      "reason": "^\\[  FAILED  \\] SettlementTick\\.RulesArticleSeven(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4596,7 +4596,7 @@
       "targets": ["aadp_data_realdata_tests"],
       "command": ["{build}/bin/aadp_data_realdata_tests", "--gtest_filter=RealCalibrationSet.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealCalibrationSet\\.InputButterflyCountsMatchPhaseOne",
+      "reason": "^\\[  FAILED  \\] RealCalibrationSet\\.InputButterflyCountsMatchPhaseOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4616,7 +4616,7 @@
       "targets": ["aadp_data_realdata_tests"],
       "command": ["{build}/bin/aadp_data_realdata_tests", "--gtest_filter=RealCalibrationSet.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealCalibrationSet\\.InputButterflyCountsMatchPhaseOne",
+      "reason": "^\\[  FAILED  \\] RealCalibrationSet\\.InputButterflyCountsMatchPhaseOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4636,7 +4636,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitSynthetic.Noiseless*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitSynthetic\\.NoiselessPricesRecoverTheParameters",
+      "reason": "^\\[  FAILED  \\] FitSynthetic\\.NoiselessPricesRecoverTheParameters(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4655,7 +4655,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitSynthetic.Noisy*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitSynthetic\\.NoisyPricesRecoverTheParametersWithinFourStandardErrors",
+      "reason": "^\\[  FAILED  \\] FitSynthetic\\.NoisyPricesRecoverTheParametersWithinFourStandardErrors(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4674,7 +4674,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitMetrics.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitMetrics\\.ImpliedVolRmseFiniteAtATinyExpiry",
+      "reason": "^\\[  FAILED  \\] FitMetrics\\.ImpliedVolRmseFiniteAtATinyExpiry(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4693,7 +4693,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitMetrics.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitMetrics\\.ImpliedVolRmseWhereTheSquaredErrorsOverflow",
+      "reason": "^\\[  FAILED  \\] FitMetrics\\.ImpliedVolRmseWhereTheSquaredErrorsOverflow(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4712,7 +4712,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitSynthetic.RhoBeyond*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitSynthetic\\.RhoBeyondItsBoundFitsTheBoundAndRecordsIt",
+      "reason": "^\\[  FAILED  \\] FitSynthetic\\.RhoBeyondItsBoundFitsTheBoundAndRecordsIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4731,7 +4731,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitSynthetic.RhoBeyond*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitSynthetic\\.RhoBeyondItsBoundFitsTheBoundAndRecordsIt",
+      "reason": "^\\[  FAILED  \\] FitSynthetic\\.RhoBeyondItsBoundFitsTheBoundAndRecordsIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4750,7 +4750,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitNeverRepairs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitNeverRepairs\\.SlopeAboveTwoIsFittedAndItsWingViolationsReported",
+      "reason": "^\\[  FAILED  \\] FitNeverRepairs\\.SlopeAboveTwoIsFittedAndItsWingViolationsReported(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4769,7 +4769,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitNeverRepairs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitNeverRepairs\\.VogtIsFittedAsItIsAndItsDensityViolationReported",
+      "reason": "^\\[  FAILED  \\] FitNeverRepairs\\.VogtIsFittedAsItIsAndItsDensityViolationReported(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4788,7 +4788,7 @@
       "targets": ["aadp_svi_fit_test"],
       "command": ["{build}/bin/aadp_svi_fit_test", "--gtest_filter=FitMetrics.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitMetrics\\.MeanAbsolutePriceErrorInBasisPointsOfTheForward",
+      "reason": "^\\[  FAILED  \\] FitMetrics\\.MeanAbsolutePriceErrorInBasisPointsOfTheForward(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4831,7 +4831,7 @@
       "targets": ["aadp_svi_chain_fit_test"],
       "command": ["{build}/bin/aadp_svi_chain_fit_test", "--gtest_filter=BuildChainSlices.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BuildChainSlices\\.ForwardsTimesQuotesAndWeights",
+      "reason": "^\\[  FAILED  \\] BuildChainSlices\\.ForwardsTimesQuotesAndWeights(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4850,7 +4850,7 @@
       "targets": ["aadp_svi_chain_fit_test"],
       "command": ["{build}/bin/aadp_svi_chain_fit_test", "--gtest_filter=BuildChainSlices.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] BuildChainSlices\\.TxSettlementIsLookedUp",
+      "reason": "^\\[  FAILED  \\] BuildChainSlices\\.TxSettlementIsLookedUp(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4869,7 +4869,7 @@
       "targets": ["aadp_svi_chain_fit_test"],
       "command": ["{build}/bin/aadp_svi_chain_fit_test", "--gtest_filter=FitChain.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FitChain\\.ACrossingIsReportedAndTheShorterExpiryComesFirstInEitherOrder",
+      "reason": "^\\[  FAILED  \\] FitChain\\.ACrossingIsReportedAndTheShorterExpiryComesFirstInEitherOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4888,7 +4888,7 @@
       "targets": ["aadp_svi_chain_realdata_test"],
       "command": ["{build}/bin/aadp_svi_chain_realdata_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealChainFit\\.SlicesHaveThePublishedSizesCountsAndWeights",
+      "reason": "^\\[  FAILED  \\] RealChainFit\\.SlicesHaveThePublishedSizesCountsAndWeights(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -4908,7 +4908,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitTool\\.ReportOpensWithTheFullAttribution",
+      "reason": "^\\[  FAILED  \\] SviFitTool\\.ReportOpensWithTheFullAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4927,7 +4927,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitTool\\.HeaderSaysSettlementsNotTradableQuotesAndThirtyThreeDays",
+      "reason": "^\\[  FAILED  \\] SviFitTool\\.HeaderSaysSettlementsNotTradableQuotesAndThirtyThreeDays(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4946,7 +4946,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitTool\\.HeaderSaysSettlementsNotTradableQuotesAndThirtyThreeDays",
+      "reason": "^\\[  FAILED  \\] SviFitTool\\.HeaderSaysSettlementsNotTradableQuotesAndThirtyThreeDays(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -4965,7 +4965,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitTool\\.ReportsEverySliceTheCalendarAndNoTiming",
+      "reason": "^\\[  FAILED  \\] SviFitTool\\.ReportsEverySliceTheCalendarAndNoTiming(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5044,7 +5044,7 @@
       "targets": ["aadp_svi_surface_test"],
       "command": ["{build}/bin/aadp_svi_surface_test", "--gtest_filter=Surface.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Surface\\.EachSliceComesBackExactlyAtItsOwnTime",
+      "reason": "^\\[  FAILED  \\] Surface\\.EachSliceComesBackExactlyAtItsOwnTime(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5063,7 +5063,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=Dupire.Finite*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Dupire\\.FiniteDifferencesOfTheTimeDerivativeAndOfGAgree",
+      "reason": "^\\[  FAILED  \\] Dupire\\.FiniteDifferencesOfTheTimeDerivativeAndOfGAgree(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5082,7 +5082,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=Dupire.Finite*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Dupire\\.FiniteDifferencesOfTheTimeDerivativeAndOfGAgree",
+      "reason": "^\\[  FAILED  \\] Dupire\\.FiniteDifferencesOfTheTimeDerivativeAndOfGAgree(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5101,7 +5101,7 @@
       "targets": ["aadp_svi_surface_test"],
       "command": ["{build}/bin/aadp_svi_surface_test", "--gtest_filter=Surface.Curves*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Surface\\.CurvesPassThroughTheirNodesWithPiecewiseConstantCarryAndRate",
+      "reason": "^\\[  FAILED  \\] Surface\\.CurvesPassThroughTheirNodesWithPiecewiseConstantCarryAndRate(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5120,7 +5120,7 @@
       "targets": ["aadp_svi_surface_test"],
       "command": ["{build}/bin/aadp_svi_surface_test", "--gtest_filter=Surface.Curves*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Surface\\.CurvesPassThroughTheirNodesWithPiecewiseConstantCarryAndRate",
+      "reason": "^\\[  FAILED  \\] Surface\\.CurvesPassThroughTheirNodesWithPiecewiseConstantCarryAndRate(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5139,7 +5139,7 @@
       "targets": ["aadp_svi_surface_test"],
       "command": ["{build}/bin/aadp_svi_surface_test", "--gtest_filter=Surface.Locate*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Surface\\.LocateGivesTheSegmentAndItsWeight",
+      "reason": "^\\[  FAILED  \\] Surface\\.LocateGivesTheSegmentAndItsWeight(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5158,7 +5158,7 @@
       "targets": ["aadp_svi_surface_test"],
       "command": ["{build}/bin/aadp_svi_surface_test", "--gtest_filter=Surface.Validation*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Surface\\.ValidationNamesEveryError",
+      "reason": "^\\[  FAILED  \\] Surface\\.ValidationNamesEveryError(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5177,7 +5177,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=Dupire.LocalVariance*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Dupire\\.LocalVarianceIsDupiresInCallPrices",
+      "reason": "^\\[  FAILED  \\] Dupire\\.LocalVarianceIsDupiresInCallPrices(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5196,7 +5196,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=FloorRule.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FloorRule\\.ClassifiesInTheRegisteredOrder",
+      "reason": "^\\[  FAILED  \\] FloorRule\\.ClassifiesInTheRegisteredOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5215,7 +5215,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=FloorRule.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] FloorRule\\.ClassifiesInTheRegisteredOrder",
+      "reason": "^\\[  FAILED  \\] FloorRule\\.ClassifiesInTheRegisteredOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5234,7 +5234,7 @@
       "targets": ["aadp_svi_local_vol_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_test", "--gtest_filter=LocalVariance.TheTape*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVariance\\.TheTapeGivesTheDoubleBitsAndAFiniteGradientEvenWhereFloored",
+      "reason": "^\\[  FAILED  \\] LocalVariance\\.TheTapeGivesTheDoubleBitsAndAFiniteGradientEvenWhereFloored(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5253,7 +5253,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.AFlat*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5272,7 +5272,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.AFlat*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5291,7 +5291,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.AFlat*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.AFlatSurfaceIsGbmPathByPathWithinTheRoundingBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5310,7 +5310,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=SubstepKernels.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SubstepKernels\\.AsiansFixAndDiscreteBarriersMonitorOnlyAtTheDates",
+      "reason": "^\\[  FAILED  \\] SubstepKernels\\.AsiansFixAndDiscreteBarriersMonitorOnlyAtTheDates(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5329,7 +5329,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=SubstepKernels.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SubstepKernels\\.AsiansFixAndDiscreteBarriersMonitorOnlyAtTheDates",
+      "reason": "^\\[  FAILED  \\] SubstepKernels\\.AsiansFixAndDiscreteBarriersMonitorOnlyAtTheDates(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5348,7 +5348,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.Validation*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.ValidationNamesEachRefusal",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.ValidationNamesEachRefusal(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5367,7 +5367,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.Validation*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.ValidationNamesEachRefusal",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.ValidationNamesEachRefusal(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5386,7 +5386,7 @@
       "targets": ["aadp_pricer_local_vol_test"],
       "command": ["{build}/bin/aadp_pricer_local_vol_test", "--gtest_filter=LocalVol.TheSameBits*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVol\\.TheSameBitsAndTalliesForAnyThreadCountAndTheTallyAddsUp",
+      "reason": "^\\[  FAILED  \\] LocalVol\\.TheSameBitsAndTalliesForAnyThreadCountAndTheTallyAddsUp(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5405,7 +5405,7 @@
       "targets": ["aadp_ad_local_vol_gradient_test"],
       "command": ["{build}/bin/aadp_ad_local_vol_gradient_test", "--gtest_filter=LocalVolGradient.TheValue*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolGradient\\.TheValueIsThePricersAndNothingDependsOnTheThreadCount",
+      "reason": "^\\[  FAILED  \\] LocalVolGradient\\.TheValueIsThePricersAndNothingDependsOnTheThreadCount(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5424,7 +5424,7 @@
       "targets": ["aadp_ad_local_vol_gradient_test"],
       "command": ["{build}/bin/aadp_ad_local_vol_gradient_test", "--gtest_filter=LocalVolTapeVsDual.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolTapeVsDual\\.EveryParameterAgreesPerPathWithinTheTapeBound",
+      "reason": "^\\[  FAILED  \\] LocalVolTapeVsDual\\.EveryParameterAgreesPerPathWithinTheTapeBound(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5443,7 +5443,7 @@
       "targets": ["aadp_ad_local_vol_gradient_test"],
       "command": ["{build}/bin/aadp_ad_local_vol_gradient_test", "--gtest_filter=LocalVolGradient.TheBatch*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolGradient\\.TheBatchGradientIsTheMeanOfThePerPathGradients",
+      "reason": "^\\[  FAILED  \\] LocalVolGradient\\.TheBatchGradientIsTheMeanOfThePerPathGradients(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5462,7 +5462,7 @@
       "targets": ["aadp_svi_local_vol_realdata_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_realdata_test", "--gtest_filter=RealLocalVol.TheSurface*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealLocalVol\\.TheSurfaceBuildsWithTheSpotAtTheFirstParityForward",
+      "reason": "^\\[  FAILED  \\] RealLocalVol\\.TheSurfaceBuildsWithTheSpotAtTheFirstParityForward(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -5482,7 +5482,7 @@
       "targets": ["aadp_svi_local_vol_realdata_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_realdata_test", "--gtest_filter=RealLocalVol.TheContracts*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealLocalVol\\.TheContractsValidateAndAMaturityPastTheLastSliceIsRefused",
+      "reason": "^\\[  FAILED  \\] RealLocalVol\\.TheContractsValidateAndAMaturityPastTheLastSliceIsRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -5502,7 +5502,7 @@
       "targets": ["aadp_svi_local_vol_realdata_test"],
       "command": ["{build}/bin/aadp_svi_local_vol_realdata_test", "--gtest_filter=RealLocalVol.TapeAgrees*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealLocalVol\\.TapeAgreesWithTheDualOnSixtyFourPathsPerContract",
+      "reason": "^\\[  FAILED  \\] RealLocalVol\\.TapeAgreesWithTheDualOnSixtyFourPathsPerContract(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -5522,7 +5522,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.ReportOpens*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.ReportOpensWithTheAttributionAndSaysIterationOnly",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.ReportOpensWithTheAttributionAndSaysIterationOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5541,7 +5541,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.Timing*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.TimingIsLabelledIterationOnly",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.TimingIsLabelledIterationOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5600,7 +5600,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.DerivativesMatchForwardMode"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.DerivativesMatchForwardMode",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.DerivativesMatchForwardMode(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5619,7 +5619,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.DerivativesMatchForwardMode"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.DerivativesMatchForwardMode",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.DerivativesMatchForwardMode(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5638,7 +5638,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.ExactFitEqualsTheDirectSolve"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.ExactFitEqualsTheDirectSolve",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.ExactFitEqualsTheDirectSolve(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5657,7 +5657,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.ExactFitEqualsTheDirectSolve"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.ExactFitEqualsTheDirectSolve",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.ExactFitEqualsTheDirectSolve(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5676,7 +5676,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.SlopeConstraintMatchesTheReducedProblem"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.SlopeConstraintMatchesTheReducedProblem",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.SlopeConstraintMatchesTheReducedProblem(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5695,7 +5695,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.SlopeConstraintMatchesTheReducedProblem"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.SlopeConstraintMatchesTheReducedProblem",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.SlopeConstraintMatchesTheReducedProblem(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5714,7 +5714,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.RefusalsAreErrorValues"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5733,7 +5733,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.RefusalsAreErrorValues"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5752,7 +5752,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=CalibrationAdjoint.RefusalsAreErrorValues"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues",
+      "reason": "^\\[  FAILED  \\] CalibrationAdjoint\\.RefusalsAreErrorValues(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5771,7 +5771,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.ParityJacobianMatchesDifferences"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.ParityJacobianMatchesDifferences",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.ParityJacobianMatchesDifferences(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5790,7 +5790,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.ParityJacobianMatchesDifferences"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.ParityJacobianMatchesDifferences",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.ParityJacobianMatchesDifferences(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5809,7 +5809,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.QuoteLegsFollowTheRight"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.QuoteLegsFollowTheRight",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.QuoteLegsFollowTheRight(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5828,7 +5828,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.HalvingRule"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.HalvingRule",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.HalvingRule(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5847,7 +5847,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.HalvingRule"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.HalvingRule",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.HalvingRule(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5866,7 +5866,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.ShortCheckPassesAndSaysItIsShort"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -5885,7 +5885,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.ShortCheckPassesAndSaysItIsShort"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -5904,7 +5904,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.ShortCheckPassesAndSaysItIsShort"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.ShortCheckPassesAndSaysItIsShort(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -5923,7 +5923,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.ReportCovers*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.ReportCoversSlicesContractsAndSummaries",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.ReportCoversSlicesContractsAndSummaries(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5942,7 +5942,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.Timing*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.TimingIsLabelledIterationOnly",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.TimingIsLabelledIterationOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -5961,7 +5961,7 @@
       "targets": ["aadp_svi_quote_sensitivity_realdata_test"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_realdata_test", "--gtest_filter=RealQuoteSensitivity.EverySlice*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealQuoteSensitivity\\.EverySliceHasItsAdjointOnTheManifold",
+      "reason": "^\\[  FAILED  \\] RealQuoteSensitivity\\.EverySliceHasItsAdjointOnTheManifold(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6001,7 +6001,7 @@
       "targets": ["aadp_svi_calibration_adjoint_test"],
       "command": ["{build}/bin/aadp_svi_calibration_adjoint_test", "--gtest_filter=ChainAdjoint.BumpAndRefitAgreesWithTheExactHessianOnly"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ChainAdjoint\\.BumpAndRefitAgreesWithTheExactHessianOnly",
+      "reason": "^\\[  FAILED  \\] ChainAdjoint\\.BumpAndRefitAgreesWithTheExactHessianOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6020,7 +6020,7 @@
       "targets": ["aadp_svi_quote_sensitivity_realdata_test"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_realdata_test", "--gtest_filter=RealQuoteSensitivity.TheMiddle*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealQuoteSensitivity\\.TheMiddleQuotePassesTheBumpCheck",
+      "reason": "^\\[  FAILED  \\] RealQuoteSensitivity\\.TheMiddleQuotePassesTheBumpCheck(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6040,7 +6040,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.RawConversionGivesTheSameTotalVariance"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.RawConversionGivesTheSameTotalVariance",
+      "reason": "^\\[  FAILED  \\] Essvi\\.RawConversionGivesTheSameTotalVariance(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6059,7 +6059,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.RawConversionGivesTheSameTotalVariance"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.RawConversionGivesTheSameTotalVariance",
+      "reason": "^\\[  FAILED  \\] Essvi\\.RawConversionGivesTheSameTotalVariance(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6078,7 +6078,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6097,7 +6097,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.CheckerHoldsB1StrictAndB2AtEqualityActive"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.CheckerHoldsB1StrictAndB2AtEqualityActive",
+      "reason": "^\\[  FAILED  \\] Essvi\\.CheckerHoldsB1StrictAndB2AtEqualityActive(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6116,7 +6116,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6135,7 +6135,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6154,7 +6154,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6173,7 +6173,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.EveryBoxPointSatisfiesTheConstraintsAndStage6aChecks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6192,7 +6192,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034",
+      "reason": "^\\[  FAILED  \\] Essvi\\.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6211,7 +6211,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.CheckerHoldsB1StrictAndB2AtEqualityActive"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.CheckerHoldsB1StrictAndB2AtEqualityActive",
+      "reason": "^\\[  FAILED  \\] Essvi\\.CheckerHoldsB1StrictAndB2AtEqualityActive(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6230,7 +6230,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded",
+      "reason": "^\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6249,7 +6249,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034",
+      "reason": "^\\[  FAILED  \\] Essvi\\.HandMadeSurfaceIsInsideEveryConstraintWithSlackAtLeast034(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6268,7 +6268,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded",
+      "reason": "^\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6287,7 +6287,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded",
+      "reason": "^\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6306,7 +6306,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded",
+      "reason": "^\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6325,7 +6325,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.RhoBeyondTheBoxIsClampedAndRecordedThoughNoConstraintBreaks"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.RhoBeyondTheBoxIsClampedAndRecordedThoughNoConstraintBreaks",
+      "reason": "^\\[  FAILED  \\] Essvi\\.RhoBeyondTheBoxIsClampedAndRecordedThoughNoConstraintBreaks(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6344,7 +6344,7 @@
       "targets": ["aadp_svi_essvi_test"],
       "command": ["{build}/bin/aadp_svi_essvi_test", "--gtest_filter=Essvi.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded",
+      "reason": "^\\[  FAILED  \\] Essvi\\.JustOutsideAConstraintIsRejectedAndClampedWithTheClampRecorded(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6363,7 +6363,7 @@
       "targets": ["aadp_svi_essvi_fit_test"],
       "command": ["{build}/bin/aadp_svi_essvi_fit_test", "--gtest_filter=EssviFit.RecoversTheHandMadeSurfaceWithinFourStandardErrorsOfNoise"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFit\\.RecoversTheHandMadeSurfaceWithinFourStandardErrorsOfNoise",
+      "reason": "^\\[  FAILED  \\] EssviFit\\.RecoversTheHandMadeSurfaceWithinFourStandardErrorsOfNoise(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6382,7 +6382,7 @@
       "targets": ["aadp_svi_essvi_fit_test"],
       "command": ["{build}/bin/aadp_svi_essvi_fit_test", "--gtest_filter=EssviFit.RecoversTheHandMadeSurfaceFromExactPrices"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFit\\.RecoversTheHandMadeSurfaceFromExactPrices",
+      "reason": "^\\[  FAILED  \\] EssviFit\\.RecoversTheHandMadeSurfaceFromExactPrices(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6401,7 +6401,7 @@
       "targets": ["aadp_svi_essvi_fit_test"],
       "command": ["{build}/bin/aadp_svi_essvi_fit_test", "--gtest_filter=EssviFit.RecoversASurfaceOnTheB2CapWithTheCapAtItsEnd"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFit\\.RecoversASurfaceOnTheB2CapWithTheCapAtItsEnd",
+      "reason": "^\\[  FAILED  \\] EssviFit\\.RecoversASurfaceOnTheB2CapWithTheCapAtItsEnd(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6420,7 +6420,7 @@
       "targets": ["aadp_svi_essvi_fit_test"],
       "command": ["{build}/bin/aadp_svi_essvi_fit_test", "--gtest_filter=EssviFit.ErrorsAreValues"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFit\\.ErrorsAreValues",
+      "reason": "^\\[  FAILED  \\] EssviFit\\.ErrorsAreValues(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6439,7 +6439,7 @@
       "targets": ["aadp_svi_essvi_fit_test"],
       "command": ["{build}/bin/aadp_svi_essvi_fit_test", "--gtest_filter=EssviFit.ErrorsAreValues"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFit\\.ErrorsAreValues",
+      "reason": "^\\[  FAILED  \\] EssviFit\\.ErrorsAreValues(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6458,7 +6458,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6477,7 +6477,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.PriceGivesBothLinesThePairedDifferenceAndBothFloorReports(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6496,7 +6496,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.FitOpensWithTheAttributionAndReportsBothFits"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.FitOpensWithTheAttributionAndReportsBothFits",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.FitOpensWithTheAttributionAndReportsBothFits(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6515,7 +6515,7 @@
       "targets": ["aadp_svi_essvi_realdata_test"],
       "command": ["{build}/bin/aadp_svi_essvi_realdata_test", "--gtest_filter=RealEssvi.TheSurfaceFitsConvergesAndHoldsEveryConstraint"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint",
+      "reason": "^\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6535,7 +6535,7 @@
       "targets": ["aadp_svi_essvi_realdata_test"],
       "command": ["{build}/bin/aadp_svi_essvi_realdata_test", "--gtest_filter=RealEssvi.TheSurfaceFitsConvergesAndHoldsEveryConstraint"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint",
+      "reason": "^\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6555,7 +6555,7 @@
       "targets": ["aadp_svi_essvi_realdata_test"],
       "command": ["{build}/bin/aadp_svi_essvi_realdata_test", "--gtest_filter=RealEssvi.TheSurfaceFitsConvergesAndHoldsEveryConstraint"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint",
+      "reason": "^\\[  FAILED  \\] RealEssvi\\.TheSurfaceFitsConvergesAndHoldsEveryConstraint(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6575,7 +6575,7 @@
       "targets": ["aadp_svi_essvi_realdata_test"],
       "command": ["{build}/bin/aadp_svi_essvi_realdata_test", "--gtest_filter=RealEssvi.TheContractsValidateAndPriceToFiniteValuesOnTheEssviSurface"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RealEssvi\\.TheContractsValidateAndPriceToFiniteValuesOnTheEssviSurface",
+      "reason": "^\\[  FAILED  \\] RealEssvi\\.TheContractsValidateAndPriceToFiniteValuesOnTheEssviSurface(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6808,7 +6808,7 @@
       "targets": ["aadp_knock_in_rows_test"],
       "command": ["{build}/bin/aadp_knock_in_rows_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] KnockInRows\\.TwelveRowsAgainstTheirReferences",
+      "reason": "^\\[  FAILED  \\] KnockInRows\\.TwelveRowsAgainstTheirReferences(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -6827,7 +6827,7 @@
       "targets": ["aadp_svi_rows_test"],
       "command": ["{build}/bin/aadp_svi_rows_test", "--gtest_filter=SviRows.SurfaceA*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass",
+      "reason": "^\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6846,7 +6846,7 @@
       "targets": ["aadp_svi_rows_test"],
       "command": ["{build}/bin/aadp_svi_rows_test", "--gtest_filter=SviRows.SurfaceA*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass",
+      "reason": "^\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6884,7 +6884,7 @@
       "targets": ["aadp_svi_rows_test"],
       "command": ["{build}/bin/aadp_svi_rows_test", "--gtest_filter=SviRows.SurfaceA*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass",
+      "reason": "^\\[  FAILED  \\] SviRows\\.SurfaceAAllResolveAndPass(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -6903,7 +6903,7 @@
       "targets": ["aadp_fd_ladder_test"],
       "command": ["{build}/bin/aadp_fd_ladder_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LadderRule\\.PureSquareTruncationWithNoiseChoosesTheFirstLevel",
+      "reason": "^\\[  FAILED  \\] LadderRule\\.PureSquareTruncationWithNoiseChoosesTheFirstLevel(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -6922,7 +6922,7 @@
       "targets": ["aadp_fd_ladder_test"],
       "command": ["{build}/bin/aadp_fd_ladder_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LadderRule\\.NoiseOnlyChoosesTheFirstLevelWithBFromTheStandardError",
+      "reason": "^\\[  FAILED  \\] LadderRule\\.NoiseOnlyChoosesTheFirstLevelWithBFromTheStandardError(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -6941,7 +6941,7 @@
       "targets": ["aadp_fd_ladder_test"],
       "command": ["{build}/bin/aadp_fd_ladder_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LadderRule\\.OneConsistentPairWhereTheQuarticTermCrossesZeroIsNotChosen",
+      "reason": "^\\[  FAILED  \\] LadderRule\\.OneConsistentPairWhereTheQuarticTermCrossesZeroIsNotChosen(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -6960,7 +6960,7 @@
       "targets": ["aadp_svi_rows_realdata_test"],
       "command": ["{build}/bin/aadp_svi_rows_realdata_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviRowsRealData\\.FirstStepsMatchTheClosedFormAndStayInTheDomain",
+      "reason": "^\\[  FAILED  \\] SviRowsRealData\\.FirstStepsMatchTheClosedFormAndStayInTheDomain(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "data": true
     },
@@ -6980,7 +6980,7 @@
       "targets": ["aadp_fd_ladder_test"],
       "command": ["{build}/bin/aadp_fd_ladder_test", "--gtest_filter=Tally.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Tally\\.ABumpThatMovesGThroughZeroChangesTheButterflyCount",
+      "reason": "^\\[  FAILED  \\] Tally\\.ABumpThatMovesGThroughZeroChangesTheButterflyCount(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -6999,7 +6999,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.AnUnresolved*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.AnUnresolvedRowRoundTripsRunsAndFailsTheRun",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.AnUnresolvedRowRoundTripsRunsAndFailsTheRun(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7018,7 +7018,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.RunOneRows*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.RunOneRowsDirectivesAndCommentsKeepTheirBytes",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.RunOneRowsDirectivesAndCommentsKeepTheirBytes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7037,7 +7037,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.KnockIns*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.KnockInsTakeTheirFactorAndSurfacesTheirsWithTheLaddersStep",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.KnockInsTakeTheirFactorAndSurfacesTheirsWithTheLaddersStep(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7056,7 +7056,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.KnockIns*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.KnockInsTakeTheirFactorAndSurfacesTheirsWithTheLaddersStep",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.KnockInsTakeTheirFactorAndSurfacesTheirsWithTheLaddersStep(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7075,7 +7075,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.ThePilotRefuses*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.ThePilotRefusesTheMeasuredSeed",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.ThePilotRefusesTheMeasuredSeed(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 120
     },
     {
@@ -7094,7 +7094,7 @@
       "targets": ["aadp_stage8_plan_test"],
       "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.ReferenceMode*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Stage8Plan\\.ReferenceModeKeepsRunOnesLines",
+      "reason": "^\\[  FAILED  \\] Stage8Plan\\.ReferenceModeKeepsRunOnesLines(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -7133,7 +7133,7 @@
       "targets": ["aadp_run2_fingerprint"],
       "command": ["{build}/bin/aadp_run2_fingerprint"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Run2Fingerprint\\.CommittedBitsOnThisHost",
+      "reason": "^\\[  FAILED  \\] Run2Fingerprint\\.CommittedBitsOnThisHost(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 900
     },
     {
@@ -7152,7 +7152,7 @@
       "targets": ["aadp_ad_statement_order_test"],
       "command": ["{build}/bin/aadp_ad_statement_order_test", "--gtest_filter=StatementOrder.LocalVolPathIsPinned"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StatementOrder\\.LocalVolPathIsPinned",
+      "reason": "^\\[  FAILED  \\] StatementOrder\\.LocalVolPathIsPinned(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7171,7 +7171,7 @@
       "targets": ["aadp_ad_statement_order_test"],
       "command": ["{build}/bin/aadp_ad_statement_order_test", "--gtest_filter=StatementOrder.GbmPathsArePinned"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StatementOrder\\.GbmPathsArePinned",
+      "reason": "^\\[  FAILED  \\] StatementOrder\\.GbmPathsArePinned(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7190,7 +7190,7 @@
       "targets": ["aadp_ad_statement_order_test"],
       "command": ["{build}/bin/aadp_ad_statement_order_test", "--gtest_filter=StatementOrder.ConditionalPathsArePinned"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StatementOrder\\.ConditionalPathsArePinned",
+      "reason": "^\\[  FAILED  \\] StatementOrder\\.ConditionalPathsArePinned(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7209,7 +7209,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.PhiloxKnownAnswersTenAndSevenRounds"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.PhiloxKnownAnswersTenAndSevenRounds",
+      "reason": "^\\[  FAILED  \\] Gpu\\.PhiloxKnownAnswersTenAndSevenRounds(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7228,7 +7228,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.PhiloxStreamIsDrawStepsStream"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.PhiloxStreamIsDrawStepsStream",
+      "reason": "^\\[  FAILED  \\] Gpu\\.PhiloxStreamIsDrawStepsStream(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7247,7 +7247,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.Uniform23IsExactAndNeverZeroOrOne"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.Uniform23IsExactAndNeverZeroOrOne",
+      "reason": "^\\[  FAILED  \\] Gpu\\.Uniform23IsExactAndNeverZeroOrOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7266,7 +7266,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.ArithmeticRoundsAsTheCpuDoes"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.ArithmeticRoundsAsTheCpuDoes",
+      "reason": "^\\[  FAILED  \\] Gpu\\.ArithmeticRoundsAsTheCpuDoes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7285,7 +7285,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.NoContraction"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.NoContraction",
+      "reason": "^\\[  FAILED  \\] Gpu\\.NoContraction(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7304,7 +7304,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.ExpWithinFourUlp"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.ExpWithinFourUlp",
+      "reason": "^\\[  FAILED  \\] Gpu\\.ExpWithinFourUlp(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7323,7 +7323,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.LogWithinFourUlp"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.LogWithinFourUlp",
+      "reason": "^\\[  FAILED  \\] Gpu\\.LogWithinFourUlp(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7342,7 +7342,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.CompensationSurvivesCompilation"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.CompensationSurvivesCompilation",
+      "reason": "^\\[  FAILED  \\] Gpu\\.CompensationSurvivesCompilation(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7361,7 +7361,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.DenormalsFlushToZeroAsMeasured"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.DenormalsFlushToZeroAsMeasured",
+      "reason": "^\\[  FAILED  \\] Gpu\\.DenormalsFlushToZeroAsMeasured(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7380,7 +7380,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.UintToFloatRoundsToNearestEvenAsMeasured"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.UintToFloatRoundsToNearestEvenAsMeasured",
+      "reason": "^\\[  FAILED  \\] Gpu\\.UintToFloatRoundsToNearestEvenAsMeasured(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7399,7 +7399,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.CommandBufferSplitChangesNoBit"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.CommandBufferSplitChangesNoBit",
+      "reason": "^\\[  FAILED  \\] Gpu\\.CommandBufferSplitChangesNoBit(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7418,7 +7418,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.Gpu2Asian12"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.Gpu2Asian12",
+      "reason": "^\\[  FAILED  \\] Gpu\\.Gpu2Asian12(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -7437,7 +7437,7 @@
       "targets": ["aadp_metal_test"],
       "command": ["{build}/bin/aadp_metal_test", "--gtest_filter=Gpu.Gpu2Barrier156"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Gpu\\.Gpu2Barrier156",
+      "reason": "^\\[  FAILED  \\] Gpu\\.Gpu2Barrier156(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -7477,7 +7477,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32Reduce.DoesNotStallWhereAFloatSumWould"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32Reduce\\.DoesNotStallWhereAFloatSumWould",
+      "reason": "^\\[  FAILED  \\] F32Reduce\\.DoesNotStallWhereAFloatSumWould(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7496,7 +7496,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32InverseNormal.SymmetricAndWithinBoundOnTheWholeGrid"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32InverseNormal\\.SymmetricAndWithinBoundOnTheWholeGrid",
+      "reason": "^\\[  FAILED  \\] F32InverseNormal\\.SymmetricAndWithinBoundOnTheWholeGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7515,7 +7515,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32InverseNormal.SymmetricAndWithinBoundOnTheWholeGrid"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32InverseNormal\\.SymmetricAndWithinBoundOnTheWholeGrid",
+      "reason": "^\\[  FAILED  \\] F32InverseNormal\\.SymmetricAndWithinBoundOnTheWholeGrid(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7534,7 +7534,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32NormalCdf.WithinBoundWherePhiIsANormalFloat"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32NormalCdf\\.WithinBoundWherePhiIsANormalFloat",
+      "reason": "^\\[  FAILED  \\] F32NormalCdf\\.WithinBoundWherePhiIsANormalFloat(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7553,7 +7553,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32CpuLine.SameBitsOnAnyThreadCountAndSpanByHand"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32CpuLine\\.SameBitsOnAnyThreadCountAndSpanByHand",
+      "reason": "^\\[  FAILED  \\] F32CpuLine\\.SameBitsOnAnyThreadCountAndSpanByHand(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7572,7 +7572,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32Paired.DifferenceAndItsStandardError"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32Paired\\.DifferenceAndItsStandardError",
+      "reason": "^\\[  FAILED  \\] F32Paired\\.DifferenceAndItsStandardError(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7591,7 +7591,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32DoubleColumn.IsTheProductionKernelOnTheTruncatedUniforms"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32DoubleColumn\\.IsTheProductionKernelOnTheTruncatedUniforms",
+      "reason": "^\\[  FAILED  \\] F32DoubleColumn\\.IsTheProductionKernelOnTheTruncatedUniforms(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7610,7 +7610,7 @@
       "targets": ["aadp_f32_test"],
       "command": ["{build}/bin/aadp_f32_test", "--gtest_filter=F32Params.RoundsEachInputOnceAndRefusesWhatItCannotPrice"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] F32Params\\.RoundsEachInputOnceAndRefusesWhatItCannotPrice",
+      "reason": "^\\[  FAILED  \\] F32Params\\.RoundsEachInputOnceAndRefusesWhatItCannotPrice(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7629,7 +7629,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareRows.FortyTwoComparisonsAsRegistered"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareRows\\.FortyTwoComparisonsAsRegistered",
+      "reason": "^\\[  FAILED  \\] QlCompareRows\\.FortyTwoComparisonsAsRegistered(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7648,7 +7648,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareRows.ContractsMapOntoThePricer"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareRows\\.ContractsMapOntoThePricer",
+      "reason": "^\\[  FAILED  \\] QlCompareRows\\.ContractsMapOntoThePricer(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7667,7 +7667,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareOurs.ControlVariateFindsTheReferenceWithLessNoise"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareOurs\\.ControlVariateFindsTheReferenceWithLessNoise",
+      "reason": "^\\[  FAILED  \\] QlCompareOurs\\.ControlVariateFindsTheReferenceWithLessNoise(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7686,7 +7686,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareReferences.EveryComparisonHasItsReference"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareReferences\\.EveryComparisonHasItsReference",
+      "reason": "^\\[  FAILED  \\] QlCompareReferences\\.EveryComparisonHasItsReference(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7705,7 +7705,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareGrid.FollowsFixedLocalVolSurfacesRule"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareGrid\\.FollowsFixedLocalVolSurfacesRule",
+      "reason": "^\\[  FAILED  \\] QlCompareGrid\\.FollowsFixedLocalVolSurfacesRule(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -7724,7 +7724,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareCeilings.RuleAndFile"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareCeilings\\.RuleAndFile",
+      "reason": "^\\[  FAILED  \\] QlCompareCeilings\\.RuleAndFile(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8461,7 +8461,7 @@
       "targets": ["aadp_aad_bench_unit", "aadp_bench_aad"],
       "command": ["{build}/bin/aadp_aad_bench_unit", "--gtest_filter=RssProbe.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RssProbe\\.AVariantThatBuildsATapePeaksAboveIdle",
+      "reason": "^\\[  FAILED  \\] RssProbe\\.AVariantThatBuildsATapePeaksAboveIdle(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300,
       "mutated_exit": 1
     },
@@ -8641,7 +8641,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.IsABenchmarkFileOrAReportFileNeverBothNorNeither",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.IsABenchmarkFileOrAReportFileNeverBothNorNeither(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8660,7 +8660,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.IsABenchmarkFileOrAReportFileNeverBothNorNeither",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.IsABenchmarkFileOrAReportFileNeverBothNorNeither(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8679,7 +8679,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesAnUnknownType",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesAnUnknownType(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8698,7 +8698,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesFixedLinesOutOfOrderMissingOrRepeated",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesFixedLinesOutOfOrderMissingOrRepeated(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8717,7 +8717,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesATitleOrTargetOutsideItsCharacterSet",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesATitleOrTargetOutsideItsCharacterSet(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8736,7 +8736,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesATitleOrTargetOutsideItsCharacterSet",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesATitleOrTargetOutsideItsCharacterSet(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8755,7 +8755,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesABadOrRepeatedColumn",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesABadOrRepeatedColumn(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8774,7 +8774,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesABadOrRepeatedColumn",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesABadOrRepeatedColumn(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8793,7 +8793,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesAColumnAfterTheRowsAndARowBeforeTheColumns",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesAColumnAfterTheRowsAndARowBeforeTheColumns(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8812,7 +8812,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8831,7 +8831,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8850,7 +8850,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesARepeatedOrBadRowKeyAndTheWrongNumberOfCells(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8869,7 +8869,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesACellItsColumnDoesNotAdmit",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesACellItsColumnDoesNotAdmit(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8888,7 +8888,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportCell.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportCell\\.ARealHasOneSpellingOnly",
+      "reason": "^\\[  FAILED  \\] ReportCell\\.ARealHasOneSpellingOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8907,7 +8907,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportCell.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportCell\\.AnIntegerIsPlainDecimal",
+      "reason": "^\\[  FAILED  \\] ReportCell\\.AnIntegerIsPlainDecimal(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8926,7 +8926,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesACellItsColumnDoesNotAdmit",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesACellItsColumnDoesNotAdmit(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8945,7 +8945,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesATableWithoutRowsAndABlankLine",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesATableWithoutRowsAndABlankLine(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8964,7 +8964,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.RefusesTooManyColumnsOrRows",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.RefusesTooManyColumnsOrRows(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -8983,7 +8983,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportSection.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportSection\\.TheWriterRefusesWhatTheReaderWould",
+      "reason": "^\\[  FAILED  \\] ReportSection\\.TheWriterRefusesWhatTheReaderWould(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9002,7 +9002,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.RefusesTooManySectionsOrTooManyBytes",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.RefusesTooManySectionsOrTooManyBytes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9021,7 +9021,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.RefusesAnyOtherSection",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.RefusesAnyOtherSection(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9040,7 +9040,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.ASectionFromTheChainNeedsTheWholeAttribution",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.ASectionFromTheChainNeedsTheWholeAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9059,7 +9059,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportFile.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportFile\\.ASectionFromTheChainNeedsTheWholeAttribution",
+      "reason": "^\\[  FAILED  \\] ReportFile\\.ASectionFromTheChainNeedsTheWholeAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9078,7 +9078,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=StampReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StampReport\\.RefusesAFileThatIsBothKindsOrNeither",
+      "reason": "^\\[  FAILED  \\] StampReport\\.RefusesAFileThatIsBothKindsOrNeither(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9097,7 +9097,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=StampReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StampReport\\.AppliesTheReportRulesWhenNotReportableToo",
+      "reason": "^\\[  FAILED  \\] StampReport\\.AppliesTheReportRulesWhenNotReportableToo(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9116,7 +9116,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=StampReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] StampReport\\.RefusesASectionFromTheChainWithoutTheAttribution",
+      "reason": "^\\[  FAILED  \\] StampReport\\.RefusesASectionFromTheChainWithoutTheAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9135,7 +9135,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Validate\\.RefusesAStampedReportEditedOutOfTheGrammar",
+      "reason": "^\\[  FAILED  \\] Validate\\.RefusesAStampedReportEditedOutOfTheGrammar(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9154,7 +9154,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Validate\\.RefusesAStampedReportEditedOutOfTheGrammar",
+      "reason": "^\\[  FAILED  \\] Validate\\.RefusesAStampedReportEditedOutOfTheGrammar(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9173,7 +9173,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportTables.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportTables\\.RenderEachSectionWithItsUnitsCommitAndClaim",
+      "reason": "^\\[  FAILED  \\] ReportTables\\.RenderEachSectionWithItsUnitsCommitAndClaim(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9192,7 +9192,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportTables.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportTables\\.RenderEachSectionWithItsUnitsCommitAndClaim",
+      "reason": "^\\[  FAILED  \\] ReportTables\\.RenderEachSectionWithItsUnitsCommitAndClaim(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9211,7 +9211,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportTables.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportTables\\.CarryTheAttributionOnceWhenASectionUsesTheChain",
+      "reason": "^\\[  FAILED  \\] ReportTables\\.CarryTheAttributionOnceWhenASectionUsesTheChain(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9230,7 +9230,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportTables.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportTables\\.AHostTableOfReportsHasNoBenchmarkTable",
+      "reason": "^\\[  FAILED  \\] ReportTables\\.AHostTableOfReportsHasNoBenchmarkTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9249,7 +9249,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=ReportTables.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportTables\\.RefuseAReportThatIsNotReportableUnlessIteration",
+      "reason": "^\\[  FAILED  \\] ReportTables\\.RefuseAReportThatIsNotReportableUnlessIteration(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9268,7 +9268,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Docs\\.AWorkloadRowCanNameItsBuild",
+      "reason": "^\\[  FAILED  \\] Docs\\.AWorkloadRowCanNameItsBuild(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9287,7 +9287,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=HeadlineSpec.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] HeadlineSpec\\.RefusesWhatIsNotASpec",
+      "reason": "^\\[  FAILED  \\] HeadlineSpec\\.RefusesWhatIsNotASpec(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9306,7 +9306,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives",
+      "reason": "^\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9325,7 +9325,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives",
+      "reason": "^\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9344,7 +9344,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives",
+      "reason": "^\\[  FAILED  \\] Docs\\.EachRowSaysTheCommitItsSourceFileGives(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9363,7 +9363,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Table\\.EachRowNamesItsBuild",
+      "reason": "^\\[  FAILED  \\] Table\\.EachRowNamesItsBuild(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9382,7 +9382,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesAStatedVerdictLeftOut",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesAStatedVerdictLeftOut(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9401,7 +9401,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesARowNoLineStates",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesARowNoLineStates(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9420,7 +9420,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesARowNoLineStates",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesARowNoLineStates(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9439,7 +9439,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.AHeadlineRowIsNamedOnceAndAgrees",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.AHeadlineRowIsNamedOnceAndAgrees(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9458,7 +9458,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.AHeadlineRowIsNamedOnceAndAgrees",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.AHeadlineRowIsNamedOnceAndAgrees(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9477,7 +9477,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesACitedFileThatIsNotInItsHostsResults",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesACitedFileThatIsNotInItsHostsResults(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9496,7 +9496,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesACitedFileThatIsNotInItsHostsResults",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesACitedFileThatIsNotInItsHostsResults(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9515,7 +9515,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesWhatIsNotAVerdictsFile",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesWhatIsNotAVerdictsFile(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9534,7 +9534,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.TheCountsNameEveryTargetAndTheTableEveryRow",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.TheCountsNameEveryTargetAndTheTableEveryRow(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9553,7 +9553,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9572,7 +9572,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9591,7 +9591,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9610,7 +9610,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.ARowNotCountedGivesBothRunsAndCountsNeither",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.ARowNotCountedGivesBothRunsAndCountsNeither(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9629,7 +9629,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9648,7 +9648,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9667,7 +9667,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9686,7 +9686,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesANotCountedVerdictLeftOutInventedOrHalfGiven(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9705,7 +9705,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.AWaitingRowIsListedAfterTheCountsAndCountsNeither",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.AWaitingRowIsListedAfterTheCountsAndCountsNeither(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9724,7 +9724,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesAWaitingRowLeftOutInventedOrWithAFigure",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesAWaitingRowLeftOutInventedOrWithAFigure(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9743,7 +9743,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9762,7 +9762,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9781,7 +9781,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9800,7 +9800,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.TheLatestRunAnswersAndTiesAreRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9819,7 +9819,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.OnlyAResultAnswers",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.OnlyAResultAnswers(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9838,7 +9838,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesACellThatIsMissingNotANumberOrNotForTheTarget",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.RefusesACellThatIsMissingNotANumberOrNotForTheTarget(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9857,7 +9857,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=HeadlineSpec.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] HeadlineSpec\\.RefusesAReportCellWithoutRowAndColumn",
+      "reason": "^\\[  FAILED  \\] HeadlineSpec\\.RefusesAReportCellWithoutRowAndColumn(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9876,7 +9876,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.ResultsMdRendersTheReportUnderItsHost",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.ResultsMdRendersTheReportUnderItsHost(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9895,7 +9895,7 @@
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] DocsReport\\.ARowFromTheChainPointsToTheAttribution",
+      "reason": "^\\[  FAILED  \\] DocsReport\\.ARowFromTheChainPointsToTheAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9914,7 +9914,7 @@
       "targets": ["aadp_run_header_unit"],
       "command": ["{build}/bin/aadp_run_header_unit", "--gtest_filter=RunHeader.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RunHeader\\.WritesTheKeysInTheCommittedOrder",
+      "reason": "^\\[  FAILED  \\] RunHeader\\.WritesTheKeysInTheCommittedOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9933,7 +9933,7 @@
       "targets": ["aadp_run_header_unit"],
       "command": ["{build}/bin/aadp_run_header_unit", "--gtest_filter=RunFlags.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RunFlags\\.TakesTheRunFlagsAndKeepsTheRestInOrder",
+      "reason": "^\\[  FAILED  \\] RunFlags\\.TakesTheRunFlagsAndKeepsTheRestInOrder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9952,7 +9952,7 @@
       "targets": ["aadp_run_header_unit"],
       "command": ["{build}/bin/aadp_run_header_unit", "--gtest_filter=ReportRun.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportRun\\.PutsTheAttributionFirstAndEndsItInANewline",
+      "reason": "^\\[  FAILED  \\] ReportRun\\.PutsTheAttributionFirstAndEndsItInANewline(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9971,7 +9971,7 @@
       "targets": ["aadp_run_header_unit"],
       "command": ["{build}/bin/aadp_run_header_unit", "--gtest_filter=ReportRun.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] ReportRun\\.RefusesATableFromTheChainWithoutTheAttribution",
+      "reason": "^\\[  FAILED  \\] ReportRun\\.RefusesATableFromTheChainWithoutTheAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -9990,7 +9990,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.IsOneRawResultsFileOnStdoutWithTheRunHeader",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.IsOneRawResultsFileOnStdoutWithTheRunHeader(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10009,7 +10009,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.CarriesTheWholeAttributionFirstAndEveryTableSaysItUsesTheChain",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.CarriesTheWholeAttributionFirstAndEveryTableSaysItUsesTheChain(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10028,7 +10028,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.TheErrorTableHoldsTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.TheErrorTableHoldsTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10047,7 +10047,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.WritesExactlyTheSviSixNineElevenAndSevenTables",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.WritesExactlyTheSviSixNineElevenAndSevenTables(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10071,7 +10071,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.HoldsDerivedFiguresOnly",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.HoldsDerivedFiguresOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10090,7 +10090,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitTool.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitTool\\.RunFlagsAreForTheReportOnly",
+      "reason": "^\\[  FAILED  \\] SviFitTool\\.RunFlagsAreForTheReportOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10168,7 +10168,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFitReport\\.IsOneResultsFileWithTheRunHeaderAndTheAttributionFirst",
+      "reason": "^\\[  FAILED  \\] EssviFitReport\\.IsOneResultsFileWithTheRunHeaderAndTheAttributionFirst(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10187,7 +10187,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFitReport\\.IsOneResultsFileWithTheRunHeaderAndTheAttributionFirst",
+      "reason": "^\\[  FAILED  \\] EssviFitReport\\.IsOneResultsFileWithTheRunHeaderAndTheAttributionFirst(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10206,7 +10206,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFitReport\\.TheErrorTablesHoldTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] EssviFitReport\\.TheErrorTablesHoldTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10225,7 +10225,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFitReport\\.TheCheckTablesHoldTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] EssviFitReport\\.TheCheckTablesHoldTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10249,7 +10249,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviFitReport\\.HoldsDerivedFiguresOnly",
+      "reason": "^\\[  FAILED  \\] EssviFitReport\\.HoldsDerivedFiguresOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10268,7 +10268,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviPriceReport\\.ThePriceTableHoldsTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] EssviPriceReport\\.ThePriceTableHoldsTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10287,7 +10287,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviPriceReport\\.TheFloorTablesHoldTheTextsCounts",
+      "reason": "^\\[  FAILED  \\] EssviPriceReport\\.TheFloorTablesHoldTheTextsCounts(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10306,7 +10306,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviPriceReport\\.TheFloorTablesHoldTheTextsCounts",
+      "reason": "^\\[  FAILED  \\] EssviPriceReport\\.TheFloorTablesHoldTheTextsCounts(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10325,7 +10325,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.TheTimingReportIsOneTimedSviEightTable"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.TheTimingReportIsOneTimedSviEightTable",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.TheTimingReportIsOneTimedSviEightTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10344,7 +10344,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.RunFlagsAreForTheReportOnly"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.RunFlagsAreForTheReportOnly",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.RunFlagsAreForTheReportOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10363,7 +10363,7 @@
       "targets": ["aadp_svi_essvi_report_tool_test", "aadp_essvi_report"],
       "command": ["{build}/bin/aadp_svi_essvi_report_tool_test", "--gtest_filter=EssviReportTool.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] EssviReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork",
+      "reason": "^\\[  FAILED  \\] EssviReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10382,7 +10382,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.WritesExactlyTheSviSixNineElevenAndSevenTables",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.WritesExactlyTheSviSixNineElevenAndSevenTables(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10401,7 +10401,7 @@
       "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
       "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] SviFitReport\\.TheTimedSectionHasEverySliceAndItsRepetitions",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.TheTimedSectionHasEverySliceAndItsRepetitions(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10420,7 +10420,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolPriceReport\\.IsOneResultsFileWithTheAttributionFirst",
+      "reason": "^\\[  FAILED  \\] LocalVolPriceReport\\.IsOneResultsFileWithTheAttributionFirst(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10439,7 +10439,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolPriceReport\\.IsOneResultsFileWithTheAttributionFirst",
+      "reason": "^\\[  FAILED  \\] LocalVolPriceReport\\.IsOneResultsFileWithTheAttributionFirst(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10458,7 +10458,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolPriceReport\\.ThePricesAndSensitivitiesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolPriceReport\\.ThePricesAndSensitivitiesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10477,7 +10477,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolPriceReport\\.ThePricesAndSensitivitiesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolPriceReport\\.ThePricesAndSensitivitiesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10496,7 +10496,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolPriceReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolPriceReport\\.HoldsDerivedFiguresOnly",
+      "reason": "^\\[  FAILED  \\] LocalVolPriceReport\\.HoldsDerivedFiguresOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10515,7 +10515,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolCrossingReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolCrossingReport\\.WritesWhereTheFloorsFellWithTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolCrossingReport\\.WritesWhereTheFloorsFellWithTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10534,7 +10534,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolBiasReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10553,7 +10553,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolBiasReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10572,7 +10572,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolBiasReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] LocalVolBiasReport\\.TheBiasTablesHoldTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10591,7 +10591,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.TheTimingReportIsOneTimedAadOneTable"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.TheTimingReportIsOneTimedAadOneTable",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.TheTimingReportIsOneTimedAadOneTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10610,7 +10610,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.TheTimingReportIsOneTimedAadOneTable"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.TheTimingReportIsOneTimedAadOneTable",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.TheTimingReportIsOneTimedAadOneTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10629,7 +10629,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.RunFlagsAreForTheReportOnly"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.RunFlagsAreForTheReportOnly",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.RunFlagsAreForTheReportOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10648,7 +10648,7 @@
       "targets": ["aadp_svi_local_vol_report_tool_test", "aadp_local_vol_report"],
       "command": ["{build}/bin/aadp_svi_local_vol_report_tool_test", "--gtest_filter=LocalVolReportTool.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] LocalVolReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork",
+      "reason": "^\\[  FAILED  \\] LocalVolReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -10667,7 +10667,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10686,7 +10686,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10705,7 +10705,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.IsOneResultsFileOfSummaries(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10729,7 +10729,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.HoldsSummariesOnly",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.HoldsSummariesOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10748,7 +10748,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.TheSliceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.TheSliceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10767,7 +10767,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.TheSliceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.TheSliceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10786,7 +10786,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityBoundReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityBoundReport\\.TheMultipliersAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityBoundReport\\.TheMultipliersAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10805,7 +10805,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10824,7 +10824,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10843,7 +10843,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10862,7 +10862,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10881,7 +10881,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivitySummaryReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivitySummaryReport\\.ThePriceTablesAreTheTextsDoubles(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10900,7 +10900,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityCheckReport\\.IsOneResultsFileWithTheVerdictInACell",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityCheckReport\\.IsOneResultsFileWithTheVerdictInACell(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10919,7 +10919,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10938,7 +10938,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10957,7 +10957,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityCheckReport\\.TheCheckTablesHoldTheTextsCounts(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10976,7 +10976,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.TheTimingReportIsOneTimedSviTenTable"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.TheTimingReportIsOneTimedSviTenTable",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.TheTimingReportIsOneTimedSviTenTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -10995,7 +10995,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.TheTimingReportIsOneTimedSviTenTable"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.TheTimingReportIsOneTimedSviTenTable",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.TheTimingReportIsOneTimedSviTenTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11014,7 +11014,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.RunFlagsAreForTheReportOnly"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.RunFlagsAreForTheReportOnly",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.RunFlagsAreForTheReportOnly(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11033,7 +11033,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityReportTool.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityReportTool\\.AReportableReportFromATreeThatIsNotCleanIsRefusedBeforeAnyWork(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11052,7 +11052,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityFailedCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityFailedCheckReport\\.AFailedCheckStaysAFailureWithItsCount",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityFailedCheckReport\\.AFailedCheckStaysAFailureWithItsCount(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11071,7 +11071,7 @@
       "targets": ["aadp_svi_quote_sensitivity_report_tool_test", "aadp_quote_sensitivity_report"],
       "command": ["{build}/bin/aadp_svi_quote_sensitivity_report_tool_test", "--gtest_filter=QuoteSensitivityFailedCheckReport.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QuoteSensitivityFailedCheckReport\\.AFailedCheckStaysAFailureWithItsCount",
+      "reason": "^\\[  FAILED  \\] QuoteSensitivityFailedCheckReport\\.AFailedCheckStaysAFailureWithItsCount(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11150,7 +11150,7 @@
       "targets": ["aadp_run_oracles_tool_test", "aadp_run_oracles"],
       "command": ["{build}/bin/aadp_run_oracles_tool_test", "--gtest_filter=RunOraclesTool.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RunOraclesTool\\.AProductionRunOnTheChainOpensWithTheWholeAttribution",
+      "reason": "^\\[  FAILED  \\] RunOraclesTool\\.AProductionRunOnTheChainOpensWithTheWholeAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11169,7 +11169,7 @@
       "targets": ["aadp_run_oracles_tool_test", "aadp_run_oracles"],
       "command": ["{build}/bin/aadp_run_oracles_tool_test", "--gtest_filter=RunOraclesTool.*"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] RunOraclesTool\\.AProductionRunWithoutTheChainCarriesNoAttribution",
+      "reason": "^\\[  FAILED  \\] RunOraclesTool\\.AProductionRunWithoutTheChainCarriesNoAttribution(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 600
     },
     {
@@ -11188,7 +11188,7 @@
       "targets": ["aadp_simd_philox_array_test"],
       "command": ["{build}/bin/aadp_simd_philox_array_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PhiloxArray\\.EveryWordIsTheScalarGenerators",
+      "reason": "^\\[  FAILED  \\] PhiloxArray\\.EveryWordIsTheScalarGenerators(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11207,7 +11207,7 @@
       "targets": ["aadp_simd_philox_array_test"],
       "command": ["{build}/bin/aadp_simd_philox_array_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PhiloxArray\\.EveryWordIsTheScalarGenerators",
+      "reason": "^\\[  FAILED  \\] PhiloxArray\\.EveryWordIsTheScalarGenerators(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11246,7 +11246,7 @@
       "targets": ["aadp_xoshiro256pp_test"],
       "command": ["{build}/bin/aadp_xoshiro256pp_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Xoshiro256PlusPlus\\.FirstTenOutputsAreThePublishedOnes",
+      "reason": "^\\[  FAILED  \\] Xoshiro256PlusPlus\\.FirstTenOutputsAreThePublishedOnes(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11265,7 +11265,7 @@
       "targets": ["aadp_xoshiro256pp_test"],
       "command": ["{build}/bin/aadp_xoshiro256pp_test"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] Xoshiro256PlusPlus\\.OneStepOfTheEngine",
+      "reason": "^\\[  FAILED  \\] Xoshiro256PlusPlus\\.OneStepOfTheEngine(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11324,7 +11324,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareSpeedReport.EveryCellIsTheRecordsOwnDouble"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareSpeedReport\\.EveryCellIsTheRecordsOwnDouble",
+      "reason": "^\\[  FAILED  \\] QlCompareSpeedReport\\.EveryCellIsTheRecordsOwnDouble(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11343,7 +11343,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareSpeedReport.EveryCellIsTheRecordsOwnDouble"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareSpeedReport\\.EveryCellIsTheRecordsOwnDouble",
+      "reason": "^\\[  FAILED  \\] QlCompareSpeedReport\\.EveryCellIsTheRecordsOwnDouble(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11362,7 +11362,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareSpeedReport.TheTextLineIsTheBenchsLine"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareSpeedReport\\.TheTextLineIsTheBenchsLine",
+      "reason": "^\\[  FAILED  \\] QlCompareSpeedReport\\.TheTextLineIsTheBenchsLine(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -11381,7 +11381,7 @@
       "targets": ["aadp_qlcompare_test"],
       "command": ["{build}/bin/aadp_qlcompare_test", "--gtest_filter=QlCompareSpeedReport.ScaleIsAPowerOfTwoThatKeepsWholeBatches"],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] QlCompareSpeedReport\\.ScaleIsAPowerOfTwoThatKeepsWholeBatches",
+      "reason": "^\\[  FAILED  \\] QlCompareSpeedReport\\.ScaleIsAPowerOfTwoThatKeepsWholeBatches(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -12514,6 +12514,26 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] HarnessOptions\\.RefusesValuesOutOfRange(?: \\(|$)",
       "timeout_s": 300
+    },
+    {
+      "id": "check-fault-static-bare-reason",
+      "kind": "check",
+      "covers": "fault_injection.py --static fails a bare gtest reason",
+      "bug": "The static check reads only the edits, so a reason that names a test without ending its name passes, and a longer test name failing elsewhere would count as the fault caught.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "        if BARE_GTEST_REASON.fullmatch(fault[\"reason\"]):\n",
+          "replace": "        if False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "-k", "test_a_bare_gtest_reason_is_named_and_fails"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_bare_gtest_reason_is_named_and_fails \\(",
+      "timeout_s": 300,
+      "mutated_exit": 1
     }
   ]
 }
