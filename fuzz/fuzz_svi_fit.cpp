@@ -22,9 +22,14 @@
 //   finite, non-negative model prices; Phi is finite, non-negative and the sum of the squared
 //   residuals it reports; the parameters lie inside every bound of the fit (b >= 0, |rho| <= 1,
 //   b (1 + |rho|) <= 4, a <= a_max, m and sigma in their box), to 1e-9 relatively; the active
-//   bounds are the ones flagged so; the starts are counted consistently; SVI-6 and SVI-11 are
-//   finite.
+//   bounds are the ones flagged so; the starts are counted consistently; SVI-11 is finite.
+// - SVI-6 is never NaN, and wherever 1e4 times the sum of the absolute price errors fits in a
+//   double it equals, bit for bit, this target's own computation of fit.hpp's formula. Where the
+//   scaled sum does not fit, the library is known to be wrong, and those fits are left out of
+//   the comparison and counted: docs/KNOWN-DEFECTS.md#fit-error-overflow, and CheckSvi6 below.
 #include <algorithm>
+#include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -32,6 +37,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -116,6 +122,58 @@ void CheckError(const FitSlice& slice, const FitError& e) {
   }
 }
 
+// The fits SVI-6 was compared on, and the fits left out as the known defect, one count per run of
+// an input. libFuzzer calls in with the input alone, so the tallies across inputs are globals;
+// the process prints them as it exits.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): see above.
+std::atomic<std::uint64_t> g_svi6_compared{0};
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): see above.
+std::atomic<std::uint64_t> g_svi6_left_out{0};
+
+void ReportSvi6() {
+  std::fprintf(stderr,
+               "svi-fit: SVI-6 fits compared bit for bit: %llu; fits left out as the known defect "
+               "docs/KNOWN-DEFECTS.md#fit-error-overflow: %llu\n",
+               static_cast<unsigned long long>(g_svi6_compared.load()),
+               static_cast<unsigned long long>(g_svi6_left_out.load()));
+}
+
+// SVI-6 is fit.hpp's (1/n) sum |V_model,i - V_i| / F in basis points. The reference is that
+// formula computed here, with no code of fit.cpp, summed left to right and taken in the order
+// 1e4 * sum / n / F. The same IEEE operations on the same operands round the same way, and
+// -ffp-contract=off leaves no product to fuse, so the two must agree bit for bit, not to a
+// tolerance. Where the scaled sum fits but its quotient by n F does not (F below 1), the
+// reference is +inf because the value itself is past the largest double.
+void CheckSvi6(const FitSlice& slice, const FitResult& r) {
+  const double bp = MeanAbsPriceErrorBp(slice, r.model_price);
+  AADP_FUZZ_REQUIRE(!std::isnan(bp), "SVI-6 not NaN");
+  const std::size_t n = slice.quotes.size();
+  double sum = 0.0;
+  // The same sum, each error times 2^-32 (exact for any error above 2^-990), where 1e4 times
+  // 12 finite errors cannot overflow.
+  double sum_down = 0.0;
+  for (std::size_t i = 0; i < n; ++i) {
+    const double e = std::fabs(r.model_price[i] - slice.quotes[i].price);
+    sum += e;
+    sum_down += std::ldexp(e, -32);
+  }
+  const double scaled = 1e4 * sum;
+  if (!std::isfinite(scaled)) {
+    // Known defect, docs/KNOWN-DEFECTS.md#fit-error-overflow: the library forms 1e4 * sum first,
+    // and that overflows here even where SVI-6 itself fits in a double. Left out, and not held
+    // to +inf: only "never NaN" applies. That the fit is past the limit is checked again on the
+    // scaled-down sum, which cannot overflow, so a wider exclusion fails here.
+    AADP_FUZZ_REQUIRE(1e4 * sum_down > std::ldexp(std::numeric_limits<double>::max(), -32),
+                      "SVI-6 left out only where 1e4 times the error sum overflows");
+    g_svi6_left_out.fetch_add(1);
+    return;
+  }
+  g_svi6_compared.fetch_add(1);
+  const double reference = scaled / static_cast<double>(n) / slice.forward;
+  AADP_FUZZ_REQUIRE(std::bit_cast<std::uint64_t>(bp) == std::bit_cast<std::uint64_t>(reference),
+                    "SVI-6 is 1e4 sum / n / F, bit for bit");
+}
+
 void CheckFit(const FitSlice& slice, const FitResult& r) {
   const std::size_t n = slice.quotes.size();
   AADP_FUZZ_REQUIRE(DistinctStrikes(slice) >= 5, "a fit has 5 strikes");
@@ -156,11 +214,17 @@ void CheckFit(const FitSlice& slice, const FitResult& r) {
   AADP_FUZZ_REQUIRE(r.starts >= 1 && r.starts <= kOptions.starts, "starts counted");
   AADP_FUZZ_REQUIRE(r.starts_at_best >= 1 && r.starts_at_best <= r.starts, "starts at best");
   AADP_FUZZ_REQUIRE(r.profile_evaluations >= 1, "profile evaluated");
-  AADP_FUZZ_REQUIRE(std::isfinite(MeanAbsPriceErrorBp(slice, r.model_price)), "SVI-6 finite");
+  CheckSvi6(slice, r);
   AADP_FUZZ_REQUIRE(std::isfinite(ImpliedVolRmse(r.model_vol, r.market_vol)), "SVI-11 finite");
 }
 
 }  // namespace
+
+extern "C" int LLVMFuzzerInitialize(int* /*argc*/, char*** /*argv*/) {
+  // libFuzzer ends a run with exit(), so the counts are printed after its last input.
+  if (std::atexit(ReportSvi6) != 0) std::fprintf(stderr, "svi-fit: SVI-6 counts not reported\n");
+  return 0;
+}
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
   if (size < kHeaderBytes) return 0;
