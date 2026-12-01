@@ -18,9 +18,11 @@
 // values says how far each parting travels. Three claims are checked per path:
 //   1. the tracker's own value is the double pricer's value, bit for bit, so the bound is about
 //      the code that ships;
-//   2. its libm twin is the reference kernel's value, bit for bit, so the operations really are
-//      the same and the two can part only where the bound says;
-//   3. |pricer - reference| <= bound, for the discounted payoff and for the survival weight.
+//   2. for the discounted payoff, its libm twin is the reference kernel's value, bit for bit, so
+//      the operations really are the same and the two can part only where the bound says;
+//   3. |pricer - reference| <= bound for the discounted payoff. The reference kernels return no
+//      survival weight, so the weight is held only against the same kernel run on libm, within
+//      the tracker's bound: that checks our exp, log and erfc inside the weight, not its formula.
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -176,6 +178,14 @@ void Add(Summary& s, double pricer, double reference, const Tracked& t, double s
   s.worst_bound = std::max(s.worst_bound, t.bound / scale);
 }
 
+// The comparison every path check below makes: |pricer - reference| <= the tracker's bound.
+::testing::AssertionResult WithinBound(double pricer, double reference, double bound) {
+  const double diff = std::fabs(pricer - reference);
+  if (diff <= bound) return ::testing::AssertionSuccess();
+  return ::testing::AssertionFailure()
+         << "|" << pricer << " - " << reference << "| = " << diff << " > bound " << bound;
+}
+
 TEST(PathAgreement, PricerMatchesTheReferenceWithinTheBound) {
   for (const Case& c : Cases()) {
     const Contract contract = FromPlan(c.contract);
@@ -204,8 +214,8 @@ TEST(PathAgreement, PricerMatchesTheReferenceWithinTheBound) {
       ASSERT_EQ(Bits(t.value.own), Bits(own.value)) << c.name << ", path " << path;
       ASSERT_EQ(Bits(t.weight.own), Bits(own.weight)) << c.name << ", path " << path;
       ASSERT_EQ(Bits(t.value.ref), Bits(reference)) << c.name << ", path " << path;
-      ASSERT_LE(std::fabs(own.value - reference), t.value.bound) << c.name << ", path " << path;
-      ASSERT_LE(std::fabs(own.weight - t.weight.ref), t.weight.bound)
+      ASSERT_TRUE(WithinBound(own.value, reference, t.value.bound)) << c.name << ", path " << path;
+      ASSERT_TRUE(WithinBound(own.weight, t.weight.ref, t.weight.bound))
           << c.name << ", path " << path;
 
       Add(value, own.value, reference, t.value, scale);
@@ -260,12 +270,36 @@ TEST(PathAgreement, LibmPremisesHoldOnTheStage1aTable) {
   EXPECT_LE(inverse_libm, Accuracy::kInverseNormalRelative);
 }
 
-// The bound can fail: a pricer that drifts by a few ULP more than the accuracies allow is caught.
+// The bound can fail: the comparison the path checks make, on real paths of the first case,
+// passes the pricer's own value and refuses that value moved 1.5 bounds further from the
+// reference.
 TEST(PathAgreement, BoundSeesAnErrorJustBeyondIt) {
-  const Tracked x(4.605170185988091);
-  const Tracked y = testing::Exp(x);
-  const double off_by = y.bound * 1.5;
-  EXPECT_GT(std::fabs((y.own + off_by) - y.ref), y.bound);
+  const std::vector<Case> cases = Cases();
+  ASSERT_FALSE(cases.empty());
+  const Case& c = cases.front();
+  const Contract contract = FromPlan(c.contract);
+  const GbmModel<double> model(FromPlan(c.market), contract.steps);
+  const GbmModel<Tracked> tracked_model(TrackedMarket(c.market), contract.steps);
+  std::vector<double> normal(contract.steps);
+  std::vector<double> reference_uniforms(contract.steps);
+  const PathUniforms u{.normal = normal, .crossing = {}};
+  std::uint64_t checked = 0;
+  for (std::uint64_t path = 0; path < 64; ++path) {
+    FillPath(kSeed, path, normal, {});
+    for (std::uint32_t step = 0; step < contract.steps; ++step) {
+      reference_uniforms[step] = PathUniform(kSeed, path, step);
+    }
+    const PathValue<double> own = EvaluatePath<double>(contract, model, u);
+    const auto reference = aadp::DiscountedPayoff<double>(c.contract, c.market, reference_uniforms);
+    const PathValue<Tracked> t = EvaluatePath<Tracked>(contract, tracked_model, u);
+    if (!(t.value.bound > 0.0)) continue;
+    const double drift = std::copysign(1.5 * t.value.bound, own.value - reference);
+    EXPECT_TRUE(WithinBound(own.value, reference, t.value.bound)) << c.name << ", path " << path;
+    EXPECT_FALSE(WithinBound(own.value + drift, reference, t.value.bound))
+        << c.name << ", path " << path;
+    ++checked;
+  }
+  EXPECT_GT(checked, 0U) << c.name << ": no path had a bound above zero";
 }
 
 // The Dual cross-check: values are the double kernel's bits, and tangents agree with the

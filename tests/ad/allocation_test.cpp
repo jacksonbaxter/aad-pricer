@@ -17,8 +17,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <new>
 #include <vector>
+
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 
 #include "ad/allocation_counter.hpp"
 #include "ad/gradient.hpp"
@@ -42,6 +49,122 @@ namespace {
 using aadp::testing::allocation::allocations;
 using aadp::testing::allocation::counting;
 
+// The allocator's own size of a block, at least what was asked for.
+// NOLINTNEXTLINE(misc-const-correctness): Linux's malloc_usable_size takes a pointer to non-const.
+std::size_t BlockSize(void* p) {
+#ifdef __APPLE__
+  return malloc_size(p);
+#else
+  return malloc_usable_size(p);
+#endif
+}
+
+// The live blocks allocated while a window is open, each with the size it asked for and the
+// allocator's size of it, so that the bytes a program asked for are told apart from the
+// allocator's rounding of them. A fixed table in static storage: it allocates nothing, and keeps
+// no header in a block, since a block allocated by another operator new (the system C++
+// library's, or a sanitizer's) can still come back through this delete. A free of a pointer not
+// in the table is ignored; a full table is recorded, never dropped silently.
+// The table's lock: std::mutex::lock may throw, and operator delete must not.
+class SpinLock {
+ public:
+  void lock() noexcept {
+    while (flag_.test_and_set(std::memory_order_acquire)) {
+    }
+  }
+  void unlock() noexcept { flag_.clear(std::memory_order_release); }
+
+ private:
+  std::atomic_flag flag_;
+};
+
+struct LiveBlock {
+  void* pointer = nullptr;
+  std::size_t requested = 0;
+  std::size_t block = 0;
+};
+
+struct LiveTotals {
+  std::size_t blocks = 0;
+  std::size_t requested = 0;
+  std::size_t block_bytes = 0;
+  std::size_t largest_requested = 0;
+  std::size_t largest_block = 0;
+  bool overflowed = false;
+};
+
+class LiveTable {
+ public:
+  static constexpr std::size_t kCapacity = 1024;
+
+  void Open() {
+    const std::scoped_lock lock(lock_);
+    used_ = 0;
+    overflowed_ = false;
+    open_ = true;
+    tracking_.store(true, std::memory_order_release);
+  }
+  // Stops recording new blocks; the ones still live are still forgotten when freed.
+  void Close() {
+    const std::scoped_lock lock(lock_);
+    open_ = false;
+  }
+  void Add(void* p, std::size_t requested) {
+    if (!tracking_.load(std::memory_order_acquire)) return;
+    const std::scoped_lock lock(lock_);
+    if (!open_) return;
+    if (used_ == kCapacity) {
+      overflowed_ = true;
+      return;
+    }
+    blocks_.at(used_++) = {.pointer = p, .requested = requested, .block = BlockSize(p)};
+  }
+  // Called by operator delete, so it cannot throw: indexing below used_, which never passes
+  // kCapacity, needs no checked at().
+  void Forget(void* p) noexcept {
+    if (!tracking_.load(std::memory_order_acquire)) return;
+    const std::scoped_lock lock(lock_);
+    LiveBlock* const blocks = blocks_.data();
+    for (std::size_t i = 0; i < used_; ++i) {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): i < used_, see above.
+      if (blocks[i].pointer == p) {
+        --used_;
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): as above.
+        blocks[i] = blocks[used_];
+        break;
+      }
+    }
+    if (!open_ && used_ == 0) tracking_.store(false, std::memory_order_release);
+  }
+  LiveTotals Totals() {
+    const std::scoped_lock lock(lock_);
+    LiveTotals t{.blocks = used_, .overflowed = overflowed_};
+    for (std::size_t i = 0; i < used_; ++i) {
+      const LiveBlock& b = blocks_.at(i);
+      t.requested += b.requested;
+      t.block_bytes += b.block;
+      if (b.requested > t.largest_requested) {
+        t.largest_requested = b.requested;
+        t.largest_block = b.block;
+      }
+    }
+    return t;
+  }
+
+ private:
+  SpinLock lock_;
+  std::atomic<bool> tracking_{false};  // open, or blocks recorded and not yet freed
+  bool open_ = false;
+  bool overflowed_ = false;
+  std::size_t used_ = 0;
+  std::array<LiveBlock, kCapacity> blocks_{};
+};
+
+LiveTable& Live() {
+  static LiveTable table;
+  return table;
+}
+
 void* Allocate(std::size_t size) {
   if (counting.load(std::memory_order_relaxed)) {
     allocations.fetch_add(1, std::memory_order_relaxed);
@@ -50,11 +173,16 @@ void* Allocate(std::size_t size) {
   // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): see above.
   void* p = std::malloc(size == 0 ? 1 : size);
   if (p == nullptr) throw std::bad_alloc();
+  Live().Add(p, size);
   return p;
 }
 
-// NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): as above.
-void Free(void* p) noexcept { std::free(p); }
+void Free(void* p) noexcept {
+  if (p == nullptr) return;
+  Live().Forget(p);
+  // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): as above.
+  std::free(p);
+}
 
 }  // namespace
 
@@ -144,6 +272,60 @@ TEST(TapeAllocation, NoHeapAllocationAfterWarmUp) {
       "measured: every product and treatment at 50 and 252 steps, %llu paths each after "
       "warm-up: %llu allocations\n",
       static_cast<unsigned long long>(kPaths), static_cast<unsigned long long>(total));
+}
+
+// MEM-2 measured, not computed: the heap bytes a fresh tape asks for while recording a known
+// program, read from the replaced allocator's table of live blocks, against its statement and
+// operand counts. The stated layout is a 1-byte count per statement slot and a 12-byte operand
+// per operand slot, in whole chunks, and the adjoint vector, 8 bytes per statement slot. Beside
+// those the tape may ask only for the two vectors of chunk pointers, a few bytes per chunk, so any
+// other per-statement or per-operand array shows here by megabytes, and any other block of a few
+// kilobytes by the bound. The allocator's own rounding of each block is printed, not bounded: it
+// is the allocator's, not the tape's.
+TEST(TapeMemory, HeldBytesAreTheChunksAndTheAdjointsAlone) {
+  constexpr std::size_t kChunks = 32;
+  constexpr std::size_t kSlots = kChunks * kChunkEntries;
+  constexpr std::int64_t kPointerBytes = 4096;
+  // Slot 0 is reserved and the input takes slot 1, so these fill kChunks statement chunks.
+  constexpr std::size_t kPushes = kSlots - 2;
+  Live().Open();
+  LiveTotals held;
+  MemoryReport report;
+  {
+    Tape tape;
+    Real x = tape.Register(1.0);
+    for (std::size_t i = 0; i < kPushes; ++i) x = tape.Push(1.0, x.index(), 1.0);
+    held = Live().Totals();
+    report = tape.Memory();
+  }
+  Live().Close();
+  const LiveTotals after = Live().Totals();
+  ASSERT_FALSE(held.overflowed || after.overflowed)
+      << "the table of live blocks filled: more than " << LiveTable::kCapacity << " blocks";
+  EXPECT_EQ(after.blocks, 0U) << "the tape freed fewer blocks than it held";
+  ASSERT_EQ(report.statements, kPushes + 1);
+  ASSERT_EQ(report.operands, kPushes);
+  // Every statement and operand slot of the chunks, and an adjoint for every statement slot.
+  constexpr std::size_t kStatedBytes = kSlots * (1 + 12 + 8);
+  const auto stated = static_cast<std::int64_t>(kStatedBytes);
+  const auto requested = static_cast<std::int64_t>(held.requested);
+  const auto allocated = static_cast<std::int64_t>(report.allocated_bytes);
+  const auto block_bytes = static_cast<std::int64_t>(held.block_bytes);
+  std::printf(
+      "requested %lld B in %zu blocks for %zu statements and %zu operands; stated layout %lld B; "
+      "the tape reports %lld B allocated; the allocator's blocks %lld B, its rounding %lld B; "
+      "the largest block requested %zu B, given %zu B\n",
+      static_cast<long long>(requested), held.blocks, report.statements, report.operands,
+      static_cast<long long>(stated), static_cast<long long>(allocated),
+      static_cast<long long>(block_bytes), static_cast<long long>(block_bytes - requested),
+      held.largest_requested, held.largest_block);
+  EXPECT_GE(requested, stated);
+  // Above the stated layout only the adjoint vector's spare capacity, which the tape reports,
+  // and the chunk pointers.
+  EXPECT_GE(requested, allocated);
+  EXPECT_LE(requested - allocated, kPointerBytes)
+      << "the tape asks for bytes beyond its chunks and adjoints";
+  EXPECT_GE(block_bytes, requested);
 }
 
 }  // namespace

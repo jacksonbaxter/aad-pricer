@@ -134,6 +134,8 @@ if grep -q '^build_type: Release$' "$raw" && ! grep -q '^host_label: other$' "$r
   check "a clean run names the exported tree" grep -q '^tree_state: exported$' "$(latest)"
 elif grep -q '^host_label: other$' "$raw"; then
   check "host other is not reportable" grep -q '^reportable: no$' "$(latest)"
+  # So that the harness counts the first branch's four checks, which did not run, as a skip.
+  echo "SKIP host other: a reportable stamped file is checked only on a known host"
 else
   check "the stamp refuses a build that is not Release" test "$status" -eq 1
   check "the refusal says why" grep -q 'build type' "$scratch/full.err"
@@ -188,6 +190,8 @@ if [[ $("$bin_dir/aadp_results_stamp" --print-host-label) != other ]]; then
     AADP_MEASURE="$scratch/measure_ok.sh" "$script" "$binary" script-dirty "${fast[@]}"
   check "the capture says the tree is dirty" grep -q 'reportable run refused: tree is dirty' \
     "$(capture_of script-dirty)"
+else
+  echo "SKIP host other: the dirty-tree refusal is checked only on a known host"
 fi
 
 check "a bad name is refused" fails_with 64 'name must be lower-case' "$script" "$binary" 'Bad/Name'

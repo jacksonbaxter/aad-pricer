@@ -129,8 +129,8 @@ check "table: each difference, SE and base is the text's" \
   matches "$file" metal_differences difference 3 4 5
 check "table: each GPU-2 ratio is the text's" matches "$file" metal_gpu2 gpu2 2 5
 check "table: a relative difference is the difference over its base" \
-  awk '$1 == "row" && $2 == "asian252.D-B" { exit !($8 + 0 == ($5 + 0) / ($7 + 0)) }
-    END { }' "$file"
+  awk '$1 == "row" && $2 == "asian252.D-B" { seen++; if (!($8 + 0 == ($5 + 0) / ($7 + 0))) bad++ }
+    END { exit !(seen > 0 && bad == 0) }' "$file"
 check "table: the verdicts are the text's" \
   test "$(rows "$file" metal_gpu2 | awk '{ print $6 }' | tr '\n' ' ')" = \
   "$(grep '^  GPU-2: ' "$raw/stderr.txt" | awk '{ print $NF }' | tr '\n' ' ')"

@@ -129,6 +129,11 @@ TEST(SviRows, SurfaceBEveryResolvedRowPasses) {
   std::cout << "surface B: resolved " << t.resolved << ", unresolved " << t.unresolved
             << ", passed " << t.passed << '\n';
   if (!kSmoke) {
+    // Pinned at what this test printed in the release build on mac-m4max at 2444dc8: "surface B:
+    // resolved 45, unresolved 0, passed 45". Floors fire on B and not on A, so without the pin a
+    // change that left B's rows unresolved would pass here with nothing compared.
+    EXPECT_EQ(t.resolved, 45U);
+    EXPECT_EQ(t.unresolved, 0U);
     EXPECT_EQ(t.passed, t.resolved);
   }
 }

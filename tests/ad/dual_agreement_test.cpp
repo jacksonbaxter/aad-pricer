@@ -110,8 +110,9 @@ TEST(TapeVsDual, EveryProductAndTreatmentAgreesPerPathWithinTheAssociationBound)
   }
 }
 
-// The bound is not vacuous: one ULP of a Greek's own size in the wrong place is far outside it
-// on a long path, so it sees an error of the size a wrong partial makes.
+// The bound is not vacuous: on a long path (5000 statements, 8000 operands) whose absolute sweep
+// is 1, the size of the Greek, it is below 1e-11 of that size, far below the error a wrong
+// partial makes.
 TEST(TapeVsDual, BoundIsFarBelowAWrongPartial) {
   const double bound = bounds::AgreementBound(1.0, 1e4, 5000, 8000);
   EXPECT_LT(bound, 1e-11);

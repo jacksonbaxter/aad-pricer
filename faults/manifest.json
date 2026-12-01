@@ -1490,7 +1490,7 @@
     {
       "id": "pricer-parity",
       "kind": "check",
-      "covers": "pricer knock-in parity per path, check 3",
+      "covers": "pricer knock-in built as vanilla less knock-out per path, check 3",
       "bug": "The vanilla leg of a knock-in reads the crossing uniforms when there are some, so in and out no longer share a path; each is still unbiased, so only the per-path identity sees it.",
       "edits": [
         {
@@ -1503,10 +1503,10 @@
       "targets": ["aadp_pricer_closed_form_test"],
       "command": [
         "{build}/bin/aadp_pricer_closed_form_test",
-        "--gtest_filter=PricerParity.KnockInIsVanillaLessKnockOutOnEveryPath"
+        "--gtest_filter=PricerParity.KnockInIsBuiltAsVanillaLessKnockOutOnEveryPath"
       ],
       "detect": "test",
-      "reason": "\\[  FAILED  \\] PricerParity\\.KnockInIsVanillaLessKnockOutOnEveryPath",
+      "reason": "\\[  FAILED  \\] PricerParity\\.KnockInIsBuiltAsVanillaLessKnockOutOnEveryPath",
       "timeout_s": 300
     },
     {
@@ -12878,6 +12878,297 @@
       "command": ["ctest", "--test-dir", "{build}", "-R", "^aadp_compile_fail_dual_absolute_float$", "--output-on-failure"],
       "detect": "test",
       "reason": "run_compile_fail:\\s+the\\s+misuse\\s+aadp_compile_fail_dual_absolute_float_misuse\\s+built:\\s+nothing\\s+refused\\s+it",
+      "timeout_s": 300
+    },
+    {
+      "id": "oracle-plan-knock-in-ceiling-widened",
+      "kind": "oracle",
+      "covers": "stage 8 rows of references/comparison_plan.csv against their committed pilot",
+      "bug": "One knock-in row's se_ceiling in the committed plan is doubled by hand, a ceiling the rule does not give from references/pilot_results_stage8.csv.",
+      "edits": [
+        {
+          "file": "references/comparison_plan.csv",
+          "find": "P3.KID.value,knock-in-parity:discrete,value,P3.KID.value,4194304,64,271828,0.00248,",
+          "replace": "P3.KID.value,knock-in-parity:discrete,value,P3.KID.value,4194304,64,271828,0.00496,"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_stage8_plan_test"],
+      "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder"],
+      "detect": "test",
+      "reason": "(?s)committed_rows\\.at\\(id\\)\\n    Which is: \"P3\\.KID\\.value,[^\"]*,0\\.00496,[^\"]*\"\\n  line\\n    Which is: \"P3\\.KID\\.value,[^\"]*,0\\.00248,[^\"]*\"\\nP3\\.KID\\.value\\n.*\\[  FAILED  \\] Stage8Plan\\.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder",
+      "timeout_s": 120
+    },
+    {
+      "id": "oracle-plan-surface-b-widened",
+      "kind": "oracle",
+      "covers": "stage 8 rows of references/comparison_plan.csv against their committed ladder",
+      "bug": "One surface row's b in the committed plan is raised by hand, a b the FD rule does not give from references/svi_fd_ladder.csv and the stage 8 pilot.",
+      "edits": [
+        {
+          "file": "references/comparison_plan.csv",
+          "find": "P3.CB.d05.a,svi-surface:continuous-barrier,d_a_d05,FD:1.0487602364336158e-06,4194304,64,271828,1060,774,run",
+          "replace": "P3.CB.d05.a,svi-surface:continuous-barrier,d_a_d05,FD:1.0487602364336158e-06,4194304,64,271828,1060,1548,run"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_stage8_plan_test"],
+      "command": ["{build}/bin/aadp_stage8_plan_test", "--gtest_filter=Stage8Plan.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder"],
+      "detect": "test",
+      "reason": "(?s)committed_rows\\.at\\(id\\)\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,1548,run\"\\n  line\\n    Which is: \"P3\\.CB\\.d05\\.a,[^\"]*,1060,774,run\"\\nP3\\.CB\\.d05\\.a\\n.*\\[  FAILED  \\] Stage8Plan\\.CommittedPlanIsRebuiltFromTheCommittedPilotsAndLadder",
+      "timeout_s": 120
+    },
+    {
+      "id": "check-fingerprint-partial-run-passes",
+      "kind": "check",
+      "covers": "a fingerprint run without the capture shows as a skip, tests/oracle/run2_fingerprint_test.cpp",
+      "bug": "Without the capture the thread-count test compares the 102 other rows and passes, so a run that left out the 45 surface rows counts as a full pass.",
+      "edits": [
+        {
+          "file": "tests/oracle/run2_fingerprint_test.cpp",
+          "find": "  EXPECT_EQ(LinesOf(eight, {}).size(), in.plan.rows.size() - in.left_out.size());\n  if (!in.left_out.empty()) GTEST_SKIP() << in.why_left_out;\n",
+          "replace": "  EXPECT_EQ(LinesOf(eight, {}).size(), in.plan.rows.size() - in.left_out.size());\n  if (!in.left_out.empty()) SUCCEED() << in.why_left_out;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_run2_fingerprint"],
+      "command": ["bash", "-c", "{build}/bin/aadp_run2_fingerprint --gtest_filter=Run2Fingerprint.BitsDoNotDependOnTheThreadCount > {build}/fingerprint-fault.txt; status=$?; cat {build}/fingerprint-fault.txt; [[ $status == 0 ]] || exit 1; grep -q '^\\[  SKIPPED \\] Run2Fingerprint\\.BitsDoNotDependOnTheThreadCount' {build}/fingerprint-fault.txt || { echo 'not a skip: the run without the capture counts as a pass'; exit 1; }"],
+      "detect": "test",
+      "reason": "^not a skip: the run without the capture counts as a pass$",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-tape-fourth-array",
+      "kind": "oracle",
+      "covers": "MEM-2 measured from the heap bytes the tape asks for, tests/ad/allocation_test.cpp",
+      "bug": "The tape keeps a fourth array, every one-operand statement's value, which its memory report does not count.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  std::vector<double> tangents_;\n",
+          "replace": "  std::vector<double> tangents_;\n  std::vector<double> values_;\n"
+        },
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "    counts[s & kChunkMask] = 1;\n",
+          "replace": "    counts[s & kChunkMask] = 1;\n    values_.push_back(value);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_allocation_test"],
+      "command": ["{build}/bin/aadp_ad_allocation_test", "--gtest_filter=TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(requested - allocated\\) <= \\(kPointerBytes\\).*the tape asks for bytes beyond its chunks and adjoints.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-statement-two-bytes",
+      "kind": "oracle",
+      "covers": "MEM-1's 1-byte statement, tests/ad/memory_test.cpp",
+      "bug": "The operand count widens to two bytes, which src/ad/tape.hpp's upper bound allows and the stated 1-byte statement does not.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "using OperandCount = std::uint8_t;",
+          "replace": "using OperandCount = std::uint16_t;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_memory_test"],
+      "command": ["{build}/bin/aadp_ad_memory_test"],
+      "detect": "build",
+      "reason": "memory_test\\.cpp:\\d+:\\d+: error: static assertion failed.*MEM-1: a statement is 1 byte",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-one-step-guard-lanes-off",
+      "kind": "oracle",
+      "covers": "the one-step guard below 2^-1000 per lane, tests/simd/lane_gradient_test.cpp",
+      "bug": "The vector tape's one-step survival drops the guard, so a lane whose q is below 2^-1000 keeps q's derivative where the scalar tape drops it.",
+      "edits": [
+        {
+          "file": "src/simd/lane_kernels.hpp",
+          "find": "    const Real drawn = Select(Value(q) < 0x1p-1000, Real(Value(q)), q);",
+          "replace": "    const Real drawn = q;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_lane_gradient_test"],
+      "command": ["{build}/bin/aadp_simd_lane_gradient_test", "--gtest_filter=LaneGradient.PerPathGradientsAreTheScalarTapesBits"],
+      "detect": "test",
+      "reason": "(?s)down-out discrete one-step on fringe at 1 steps, \\d+ lanes, path \\d+: .*\\[  FAILED  \\] LaneGradient\\.PerPathGradientsAreTheScalarTapesBits \\(",
+      "timeout_s": 600
+    },
+    {
+      "id": "simd-fringe-market-off-the-fringe",
+      "kind": "check",
+      "covers": "the fringe market's reach of the one-step guard, tests/simd/lane_gradient_test.cpp",
+      "bug": "The fringe market's volatility moves so that its one-step survival falls below 2^-1000 on every path, and the lanes that keep q's derivative vanish from the comparison.",
+      "edits": [
+        {
+          "file": "tests/simd/lane_gradient_test.cpp",
+          "find": "     .market = {.spot = 100.0, .sigma = 0.43734, .r = -1.0, .q = 1.0, .maturity = 60.0},",
+          "replace": "     .market = {.spot = 100.0, .sigma = 0.42, .r = -1.0, .q = 1.0, .maturity = 60.0},"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_simd_lane_gradient_test"],
+      "command": ["{build}/bin/aadp_simd_lane_gradient_test", "--gtest_filter=LaneGradient.TheFringeMarketSplitsGroupsAtTheOneStepGuard"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(p\\) > \\(0x1p-1000\\).*\\[  FAILED  \\] LaneGradient\\.TheFringeMarketSplitsGroupsAtTheOneStepGuard \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "pricer-path-bound-comparison-loosened",
+      "kind": "oracle",
+      "covers": "the per-path bound comparison refuses an error just beyond the bound, tests/pricer/path_agreement_test.cpp",
+      "bug": "The per-path comparison of the pricer against the reference allows twice the tracker's bound.",
+      "edits": [
+        {
+          "file": "tests/pricer/path_agreement_test.cpp",
+          "find": "  if (diff <= bound) return ::testing::AssertionSuccess();",
+          "replace": "  if (diff <= 2.0 * bound) return ::testing::AssertionSuccess();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_pricer_path_agreement_test"],
+      "command": ["{build}/bin/aadp_pricer_path_agreement_test", "--gtest_filter=PathAgreement.BoundSeesAnErrorJustBeyondIt"],
+      "detect": "test",
+      "reason": "(?s)Value of: WithinBound\\(own\\.value \\+ drift, reference, t\\.value\\.bound\\).*\\[  FAILED  \\] PathAgreement\\.BoundSeesAnErrorJustBeyondIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "oracle-surface-floored-rows-unresolved",
+      "kind": "oracle",
+      "covers": "surface B's resolved row count, tests/svi/svi_rows_test.cpp",
+      "bug": "A row of a surface whose tape run floors any path is marked unresolved, so surface B compares nothing.",
+      "edits": [
+        {
+          "file": "tools/run_oracles/production.cpp",
+          "find": "    row.outcome = ApplyLadderRule(h, d, critical);\n",
+          "replace": "    row.outcome = ApplyLadderRule(h, d, critical);\n    if (pilot.base.paths_with_floor > 0) row.outcome.resolved = false;\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_rows_test"],
+      "command": ["{build}/bin/aadp_svi_rows_test", "--gtest_filter=SviRows.SurfaceBEveryResolvedRowPasses"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+t\\.resolved\\s+Which is: 0\\s+45U.*\\[  FAILED  \\] SviRows\\.SurfaceBEveryResolvedRowPasses \\(",
+      "timeout_s": 1200
+    },
+    {
+      "id": "metal-report-relative-row-missing",
+      "kind": "check",
+      "covers": "the Metal table's relative-difference check fails on a missing row, tests/metal/run_bench_metal_test.sh",
+      "bug": "The pair D-B is written as DB, so the table has no asian252.D-B row and nothing checks its relative difference.",
+      "edits": [
+        {
+          "file": "tools/metal_report/main.cpp",
+          "find": "{\"B-A\", \"C-B\", \"D-B\", \"D-C\"}",
+          "replace": "{\"B-A\", \"C-B\", \"DB\", \"D-C\"}"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_metal_report", "aadp_metal_info", "aadp_results_stamp", "aadp_results_table"],
+      "command": ["bash", "tests/metal/run_bench_metal_test.sh", "{build}/bin/aadp_metal_report", "{build}/bin/aadp_metal_info", "{build}/bench-test-scratch/metal-fault"],
+      "detect": "test",
+      "reason": "FAILED: table: a relative difference is the difference over its base",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "ad-real-log-partial-halved",
+      "kind": "oracle",
+      "covers": "the generic harness on the tape's active type against finite differences, tests/oracle/dual_test.cpp",
+      "bug": "The tape records half the log's partial, 0.5 / x in place of 1 / x.",
+      "edits": [
+        {
+          "file": "src/ad/real.hpp",
+          "find": "  return detail::Record(value, x, 1.0 / x.value());",
+          "replace": "  return detail::Record(value, x, 0.5 / x.value());"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_dual_test"],
+      "command": ["{build}/bin/aadp_dual_test", "--gtest_filter=TapeGeneric.EveryUnaryOpMatchesFiniteDifferences"],
+      "detect": "test",
+      "reason": "(?s)The difference between s\\.reverse and expected.*log at .*\\[  FAILED  \\] TapeGeneric\\.EveryUnaryOpMatchesFiniteDifferences \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-real-inverse-normal-partial-rewritten",
+      "kind": "check",
+      "covers": "the taped flags are the double's and the partials', tests/oracle/dual_test.cpp",
+      "bug": "The tape's InverseNormal partial is rewritten as exp(z^2 / 2) sqrt(2 pi), the same derivative, so at p = 0 and 1 it no longer divides by zero as the partial the test states does.",
+      "edits": [
+        {
+          "file": "src/ad/real.hpp",
+          "find": "  return detail::Record(value, p, 1.0 / NormalPdf(value));",
+          "replace": "  return detail::Record(value, p,\n                        math::exp(0.5 * value * value) * (std::numbers::sqrt2 / std::numbers::inv_sqrtpi));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_dual_test"],
+      "command": ["{build}/bin/aadp_dual_test", "--gtest_filter=TapeParity.ExceptionFlagsMatchDoubleAtSpecialInputs"],
+      "detect": "test",
+      "reason": "(?s)inverse_normal at -?[01]: taped [a-z|]+, double none, partials divbyzero\\|underflow.*\\[  FAILED  \\] TapeParity\\.ExceptionFlagsMatchDoubleAtSpecialInputs \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "pricer-min-volatility-zero",
+      "kind": "check",
+      "covers": "sigma 0 and just below the minimum are refused, tests/pricer/contract_test.cpp",
+      "bug": "The volatility minimum is 0, so a market with sigma 0 reaches the kernels' 1 / sd.",
+      "edits": [
+        {
+          "file": "src/pricer/contract.hpp",
+          "find": "inline constexpr double kMinVolatility = 1e-4;",
+          "replace": "inline constexpr double kMinVolatility = 0.0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_pricer_contract_test"],
+      "command": ["{build}/bin/aadp_pricer_contract_test", "--gtest_filter=PricerValidate.RefusesEveryBadField"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+Validate\\(european, m\\).*ContractError::kVolatility.*\\[  FAILED  \\] PricerValidate\\.RefusesEveryBadField \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "pricer-min-maturity-zero",
+      "kind": "check",
+      "covers": "maturity 0 and just below the minimum are refused, tests/pricer/contract_test.cpp",
+      "bug": "The maturity minimum is 0, so a market maturing now is accepted.",
+      "edits": [
+        {
+          "file": "src/pricer/contract.hpp",
+          "find": "inline constexpr double kMinMaturity = 1e-6;",
+          "replace": "inline constexpr double kMinMaturity = 0.0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_pricer_contract_test"],
+      "command": ["{build}/bin/aadp_pricer_contract_test", "--gtest_filter=PricerValidate.RefusesEveryBadField"],
+      "detect": "test",
+      "reason": "(?s)Expected equality of these values:\\s+Validate\\(european, m\\).*ContractError::kMaturity.*\\[  FAILED  \\] PricerValidate\\.RefusesEveryBadField \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "ad-tape-extra-small-block",
+      "kind": "oracle",
+      "covers": "MEM-2's bound on the bytes beyond the chunks and adjoints bites at kilobytes, tests/ad/allocation_test.cpp",
+      "bug": "The tape keeps one extra 8 KiB buffer, which its memory report does not count.",
+      "edits": [
+        {
+          "file": "src/ad/tape.hpp",
+          "find": "  std::vector<double> tangents_;\n",
+          "replace": "  std::vector<double> tangents_;\n  std::vector<unsigned char> scratch_ = std::vector<unsigned char>(8192);\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_ad_allocation_test"],
+      "command": ["{build}/bin/aadp_ad_allocation_test", "--gtest_filter=TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone"],
+      "detect": "test",
+      "reason": "(?s)Expected: \\(requested - allocated\\) <= \\(kPointerBytes\\), actual: \\d+ vs 4096.*\\[  FAILED  \\] TapeMemory\\.HeldBytesAreTheChunksAndTheAdjointsAlone",
       "timeout_s": 300
     }
   ]

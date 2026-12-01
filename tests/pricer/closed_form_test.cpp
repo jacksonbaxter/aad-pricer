@@ -9,7 +9,10 @@
 // product here has a smaller one, so a larger SE means a broken estimator, not bad luck.
 //
 // Not here: the smoothed barrier, which is biased by design and measured by tools/pricer_bias.
-// The knock-in parity identity is exact, per path, below.
+// Below, a pin of how a knock-in is built, not a check of its price: the kernel computes it as
+// the vanilla less the knock-out on the same uniforms, so in = vanilla - out holds bit for bit by
+// construction. Knock-in prices are checked against references in Rows() and in
+// tests/oracle/knock_in_rows_test.cpp.
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -273,8 +276,11 @@ TEST(PricerClosedForm, EveryRowPassesTheToleranceRule) {
 
 std::uint64_t Bits(double x) { return std::bit_cast<std::uint64_t>(x); }
 
-// in = vanilla - out on every path, exactly, for every treatment and both directions.
-TEST(PricerParity, KnockInIsVanillaLessKnockOutOnEveryPath) {
+// A pin of the construction: the knock-in is the vanilla less the knock-out on the same path, bit
+// for bit, for every treatment and both directions. Both sides run the kernel's own expression,
+// so this fails only if a knock-in stops being built that way (its vanilla leg reading other
+// uniforms, say); a wrong knock-out leg moves both sides together and passes here.
+TEST(PricerParity, KnockInIsBuiltAsVanillaLessKnockOutOnEveryPath) {
   using enum Treatment;
   const Market<double> m{.spot = 100.0, .sigma = 0.3, .r = 0.1, .q = 0.0, .maturity = 0.2};
   const GbmModel<double> model(m, 50);

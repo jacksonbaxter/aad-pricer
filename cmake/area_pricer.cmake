@@ -66,7 +66,7 @@ if(TARGET aadp_rng)
     SOURCES tests/pricer/thread_test.cpp
     LINK aadp_pricer
     LABELS pricer fast threads tsan)
-  # Check 3: closed forms and committed references, and the knock-in parity identity.
+  # Check 3: closed forms and committed references, and a pin of how a knock-in is built.
   aadp_test(aadp_pricer_closed_form_test
     SOURCES tests/pricer/closed_form_test.cpp
     LINK aadp_pricer aadp_oracle_lib
@@ -107,6 +107,12 @@ if(TARGET aadp_rng)
   aadp_library(aadp_ad
     SOURCES src/ad/tape.cpp src/ad/gradient.cpp src/ad/second_order.cpp
     LINK aadp_pricer)
+  # The generic harness of tests/oracle/dual_test.cpp, which the oracle area builds, runs on the
+  # tape's active type too.
+  if(TARGET aadp_dual_test)
+    target_link_libraries(aadp_dual_test PRIVATE aadp_ad)
+    target_compile_definitions(aadp_dual_test PRIVATE AADP_DUAL_TEST_ON_TAPE=1)
+  endif()
 
   aadp_test(aadp_ad_tape_test
     SOURCES tests/ad/tape_test.cpp
