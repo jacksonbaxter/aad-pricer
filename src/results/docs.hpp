@@ -300,12 +300,30 @@ struct InventoryRow {
 std::vector<std::string> numbers_of(std::string_view text);
 std::size_t count_numbers(std::string_view text);
 
+// A headline row's computed figure, for the write-up's missed rows: its target, host and key
+// (verdicts.csv's `headline` column), kind and direction, its cells as RESULTS.md prints them,
+// and the figure and bar as numbers.
+struct HeadlineFigure {
+  std::string target;
+  std::string host;
+  std::string key;
+  std::string kind;
+  std::string better;
+  std::string measured;
+  std::string bar;
+  std::string verdict;
+  double value = 0.0;
+  double target_value = 0.0;
+};
+
 struct Docs {
   std::string headline;    // the README block with the verdict counts, ending in a newline
   std::string results_md;  // the whole of RESULTS.md
   // Every number of headline and results_md by kind; the last row is the generator's own text,
   // what no other row counts, so the rows add up to every number on both.
   std::vector<InventoryRow> inventory;
+  std::string counts;                   // the line of every target's counts by machine
+  std::vector<HeadlineFigure> figures;  // every computed headline row
 };
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs);

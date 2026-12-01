@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -19,6 +21,7 @@
 #include "results/docs.hpp"
 #include "results/results_file.hpp"
 #include "results/table.hpp"
+#include "results/writeup.hpp"
 
 namespace {
 
@@ -36,6 +39,9 @@ constexpr std::string_view kVerdictsName = "verdicts.csv";
 constexpr std::string_view kConditionsName = "run_conditions.csv";
 constexpr std::string_view kStatedName = "stated.csv";
 constexpr std::string_view kFoldersName = "folders.csv";
+constexpr std::string_view kWhyName = "missed-why.csv";
+constexpr std::string_view kGroupsName = "missed-groups.csv";
+constexpr std::string_view kFiguresName = "writeup-figures.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -127,8 +133,9 @@ bool read_host_directory(const fs::path& path, const std::string& name,
   return true;
 }
 
-// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv and
-// one directory per host, each of .txt files and folders, and nothing else.
+// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv, the
+// write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory
+// per host, each of .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(results)) {
@@ -139,7 +146,8 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
     const std::string name = path.filename().string();
     if (fs::is_regular_file(path) &&
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
-         name == kStatedName || name == kFoldersName)) {
+         name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
+         name == kFiguresName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -209,6 +217,65 @@ void print_inventory(const std::vector<aadp::results::InventoryRow>& rows) {
             << " by none\n";
 }
 
+// The first unfilled slot of a Markdown page of the tree, build and dot folders left out, as
+// "<page>: an unfilled {{slot:...}}" (or {{check:...}}), or empty.
+std::string unfilled_slot_of_tree(const fs::path& root) {
+  std::vector<fs::path> pages;
+  for (auto it = fs::recursive_directory_iterator(root); it != fs::recursive_directory_iterator();
+       ++it) {
+    const std::string name = it->path().filename().string();
+    if (it->is_directory() && (name.starts_with('.') || name == "build")) {
+      it.disable_recursion_pending();
+    } else if (it->is_regular_file() && it->path().extension() == ".md") {
+      pages.push_back(it->path());
+    }
+  }
+  std::ranges::sort(pages);
+  for (const fs::path& page : pages) {
+    if (const std::string slot = aadp::results::unfilled_slot(slurp(page)); !slot.empty()) {
+      return fs::relative(page, root).generic_string() + ": an unfilled " + slot;
+    }
+  }
+  return {};
+}
+
+// WRITEUP.md with its blocks generated, or nothing when the tree has no WRITEUP.md. Its tables
+// are then needed, and every results file, those in a host's folders too, may be read.
+std::expected<std::optional<aadp::results::Writeup>, std::string> render_writeup_page(
+    const fs::path& root, const aadp::results::DocsInputs& docs,
+    const aadp::results::Docs& generated) {
+  if (!fs::is_regular_file(root / "WRITEUP.md")) {
+    return std::nullopt;
+  }
+  aadp::results::WriteupInputs in;
+  in.page = slurp(root / "WRITEUP.md");
+  for (const auto& [name, text] : {std::pair<std::string_view, std::string*>{kWhyName, &in.why},
+                                   {kGroupsName, &in.groups},
+                                   {kFiguresName, &in.figures}}) {
+    const fs::path path = root / "results" / name;
+    if (!fs::is_regular_file(path)) {
+      return std::unexpected("results/" + std::string(name) +
+                             " is missing, and WRITEUP.md is there");
+    }
+    *text = slurp(path);
+  }
+  in.verdicts = docs.verdicts;
+  in.stated = docs.stated;
+  in.benchmarks = docs.benchmarks;
+  in.readme = slurp(root / "README.md");
+  in.docs = generated;
+  for (const auto& entry : fs::recursive_directory_iterator(root / "results")) {
+    if (entry.is_regular_file() && entry.path().extension() == ".txt") {
+      in.files[fs::relative(entry.path(), root).generic_string()] = slurp(entry.path());
+    }
+  }
+  auto writeup = aadp::results::render_writeup(in);
+  if (!writeup) {
+    return std::unexpected(writeup.error());
+  }
+  return std::optional<aadp::results::Writeup>(std::move(*writeup));
+}
+
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
 // nothing.
 int run_docs(const fs::path& root, bool write, bool inventory) {
@@ -261,9 +328,29 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     std::cerr << "results_table: " << readme.error() << "\n";
     return kExitRefused;
   }
+  if (const std::string slot = unfilled_slot_of_tree(root); !slot.empty()) {
+    std::cerr << "results_table: " << slot << "\n";
+    return kExitRefused;
+  }
+  const auto writeup = render_writeup_page(root, inputs, *docs);
+  if (!writeup) {
+    std::cerr << "results_table: " << writeup.error() << "\n";
+    return kExitRefused;
+  }
   const bool readme_ok = settle(readme_path, "README.md headline", *readme, write);
   const bool results_ok = settle(root / "RESULTS.md", "RESULTS.md", docs->results_md, write);
-  if (!readme_ok || !results_ok) {
+  const bool writeup_ok =
+      !*writeup || settle(root / "WRITEUP.md", "WRITEUP.md", (*writeup)->page, write);
+  if (*writeup) {
+    const aadp::results::WordCounts& w = (*writeup)->words;
+    std::cout << "results_table: WRITEUP.md: " << w.total() << " readable words: prose " << w.prose
+              << ", headings " << w.headings << ", why cells " << w.why << ", group paragraphs "
+              << w.paragraphs << "\n";
+    for (const std::string& target : (*writeup)->largest_not_held) {
+      std::cout << "results_table: largest miss not held: " << target << "\n";
+    }
+  }
+  if (!readme_ok || !results_ok || !writeup_ok) {
     return kExitRefused;
   }
   std::cout << "results_table: README.md headline and RESULTS.md "

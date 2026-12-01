@@ -26,7 +26,8 @@ aadp_library(aadp_results
     src/results/stamp.cpp
     src/results/table.cpp
     src/results/aad_table.cpp
-    src/results/docs.cpp)
+    src/results/docs.cpp
+    src/results/writeup.cpp)
 
 set(_aadp_bench_scratch "${PROJECT_BINARY_DIR}/bench-test-scratch")
 
@@ -37,6 +38,7 @@ aadp_test(aadp_results_unit
     tests/bench/privacy_test.cpp
     tests/bench/provenance_test.cpp
     tests/bench/results_file_test.cpp
+    tests/bench/writeup_test.cpp
     tests/bench/report_test.cpp
     tests/bench/stamp_test.cpp
     tests/bench/table_test.cpp

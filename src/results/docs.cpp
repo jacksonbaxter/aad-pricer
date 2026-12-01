@@ -1451,6 +1451,7 @@ struct Evaluated {
   std::string verdict;
   std::string how;
   std::string commit;       // the source file's, short
+  double value = 0.0;       // the figure, as a number
   bool uses_chain = false;  // a report_cell row whose section is derived from the option chain
   const ResultsEntry* entry = nullptr;  // the source file; none for an oracle run
 };
@@ -1591,6 +1592,7 @@ std::expected<Evaluated, std::string> evaluate_workload(const HeadlineRow& row,
   }
   out.measured = measured_text(row, value);
   out.verdict = verdict(row, value);
+  out.value = value;
   return out;
 }
 
@@ -1622,6 +1624,7 @@ std::expected<Evaluated, std::string> evaluate_largest(const HeadlineRow& row,
   out.measured = measured_text(row, value) + " (`" + best_workload + "`)";
   out.host = host_cell(row.host, path, hosts);
   out.verdict = verdict(row, value);
+  out.value = value;
   out.how = "the largest `" + row.source + "` of any valid AAD section on the host, divided by " +
             format("%g", row.scale);
   out.commit = short_commit(best_entry->file.required("commit"));
@@ -1690,6 +1693,7 @@ std::expected<Evaluated, std::string> evaluate_report_cell(const HeadlineRow& ro
   out.measured = measured_text(row, value);
   out.host = host_cell(row.host, path, hosts);
   out.verdict = verdict(row, value);
+  out.value = value;
   out.how = "`" + std::string(parts.back()) + "` of row `" + std::string(parts.front()) +
             "` in report section `" + row.source + "`" + (table.timing ? ", a timing," : "") +
             " of the latest result on the host" +
@@ -3065,6 +3069,25 @@ std::string count_line(const std::vector<VerdictRow>& rows,
   return out + ". [Every verdict, with its file](RESULTS.md#verdicts).\n";
 }
 
+std::vector<HeadlineFigure> headline_figures(const std::vector<HeadlineRow>& rows,
+                                             const std::vector<Evaluated>& cells) {
+  std::vector<HeadlineFigure> out;
+  out.reserve(rows.size());
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    out.push_back({.target = rows[i].id,
+                   .host = rows[i].host,
+                   .key = headline_key(rows[i]),
+                   .kind = rows[i].kind,
+                   .better = rows[i].better,
+                   .measured = cells[i].measured,
+                   .bar = rows[i].target_text,
+                   .verdict = cells[i].verdict,
+                   .value = cells[i].value,
+                   .target_value = rows[i].target});
+  }
+  return out;
+}
+
 // A verdicts row's verdict cell.
 std::string verdict_cell(const VerdictRow& row) {
   if (row.verdict == "split") {
@@ -3506,7 +3529,9 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
                           "\n## Verdicts\n\n" + page_counts + "\n" +
                           verdicts_table(*verdicts, *links, hosts, *conditions) + "\n" +
                           oracle_runs,
-            .inventory = {}};
+            .inventory = {},
+            .counts = readme_counts,
+            .figures = headline_figures(spec->rows, cells)};
   std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs};
   for (const auto& [label, host] : hosts) {
     auto section = host_section(label, host, *conditions, *verdicts);

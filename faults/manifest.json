@@ -13010,6 +13010,329 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "writeup-missed-without-row",
+      "kind": "check",
+      "covers": "every missed target has a row of results/missed-why.csv",
+      "bug": "A missed target with no why row is left out of the block.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (std::ranges::find(out, target, &Why::target) == out.end()) {",
+          "replace": "    if (std::ranges::find(out, target, &Why::target) == out.end() && out.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAMissedTargetWithNoRowOrNoShownRowForAMachine \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-shown-unchecked",
+      "kind": "check",
+      "covers": "each shown cell names a missed row of its target on its machine",
+      "bug": "A shown cell that names no missed row prints as no miss.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (shown_row(missed, why.target, kMachines[m], why.shown[m]) == nullptr) {",
+          "replace": "    if (shown_row(missed, why.target, kMachines[m], why.shown[m]) == nullptr &&\n        why.shown[m] == kNoCondition) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAShownRowThatIsNoMissedRow \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-none-literal",
+      "kind": "check",
+      "covers": "(none) in a shown cell is the empty condition",
+      "bug": "(none) is matched as a condition's text, so no row with an empty condition can be shown.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const std::string_view condition = shown == kNoCondition ? std::string_view{} : shown;",
+          "replace": "  const std::string_view condition = shown == kNoCondition && shown.empty() ? std::string_view{} : shown;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.FillsBothBlocksOneRowATarget \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-largest-reversed",
+      "kind": "check",
+      "covers": "the shown row is the largest miss where the rows compare",
+      "bug": "The check holds the smallest miss as the largest.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (miss_gap(*figure_of_row(r, figures)) > shown_gap) {",
+          "replace": "        if (miss_gap(*figure_of_row(r, figures)) < shown_gap) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheShownRowIsTheLargestMissWhereTheRowsCompare \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-stretch-pooled",
+      "kind": "check",
+      "covers": "a stretch is set aside while a row that is not a stretch misses",
+      "bug": "Stretches enter the pool, so a target's largest miss is a stretch's.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!r->condition.contains(\"stretch\")) {",
+          "replace": "    if (!r->condition.contains(\"stretch\") || r->condition.contains(\":\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheShownRowIsTheLargestMissWhereTheRowsCompare \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-why-long",
+      "kind": "check",
+      "covers": "a why holds 1 to 40 words",
+      "bug": "A why of more than 40 words reaches the block.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "n == 0 || n > kMaxWhyWords",
+          "replace": "n == 0 || n > kMaxWhyWords + 10"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnknownGroupAndALongWhy \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-groups-many",
+      "kind": "check",
+      "covers": "at most five groups",
+      "bug": "A sixth group is printed.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (out.size() > kMaxGroups) {",
+          "replace": "  if (out.size() > kMaxGroups + 1) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheGroupsAreReadFromTheirTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-length-unchecked",
+      "kind": "check",
+      "covers": "the readable words are 2,500 to 4,000",
+      "bug": "A page far shorter than the rule allows is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (out.words.total() < kMinWords || out.words.total() > kMaxWords) {",
+          "replace": "  if (out.words.total() > kMaxWords) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAPageOutsideTheLengthRule \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-table-words",
+      "kind": "check",
+      "covers": "a table row's words are not counted",
+      "bug": "The page's own table cells count as readable words.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (line.empty() || line.starts_with('|')) {",
+          "replace": "    if (line.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.CountsTheReadableWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-link-target-words",
+      "kind": "check",
+      "covers": "a link's target is not counted",
+      "bug": "A link's target counts as words of the page.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      if (target_end != std::string_view::npos) {",
+          "replace": "      if (target_end != std::string_view::npos && close + 2 == target_end) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.CountsTheReadableWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-unfilled-slot",
+      "kind": "check",
+      "covers": "an unfilled slot is refused",
+      "bug": "A page with an unfilled slot is written.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "constexpr std::string_view kSlot = \"{{slot:\";",
+          "replace": "constexpr std::string_view kSlot = \"{{slot-unfilled:\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnfilledSlot \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-unread",
+      "kind": "check",
+      "covers": "a figure reads as written from what it names",
+      "bug": "A figure that its file does not give is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (*read != f.text) {",
+          "replace": "  if (*read != f.text && f.kind == \"literal\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-number-uncovered",
+      "kind": "check",
+      "covers": "every number of a checked line is in a row for that line",
+      "bug": "A number with no row is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (!covered) {",
+          "replace": "        if (!covered && page == \"README.md\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-off-line",
+      "kind": "check",
+      "covers": "a figure's text is on the line it names",
+      "bug": "A row whose text is not on its line is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "    if (f.text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-writeup-unread",
+      "kind": "check",
+      "covers": "with WRITEUP.md in the tree the tool fills and checks it",
+      "bug": "The tool never reads WRITEUP.md, so its blocks go stale unseen.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  if (!fs::is_regular_file(root / \"WRITEUP.md\")) {",
+          "replace": "  if (!fs::is_regular_file(root / \"WRITEUP.md\") || root.empty() || !root.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsWritesTheWriteupWhenItIsThereAndNeedsItsTables \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-slots-unread",
+      "kind": "check",
+      "covers": "an unfilled slot is refused on every Markdown page",
+      "bug": "Only WRITEUP.md is searched for slots, so another page keeps one.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    } else if (it->is_regular_file() && it->path().extension() == \".md\") {",
+          "replace": "    } else if (it->is_regular_file() && it->path().filename() == \"WRITEUP.md\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsRefusesAnUnfilledSlotOnAnyPage \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-check-marker-left",
+      "kind": "check",
+      "covers": "a {{check:...}} marker left on a page is refused",
+      "bug": "A page ships with its check marker in place of the writer's words.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const std::size_t at = std::min(page.find(kSlot), page.find(kCheck));",
+          "replace": "  const std::size_t at = std::min(page.find(kSlot), page.find(kCheck, page.size()));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnfilledSlot \\(",
+      "timeout_s": 300
     }
   ]
 }

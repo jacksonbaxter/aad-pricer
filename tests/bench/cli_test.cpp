@@ -623,6 +623,61 @@ TEST(Table, DocsPrintsTheInventoryOfNumbers) {
   EXPECT_TRUE(out.contains("\ntotal\t")) << out;
 }
 
+// With WRITEUP.md in the tree the tool fills its two blocks, prints its word counts and needs its
+// three tables; without it, none of that is read.
+TEST(Table, DocsWritesTheWriteupWhenItIsThereAndNeedsItsTables) {
+  const fs::path dir = fresh_dir();
+  const fs::path root = dir / "repo";
+  docs_tree(root);
+  std::string words;
+  for (int i = 0; i < 2500; ++i) {
+    words += i == 0 ? "word" : " word";
+  }
+  std::ofstream(root / "WRITEUP.md") << "# W\n\n"
+                                     << words
+                                     << "\n\n<!-- GENERATED: scoreboard -->\n\n"
+                                        "<!-- GENERATED: missed targets -->\n";
+  std::ofstream(root / "results" / "missed-why.csv")
+      << "target,group,shown_linux_zen1,shown_mac_m4max,shown_any,why\n";
+  std::ofstream(root / "results" / "missed-groups.csv") << "group,name,sentence\n";
+  std::ofstream(root / "results" / "writeup-figures.csv") << "page,line,text,kind,file,cells\n";
+  const std::string write = std::string(AADP_TABLE_BIN) + " --docs " + quoted(root) +
+                            " --write > " + quoted(dir / "out.txt") + stderr_to_file(dir);
+  ASSERT_EQ(run(write), 0) << slurp(dir / "err.txt");
+  EXPECT_NE(slurp(dir / "out.txt")
+                .find("results_table: WRITEUP.md: 2501 readable words: prose "
+                      "2500, headings 1, why cells 0, group paragraphs 0\n"),
+            std::string::npos)
+      << slurp(dir / "out.txt");
+  const std::string page = slurp(root / "WRITEUP.md");
+  EXPECT_NE(page.find("<!-- GENERATED: scoreboard -->\n\nEvery target, by machine:"),
+            std::string::npos)
+      << page;
+  EXPECT_NE(page.find("<!-- END GENERATED: missed targets -->"), std::string::npos) << page;
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 0) << slurp(dir / "err.txt");
+  fs::remove(root / "results" / "missed-why.csv");
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 1);
+  expect_reason(dir, "results/missed-why.csv is missing, and WRITEUP.md is there");
+  fs::remove(root / "WRITEUP.md");
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 0) << slurp(dir / "err.txt");
+}
+
+// An unfilled slot is refused on every Markdown page of the tree.
+TEST(Table, DocsRefusesAnUnfilledSlotOnAnyPage) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  fs::create_directories(dir / "repo" / "docs");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs {{slot:cost}}.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "docs/KNOWN.md: an unfilled {{slot:cost}}");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs {{check:cost}}.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "docs/KNOWN.md: an unfilled {{check:cost}}");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs 3 cycles.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 0) << slurp(dir / "err.txt");
+}
+
 TEST(Table, DocsRefusesAnythingElseUnderResults) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");

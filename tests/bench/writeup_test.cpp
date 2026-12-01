@@ -1,0 +1,319 @@
+#include "results/writeup.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "fixtures.hpp"
+#include "results/docs.hpp"
+#include "results/results_file.hpp"
+
+namespace aadp::results {
+namespace {
+
+// 2,500 words of prose, so the page is within the length rule.
+std::string filler() {
+  std::string out;
+  for (int i = 0; i < 2500; ++i) {
+    out += i == 0 ? "word" : " word";
+  }
+  return out;
+}
+
+// Line 5 holds the page's one checked figure and its year.
+std::string page() {
+  return "# A write-up\n\n## Where the time goes\n\nThe tape takes 2.00 pricings, in 2026.\n\n" +
+         filler() +
+         "\n\n## Every missed target\n\n<!-- GENERATED: scoreboard -->\n\n"
+         "<!-- GENERATED: missed targets -->\n\n## After\n\nNothing.\n";
+}
+
+constexpr std::string_view kVerdicts =
+    "target,host,condition,verdict,basis,files,headline,withdrawn,rerun,note\n"
+    "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt,,,,\n"
+    "AAD-5,mac-m4max,,met,files,results/mac-m4max/b.txt,,,,\n"
+    "MC-1,linux-zen1,scalar,missed,files,results/linux-zen1/a.txt,step scalar,,,\n"
+    "MC-1,linux-zen1,lanes,missed,files,results/linux-zen1/a.txt,step lanes,,,\n"
+    "MC-1,mac-m4max,,missed,files,results/mac-m4max/b.txt,,,,\n"
+    "RNG-3,any,,missed,test,T.N,,,,\n";
+
+constexpr std::string_view kStated =
+    "target,host,condition,stated\n"
+    "AAD-5,linux-zen1,,1.72 against 1.5\n"
+    "MC-1,mac-m4max,,slower than the bar\n"
+    "RNG-3,any,,1.4 times\n";
+
+constexpr std::string_view kBenchmarks =
+    "### AAD-5: skip the tape: at most 1.5\n### MC-1: a path step: 3.80 ns\n"
+    "### RNG-3: inverse normal\n";
+
+constexpr std::string_view kGroups =
+    "group,name,sentence\n"
+    "design-cost,Design costs,\"The gap sits in the tape, by its split.\"\n"
+    "other-hardware,Other hardware,The bar was set on another chip.\n";
+
+constexpr std::string_view kWhy =
+    "target,group,shown_linux_zen1,shown_mac_m4max,shown_any,why\n"
+    "AAD-5,design-cost,(none),,,slow tape\n"
+    "MC-1,other-hardware,scalar,(none),,the bar's chip is faster\n"
+    "RNG-3,design-cost,,,(none),the table's precision\n";
+
+constexpr std::string_view kFigures =
+    "page,line,text,kind,file,cells\n"
+    "WRITEUP.md,5,2.00,ratio,results/linux-zen1/a.txt,w.tape;w.price\n"
+    "WRITEUP.md,5,2026,literal,,the year of the runs\n";
+
+HeadlineFigure step(std::string key, double value, std::string measured) {
+  return {.target = "MC-1",
+          .host = "linux-zen1",
+          .key = std::move(key),
+          .kind = "ns_per_step",
+          .better = "below",
+          .measured = std::move(measured),
+          .bar = "3.80 ns",
+          .verdict = "missed",
+          .value = value,
+          .target_value = 3.80};
+}
+
+std::string file_text() {
+  ResultsFile raw = testing::raw_file();
+  for (ResultsSection& s : raw.sections) {
+    if (s.name == kBenchmarkSection) {
+      s.body =
+          "{\"benchmarks\": [{\"run_name\": \"w.price/manual_time\", \"aggregate_name\": \"mean\", "
+          "\"time_unit\": \"ns\", \"real_time\": 2e6}, {\"run_name\": \"w.tape/manual_time\", "
+          "\"aggregate_name\": \"mean\", \"time_unit\": \"ns\", \"real_time\": 4e6}]}\n";
+    }
+  }
+  return testing::text_of(raw);
+}
+
+WriteupInputs inputs() {
+  WriteupInputs in;
+  in.page = page();
+  in.why = std::string(kWhy);
+  in.groups = std::string(kGroups);
+  in.figures = std::string(kFigures);
+  in.verdicts = std::string(kVerdicts);
+  in.stated = std::string(kStated);
+  in.benchmarks = std::string(kBenchmarks);
+  in.docs.counts = "Every target, by machine: Zen 1, 2 judged.\n";
+  in.docs.figures = {step("step scalar", 45.0, "45 ns"), step("step lanes", 20.0, "20 ns")};
+  in.files["results/linux-zen1/a.txt"] = file_text();
+  in.files["results/linux-zen1/iteration/s.txt"] = testing::text_of(testing::raw_report_file());
+  return in;
+}
+
+bool has(const std::string& text, std::string_view part) { return text.contains(part); }
+
+std::string refusal(const WriteupInputs& in) {
+  const auto out = render_writeup(in);
+  return out ? std::string("accepted") : out.error();
+}
+
+TEST(Writeup, FillsBothBlocksOneRowATarget) {
+  const auto out = render_writeup(inputs());
+  ASSERT_TRUE(out.has_value()) << out.error();
+  const std::string& page = out->page;
+  EXPECT_TRUE(has(page,
+                  "<!-- GENERATED: scoreboard -->\n\nEvery target, by machine: Zen 1, 2 "
+                  "judged.\n\n<!-- END GENERATED: scoreboard -->"))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "<!-- GENERATED: missed targets -->\n\n### Design costs\n\nThe gap sits in "
+                  "the tape, by its split.\n\n| target | Zen 1 | M4 Max | by a test | why |\n"
+                  "|---|---|---|---|---|\n"
+                  "| skip the tape: at most 1.5 (AAD-5) | \"1.72 against 1.5\" | - | - | "
+                  "slow tape |\n"
+                  "| inverse normal (RNG-3) | - | - | \"1.4 times\" | the table's precision |\n"
+                  "\n### Other hardware\n\nThe bar was set on another chip.\n\n"))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "| a path step: 3.80 ns (MC-1) | scalar: 45 ns against 3.80 ns, missed; "
+                  "and 1 more | \"slower than the bar\" | - | the bar's chip is faster |\n"))
+      << page;
+  EXPECT_TRUE(has(page, "<!-- END GENERATED: missed targets -->\n\n## After\n\nNothing.\n"));
+  EXPECT_TRUE(out->largest_not_held.empty());
+  WriteupInputs again = inputs();
+  again.page = page;
+  EXPECT_EQ(render_writeup(again).value_or(Writeup{}).page, page);
+}
+
+// Prose and headings of the hand-written page, the why cells and the group paragraphs; tables,
+// link targets, comments and markers are not words.
+TEST(Writeup, CountsTheReadableWords) {
+  const auto out = render_writeup(inputs());
+  ASSERT_TRUE(out.has_value()) << out.error();
+  EXPECT_EQ(out->words.prose, 2508U);
+  EXPECT_EQ(out->words.headings, 10U);
+  EXPECT_EQ(out->words.why, 10U);
+  EXPECT_EQ(out->words.paragraphs, 16U);
+  EXPECT_EQ(word_count("A [linked page](RESULTS.md) <!-- a note --> {{check:x}} costs 1.5 — so"),
+            6U);
+  EXPECT_EQ(word_count("[two words](a target with spaces)"), 2U);
+  WriteupInputs again = inputs();
+  again.page = out->page + "| a | table | row |\n";
+  EXPECT_EQ(render_writeup(again).value_or(Writeup{}).words.total(), out->words.total());
+}
+
+TEST(Writeup, RefusesAPageOutsideTheLengthRule) {
+  WriteupInputs in = inputs();
+  in.page.replace(in.page.find(filler()), filler().size(), "Short.");
+  EXPECT_EQ(refusal(in),
+            "WRITEUP.md: 45 readable words (prose 9, headings 10, why cells 10, group "
+            "paragraphs 16), outside 2500 to 4000");
+  in = inputs();
+  in.page.replace(in.page.find(filler()), filler().size(), filler() + " " + filler());
+  EXPECT_TRUE(has(refusal(in), "WRITEUP.md: 5044 readable words")) << refusal(in);
+}
+
+// The groups, their names and order, are the table's; each group holds a row.
+TEST(Writeup, TheGroupsAreReadFromTheirTable) {
+  WriteupInputs in = inputs();
+  in.groups =
+      "group,name,sentence\nother-hardware,Bars elsewhere,One.\n"
+      "design-cost,The tape's design,Two.\n";
+  const auto out = render_writeup(in);
+  ASSERT_TRUE(out.has_value()) << out.error();
+  EXPECT_LT(out->page.find("### Bars elsewhere\n\nOne."),
+            out->page.find("### The tape's design\n\nTwo."));
+  in.groups += "unused,Never shown,Three.\n";
+  EXPECT_EQ(refusal(in),
+            "results/missed-groups.csv: the group unused holds no row of "
+            "results/missed-why.csv");
+  in.groups = "group,name,sentence\n";
+  for (const std::string_view id : {"a", "b", "c", "d", "e", "design-cost"}) {
+    in.groups += std::string(id) + ",N,S.\n";
+  }
+  EXPECT_EQ(refusal(in), "results/missed-groups.csv: 6 groups, more than 5");
+  in = inputs();
+  in.groups.replace(in.groups.find("The bar was set"), 32, filler().substr(0, 61 * 5 - 1));
+  EXPECT_EQ(refusal(in),
+            "results/missed-groups.csv: line 3: the paragraph of other-hardware has "
+            "61 words, more than 60");
+}
+
+TEST(Writeup, RefusesAMissedTargetWithNoRowOrNoShownRowForAMachine) {
+  WriteupInputs in = inputs();
+  in.why.erase(in.why.find("AAD-5"), in.why.find("MC-1") - in.why.find("AAD-5"));
+  EXPECT_EQ(refusal(in),
+            "results/verdicts.csv: AAD-5 is missed, and results/missed-why.csv has no row for it");
+  in = inputs();
+  in.why.replace(in.why.find("scalar,(none)"), 13, "scalar,");
+  EXPECT_EQ(refusal(in),
+            "results/verdicts.csv: MC-1 is missed on mac-m4max, and "
+            "results/missed-why.csv shows no row of it there");
+}
+
+TEST(Writeup, RefusesAShownRowThatIsNoMissedRow) {
+  WriteupInputs in = inputs();
+  in.why.replace(in.why.find("scalar,(none)"), 6, "fast");
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 3: \"fast\" is not a missed row of MC-1 on "
+            "linux-zen1 in results/verdicts.csv");
+  in = inputs();
+  in.why.replace(in.why.find("design-cost,(none),,"), 20, "design-cost,(none),(none),");
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 2: \"(none)\" is not a missed row of AAD-5 "
+            "on mac-m4max in results/verdicts.csv");
+  in = inputs();
+  in.why += "AAD-1,design-cost,x,,,why\n";
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 5: AAD-1 is missed on no host in "
+            "results/verdicts.csv");
+  in = inputs();
+  in.why += "AAD-5,design-cost,(none),,,again\n";
+  EXPECT_EQ(refusal(in), "results/missed-why.csv: line 5: a second row for AAD-5");
+}
+
+TEST(Writeup, RefusesAnUnknownGroupAndALongWhy) {
+  WriteupInputs in = inputs();
+  in.why.replace(in.why.find("MC-1,other-hardware"), 19, "MC-1,other-machines");
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 3: MC-1 is in the group other-machines, "
+            "which results/missed-groups.csv does not name");
+  in = inputs();
+  in.why.replace(in.why.find("slow tape"), 9, filler().substr(0, 41 * 5 - 1));
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 2: the why of AAD-5 has 41 words; it needs "
+            "1 to 40");
+}
+
+// Where every missed row of a machine has a figure of one kind, the row shown is the largest
+// miss; where they do not compare, the tool says the largest is not held.
+TEST(Writeup, TheShownRowIsTheLargestMissWhereTheRowsCompare) {
+  WriteupInputs in = inputs();
+  in.why.replace(in.why.find("scalar,(none)"), 6, "lanes");
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 3: MC-1 on linux-zen1 shows \"lanes\", and "
+            "\"scalar\" misses by more");
+  // A stretch that misses by more is set aside while a row that is not a stretch misses.
+  in = inputs();
+  in.verdicts +=
+      "MC-1,linux-zen1,lanes: stretch,missed,files,results/linux-zen1/a.txt,step stretch,,,\n";
+  in.docs.figures.push_back(step("step stretch", 90.0, "90 ns"));
+  EXPECT_EQ(refusal(in), "accepted");
+  in = inputs();
+  in.docs.figures.pop_back();
+  const auto out = render_writeup(in);
+  ASSERT_TRUE(out.has_value()) << out.error();
+  EXPECT_EQ(out->largest_not_held, std::vector<std::string>{"MC-1 on linux-zen1"});
+}
+
+TEST(Writeup, RefusesAnUnfilledSlot) {
+  WriteupInputs in = inputs();
+  in.page += "It costs {{slot:a-call-cycles-exp}} cycles.\n";
+  EXPECT_EQ(refusal(in), "WRITEUP.md: an unfilled {{slot:a-call-cycles-exp}}");
+  EXPECT_EQ(unfilled_slot("a {{slot:x}} b"), "{{slot:x}}");
+  EXPECT_EQ(unfilled_slot("a {{check:x}} b"), "{{check:x}}");
+  EXPECT_EQ(unfilled_slot("a {{check:x}} {{slot:y}}"), "{{check:x}}");
+  in = inputs();
+  in.page += "A check reads this page; {{check:what-it-does-not-read}}.\n";
+  EXPECT_EQ(refusal(in), "WRITEUP.md: an unfilled {{check:what-it-does-not-read}}");
+}
+
+// Every number of a hand-written line is in a row for that line, each row's text is on its line,
+// and a row that names a file reads as written from it, a summary under a host's folder included.
+TEST(Writeup, EveryNumberIsReadFromItsFileOrNamedALiteral) {
+  WriteupInputs in = inputs();
+  in.page.replace(in.page.find("2.00 pricings"), 4, "2.01");
+  EXPECT_EQ(refusal(in),
+            "WRITEUP.md: line 5: 2.01 is in no row of results/writeup-figures.csv "
+            "for that line");
+  in.figures.replace(in.figures.find(",5,2.00,"), 8, ",5,2.01,");
+  EXPECT_EQ(refusal(in),
+            "results/writeup-figures.csv: line 2: 2.01 is written, and "
+            "results/linux-zen1/a.txt gives 2.00");
+  in = inputs();
+  in.figures += "WRITEUP.md,9,7,literal,,a count\n";
+  EXPECT_EQ(refusal(in),
+            "results/writeup-figures.csv: line 4: \"7\" is not on line 9 of WRITEUP.md");
+  in = inputs();
+  in.figures += "WRITEUP.md,13,7,literal,,a count\n";
+  EXPECT_EQ(refusal(in),
+            "results/writeup-figures.csv: line 4: WRITEUP.md has no hand-written "
+            "line 13");
+  in = inputs();
+  in.why.replace(in.why.find("slow tape"), 9, "slow tape at 1.72");
+  EXPECT_EQ(refusal(in),
+            "results/missed-why.csv: line 2: 1.72 is in no row of "
+            "results/writeup-figures.csv for that line");
+  in.figures += "results/missed-why.csv,2,1.72,literal,,a quote of the source\n";
+  EXPECT_EQ(refusal(in), "accepted");
+  in = inputs();
+  in.page += "The fit's error is 0.12.\n";
+  const std::size_t line = static_cast<std::size_t>(std::ranges::count(in.page, '\n'));
+  in.figures += "WRITEUP.md," + std::to_string(line) +
+                ",0.12,cell,results/linux-zen1/iteration/s.txt,fit_error;202411;rmse\n";
+  const auto out = render_writeup(in);
+  EXPECT_TRUE(out.has_value() || has(out.error(), "s.txt")) << out.error();
+}
+
+}  // namespace
+}  // namespace aadp::results

@@ -1,0 +1,902 @@
+#include "results/writeup.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <expected>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "results/aad_table.hpp"
+#include "results/docs.hpp"
+#include "results/json_lite.hpp"
+#include "results/report.hpp"
+#include "results/results_file.hpp"
+#include "results/table.hpp"
+
+namespace aadp::results {
+namespace {
+
+constexpr std::string_view kSlot = "{{slot:";
+constexpr std::string_view kCheck = "{{check:";
+constexpr std::string_view kMarkerOpen = "<!-- GENERATED: ";
+constexpr std::string_view kEndOpen = "<!-- END GENERATED: ";
+constexpr std::string_view kMarkerClose = " -->";
+constexpr std::string_view kScoreboard = "scoreboard";
+constexpr std::string_view kMissed = "missed targets";
+constexpr std::array<std::string_view, 3> kMachines = {"linux-zen1", "mac-m4max", kAnyHost};
+constexpr std::array<std::string_view, 2> kMachineNames = {"Zen 1", "M4 Max"};
+
+std::vector<std::string_view> text_lines(std::string_view text) {
+  std::vector<std::string_view> out;
+  while (!text.empty()) {
+    const std::size_t end = text.find('\n');
+    out.push_back(text.substr(0, end));
+    text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
+  }
+  return out;
+}
+
+// One CSV line: fields split at commas outside double quotes, "" inside quotes for a quote.
+std::expected<std::vector<std::string>, std::string> csv_fields(std::string_view line) {
+  std::vector<std::string> out(1);
+  bool quoted = false;
+  for (std::size_t i = 0; i < line.size(); ++i) {
+    const char c = line[i];
+    if (quoted) {
+      if (c == '"' && i + 1 < line.size() && line[i + 1] == '"') {
+        out.back() += '"';
+        ++i;
+      } else if (c == '"') {
+        quoted = false;
+      } else {
+        out.back() += c;
+      }
+    } else if (c == '"' && out.back().empty()) {
+      quoted = true;
+    } else if (c == ',') {
+      out.emplace_back();
+    } else {
+      out.back() += c;
+    }
+  }
+  if (quoted) {
+    return std::unexpected(std::string("a quoted field does not end"));
+  }
+  return out;
+}
+
+struct Table {
+  std::vector<std::pair<std::size_t, std::vector<std::string>>> rows;  // line number, fields
+};
+
+// A CSV table with '#' comments: its header, then rows of the header's width.
+std::expected<Table, std::string> read_table(std::string_view text, std::string_view header,
+                                             std::string_view name) {
+  Table table;
+  bool seen = false;
+  std::size_t number = 0;
+  const auto width = static_cast<std::size_t>(std::ranges::count(header, ',')) + 1;
+  for (const std::string_view line : text_lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string where = std::string(name) + ": line " + std::to_string(number);
+    if (!seen) {
+      if (line != header) {
+        return std::unexpected(where + " is not the header " + std::string(header));
+      }
+      seen = true;
+      continue;
+    }
+    auto fields = csv_fields(line);
+    if (!fields) {
+      return std::unexpected(where + ": " + fields.error());
+    }
+    if (fields->size() != width) {
+      return std::unexpected(where + ": a row has " + std::to_string(width) + " fields");
+    }
+    table.rows.emplace_back(number, std::move(*fields));
+  }
+  if (!seen) {
+    return std::unexpected(std::string(name) + " has no header");
+  }
+  return table;
+}
+
+struct Group {
+  std::string id;
+  std::string name;
+  std::string sentence;
+  bool used = false;
+};
+
+// One row of results/missed-why.csv: a target, its group, the condition shown for each machine
+// (and for a test that names none), and why.
+struct Why {
+  std::size_t line = 0;
+  std::string target;
+  std::string group;
+  std::array<std::string, 3> shown;  // linux-zen1, mac-m4max, any; "(none)" is the empty condition
+  std::string why;
+};
+
+constexpr std::string_view kNoCondition = "(none)";
+constexpr std::size_t kMaxGroups = 5;
+constexpr std::size_t kMaxWhyWords = 40;
+constexpr std::size_t kMaxParagraphWords = 60;
+
+// The missed rows of each target, by host.
+using Missed =
+    std::map<std::string, std::map<std::string, std::vector<const VerdictRow*>, std::less<>>,
+             std::less<>>;
+
+Missed missed_rows(const std::vector<VerdictRow>& rows) {
+  Missed out;
+  for (const VerdictRow& row : rows) {
+    if (row.verdict == "missed") {
+      out[row.target][row.host].push_back(&row);
+    }
+  }
+  return out;
+}
+
+std::string cell_text(std::string_view text) {
+  std::string out(text);
+  std::ranges::replace(out, '|', '/');
+  return out;
+}
+
+std::expected<std::vector<Group>, std::string> read_groups(std::string_view text) {
+  auto table = read_table(text, kGroupsHeader, "results/missed-groups.csv");
+  if (!table) {
+    return std::unexpected(table.error());
+  }
+  std::vector<Group> out;
+  for (const auto& [line, f] : table->rows) {
+    const std::string where = "results/missed-groups.csv: line " + std::to_string(line) + ": ";
+    if (f[0].empty() || f[1].empty() || f[2].empty() || f[1].contains('|')) {
+      return std::unexpected(where + "a group needs an id, a name with no '|' and a paragraph");
+    }
+    if (std::ranges::find(out, f[0], &Group::id) != out.end()) {
+      return std::unexpected(where + "a second row for the group " + f[0]);
+    }
+    if (const std::size_t n = word_count(f[2]); n > kMaxParagraphWords) {
+      return std::unexpected(where + "the paragraph of " + f[0] + " has " + std::to_string(n) +
+                             " words, more than " + std::to_string(kMaxParagraphWords));
+    }
+    out.push_back({.id = f[0], .name = f[1], .sentence = f[2]});
+  }
+  if (out.size() > kMaxGroups) {
+    return std::unexpected("results/missed-groups.csv: " + std::to_string(out.size()) +
+                           " groups, more than " + std::to_string(kMaxGroups));
+  }
+  return out;
+}
+
+// The missed row of `target` on `host` whose condition `shown` names, or nullptr.
+const VerdictRow* shown_row(const Missed& missed, const std::string& target, std::string_view host,
+                            std::string_view shown) {
+  const auto t = missed.find(target);
+  const auto h = t == missed.end() ? decltype(t->second.end()){} : t->second.find(host);
+  if (t == missed.end() || h == t->second.end()) {
+    return nullptr;
+  }
+  const std::string_view condition = shown == kNoCondition ? std::string_view{} : shown;
+  const auto row = std::ranges::find_if(
+      h->second, [&](const VerdictRow* r) { return r->condition == condition; });
+  return row == h->second.end() ? nullptr : *row;
+}
+
+// One why row's shown cells against verdicts.csv: each names a missed row of the target on its
+// machine, and each machine with a missed row of the target has one.
+std::expected<void, std::string> check_shown(const Why& why, const Missed& missed,
+                                             const std::string& where) {
+  const auto& by_host = missed.at(why.target);
+  for (std::size_t m = 0; m < kMachines.size(); ++m) {
+    const bool has = by_host.contains(kMachines[m]);
+    if (why.shown[m].empty()) {
+      if (has) {
+        return std::unexpected("results/verdicts.csv: " + why.target + " is missed on " +
+                               std::string(kMachines[m]) + ", and results/missed-why.csv shows " +
+                               "no row of it there");
+      }
+      continue;
+    }
+    if (shown_row(missed, why.target, kMachines[m], why.shown[m]) == nullptr) {
+      return std::unexpected(where + "\"" + why.shown[m] + "\" is not a missed row of " +
+                             why.target + " on " + std::string(kMachines[m]) +
+                             " in results/verdicts.csv");
+    }
+  }
+  return {};
+}
+
+// Each why row names a target with a missed row, a known group, its shown rows and a why of at
+// most 40 words; each target with a missed row has one row, and each group is used.
+std::expected<std::vector<Why>, std::string> read_whys(std::string_view text,
+                                                       std::vector<Group>& groups,
+                                                       const Missed& missed) {
+  auto table = read_table(text, kWhyHeader, "results/missed-why.csv");
+  if (!table) {
+    return std::unexpected(table.error());
+  }
+  std::vector<Why> out;
+  for (const auto& [line, f] : table->rows) {
+    const std::string where = "results/missed-why.csv: line " + std::to_string(line) + ": ";
+    Why why{.line = line, .target = f[0], .group = f[1], .shown = {f[2], f[3], f[4]}, .why = f[5]};
+    const auto group = std::ranges::find(groups, why.group, &Group::id);
+    if (group == groups.end()) {
+      return std::unexpected(where + why.target + " is in the group " + why.group +
+                             ", which results/missed-groups.csv does not name");
+    }
+    group->used = true;
+    if (!missed.contains(why.target)) {
+      return std::unexpected(where + why.target + " is missed on no host in results/verdicts.csv");
+    }
+    if (std::ranges::find(out, why.target, &Why::target) != out.end()) {
+      return std::unexpected(where + "a second row for " + why.target);
+    }
+    if (auto shown = check_shown(why, missed, where); !shown) {
+      return std::unexpected(shown.error());
+    }
+    if (const std::size_t n = word_count(why.why); n == 0 || n > kMaxWhyWords) {
+      return std::unexpected(where + "the why of " + why.target + " has " + std::to_string(n) +
+                             " words; it needs 1 to " + std::to_string(kMaxWhyWords));
+    }
+    out.push_back(std::move(why));
+  }
+  for (const auto& [target, hosts] : missed) {
+    if (std::ranges::find(out, target, &Why::target) == out.end()) {
+      return std::unexpected("results/verdicts.csv: " + target +
+                             " is missed, and results/missed-why.csv has no row for it");
+    }
+  }
+  for (const Group& g : groups) {
+    if (!g.used) {
+      return std::unexpected("results/missed-groups.csv: the group " + g.id +
+                             " holds no row of results/missed-why.csv");
+    }
+  }
+  return out;
+}
+
+// A missed row's figure, bar and gap: from its headline row when it names one, else the words of
+// its line that state it (results/stated.csv, held to the line by the pages check).
+std::string shown_cell(const VerdictRow& row, const std::vector<HeadlineFigure>& figures,
+                       const std::vector<StatedRow>& stated) {
+  const std::string condition = row.condition.empty() ? "" : cell_text(row.condition) + ": ";
+  if (!row.headline.empty()) {
+    const auto f = std::ranges::find_if(figures, [&](const HeadlineFigure& h) {
+      return h.target == row.target && h.host == row.host && h.key == row.headline;
+    });
+    if (f != figures.end()) {
+      return condition + cell_text(f->measured) + " against " + cell_text(f->bar) + ", " +
+             cell_text(f->verdict);
+    }
+  }
+  const auto s = std::ranges::find_if(stated, [&](const StatedRow& r) {
+    return r.target == row.target && r.host == row.host && r.condition == row.condition;
+  });
+  std::string words;
+  for (const std::string& q : s == stated.end() ? std::vector<std::string>{} : s->quotes) {
+    words += words.empty() ? "" : " ... ";
+    words += q;
+  }
+  return condition + "\"" + cell_text(words) + "\"";
+}
+
+// A row's cell for machine m: the shown row and how many more of the target's rows miss there, or
+// "-" where none is shown.
+std::string machine_cell(const Why& w, std::size_t m, const Missed& missed,
+                         const std::vector<HeadlineFigure>& figures,
+                         const std::vector<StatedRow>& stated) {
+  const VerdictRow* row =
+      w.shown[m].empty() ? nullptr : shown_row(missed, w.target, kMachines[m], w.shown[m]);
+  if (row == nullptr) {
+    return " - |";
+  }
+  const std::size_t others = missed.at(w.target).at(std::string(kMachines[m])).size() - 1;
+  std::string out = " " + shown_cell(*row, figures, stated);
+  if (others > 0) {
+    out += "; and " + std::to_string(others) + " more";
+  }
+  return out + " |";
+}
+
+// The missed-targets block: each group's name and paragraph, then one row a target: what it is
+// (its BENCHMARKS.md heading) and its id, the row shown for each machine with the count of the
+// target's other missed rows there, and why. The page's own lead-in links RESULTS.md.
+std::string missed_block(const std::vector<Group>& groups, const std::vector<Why>& whys,
+                         const Missed& missed, const std::vector<HeadlineFigure>& figures,
+                         const std::vector<StatedRow>& stated, std::string_view benchmarks) {
+  std::string out;
+  for (const Group& group : groups) {
+    out += out.empty() ? "### " : "\n### ";
+    out += group.name + "\n\n" + group.sentence + "\n\n| target | " +
+           std::string(kMachineNames[0]) + " | " + std::string(kMachineNames[1]) +
+           " | by a test | why |\n|---|---|---|---|---|\n";
+    for (const Why& w : whys) {
+      if (w.group != group.id) {
+        continue;
+      }
+      const auto heading = target_heading(benchmarks, w.target);
+      const std::string what =
+          heading ? heading->substr(std::min(heading->find(": "), heading->size() - 2) + 2) : "";
+      out += "| " + cell_text(what) + " (" + w.target + ") |";
+      for (std::size_t m = 0; m < kMachines.size(); ++m) {
+        out += machine_cell(w, m, missed, figures, stated);
+      }
+      out += " " + cell_text(w.why) + " |\n";
+    }
+  }
+  return out;
+}
+
+// The largest miss of a target on a machine, where its misses compare: every missed row that is
+// not a stretch (every row, if only stretches miss) names a headline row of one kind and one
+// direction, and the shown row's gap, measured over bar (bar over measured where more is
+// better), is the largest. Returns the target and machine of each shown row that cannot be
+// compared, which the tool prints as not held; refuses a shown row that is not the largest.
+// The rows a shown row is compared with: the missed rows that are not stretches, or every row if
+// only stretches miss.
+std::vector<const VerdictRow*> largest_pool(const std::vector<const VerdictRow*>& rows) {
+  std::vector<const VerdictRow*> pool;
+  for (const VerdictRow* r : rows) {
+    if (!r->condition.contains("stretch")) {
+      pool.push_back(r);
+    }
+  }
+  return pool.empty() ? rows : pool;
+}
+
+// The computed headline figure a missed row names, if it names one.
+const HeadlineFigure* figure_of_row(const VerdictRow* r,
+                                    const std::vector<HeadlineFigure>& figures) {
+  if (r->headline.empty()) {
+    return nullptr;
+  }
+  const auto f = std::ranges::find_if(figures, [&](const HeadlineFigure& h) {
+    return h.target == r->target && h.host == r->host && h.key == r->headline;
+  });
+  return f == figures.end() ? nullptr : &*f;
+}
+
+// Whether the shown row is in the pool and every pool row names a figure of one kind and one
+// direction, its value and target above 0.
+bool rows_compare(const std::vector<const VerdictRow*>& pool, const VerdictRow* shown,
+                  const std::vector<HeadlineFigure>& figures) {
+  const HeadlineFigure* first = figure_of_row(pool.front(), figures);
+  return first != nullptr && std::ranges::find(pool, shown) != pool.end() &&
+         std::ranges::all_of(pool, [&](const VerdictRow* r) {
+           const HeadlineFigure* f = figure_of_row(r, figures);
+           return f != nullptr && f->kind == first->kind && f->better == first->better &&
+                  f->value > 0.0 && f->target_value > 0.0;
+         });
+}
+
+// A missed row's gap: measured over bar, or bar over measured where more is better.
+double miss_gap(const HeadlineFigure& f) {
+  const bool more_better = f.better == "at_least" || f.better == "above";
+  return more_better ? f.target_value / f.value : f.value / f.target_value;
+}
+
+std::expected<std::vector<std::string>, std::string> check_largest(
+    const std::vector<Why>& whys, const Missed& missed,
+    const std::vector<HeadlineFigure>& figures) {
+  std::vector<std::string> not_held;
+  for (const Why& w : whys) {
+    for (std::size_t m = 0; m < kMachines.size(); ++m) {
+      const VerdictRow* shown =
+          w.shown[m].empty() ? nullptr : shown_row(missed, w.target, kMachines[m], w.shown[m]);
+      const auto& rows = missed.at(w.target);
+      const auto here = rows.find(kMachines[m]);
+      if (shown == nullptr || here == rows.end() || here->second.size() < 2) {
+        continue;
+      }
+      const std::vector<const VerdictRow*> pool = largest_pool(here->second);
+      if (!rows_compare(pool, shown, figures)) {
+        not_held.push_back(w.target + " on " + std::string(kMachines[m]));
+        continue;
+      }
+      const double shown_gap = miss_gap(*figure_of_row(shown, figures));
+      for (const VerdictRow* r : pool) {
+        if (miss_gap(*figure_of_row(r, figures)) > shown_gap) {
+          return std::unexpected("results/missed-why.csv: line " + std::to_string(w.line) + ": " +
+                                 w.target + " on " + std::string(kMachines[m]) + " shows \"" +
+                                 w.shown[m] + "\", and \"" + r->condition + "\" misses by more");
+        }
+      }
+    }
+  }
+  return not_held;
+}
+
+// The page with `block` after the marker `name`, up to its end line, written or replaced.
+std::expected<std::string, std::string> splice(std::string page, std::string_view name,
+                                               const std::string& block) {
+  const std::string open = std::string(kMarkerOpen) + std::string(name) + std::string(kMarkerClose);
+  const std::string end = std::string(kEndOpen) + std::string(name) + std::string(kMarkerClose);
+  const std::size_t at = page.find(open);
+  if (at == std::string::npos || page.find(open, at + 1) != std::string::npos) {
+    return std::unexpected("WRITEUP.md needs one line " + open);
+  }
+  const std::size_t body = at + open.size();
+  const std::size_t close = page.find(end, body);
+  const std::string generated = "\n\n" + block + "\n" + end;
+  if (close == std::string::npos) {
+    page.insert(body, generated);
+  } else {
+    page.replace(body, close + end.size() - body, generated);
+  }
+  return page;
+}
+
+// The page's hand-written lines, by number from 1: every line but a generated block's, from its
+// marker line to its end line (a marker with no end line yet is a line of its own).
+std::vector<std::pair<std::size_t, std::string_view>> hand_lines(std::string_view page) {
+  std::vector<std::pair<std::size_t, std::string_view>> out;
+  const std::vector<std::string_view> lines = text_lines(page);
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    const std::string_view line = lines[i];
+    if (line.starts_with(kMarkerOpen) && line.ends_with(kMarkerClose)) {
+      const std::string end = std::string(kEndOpen) + std::string(line.substr(kMarkerOpen.size()));
+      const auto close = std::ranges::find(lines.begin() + static_cast<std::ptrdiff_t>(i) + 1,
+                                           lines.end(), std::string_view(end));
+      i = close == lines.end() ? i : static_cast<std::size_t>(close - lines.begin());
+      continue;
+    }
+    out.emplace_back(i + 1, line);
+  }
+  return out;
+}
+
+// A text with its <!-- --> comments and {{slot:...}} / {{check:...}} markers made spaces and
+// each [text](target) left as its text: what a reader reads.
+std::string readable(std::string_view text) {
+  std::string out;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const std::string_view rest = text.substr(at);
+    const bool comment = rest.starts_with("<!--");
+    const bool marker = rest.starts_with("{{slot:") || rest.starts_with("{{check:");
+    std::size_t end = std::string_view::npos;
+    if (comment) {
+      end = text.find("-->", at + 4);
+    } else if (marker) {
+      end = text.find("}}", at);
+    }
+    if ((comment || marker) && end != std::string_view::npos) {
+      out += ' ';
+      at = end + (comment ? 3 : 2);
+      continue;
+    }
+    if (text[at] == '[') {
+      const std::size_t close = text.find(']', at + 1);
+      const std::size_t target_end =
+          close == std::string_view::npos || close + 1 >= text.size() || text[close + 1] != '('
+              ? std::string_view::npos
+              : text.find(')', close + 2);
+      if (target_end != std::string_view::npos) {
+        out += text.substr(at + 1, close - at - 1);
+        at = target_end + 1;
+        continue;
+      }
+    }
+    out += text[at];
+    ++at;
+  }
+  return out;
+}
+
+bool is_word_char(char c) {
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
+// The page's hand-written words: prose lines and headings; table rows are not counted.
+WordCounts page_words(std::string_view page) {
+  WordCounts out;
+  for (auto [number, line] : hand_lines(page)) {
+    while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+      line.remove_prefix(1);
+    }
+    if (line.empty() || line.starts_with('|')) {
+      continue;
+    }
+    if (line.starts_with('#')) {
+      out.headings += word_count(line.substr(std::min(line.find_first_not_of('#'), line.size())));
+    } else {
+      out.prose += word_count(line);
+    }
+  }
+  return out;
+}
+
+// One row of results/writeup-figures.csv.
+struct Figure {
+  std::size_t row = 0;  // its line in the csv
+  std::string page;
+  std::size_t line = 0;
+  std::string text;
+  std::string kind;
+  std::string file;
+  std::string cells;
+};
+
+// The pages a figure may be on, and the text of each line a figure is checked against: the hand
+// lines of WRITEUP.md and README.md, and the text fields of the two missed tables, by the line of
+// the csv they are on.
+using PageLines = std::map<std::string, std::map<std::size_t, std::string>, std::less<>>;
+
+PageLines page_lines(const WriteupInputs& inputs) {
+  PageLines out;
+  for (const auto& [number, line] : hand_lines(inputs.page)) {
+    out["WRITEUP.md"][number] = std::string(line);
+  }
+  for (const auto& [number, line] : hand_lines(inputs.readme)) {
+    out["README.md"][number] = std::string(line);
+  }
+  if (const auto why = read_table(inputs.why, kWhyHeader, "results/missed-why.csv")) {
+    for (const auto& [line, f] : why->rows) {
+      out["results/missed-why.csv"][line] = f[5];
+    }
+  }
+  if (const auto groups = read_table(inputs.groups, kGroupsHeader, "results/missed-groups.csv")) {
+    for (const auto& [line, f] : groups->rows) {
+      out["results/missed-groups.csv"][line] = f[1] + " " + f[2];
+    }
+  }
+  return out;
+}
+
+std::optional<double> number(std::string_view text) {
+  std::string plain;
+  for (const char c : text) {
+    if (c != ',') {
+      plain += c;
+    }
+  }
+  char* end = nullptr;
+  const double value = std::strtod(plain.c_str(), &end);
+  if (plain.empty() || end != plain.c_str() + plain.size() || !std::isfinite(value)) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+// `value` written as `text` is: its decimals, its exponent form, its thousands commas.
+std::string as_written(double value, std::string_view text) {
+  value = std::fabs(value);
+  const std::size_t e = text.find('e');
+  const std::string_view mantissa = text.substr(0, e);
+  const std::size_t dot = mantissa.find('.');
+  const int decimals =
+      dot == std::string_view::npos ? 0 : static_cast<int>(mantissa.size() - dot - 1);
+  std::array<char, 64> buffer{};
+  if (e != std::string_view::npos) {
+    std::snprintf(buffer.data(), buffer.size(), "%.*e", decimals, value);
+    const std::string out(buffer.data());
+    const std::size_t x = out.find('e');
+    std::string exponent = out.substr(x + 1);
+    const bool negative = exponent.starts_with('-');
+    exponent.erase(0, 1);
+    exponent.erase(0, std::min(exponent.find_first_not_of('0'), exponent.size() - 1));
+    return out.substr(0, x + 1) + (negative ? "-" : "") + exponent;
+  }
+  std::snprintf(buffer.data(), buffer.size(), "%.*f", decimals, value);
+  std::string out(buffer.data());
+  if (!text.contains(',')) {
+    return out;
+  }
+  const std::size_t point = std::min(out.find('.'), out.size());
+  for (std::size_t at = point; at > 3; at -= 3) {
+    out.insert(at - 3, ",");
+  }
+  return out;
+}
+
+std::expected<double, std::string> mean_ns(const ResultsFile& file, std::string_view name) {
+  const ResultsSection* section = file.section(kBenchmarkSection);
+  if (section == nullptr) {
+    return std::unexpected(std::string("the file has no benchmark JSON"));
+  }
+  const auto json = parse_json(section->body);
+  if (!json) {
+    return std::unexpected("benchmark JSON: " + json.error());
+  }
+  const auto mean = benchmark_mean_time(*json, name);
+  if (!mean) {
+    return std::unexpected(mean.error());
+  }
+  const auto ns = number(*mean);
+  if (!ns) {
+    return std::unexpected("the time of " + std::string(name) + " is not a number");
+  }
+  return *ns;
+}
+
+std::vector<std::string> parts_of(std::string_view cells) {
+  std::vector<std::string> out(1);
+  for (const char c : cells) {
+    if (c == ';') {
+      out.emplace_back();
+    } else {
+      out.back() += c;
+    }
+  }
+  return out;
+}
+
+std::expected<std::string, std::string> report_cell(const ResultsFile& file,
+                                                    const std::vector<std::string>& parts) {
+  const auto tables = read_report(file);
+  if (!tables) {
+    return std::unexpected(tables.error().detail);
+  }
+  const auto table = std::ranges::find(*tables, parts[0], &ReportTable::name);
+  const ReportRow* row = table == tables->end() ? nullptr : table->row(parts[1]);
+  const auto column = table == tables->end() ? std::nullopt : table->column(parts[2]);
+  if (row == nullptr || !column) {
+    return std::unexpected("no cell " + parts[0] + ";" + parts[1] + ";" + parts[2]);
+  }
+  return row->cells.at(*column);
+}
+
+std::expected<std::string, std::string> workload_field(const ResultsFile& file,
+                                                       const std::vector<std::string>& parts) {
+  const auto workloads = read_aad_workloads(file);
+  if (!workloads) {
+    return std::unexpected(workloads.error());
+  }
+  for (const AadWorkload& w : *workloads) {
+    const auto name = w.fields.find("workload");
+    const auto field = w.fields.find(parts[1]);
+    if (name != w.fields.end() && name->second == parts[0] && field != w.fields.end()) {
+      return field->second;
+    }
+  }
+  return std::string();
+}
+
+// What a figure's file says, as text: a number rounded as `text` is written, or a value to
+// match as it is.
+std::expected<std::string, std::string> read_figure(const Figure& f, const ResultsFile& file) {
+  const std::vector<std::string> parts = parts_of(f.cells);
+  if (f.kind == "ratio" && parts.size() == 2) {
+    const auto a = mean_ns(file, parts[0]);
+    const auto b = mean_ns(file, parts[1]);
+    if (!a || !b) {
+      return std::unexpected(!a ? a.error() : b.error());
+    }
+    return as_written(*a / *b, f.text);
+  }
+  if (f.kind == "time_ms" && parts.size() == 1) {
+    const auto a = mean_ns(file, parts[0]);
+    if (!a) {
+      return std::unexpected(a.error());
+    }
+    return as_written(*a / 1e6, f.text);
+  }
+  std::expected<std::string, std::string> value;
+  if (f.kind == "cell" && parts.size() == 3) {
+    value = report_cell(file, parts);
+  } else if (f.kind == "field" && parts.size() == 1) {
+    value = std::string(file.value(parts[0]).value_or(""));
+  } else if (f.kind == "field" && parts.size() == 2) {
+    value = workload_field(file, parts);
+  } else {
+    return std::unexpected("cells " + f.cells + " do not fit the kind " + f.kind);
+  }
+  if (!value || value->empty()) {
+    return std::unexpected(value ? "no value for " + f.cells : value.error());
+  }
+  const auto n = number(*value);
+  return n ? as_written(*n, f.text) : *value;
+}
+
+std::expected<std::vector<Figure>, std::string> read_figures(std::string_view text) {
+  auto table = read_table(text, kFiguresHeader, "results/writeup-figures.csv");
+  if (!table) {
+    return std::unexpected(table.error());
+  }
+  std::vector<Figure> out;
+  for (const auto& [row, f] : table->rows) {
+    const auto line = number(f[1]);
+    if (!line || *line < 1 || *line != std::floor(*line)) {
+      return std::unexpected("results/writeup-figures.csv: line " + std::to_string(row) +
+                             ": the line " + f[1] + " is not a line number");
+    }
+    out.push_back({.row = row,
+                   .page = f[0],
+                   .line = static_cast<std::size_t>(*line),
+                   .text = f[2],
+                   .kind = f[3],
+                   .file = f[4],
+                   .cells = f[5]});
+  }
+  return out;
+}
+
+// Each figure's value against the file it names, or its reason if it is a literal.
+std::expected<void, std::string> check_figure_value(const Figure& f, const WriteupInputs& inputs,
+                                                    const std::string& where) {
+  if (f.kind == "literal") {
+    if (!f.file.empty() || f.cells.empty()) {
+      return std::unexpected(where + "a literal names no file and says why in its cells");
+    }
+    return {};
+  }
+  if (f.kind == "heading") {
+    const auto heading = target_heading(inputs.benchmarks, f.cells);
+    const auto said = heading ? numbers_of(*heading) : std::vector<std::string>{};
+    if (f.file != "BENCHMARKS.md" || std::ranges::find(said, f.text) == said.end()) {
+      return std::unexpected(where + f.text + " is not a number of the heading of " + f.cells +
+                             " in BENCHMARKS.md");
+    }
+    return {};
+  }
+  const auto text = inputs.files.find(f.file);
+  if (text == inputs.files.end()) {
+    return std::unexpected(where + f.file + " is not a results file of the tree");
+  }
+  const auto file = parse_results_file(text->second);
+  if (!file) {
+    return std::unexpected(where + f.file + ": " + file.error());
+  }
+  const auto read = read_figure(f, *file);
+  if (!read) {
+    return std::unexpected(where + f.file + ": " + read.error());
+  }
+  if (*read != f.text) {
+    return std::unexpected(where + f.text + " is written, and " + f.file + " gives " + *read);
+  }
+  return {};
+}
+
+// Every number of a checked line is in the text of a row for that line, every row's text is on
+// its line, and each row reads as written from what it names.
+std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
+  const auto figures = read_figures(inputs.figures);
+  if (!figures) {
+    return std::unexpected(figures.error());
+  }
+  const PageLines lines = page_lines(inputs);
+  for (const auto& [page, by_line] : lines) {
+    if (page == "README.md") {
+      continue;  // its figures are checked where a row names them; its other numbers are not
+    }
+    for (const auto& [number, text] : by_line) {
+      for (const std::string& n : numbers_of(readable(text))) {
+        const bool covered = std::ranges::any_of(*figures, [&](const Figure& f) {
+          const auto said = numbers_of(f.text);
+          return f.page == page && f.line == number && std::ranges::find(said, n) != said.end();
+        });
+        if (!covered) {
+          std::string why = page;
+          why += ": line ";
+          why += std::to_string(number);
+          why += ": ";
+          why += n;
+          why += " is in no row of results/writeup-figures.csv for that line";
+          return std::unexpected(why);
+        }
+      }
+    }
+  }
+  for (const Figure& f : *figures) {
+    const std::string where = "results/writeup-figures.csv: line " + std::to_string(f.row) + ": ";
+    const auto page = lines.find(f.page);
+    const auto line = page == lines.end() ? std::map<std::size_t, std::string>::const_iterator{}
+                                          : page->second.find(f.line);
+    if (page == lines.end() || line == page->second.end()) {
+      return std::unexpected(where + f.page + " has no hand-written line " +
+                             std::to_string(f.line));
+    }
+    if (f.text.empty() || !readable(line->second).contains(f.text)) {
+      return std::unexpected(where + "\"" + f.text + "\" is not on line " + std::to_string(f.line) +
+                             " of " + f.page);
+    }
+    if (auto value = check_figure_value(f, inputs, where); !value) {
+      return value;
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
+std::size_t word_count(std::string_view text) {
+  const std::string plain = readable(text);
+  std::size_t count = 0;
+  bool in_token = false;
+  bool has_word = false;
+  for (const char c : plain + " ") {
+    const bool space = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+    if (space) {
+      count += in_token && has_word ? 1 : 0;
+      in_token = false;
+      has_word = false;
+    } else {
+      in_token = true;
+      has_word = has_word || is_word_char(c);
+    }
+  }
+  return count;
+}
+
+std::string unfilled_slot(std::string_view page) {
+  const std::size_t at = std::min(page.find(kSlot), page.find(kCheck));
+  if (at == std::string_view::npos) {
+    return {};
+  }
+  const std::size_t end = page.find("}}", at);
+  return std::string(
+      page.substr(at, end == std::string_view::npos ? page.size() - at : end + 2 - at));
+}
+
+std::expected<Writeup, std::string> render_writeup(const WriteupInputs& inputs) {
+  if (const std::string slot = unfilled_slot(inputs.page); !slot.empty()) {
+    return std::unexpected("WRITEUP.md: an unfilled " + slot);
+  }
+  const auto verdicts = parse_verdicts(inputs.verdicts);
+  const auto stated = parse_stated(inputs.stated);
+  if (!verdicts || !stated) {
+    return std::unexpected(!verdicts ? verdicts.error() : stated.error());
+  }
+  auto groups = read_groups(inputs.groups);
+  if (!groups) {
+    return std::unexpected(groups.error());
+  }
+  const Missed missed = missed_rows(*verdicts);
+  const auto whys = read_whys(inputs.why, *groups, missed);
+  if (!whys) {
+    return std::unexpected(whys.error());
+  }
+  auto not_held = check_largest(*whys, missed, inputs.docs.figures);
+  if (!not_held) {
+    return std::unexpected(not_held.error());
+  }
+  if (auto figures = check_figures(inputs); !figures) {
+    return std::unexpected(figures.error());
+  }
+  Writeup out;
+  out.words = page_words(inputs.page);
+  for (const Why& w : *whys) {
+    out.words.why += word_count(w.why);
+  }
+  for (const Group& g : *groups) {
+    out.words.paragraphs += word_count(g.sentence);
+  }
+  if (out.words.total() < kMinWords || out.words.total() > kMaxWords) {
+    return std::unexpected("WRITEUP.md: " + std::to_string(out.words.total()) +
+                           " readable words (prose " + std::to_string(out.words.prose) +
+                           ", headings " + std::to_string(out.words.headings) + ", why cells " +
+                           std::to_string(out.words.why) + ", group paragraphs " +
+                           std::to_string(out.words.paragraphs) + "), outside " +
+                           std::to_string(kMinWords) + " to " + std::to_string(kMaxWords));
+  }
+  auto page = splice(inputs.page, kScoreboard, inputs.docs.counts);
+  if (!page) {
+    return std::unexpected(page.error());
+  }
+  page =
+      splice(*page, kMissed,
+             missed_block(*groups, *whys, missed, inputs.docs.figures, *stated, inputs.benchmarks));
+  if (!page) {
+    return std::unexpected(page.error());
+  }
+  out.page = std::move(*page);
+  out.largest_not_held = std::move(*not_held);
+  return out;
+}
+
+}  // namespace aadp::results
