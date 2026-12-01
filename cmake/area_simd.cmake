@@ -154,16 +154,18 @@ endif()
 
 # The diagnosis's registered verdict: its script on hand-worked files (read back through
 # aadp_report_cell), and the committed summary in results/linux-zen1/iteration/ recomputed from the
-# committed files there, byte for byte, with every file of the folder accounted for.
+# committed files there, byte for byte, with every file of the folder accounted for. Not labelled
+# simd: they are scripts that do not depend on the lanes and need aadp_report_cell, which the lane
+# jobs do not build; every whole-suite job runs them.
 if(AADP_BUILD_TESTS AND TARGET aadp_report_cell)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME aadp_simd_call_verdict_script
     COMMAND "${Python3_EXECUTABLE}" -I tests/simd/simd_call_verdict_test.py
       "${PROJECT_BINARY_DIR}/simd-call-verdict-test" "$<TARGET_FILE:aadp_report_cell>"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-  set_tests_properties(aadp_simd_call_verdict_script PROPERTIES LABELS "unit;simd")
+  set_tests_properties(aadp_simd_call_verdict_script PROPERTIES LABELS "unit")
   add_test(NAME aadp_simd_call_summary_current
     COMMAND "${Python3_EXECUTABLE}" -I scripts/simd_call_verdict.py --check
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-  set_tests_properties(aadp_simd_call_summary_current PROPERTIES LABELS "unit;simd")
+  set_tests_properties(aadp_simd_call_summary_current PROPERTIES LABELS "unit")
 endif()
