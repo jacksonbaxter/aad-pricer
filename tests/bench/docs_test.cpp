@@ -969,6 +969,20 @@ TEST(Verdicts, ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused) {
   EXPECT_NE(docs->headline, first->headline);
 }
 
+// A reportable file is read back against the stamp's rules, so an edit after stamping that
+// breaks one keeps it off the pages.
+TEST(Docs, RefusesAReportableFileThatTheStampsRulesRefuse) {
+  DocsInputs in = inputs();
+  in.files.front().text =
+      swapped(in.files.front().text, "build_type: Release", "build_type: Debug");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "linux-zen1/a.txt: reportable, and the stamp's rules refuse it: "
+                  "build type is Debug"))
+      << docs.error();
+}
+
 TEST(Verdicts, RefusesWhatIsNotAStatedFile) {
   EXPECT_TRUE(parse_stated("").has_value());
   const auto rows = parse_stated("target,host,condition,stated\nA-1,linux-zen1,c d,x, y ... z\n");

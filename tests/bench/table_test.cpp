@@ -223,5 +223,13 @@ TEST(Table, MeanTimeIsNanosecondsAndTheMeanAggregate) {
   EXPECT_EQ(mean_time_of(R"({"run_name": "w.other", "time_unit": "ns", "real_time": 7})"),
             "refused: no benchmark entry for w.price");
 }
+
+TEST(Table, RefusesAReportableFileThatTheStampsRulesRefuse) {
+  ResultsFile file = stamped();
+  testing::set_field(file, "process_nice", "5");
+  const auto table = render_host_table(std::vector<ResultsFile>{file});
+  ASSERT_FALSE(table.has_value());
+  EXPECT_EQ(table.error(), "reportable, and the stamp's rules refuse it: ran at nice 5");
+}
 }  // namespace
 }  // namespace aadp::results

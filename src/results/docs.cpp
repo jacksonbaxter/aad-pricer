@@ -23,6 +23,7 @@
 #include "results/aad_table.hpp"
 #include "results/report.hpp"
 #include "results/results_file.hpp"
+#include "results/stamp.hpp"
 #include "results/table.hpp"
 
 namespace aadp::results {
@@ -1030,6 +1031,12 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
   }
   if (auto valid = validate_stamped(*file); !valid) {
     return std::unexpected(where + ": " + valid.error());
+  }
+  if (file->required("reportable") == "yes") {
+    if (auto rules = check_stamped_rules(*file); !rules) {
+      return std::unexpected(
+          where + ": reportable, and the stamp's rules refuse it: " + rules.error().detail);
+    }
   }
   auto workloads = read_aad_workloads(*file);
   if (!workloads) {

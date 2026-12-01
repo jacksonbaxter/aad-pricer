@@ -2801,8 +2801,8 @@
       "edits": [
         {
           "file": "src/results/stamp.cpp",
-          "find": "  if (zen1) {\n    if (auto idle = check_idle(",
-          "replace": "  if (!zen1) {\n    if (auto idle = check_idle("
+          "find": "  if (zen1 && (named || idle_named == IdleNamed::kRequired)) {\n    if (auto idle = check_idle(",
+          "replace": "  if (!zen1 && (named || idle_named == IdleNamed::kRequired)) {\n    if (auto idle = check_idle("
         }
       ],
       "preset": "release",
@@ -12572,6 +12572,120 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.MeanTimeIsNanosecondsAndTheMeanAggregate \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-pin-threads",
+      "kind": "check",
+      "covers": "a pin to two CPUs needs a run that records two threads",
+      "bug": "A one-thread run on a two-CPU mask is stamped pinned, though its thread can move between the two.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "pinned->size() > threads &&",
+          "replace": "pinned->size() > threads + 1 &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Stamp*.*:Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Stamp\\.RefusesATwoCpuPinOfARunThatRecordsOneThread \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-rules-read-back",
+      "kind": "check",
+      "covers": "the stamp's file-only rules are run on a stamped file read back",
+      "bug": "check_stamped_rules skips the build rules, so a stamped file edited to Debug, a nice value or a run time outside its measure lines is accepted.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  if (auto build = check_build(file, *start, *end); !build) {",
+          "replace": "  if (auto build = check_build(file, *start, *end); !build && file.header.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Validate\\.TheStampsRulesAreReadBackFromTheStampedFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stamp-rules-unread",
+      "kind": "check",
+      "covers": "the pages read every reportable file back against the stamp's rules",
+      "bug": "The pages take a reportable file whose stamped fields break the stamp's rules.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (auto rules = check_stamped_rules(*file); !rules) {",
+          "replace": "if (auto rules = check_stamped_rules(*file); !rules && rules) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAReportableFileThatTheStampsRulesRefuse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-stamp-rules-unread",
+      "kind": "check",
+      "covers": "the table reads every reportable file back against the stamp's rules",
+      "bug": "The table takes a reportable file whose stamped fields break the stamp's rules.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "if (auto rules = check_stamped_rules(file); !rules) {",
+          "replace": "if (auto rules = check_stamped_rules(file); !rules && rules) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.RefusesAReportableFileThatTheStampsRulesRefuse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-idle-unnamed",
+      "kind": "check",
+      "covers": "a new linux-zen1 run must name its idle CPUs; only a file read back may lack them",
+      "bug": "The stamp takes the read-back's leniency, so a new linux-zen1 run that names no idle CPU is stamped.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  return check_pinning(run, start, IdleNamed::kRequired);",
+          "replace": "  return check_pinning(run, start, IdleNamed::kIfNamed);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Stamp*.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Stamp",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-idle-read-back",
+      "kind": "check",
+      "covers": "a file read back that names its idle CPUs is held to them",
+      "bug": "The read-back drops the idle-CPU rule for every file, so a stamped file edited to pin the idle CPU is accepted.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  if (zen1 && (named || idle_named == IdleNamed::kRequired)) {",
+          "replace": "  if (zen1 && idle_named == IdleNamed::kRequired && named) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Validate\\.TheStampsRulesAreReadBackFromTheStampedFile \\(",
       "timeout_s": 300
     }
   ]

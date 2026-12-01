@@ -15,6 +15,7 @@
 #include "results/measure_line.hpp"
 #include "results/report.hpp"
 #include "results/results_file.hpp"
+#include "results/stamp.hpp"
 
 namespace aadp::results {
 namespace {
@@ -42,6 +43,12 @@ std::expected<void, std::string> admit_file(const ResultsFile& file, std::string
                                             const TableOptions& options) {
   if (auto valid = validate_stamped(file); !valid) {
     return std::unexpected(valid.error());
+  }
+  if (file.required("reportable") == "yes") {
+    if (auto rules = check_stamped_rules(file); !rules) {
+      return std::unexpected("reportable, and the stamp's rules refuse it: " +
+                             rules.error().detail);
+    }
   }
   const std::string label(file.required("host_label"));
   if (host.empty()) {

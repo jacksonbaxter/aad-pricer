@@ -46,7 +46,8 @@ aadp_test(aadp_results_unit
 
 if(TARGET aadp_results_unit)
   target_compile_definitions(aadp_results_unit PRIVATE
-    AADP_TEST_SCRATCH="${_aadp_bench_scratch}/results")
+    AADP_TEST_SCRATCH="${_aadp_bench_scratch}/results"
+    AADP_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 endif()
 
 # The run header every results file carries and the report emitter's session: the harness and
