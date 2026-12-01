@@ -12534,6 +12534,26 @@
       "reason": "^FAIL: test_a_bare_gtest_reason_is_named_and_fails \\(",
       "timeout_s": 300,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-fault-counts-readme",
+      "kind": "check",
+      "covers": "scripts/check_fault_counts.py: README.md states the manifest's fault counts",
+      "bug": "The check finds the README's sentence but never compares its numbers, so a count off by one, or a fault added to the manifest alone, passes.",
+      "edits": [
+        {
+          "file": "scripts/check_fault_counts.py",
+          "find": "    if stated != counted:\n",
+          "replace": "    if False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/fault_counts_test.py", "{build}/fault-counts-selftest"],
+      "detect": "test",
+      "reason": "^FAILED a total off by one fails: exit 0, expected 1$(?=[\\s\\S]*^FAILED a fault added to the manifest alone fails: exit 0, expected 1$)",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

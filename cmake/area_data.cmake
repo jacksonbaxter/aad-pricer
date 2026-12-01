@@ -75,6 +75,13 @@ if(AADP_BUILD_TESTS)
     COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/ci_workflow_test.py"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(data_ci_workflow_script PROPERTIES LABELS "unit;fast")
+
+  # check_fault_counts.py on made-up trees: README.md's fault counts against the manifest's.
+  add_test(NAME data_fault_counts_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/fault_counts_test.py"
+            "${PROJECT_BINARY_DIR}/fault_counts_test"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_fault_counts_script PROPERTIES LABELS "unit;fast")
 endif()
 
 aadp_fuzz(fuzz_cp950

@@ -1,7 +1,8 @@
 # Runs most of scripts/check.sh's steps, not all. The two share run_tests.py, so a skipped test
 # fails here as it does there. Only a local check.sh runs: nice (here each test step sets its own
-# level), measured-plan (the byte-for-byte rerun of oracle run 1) and the full fault-injection
-# run (here only its --static check, in repo-scan); data-verify runs as the setup action's
+# level), measured-plan (the byte-for-byte rerun of oracle run 1), the full fault-injection
+# run (here only its --static check, in repo-scan), and fault-count (README.md's fault counts
+# against the manifest's, set when branches merge); data-verify runs as the setup action's
 # fetch and checksum. clang-tidy runs on Linux only, so the Apple-only code is tidied only by
 # check.sh on a Mac: src/metal/metal_backend.mm, and the __APPLE__ branches of src/platform
 # (affinity, cpu_info, memory_info, perf_counters, timer), src/results/provenance.cpp,
