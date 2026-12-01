@@ -4,7 +4,9 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1474,6 +1476,33 @@ DocsInputs uncounted_inputs() {
       "AAD-8,linux-zen1,lanes,split,files,results/linux-zen1/a.txt,,met 1.9,missed 2.2,a rerun\n"
       "RNG-4,linux-zen1,,marked,files,results/linux-zen1/a.txt,,,missed 3.1 ns,twice\n";
   return in;
+}
+
+// The counts repeat, in brackets, a row's withdrawn and rerun figures and the condition of a row
+// with no verdict. Copied from results/verdicts.csv there too, they count with their kinds, held by
+// no check, and not as counts.
+TEST(Docs, TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind) {
+  DocsInputs in = uncounted_inputs();
+  in.verdicts.replace(in.verdicts.find("AAD-8,linux-zen1,reported,none,"), 31,
+                      "AAD-8,linux-zen1,reported 2 ways,none,");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[AAD-8](BENCHMARKS.md#aad-8-second-order) (reported 2 ways)"))
+      << docs->results_md;
+  EXPECT_TRUE(
+      has(docs->results_md, "(lanes: the withdrawn run met at 1.9, the rerun missed at 2.2)"))
+      << docs->results_md;
+  std::map<std::string, std::size_t, std::less<>> by_kind;
+  std::size_t all = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    by_kind[row.kind] = row.numbers;
+    all += row.numbers;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  // 1.9, 2.2 and 3.1, each in the verdicts table and in the counts.
+  EXPECT_EQ(by_kind["withdrawn and rerun figures"], 6U);
+  // The 2 of "reported 2 ways", in the table and in the counts.
+  EXPECT_EQ(by_kind["other rows' conditions"], 2U);
 }
 
 TEST(Verdicts, ARowNotCountedGivesBothRunsAndCountsNeither) {

@@ -3182,6 +3182,34 @@ std::size_t condition_numbers(std::string_view text, const Conditions& condition
   return n;
 }
 
+// Numbers the verdict counts repeat, in brackets, from results/verdicts.csv: the conditions of
+// rows not judged, and the withdrawn and rerun figures of rows not counted.
+struct Repeated {
+  std::size_t conditions = 0;
+  std::size_t runs = 0;
+};
+
+Repeated repeated_in_counts(const std::vector<VerdictRow>& rows,
+                            const std::vector<std::string>& counts) {
+  Repeated out;
+  for (const std::string& text : counts) {
+    for (const VerdictRow& row : rows) {
+      if (is_judged(row)) {
+        continue;
+      }
+      if (!is_waiting(row) && !is_counted(row)) {
+        const std::string piece = uncounted_runs(row);
+        const std::size_t shown = occurrences(text, piece);
+        out.conditions += shown * count_numbers(row.condition);
+        out.runs += shown * (count_numbers(piece) - count_numbers(row.condition));
+      } else if (!row.condition.empty()) {
+        out.conditions += occurrences(text, row.condition) * count_numbers(row.condition);
+      }
+    }
+  }
+  return out;
+}
+
 // Every number of the pages by kind. `computed` holds the pieces made from results and reference
 // files alone, but for the runs' conditions in words, which are counted apart wherever they are.
 std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::string>& computed,
@@ -3222,6 +3250,12 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
                    .by = "copied from results/run_conditions.csv; only its spans are checked",
                    .numbers = condition_numbers(docs.headline, conditions) +
                               condition_numbers(docs.results_md, conditions)}};
+  // What the counts copy is counted with its kind: out[1] the counts, out[3] the other rows'
+  // conditions, out[4] the withdrawn and rerun figures.
+  const Repeated repeated = repeated_in_counts(rows, counts);
+  out[1].numbers -= std::min(out[1].numbers, repeated.conditions + repeated.runs);
+  out[3].numbers += repeated.conditions;
+  out[4].numbers += repeated.runs;
   std::size_t counted = 0;
   for (const InventoryRow& row : out) {
     counted += row.numbers;

@@ -12972,6 +12972,44 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Docs\\.RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-repeated-runs",
+      "kind": "check",
+      "covers": "withdrawn and rerun figures the counts repeat are counted as copied",
+      "bug": "The counts' copy of a withdrawn run's figure is counted as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        out.runs += shown * (count_numbers(piece) - count_numbers(row.condition));",
+          "replace": "        out.runs += shown * 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-repeated-conditions",
+      "kind": "check",
+      "covers": "conditions of rows with no verdict that the counts repeat are counted as copied",
+      "bug": "The counts' copy of a condition is counted as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        out.conditions += occurrences(text, row.condition) * count_numbers(row.condition);",
+          "replace": "        out.conditions += 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind \\(",
+      "timeout_s": 300
     }
   ]
 }

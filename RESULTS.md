@@ -3618,12 +3618,12 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 | numbers | kind | held by a check | how |
 |---|---|---|---|
 | 13768 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
-| 50 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
+| 48 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
-| 2 | other rows' conditions | no | copied from results/verdicts.csv |
+| 4 | other rows' conditions | no | copied from results/verdicts.csv |
 | 10 | withdrawn and rerun figures | no | copied from results/verdicts.csv; no committed file holds a withdrawn run |
 | 459 | verdict rows' notes | no | copied from results/verdicts.csv |
 | 411 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
 | 384 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14240; held by none: 882.
+Held by a check: 14238; held by none: 884.
