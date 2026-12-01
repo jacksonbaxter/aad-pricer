@@ -12554,6 +12554,32 @@
       "reason": "^FAILED a total off by one fails: exit 0, expected 1$(?=[\\s\\S]*^FAILED a fault added to the manifest alone fails: exit 0, expected 1$)",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "ad-chunk-shift-refusal-message",
+      "kind": "check",
+      "covers": "aadp_tape_knobs_refuse_out_of_range checks the refusal's own diagnostic, not only that the configure fails",
+      "bug": "The chunk-size knob still refuses 7, but with another message, so a configure that fails for any reason would pass the test unless it matches the diagnostic.",
+      "edits": [
+        {
+          "file": "cmake/AadpTapeKnobs.cmake",
+          "find": "\"AAD_PRICER_TAPE_CHUNK_SHIFT must be an integer from 8 to 20, not \"",
+          "replace": "\"AAD_PRICER_TAPE_CHUNK_SHIFT is out of range: \""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "ctest",
+        "--test-dir",
+        "{build}",
+        "--no-tests=error",
+        "-R",
+        "^aadp_tape_knobs_refuse_out_of_range$"
+      ],
+      "detect": "test",
+      "reason": "aadp_tape_knobs_refuse_out_of_range \\.+\\*\\*\\*Failed +Required regular expression not found",
+      "timeout_s": 120
     }
   ]
 }
