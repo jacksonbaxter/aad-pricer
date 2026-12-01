@@ -75,4 +75,12 @@ if(AADP_BUILD_TESTS)
       "${PROJECT_BINARY_DIR}/bench-test-scratch/measured-sources"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(aadp_measured_sources_script PROPERTIES LABELS "unit;fast")
+  # The vectorisation record's script (registered run 5) on synthetic sources, records and a
+  # stand-in compiler: every refusal, and both shapes of the bench file.
+  add_test(NAME aadp_simd_vectorisation_record_script
+    COMMAND "${Python3_EXECUTABLE}" -I
+      "${PROJECT_SOURCE_DIR}/tests/bench/simd_vectorisation_record_test.py"
+      "${PROJECT_BINARY_DIR}/bench-test-scratch/simd-vectorisation-record"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_vectorisation_record_script PROPERTIES LABELS "unit;fast")
 endif()

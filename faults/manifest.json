@@ -13425,6 +13425,106 @@
       "reason": "^FAIL check: a timed row pinned off its measured commit is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-novec-unchecked",
+      "kind": "check",
+      "covers": "a record that shows a novec loop vectorised is refused, scripts/simd_vectorisation_record.py",
+      "bug": "A novec loop the compiler vectorised is recorded as if it were one value at a time.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if key.endswith(\"-novec\") and word != \"no\":",
+          "replace": "        if key.endswith(\"-novec\") and word == \"never\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a record with a vectorised novec loop is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-binary-unchecked",
+      "kind": "check",
+      "covers": "a record is made only of the measured binary, scripts/simd_vectorisation_record.py",
+      "bug": "A build whose bench binary is not the measured one is recorded.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    if not binary.is_file() or sha256(binary) != args.binary_sha256:",
+          "replace": "    if not binary.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a binary whose sha256 is not the measured one is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-object-unchecked",
+      "kind": "check",
+      "covers": "the second compile reproduces the measured object byte for byte, scripts/simd_vectorisation_record.py",
+      "bug": "A second compile whose object differs from the measured one still gives a record.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if not measured.is_file() or obj.read_bytes() != measured.read_bytes():",
+          "replace": "        if not measured.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a second compile whose object differs is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-pricer-object-unchecked",
+      "kind": "check",
+      "covers": "the pricer's second compile reproduces its measured object byte for byte, scripts/simd_vectorisation_record.py",
+      "bug": "A second compile of src/pricer/pricer.cpp whose object differs from the measured one still gives its table.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if not pricer_measured.is_file() or pricer_obj.read_bytes() != pricer_measured.read_bytes():",
+          "replace": "        if not pricer_measured.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a pricer object the second compile does not give is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

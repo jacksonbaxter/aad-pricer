@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""scripts/simd_vectorisation_record.py on synthetic sources, records and a stand-in compiler.
+
+    python3 -I tests/bench/simd_vectorisation_record_test.py <scratch-dir>
+
+Two shapes of bench source are written, as the file stood at 8bb2116 (the math closure through a
+pointer, PhiloxScalar, xoshiro256++) and with Novec<F>, Plain<F> and PhiloxNovec; each record holds
+the remarks a compiler writes for those loops (vectorised or not, at what width, a call left out of
+line). The stand-in compiler writes an object from the source's bytes and, when asked for the
+record, the record kept for that unit. Each refusal is shown on a record or build changed in one
+respect. Exit 0 if all hold.
+"""
+
+import hashlib
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "simd_vectorisation_record.py"
+COMMIT = "c" * 40
+failures = []
+
+OLD = """// bench/simd_bench.cpp as at 8bb2116, its timed scalar loops only
+void PhiloxScalar(std::uint64_t seed, std::uint64_t first, std::span<std::uint32_t> out) {
+  const int key = 0;
+  for (std::size_t b = 0; b < out.size() / 4; ++b) {
+  }
+}
+void Xoshiro() {
+  for (std::uint64_t& word : out) word = generator.Next();
+}
+void Indirect() {
+  for (std::size_t i = 0; i < in->size(); ++i) {
+  }
+}
+"""
+NEW = OLD + """template <double (*F)(double)>
+void Novec(std::span<const double> in, std::span<double> out) {
+  const std::size_t n = in.size();
+  for (std::size_t i = 0; i < n; ++i) out[i] = F(in[i]);
+}
+template <double (*F)(double)>
+void Plain(std::span<const double> in, std::span<double> out) {
+  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]);
+}
+[[gnu::noinline]] void PhiloxNovec(std::uint64_t seed, std::uint64_t first,
+                                   std::span<std::uint32_t> out) {
+  for (std::size_t b = 0; b < blocks; ++b) {
+  }
+}
+"""
+PHILOX, XOSHIRO, INDIRECT, NOVEC, PLAIN, PHILOX_NOVEC = 4, 8, 11, 17, 21, 25
+KERNELS = ("InlineExp", "InlineLog", "InlineInverseNormal", "InlineNormalCdf")
+PHILOX_CLOSURE = "_ZNSt3__110__function6__funcIZN12_GLOBAL__N_19AddPhiloxERKNS2_8WorkloadE3$_0FvmEEclEOm"
+XOSHIRO_CLOSURE = "_ZNSt3__110__function6__funcIZN12_GLOBAL__N_110AddXoshiroERKNS2_8WorkloadE3$_0FvmEEclEOm"
+MATH_CLOSURE = "_ZNSt3__110__function6__funcIZN12_GLOBAL__N_111PrepareMathERKNS2_7OptionsE3$_2FvyEEclEOy"
+
+
+def mangled(form, kernel):
+    return f"_ZN12_GLOBAL__N_15{form}IXadL_ZNS_{len(kernel)}{kernel}EdEEEEvNSt3__14spanIKdLm1EEENS2_IdLm1EEE"
+
+
+def remark(kind, pass_, name, function, line, args=(), file="bench/simd_bench.cpp", wrap=False):
+    loc = f"{{ File: '{file}', Line: {line}, Column: 3 }}"
+    if wrap:
+        loc = f"{{ File: '{file}', \n                   Line: {line}, Column: 3 }}"
+    lines = [f"--- !{kind}", f"Pass:            {pass_}", f"Name:            {name}", f"DebugLoc:        {loc}",
+             f"Function:        '{function}'", "Args:"]  # fmt: skip
+    lines += [f"  - {k}: '{v}'" for k, v in args] or ["  - String:          'x'"]
+    return "\n".join(lines) + "\n...\n"
+
+
+def vectorised(function, line, width="4", file="bench/simd_bench.cpp"):
+    return remark("Passed", "loop-vectorize", "Vectorized", function, line,
+                  [("VectorizationFactor", width), ("InterleaveCount", "1")], file)  # fmt: skip
+
+
+def missed(function, line):
+    return remark("Missed", "loop-vectorize", "MissedDetails", function, line)
+
+
+def bench_record(new=True, novec_vectorised=False, drop=None):
+    out = [missed(MATH_CLOSURE, INDIRECT), missed(XOSHIRO_CLOSURE, XOSHIRO), vectorised(PHILOX_CLOSURE, PHILOX),
+           missed("_ZN12_GLOBAL__N_111PrepareMathERKNS_7OptionsE", PHILOX)]  # fmt: skip
+    if not new:
+        return "".join(out)
+    for kernel in KERNELS:
+        nv, pl = mangled("Novec", kernel), mangled("Plain", kernel)
+        if novec_vectorised and kernel == "InlineExp":
+            out.append(vectorised(nv, NOVEC))
+        elif drop != kernel:
+            out.append(remark("Analysis", "loop-vectorize", "AllDisabled", nv, NOVEC, wrap=True))
+        out.append(vectorised(pl, PLAIN) if kernel in ("InlineExp", "InlineLog") else missed(pl, PLAIN))
+    for form in ("Novec", "Plain"):
+        out.append(remark("Missed", "inline", "TooCostly", mangled(form, "InlineNormalCdf"), 30,
+                          [("Callee", "_ZN4aadp6pricer9NormalCdfEd"), ("Caller", mangled(form, "InlineNormalCdf"))]))
+    out.append(remark("Analysis", "loop-vectorize", "AllDisabled", "_ZN12_GLOBAL__N_111PhiloxNovecEmmNSt3__14spanIjLm1EEE",
+                      PHILOX_NOVEC))  # fmt: skip
+    return "".join(out)
+
+
+def pricer_record(loops=True):
+    if not loops:
+        return missed("_ZN4aadp6pricer5PriceEv", 40)
+    return vectorised("_ZN4aadp6pricer6detail10AccumulateEv", 77, "2", "src/pricer/estimate.hpp") + missed(
+        "_ZN4aadp6pricer5PriceEv", 40)
+
+
+# The stand-in compiler: the object is a digest of the source; with the record arguments it also
+# copies the record kept beside it for that unit (<stem>.yaml); if changes-object.txt is there,
+# the record arguments change the object, as the driver's flag does on one host.
+COMPILER = '''import hashlib, pathlib, shutil, sys
+args = sys.argv[1:]
+here = pathlib.Path(__file__).parent
+out = pathlib.Path(args[args.index("-o") + 1])
+src = pathlib.Path(args[args.index("-c") + 1])
+body = b"object " + hashlib.sha256(src.read_bytes()).hexdigest().encode()
+if "-opt-record-file" in args:
+    shutil.copy(here / (src.stem + ".yaml"), args[args.index("-opt-record-file") + 2])
+    if (here / "changes-object.txt").exists():
+        body += b" with debug sections"
+out.write_bytes(body)
+'''
+
+
+def check(what, ok):
+    print(("ok: " if ok else "FAILED: ") + what)
+    if not ok:
+        failures.append(what)
+
+
+def tree(scratch, name, source, bench_yaml, pricer_yaml):
+    """A root with the two units, and a build with their commands, objects and the binary."""
+    root = scratch / name
+    shutil.rmtree(root, ignore_errors=True)
+    build = root / "build" / "release"
+    entries = []
+    for rel, obj, text, yaml_text in (
+        ("bench/simd_bench.cpp", "CMakeFiles/aadp_bench_simd.dir/bench/simd_bench.cpp.o", source, bench_yaml),
+        ("src/pricer/pricer.cpp", "CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o", "// the pricer\n", pricer_yaml),
+    ):  # fmt: skip
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        (root / (path.stem + ".yaml")).write_text(yaml_text, encoding="utf-8")
+        (build / obj).parent.mkdir(parents=True, exist_ok=True)
+        command = [sys.executable, "-I", str(root / "cc.py"), "-O3", "-o", obj, "-c", str(path)]
+        entries.append({"directory": str(build), "arguments": command, "file": str(path), "output": obj})
+    (root / "cc.py").write_text(COMPILER, encoding="utf-8")
+    (build / "compile_commands.json").write_text(json.dumps(entries), encoding="utf-8")
+    for e in entries:
+        subprocess.run(e["arguments"], cwd=build, check=True)
+    binary = build / "bin" / "aadp_bench_simd"
+    binary.parent.mkdir()
+    binary.write_bytes(b"a bench binary")
+    return root, build, hashlib.sha256(binary.read_bytes()).hexdigest()
+
+
+def run(*args):
+    done = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, check=False)
+    return done.returncode, done.stdout, done.stderr
+
+
+def rows_of(text, section="simd_vectorisation"):
+    body = text.split(f"@section report_{section}\n", 1)[-1].split("@section", 1)[0]
+    return {line.split()[1]: line.split()[2:] for line in body.splitlines() if line.startswith("row ")}
+
+
+def read(root):
+    return run("--read", str(root / "simd_bench.yaml"), "--source", str(root / "bench" / "simd_bench.cpp"))
+
+
+def read_cases(scratch):
+    root, _, _ = tree(scratch, "read-old", OLD, bench_record(new=False), pricer_record())
+    rc, out, err = read(root)
+    rows = rows_of(out)
+    check("the file as at 8bb2116 is read", rc == 0 and sorted(rows) == sorted(
+        ["exp-scalar", "log-scalar", "inverse-normal-scalar", "normal-cdf-scalar", "philox-scalar", "xoshiro256pp-scalar"]))
+    check("its math loop is one call through a pointer", rows.get("exp-scalar") == ["no", "1", "none", "through_a_pointer"])
+    check("its Philox loop is read in the timed closure alone", rows.get("philox-scalar") == ["yes", "4", "yes", "none"])
+    check("the xoshiro256++ loop is read", rows.get("xoshiro256pp-scalar") == ["no", "1", "yes", "none"])
+
+    root, _, _ = tree(scratch, "read-new", NEW, bench_record(), pricer_record())
+    rc, out, err = read(root)
+    rows = rows_of(out)
+    check("the corrected file is read", rc == 0 and len(rows) == 15)
+    check("exp-plain reads as vectorised 4 wide", rows.get("exp-plain") == ["yes", "4", "yes", "none"])
+    check("exp-novec reads as not vectorised", rows.get("exp-novec") == ["no", "1", "yes", "none"])
+    check("the normal CDF's novec loop names its out-of-line call",
+          rows.get("normal-cdf-novec") == ["no", "1", "no", "aadp::pricer::NormalCdf"])  # fmt: skip
+    check("philox-novec and philox-plain are read",
+          rows.get("philox-novec") == ["no", "1", "yes", "none"] and rows.get("philox-plain") == ["yes", "4", "yes", "none"])
+
+    root, _, _ = tree(scratch, "read-novec", NEW, bench_record(novec_vectorised=True), pricer_record())
+    rc, out, err = read(root)
+    check("a record with a vectorised novec loop is refused",
+          rc == 2 and "exp-novec: the record shows the loop vectorised" in err)  # fmt: skip
+
+    root, _, _ = tree(scratch, "read-missing", NEW, bench_record(drop="InlineLog"), pricer_record())
+    rc, out, err = read(root)
+    check("a loop with no remark is refused", rc == 2 and "log-novec: the record has no loop-vectorize remark" in err)
+
+    root, _, _ = tree(scratch, "read-source", NEW.replace("i < n; ++i", "i + 1 < n; ++i"), bench_record(), pricer_record())
+    rc, out, err = read(root)
+    check("a source without the novec loop's text is refused", rc == 2 and "the novec loop" in err)
+
+
+def make(root, build, sha, out, *extra):
+    return run("--build", str(build), "--root", str(root), "--binary-sha256", sha, "--commit", COMMIT,
+               "--host", "host-a", "--out", str(out), *extra)  # fmt: skip
+
+
+def make_cases(scratch):
+    root, build, sha = tree(scratch, "make", NEW, bench_record(), pricer_record())
+    out = scratch / "make-out" / "simd-vectorisation-20261201T000000Z.txt"
+    out.parent.mkdir(exist_ok=True)
+    rc, so, err = make(root, build, sha, out)
+    check("a build whose second compiles give its objects is recorded", rc == 0 and out.is_file())
+    text = out.read_text(encoding="utf-8") if out.is_file() else ""
+    obj = build / "CMakeFiles" / "aadp_bench_simd.dir" / "bench" / "simd_bench.cpp.o"
+    check("the record names the commit, the host and the binary's sha256",
+          f"commit: {COMMIT}" in text and "host_label: host-a" in text and f"binary_sha256: {sha}" in text)
+    check("the record names the object's sha256", f"object_sha256: {hashlib.sha256(obj.read_bytes()).hexdigest()}" in text)
+    check("the bench table is written", rows_of(text).get("normal-cdf-plain") == ["no", "1", "no", "aadp::pricer::NormalCdf"])
+    check("the pricer's vectorised loop is listed",
+          rows_of(text, "pricer_vectorised_loops").get("loop-1") == ["aadp::pricer::detail::Accumulate", "estimate.hpp:77", "2"])
+    check("the work folder is removed", not (out.parent / (out.name + ".work")).exists())
+
+    root2, build2, sha2 = tree(scratch, "make-none", NEW, bench_record(), pricer_record(loops=False))
+    out2 = scratch / "make-out" / "none.txt"
+    rc, so, err = make(root2, build2, sha2, out2)
+    text = out2.read_text(encoding="utf-8") if out2.is_file() else ""
+    check("a pricer with no vectorised loop has the one row none",
+          rc == 0 and rows_of(text, "pricer_vectorised_loops") == {"none": ["none", "none", "0"]})  # fmt: skip
+
+    rc, so, err = run("--build", str(build2), "--root", str(root2), "--binary-sha256", sha2, "--commit", COMMIT,
+                      "--host", "host-b")  # fmt: skip
+    made = list((root2 / "results" / "host-b" / "records").glob("simd-vectorisation-*.txt"))
+    check("by default the record goes to results/<host>/records/", rc == 0 and len(made) == 1)
+
+    out.unlink(missing_ok=True)
+    rc, so, err = make(root, build, "0" * 64, out)
+    check("a binary whose sha256 is not the measured one is refused",
+          rc == 2 and "its sha256 is not the measured binary's" in err and not out.exists())  # fmt: skip
+
+    (root / "changes-object.txt").write_text("yes", encoding="utf-8")
+    rc, so, err = make(root, build, sha, out)
+    check("a second compile whose object differs is refused",
+          rc == 2 and "simd_bench.cpp.o byte for byte; no record is made" in err and not out.exists())  # fmt: skip
+    (root / "changes-object.txt").unlink()
+
+    pricer_obj = build / "CMakeFiles" / "aadp_pricer.dir" / "src" / "pricer" / "pricer.cpp.o"
+    kept = pricer_obj.read_bytes()
+    pricer_obj.write_bytes(b"another object")
+    rc, so, err = make(root, build, sha, out)
+    check("a pricer object the second compile does not give is refused",
+          rc == 2 and "pricer.cpp.o byte for byte" in err and not out.exists())  # fmt: skip
+    pricer_obj.write_bytes(kept)
+
+    root3, build3, sha3 = tree(scratch, "make-novec", NEW, bench_record(novec_vectorised=True), pricer_record())
+    rc, so, err = make(root3, build3, sha3, out)
+    check("a build whose record shows a vectorised novec loop is refused", rc == 2 and not out.exists())
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    scratch = pathlib.Path(sys.argv[1]).resolve()
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True)
+    read_cases(scratch)
+    make_cases(scratch)
+    if failures:
+        print(f"simd_vectorisation_record_test: {len(failures)} FAILED")
+        return 1
+    print("simd_vectorisation_record_test: all passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
