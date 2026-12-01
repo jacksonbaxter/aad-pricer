@@ -550,7 +550,11 @@ TEST(Table, DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds) {
       "timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n";
   const std::size_t at = after.find(line);
   ASSERT_NE(at, std::string::npos) << after;
-  EXPECT_EQ(after.substr(0, at) + after.substr(at + line.size()), before);
+  // Above the inventory, which counts the line's numbers too, nothing else changes.
+  const std::string inventory = "\n## What the check holds";
+  const std::string rest = after.substr(0, at) + after.substr(at + line.size());
+  EXPECT_EQ(rest.substr(0, rest.find(inventory)), before.substr(0, before.find(inventory)));
+  EXPECT_NE(before.find(inventory), std::string::npos);
   EXPECT_EQ(slurp(repo / "README.md"), readme);
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
 
@@ -596,6 +600,19 @@ TEST(Table, ToolLeavesOutAFolderOfAHostDirectoryAndSaysSo) {
           " >/dev/null" + stderr_to_file(dir)),
       1);
   expect_reason(dir, "first line is not the results magic");
+}
+
+TEST(Table, DocsPrintsTheInventoryOfNumbers) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(std::string(AADP_TABLE_BIN) + " --docs " + quoted(dir / "repo") +
+                " --inventory > " + quoted(dir / "out.txt") + stderr_to_file(dir)),
+            0)
+      << slurp(dir / "err.txt");
+  const std::string out = slurp(dir / "out.txt");
+  EXPECT_TRUE(out.starts_with("numbers\theld\tkind\n")) << out;
+  EXPECT_TRUE(out.contains("\tno\tverdict rows' notes\n")) << out;
+  EXPECT_TRUE(out.contains("\ntotal\t")) << out;
 }
 
 TEST(Table, DocsRefusesAnythingElseUnderResults) {

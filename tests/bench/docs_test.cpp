@@ -184,6 +184,18 @@ DocsInputs inputs() {
 
 bool has(const std::string& text, std::string_view part) { return text.contains(part); }
 
+// judged_inputs()'s numbers by kind, as TheInventoryCountsEveryNumberOnThePagesByKind finds them.
+constexpr std::string_view kInventoryCounts =
+    "132 held: figures, verdicts, bars, counts, commits and times computed from results and "
+    "reference files\n"
+    "25 held: verdict counts\n"
+    "0 held: met or missed rows' conditions\n"
+    "0 not held: other rows' conditions\n"
+    "0 not held: withdrawn and rerun figures\n"
+    "0 not held: verdict rows' notes\n"
+    "0 not held: runs' conditions in words, wherever shown\n"
+    "12 held: the generator's own text (headings, sentences, links, this section)\n";
+
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
@@ -215,9 +227,11 @@ TEST(Docs, TheHeadlineComesFromTheFiles) {
 TEST(Docs, EachRowSaysTheCommitItsSourceFileGives) {
   const auto docs = render_docs(inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline,
-                  " Each row's commit, as its source file says: `0123456` for AAD-1, AAD-5, MC-1 "
-                  "and MEM-4; `89abcde` for the oracle plan's run 1.\n"))
+  EXPECT_TRUE(
+      has(docs->headline,
+          " Each row's commit, as its source file says: `0123456` for AAD-1, AAD-5, MC-1 "
+          "and MEM-4; `89abcde` for the oracle plan's run 1. The oracle plan's run 1 is 2 of 3 "
+          "pass, counted from `references/r.csv` as committed"))
       << docs->headline;
 
   DocsInputs in = inputs();
@@ -1035,6 +1049,67 @@ TEST(Verdicts, ReadsTheTestNamesOfASourceFile) {
                        "TEST_F(Fixture, Two) {}\nTEST_P(Param, Three) {}\nTEST(Bad name, X) {}\n"
                        "TEST(Suite,Spaceless) {}\n"),
             (std::vector<std::string>{"Suite.OneName", "Fixture.Two", "Suite.Spaceless"}));
+}
+
+// A number is a run of digits with its decimal point, thousands commas and exponent; an id, a
+// commit and a stamp are not numbers.
+TEST(Docs, CountsTheNumbersOfAText) {
+  EXPECT_EQ(count_numbers("AAD-1 2.18 8bb2116 20261117T070836Z 1,044,000 1e6 3.0e-6 x2 0.5."), 5U);
+  EXPECT_EQ(count_numbers("cpus 4,6; at 03:04:05; [a.txt](results/a.txt)"), 4U);
+  EXPECT_EQ(count_numbers(""), 0U);
+}
+
+// The pages say what --check holds and does not read, and count every number on them by kind:
+// the kinds add up to every number of both pages, and each count is the fixture's.
+TEST(Docs, TheInventoryCountsEveryNumberOnThePagesByKind) {
+  const auto docs = render_docs(judged_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  std::size_t all = 0;
+  std::size_t held = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  std::string counts;
+  for (const InventoryRow& row : docs->inventory) {
+    counts +=
+        std::to_string(row.numbers) + (row.held ? " held: " : " not held: ") + row.kind + "\n";
+  }
+  EXPECT_EQ(counts, kInventoryCounts) << counts;
+  EXPECT_TRUE(has(docs->results_md, "## What the check holds\n")) << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "Held by a check: " + std::to_string(held) +
+                                        "; held by none: " + std::to_string(all - held) + "."))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "It does not read: "));
+  EXPECT_TRUE(has(docs->results_md,
+                  "Of the 1 reportable results files, 1 were run from an "
+                  "exported tree"))
+      << docs->results_md;
+}
+
+// The verdicts section says which of its rows a check recomputes and which rest on quoted words.
+TEST(Docs, TheVerdictsSayWhatHoldsThem) {
+  const auto docs = render_docs(judged_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "Of the 6 met or missed rows, 4 name a headline row, whose verdict the generator "
+                  "computes from its file and its bar; the other "))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "and the withdrawn and rerun figures, are copied from "
+                  "`results/verdicts.csv`"));
+  EXPECT_FALSE(has(docs->results_md, "Every number here comes from a committed file"));
+}
+
+// The oracle row says that its file records one run, which no check reruns.
+TEST(Docs, TheOracleRowSaysNoCheckRerunsIt) {
+  const auto docs = render_docs(inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->headline,
+                  "counted from `references/r.csv` as committed, which records "
+                  "one run; no check reruns that run"))
+      << docs->headline;
 }
 
 TEST(Verdicts, RefusesWhatIsNotAStatedFile) {

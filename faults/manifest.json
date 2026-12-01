@@ -12763,6 +12763,101 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.DocsWritesBothFilesAndThenFindsThemCurrent",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-numbers-ids",
+      "kind": "check",
+      "covers": "a target id is not a number of the inventory",
+      "bug": "The 1 of AAD-1 counts as a number, so the inventory counts ids as figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                     !(text[begin - 1] == '-' && begin >= 2 && word_letter(text[begin - 2])));",
+          "replace": "                     !(text[begin - 1] == '-' && begin >= 2 && word_letter(text[begin - 2]) &&\n                       begin > text.size()));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.CountsTheNumbersOfAText \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-notes-held",
+      "kind": "check",
+      "covers": "the verdict rows' notes are held by no check, and say so",
+      "bug": "The notes, copied by hand, are listed as held by a check.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      tally(\"verdict rows' notes\", false, \"copied from results/verdicts.csv\", notes),",
+          "replace": "      tally(\"verdict rows' notes\", true, \"copied from results/verdicts.csv\", notes),"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsEveryNumberOnThePagesByKind \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-held-sentence-count",
+      "kind": "check",
+      "covers": "the held sentence counts the rows that name a headline row",
+      "bug": "Every met or missed row is said to be computed from its file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      rows, [](const VerdictRow& r) { return is_judged(r) && !r.headline.empty(); });",
+          "replace": "      rows, [](const VerdictRow& r) { return is_judged(r) && r.host != \"\"; });"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheVerdictsSayWhatHoldsThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-oracle-note-dropped",
+      "kind": "check",
+      "covers": "the oracle row says what holds it",
+      "bug": "The oracle row's figure stands with no word that no check reruns it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         oracle_note(rows, cells) + \"\\n\";",
+          "replace": "         (rows.empty() ? oracle_note(rows, cells) : std::string()) + \"\\n\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheOracleRowSaysNoCheckRerunsIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-inventory-unprinted",
+      "kind": "check",
+      "covers": "--inventory prints the inventory",
+      "bug": "--inventory prints nothing and exits 0.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    print_inventory(docs->inventory);",
+          "replace": "    print_inventory({});"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers \\(",
+      "timeout_s": 300
     }
   ]
 }

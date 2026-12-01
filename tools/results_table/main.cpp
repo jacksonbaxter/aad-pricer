@@ -30,7 +30,7 @@ constexpr int kExitUsage = 2;
 // working on it, never for the docs.
 constexpr std::string_view kUsage =
     "usage: aadp_results_table [--one-table] [--iteration] <file or directory>...\n"
-    "       aadp_results_table --docs <repo root> --check | --write\n";
+    "       aadp_results_table --docs <repo root> --check | --write | --inventory\n";
 constexpr std::string_view kSpecName = "headline.csv";
 constexpr std::string_view kVerdictsName = "verdicts.csv";
 constexpr std::string_view kConditionsName = "run_conditions.csv";
@@ -194,7 +194,24 @@ bool settle(const fs::path& path, std::string_view label, const std::string& wan
   return true;
 }
 
-int run_docs(const fs::path& root, bool write) {
+// Every number of the generated pages by kind, one line each, and the total: what RESULTS.md's
+// "What the check holds" shows.
+void print_inventory(const std::vector<aadp::results::InventoryRow>& rows) {
+  std::size_t all = 0;
+  std::size_t held = 0;
+  std::cout << "numbers\theld\tkind\n";
+  for (const aadp::results::InventoryRow& row : rows) {
+    std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  std::cout << "total\t" << all << "\t" << held << " held by a check, " << all - held
+            << " by none\n";
+}
+
+// --check compares, --write writes, --inventory prints the inventory of numbers and writes
+// nothing.
+int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
   inputs.verdicts = slurp(root / "results" / kVerdictsName);
@@ -234,6 +251,10 @@ int run_docs(const fs::path& root, bool write) {
     std::cerr << "results_table: " << docs.error() << "\n";
     return kExitRefused;
   }
+  if (inventory) {
+    print_inventory(docs->inventory);
+    return 0;
+  }
   const fs::path readme_path = root / "README.md";
   const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline);
   if (!readme) {
@@ -256,11 +277,11 @@ int run_docs(const fs::path& root, bool write) {
 int main(int argc, char** argv) try {
   if (argc == 4 && std::string_view(argv[1]) == "--docs") {
     const std::string_view mode = argv[3];
-    if (mode != "--check" && mode != "--write") {
+    if (mode != "--check" && mode != "--write" && mode != "--inventory") {
       std::cerr << kUsage;
       return kExitUsage;
     }
-    return run_docs(argv[2], mode == "--write");
+    return run_docs(argv[2], mode == "--write", mode == "--inventory");
   }
   bool one_table = false;
   aadp::results::TableOptions options;

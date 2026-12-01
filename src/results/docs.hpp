@@ -275,9 +275,29 @@ struct DocsInputs {
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text
 };
 
+// One kind of number on the generated pages: how many there are, and whether a check holds
+// them (recomputes them from a committed results or reference file, or ties them to the words of
+// BENCHMARKS.md) or none does (they are copied from a hand-written table). A number is a run of
+// digits, joined across a '.' or ',' between digits and an exponent "e6" or "e-6", with no
+// letter, digit or '_' on either side and no "<letter>-" before it, so an id like AAD-1, a
+// commit like 8bb2116 and a stamp like 20261117T070836Z are not numbers.
+struct InventoryRow {
+  std::string kind;
+  bool held = false;
+  std::string by;  // what holds them, or why none does
+  std::size_t numbers = 0;
+};
+
+// The numbers of a text as written, in order, and how many there are.
+std::vector<std::string> numbers_of(std::string_view text);
+std::size_t count_numbers(std::string_view text);
+
 struct Docs {
   std::string headline;    // the README block with the verdict counts, ending in a newline
   std::string results_md;  // the whole of RESULTS.md
+  // Every number of headline and results_md by kind; the last row is the generator's own text,
+  // what no other row counts, so the rows add up to every number on both.
+  std::vector<InventoryRow> inventory;
 };
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs);
