@@ -13250,6 +13250,181 @@
       "reason": "^FAIL c: a // comment ending in a backslash goes on to the next line$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-no-registration",
+      "kind": "check",
+      "covers": "a remeasure-pending row names its registered run in the one form, scripts/check_measured_sources.py",
+      "bug": "A remeasure-pending row whose why is not \"registered run <n>; waits for: <hosts>\" is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        return [f\"{path}: {PENDING}, why is not \\\"registered run <n>; waits for: <host> ...\\\"\"]",
+          "replace": "        return []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose why names no registered run is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-no-entry",
+      "kind": "check",
+      "covers": "a remeasure-pending row's registered run is on the registrations page, scripts/check_measured_sources.py",
+      "bug": "A registered run missing from docs/REGISTERED-RUNS.md reads as an empty entry, not as missing.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    if not head:\n        return None",
+          "replace": "    if not head:\n        return \"\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row naming a registration not on the page is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unnamed-file",
+      "kind": "check",
+      "covers": "a remeasure-pending row's registration names the file, scripts/check_measured_sources.py",
+      "bug": "The check no longer looks for the file's path in the registration's text.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    elif not re.search(rf\"(?<![\\w/.-]){re.escape(path)}(?![\\w/.-])\", text):",
+          "replace": "    elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose registration does not name the file is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unchanged",
+      "kind": "check",
+      "covers": "a remeasure-pending row holds a change: its file differs from its measured commit, scripts/check_measured_sources.py",
+      "bug": "check no longer compares a remeasure-pending file with its measured commit.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "            if history and same_as_measured(root, row, lines, sha):",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose file is as at its measured commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-empty-list",
+      "kind": "check",
+      "covers": "a remeasure-pending row has a host that waits, scripts/check_measured_sources.py",
+      "bug": "A remeasure-pending row with no host left in waits for: is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    if not hosts:",
+          "replace": "    if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row that no host waits for is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unknown-host",
+      "kind": "check",
+      "covers": "a remeasure-pending row's hosts are folders under results/, scripts/check_measured_sources.py",
+      "bug": "A host in waits for: with no folder under results/ is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if not os.path.isdir(os.path.join(root, RESULTS, host)):",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row waiting for a host with no results folder is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-timed-unpinned",
+      "kind": "check",
+      "covers": "a timed row is pinned to its measured commit, always, scripts/check_measured_sources.py",
+      "bug": "A timed row pinned to another commit than its measured one is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if row[\"class\"] == \"timed\" and row[\"pinned\"] != row[\"measured\"]:",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a timed row pinned off its measured commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

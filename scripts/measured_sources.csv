@@ -24,6 +24,12 @@
 # Not in the table: CMakeLists.txt and cmake/area_*.cmake, which register tests as well as
 # targets and change with every test added. The flags an area file gives a bench target are
 # not held here.
+# Class remeasure-pending: a timed file changed under a registered run that measures it again,
+# not yet measured again. Its measured commit does not move; pinned is the commit of the change
+# ("uncommitted" in that commit itself); why is exactly "registered run <n>; waits for: <hosts>",
+# the hosts whose published rows are still of the earlier file. The commit that places one
+# host's files of that run takes the host off the list; the commit that takes the last one off
+# sets measured and pinned to the commit measured and the class back to timed.
 path,class,measured,pinned,rule,lines,sha256,why
 CMakePresets.json,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,exact,159,2510d2480898c1e301b83d290c6dfefadc6c59007165853b45c6c91b95dc5c4f,sets the bench builds' flags
 bench/aad_bench.cpp,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,c,309,e3f09898680699ebd99d443e1c912ec25e4d538701c54245a7e996e9c90af29f,in the measured folders

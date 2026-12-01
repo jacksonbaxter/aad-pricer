@@ -10,30 +10,49 @@ The table, scripts/measured_sources.csv, names every file compiled into or run b
 benchmark or report, with its class, the commit its reported runs were measured at, the commit
 whose text the row holds (pinned), how its text is compared, its line count and SHA-256 after
 that comparison's normalisation, and why it is in the table. Its header says which files are in
-it and why. Two classes:
+it and why. Three classes:
   timed     the code a reported figure times or rests on. Pinned is always the measured commit:
             nothing but comments may differ from it, ever.
   stamping  code of src/results and the stamp that a benchmark binary or the stamp links, which
             writes and checks results files outside any timed region. It may change, but only
             as a recorded change: pinned names the commit of its last deliberate change, and
             why says what changed and why no timing can depend on it.
+  remeasure-pending
+            timed code changed under a registered run that will measure it again, not yet
+            measured again. Measured stays the commit the published figures were measured at;
+            pinned names the commit of the change, in two steps as for a stamping row. why is
+            exactly "registered run <n>; waits for: <host> [<host>...]": an entry of
+            docs/REGISTERED-RUNS.md whose text names the file's path, and the hosts, folders
+            under results/, whose published rows are still of the earlier file. A row whose file
+            is the same as at its measured commit, by its rule, is refused, and so is an empty
+            list: the class holds a change that a host waits for, or nothing. The commit that
+            places one host's files of the run takes that host off the list; the one that takes
+            the last host off sets measured and pinned to the commit measured and the class back
+            to timed.
 
 check needs no history, so it runs on a clone of one commit and on an export with no .git. It
 normalises every file of the table as it is in the tree and compares the line count and hash
 with the table's. It also fails on a file under the measured folders that the table does not
 list (a file git tracks, or with no .git every file but build/ and data/), on a row whose file is
 gone, and on a header that a C or C++ row includes, by #include "..." or #import "...", from
-inside the tree, that the table does not list. Its last lines list the stamping files whose
-pinned commit is not their measured one: the code that differs from what was measured.
+inside the tree, that the table does not list. It refuses a remeasure-pending row whose why is
+not of its form, whose registration is missing or does not name the file, or whose list names a
+host with no folder under results/, and, where the tree holds its history, one whose file is as
+at its measured commit. Its last lines, on every run, list the stamping files whose pinned
+commit is not their measured one and every remeasure-pending file with the hosts that wait: the
+code that differs from what was measured.
 
 history recomputes every row's line count and hash from `git show <pinned>:<path>`, so the
-table cannot hold a hash that its commit does not give. It needs those commits: where one is not
-in the repository (a clone of one commit), it says so and exits 77, and nothing is judged. write
-recomputes the same two columns into the table: from git, or from the tree for an uncommitted row.
+table cannot hold a hash that its commit does not give, and refuses a remeasure-pending row as
+check does, comparing its pinned text with its measured commit's. It needs those commits: where
+one is not in the repository (a clone of one commit), it says so and exits 77, and nothing is
+judged. write recomputes the same two columns into the table: from git, or from the tree for an
+uncommitted row.
 
 Re-pinning a stamping row after a deliberate change: in the commit that makes the change, set
 the row's pinned to "uncommitted", write in why what changed and why no timing can depend on it,
-and run write; in the next commit, set pinned to that commit's full hash and run history.
+and run write; in the next commit, set pinned to that commit's full hash and run history. A
+remeasure-pending row is pinned the same way, its registration already in the tree.
 
 Rules, each keeping every line where it was, so __LINE__ and an assertion's line cannot move:
   c        C, C++, Objective-C++ and Metal. Each comment, // or /* */, becomes one space and
@@ -75,10 +94,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_ROOT = os.path.dirname(HERE)
 TABLE = "scripts/measured_sources.csv"
 COLUMNS = ["path", "class", "measured", "pinned", "rule", "lines", "sha256", "why"]
-CLASSES = ("timed", "stamping")
+PENDING = "remeasure-pending"
+CLASSES = ("timed", "stamping", PENDING)
 RULES = ("c", "hash", "exact", "lookup")
 UNCOMMITTED = "uncommitted"
 SKIP = 77
+REGISTRATIONS = "docs/REGISTERED-RUNS.md"
+RESULTS = "results"
+WAITS = re.compile(r"registered run ([1-9][0-9]*); waits for:((?: [A-Za-z0-9][A-Za-z0-9._-]*)*)")
 
 # The measured folders and files, every file of which must be in the table. Files elsewhere are
 # there because a measured file includes them, a measured binary links them, or they set the
@@ -286,10 +309,14 @@ def read_table(path):
         if not full.fullmatch(row["measured"]):
             _fail(f"{p}: measured must be a full commit hash")
         if not (full.fullmatch(row["pinned"]) or
-                (row["pinned"] == UNCOMMITTED and row["class"] == "stamping")):
-            _fail(f"{p}: pinned must be a full commit hash, or uncommitted for a stamping row")
+                (row["pinned"] == UNCOMMITTED and row["class"] in ("stamping", PENDING))):
+            _fail(f"{p}: pinned must be a full commit hash, or uncommitted for a stamping or "
+                  f"{PENDING} row")
         if row["class"] == "timed" and row["pinned"] != row["measured"]:
             _fail(f"{p}: a timed row is pinned to its measured commit, always")
+        if row["class"] == PENDING and row["pinned"] == row["measured"]:
+            _fail(f"{p}: a {PENDING} row is pinned to the commit of its change, not its "
+                  f"measured commit")
         if not row["why"].strip():
             _fail(f"{p}: why is empty")
         if p in seen:
@@ -341,9 +368,77 @@ def includes(path, norm, files):
     return named
 
 
+def registration(root, number):
+    """The text of entry `number` of the registrations page in root, from its heading to the
+    next, or None."""
+    path = os.path.join(root, REGISTRATIONS)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as h:
+        text = h.read()
+    head = re.search(rf"^## {number}\. \S", text, re.MULTILINE)
+    if not head:
+        return None
+    following = re.search(r"^## ", text[head.end():], re.MULTILINE)
+    end = head.end() + following.start() if following else len(text)
+    return text[head.start():end]
+
+
+def waits(row):
+    """(registered run, [hosts]) from a remeasure-pending row's why, or None if not of its form."""
+    named = WAITS.fullmatch(row["why"])
+    if not named:
+        return None
+    return named.group(1), named.group(2).split()
+
+
+def registration_failures(root, row):
+    """Why a remeasure-pending row is not held by its registration and hosts, if it is not."""
+    path = row["path"]
+    held = waits(row)
+    if held is None:
+        return [f"{path}: {PENDING}, why is not \"registered run <n>; waits for: <host> ...\""]
+    number, hosts = held
+    failures = []
+    if not hosts:
+        failures.append(f"{path}: {PENDING}, no host waits: the row is timed at the commit "
+                        f"measured, or not in this class")
+    for host in hosts:
+        if not os.path.isdir(os.path.join(root, RESULTS, host)):
+            failures.append(f"{path}: {PENDING}, waits for {host}, which has no folder under "
+                            f"{RESULTS}/")
+    text = registration(root, number)
+    if text is None:
+        failures.append(f"{path}: {PENDING}, registered run {number} is not in {REGISTRATIONS}")
+    elif not re.search(rf"(?<![\w/.-]){re.escape(path)}(?![\w/.-])", text):
+        failures.append(f"{path}: {PENDING}, registered run {number} does not name the file")
+    return failures
+
+
+def same_as_measured(root, row, lines, sha):
+    """True when the row's file, as (lines, sha), is its measured commit's text by its rule;
+    None when that commit cannot be read here."""
+    code, data = git(root, "show", f"{row['measured']}:{row['path']}", binary=True)
+    if code != 0:
+        return None
+    return digest(decode(data), row["rule"]) == (lines, sha)
+
+
+def pending_summary(rows):
+    pending = [r for r in rows if r["class"] == PENDING]
+    for r in pending:
+        held = waits(r)
+        under = f"registered run {held[0]}" if held else "no registered run"
+        hosts = " ".join(held[1]) if held and held[1] else "none named"
+        print(f"  {r['path']}: changed since it was measured at {r['measured'][:7]}; measured "
+              f"again under {under}; published rows still of the earlier file on: {hosts}")
+    return len(pending)
+
+
 def run_check(root, table_path):
     rows = read_table(table_path)
     files = tree_files(root)
+    history = os.path.exists(os.path.join(root, ".git"))
     listed = {row["path"] for row in rows}
     failures = []
     for path in sorted(p for p in files if is_measured_path(p) and p not in listed):
@@ -372,6 +467,11 @@ def run_check(root, table_path):
         if row["rule"] == "c":
             for inc in sorted(includes(path, normalise(text, "c"), files) - listed):
                 failures.append(f"{inc}: included by {path}, not in the table")
+        if row["class"] == PENDING:
+            failures.extend(registration_failures(root, row))
+            if history and same_as_measured(root, row, lines, sha):
+                failures.append(f"{path}: {PENDING}, the same as at its measured commit "
+                                f"{row['measured'][:7]}")
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
     changed = [r for r in rows if r["class"] == "stamping" and r["pinned"] != r["measured"]]
@@ -381,6 +481,9 @@ def run_check(root, table_path):
     for r in changed:
         pin = r["pinned"][:7] if r["pinned"] != UNCOMMITTED else UNCOMMITTED
         print(f"  {r['path']}: measured {r['measured'][:7]}, now {pin}: {r['why']}")
+    print(f"check_measured_sources: {counts[PENDING]} measured file(s) changed under a "
+          f"registered run and not yet measured again ({PENDING})")
+    pending_summary(rows)
     if failures:
         print(f"check_measured_sources: {len(failures)} difference(s)")
         return 1
@@ -428,6 +531,11 @@ def run_history(root, table_path):
         elif (lines, sha) != (int(row["lines"]), row["sha256"]):
             failures.append(f"{where}: gives {lines} lines and {sha[:12]}, the table "
                             f"{row['lines']} and {row['sha256'][:12]}")
+        if row["class"] == PENDING:
+            failures.extend(registration_failures(root, row))
+            if lines is not None and same_as_measured(root, row, lines, sha) is not False:
+                failures.append(f"{row['path']}: {PENDING}, the same as at its measured commit "
+                                f"{row['measured'][:7]}, or that commit lacks it")
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
     if failures:
