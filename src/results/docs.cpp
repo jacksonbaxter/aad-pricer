@@ -31,7 +31,8 @@ namespace {
 
 constexpr double kNanosecondsPerSecond = 1e9;
 constexpr std::size_t kShortCommit = 7;
-constexpr std::size_t kSpecFields = 11;
+constexpr std::size_t kSpecFields = 14;
+constexpr int kMaxScreenRows = 12;
 constexpr std::size_t kMeasuredFields = 6;
 constexpr std::size_t kGroupDigits = 3;
 constexpr double kGroupFrom = 1000.0;
@@ -195,10 +196,73 @@ std::expected<void, std::string> check_headline_kind(const HeadlineRow& row,
   return {};
 }
 
+bool is_target_id(std::string_view id);
+
+// The words of a text that are target ids, such as AAD-1 or B34.
+std::vector<std::string_view> target_ids_in(std::string_view text) {
+  std::vector<std::string_view> out;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const auto part = [&text](std::size_t i) {
+      const char c = text[i];
+      return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+    };
+    if (!part(at)) {
+      ++at;
+      continue;
+    }
+    const std::size_t begin = at;
+    while (at < text.size() && part(at)) {
+      ++at;
+    }
+    const std::string_view word = text.substr(begin, at - begin);
+    if (word.size() > 1 && is_target_id(word) &&
+        word.find_first_of("0123456789") != std::string_view::npos) {
+      out.push_back(word);
+    }
+  }
+  return out;
+}
+
+// A headline row's words for the README: reader text with no id and no '|', whose bar from
+// whom, and its place on the first screen.
+std::expected<void, std::string> check_reader_fields(HeadlineRow& row, std::string_view screen) {
+  if (row.reader_text.empty()) {
+    return std::unexpected("a headline row needs its reader text, what it measures in plain words");
+  }
+  if (const auto ids = target_ids_in(row.reader_text); !ids.empty()) {
+    return std::unexpected("the reader text names " + std::string(ids.front()) +
+                           "; the first screen keeps ids off its rows");
+  }
+  if (row.reader_text.contains('|') || row.bar_source.contains('|')) {
+    return std::unexpected("the reader text or bar source holds a '|'");
+  }
+  if (!screen.empty()) {
+    const auto n = parse_number(screen);
+    if (!n || *n < 1 || *n > kMaxScreenRows || *n != static_cast<double>(static_cast<int>(*n))) {
+      return std::unexpected("screen is empty or a row number from 1 to " +
+                             std::to_string(kMaxScreenRows));
+    }
+    row.screen = static_cast<std::size_t>(*n);
+  }
+  if (row.kind == kOracleRunKind ? !row.bar_source.empty()
+                                 : row.screen > 0 && row.bar_source.empty()) {
+    return std::unexpected(
+        "a row on the first screen names whose bar it is, from its \"Source:\" line; an oracle "
+        "run names none");
+  }
+  return {};
+}
+
 std::expected<HeadlineRow, std::string> parse_spec_row(std::string_view line) {
   const std::vector<std::string_view> f = split(line, ',');
-  if (f.size() != kSpecFields) {
+  // The reader text may hold commas: it is every field between the label and the bar source.
+  if (f.size() < kSpecFields) {
     return std::unexpected("a row needs " + std::to_string(kSpecFields) + " fields");
+  }
+  std::string reader;
+  for (std::size_t i = kSpecFields - 3; i + 2 < f.size(); ++i) {
+    reader += (reader.empty() && i == kSpecFields - 3 ? "" : ",") + std::string(f[i]);
   }
   HeadlineRow row{.kind = std::string(f[0]),
                   .id = std::string(f[1]),
@@ -208,7 +272,9 @@ std::expected<HeadlineRow, std::string> parse_spec_row(std::string_view line) {
                   .target_text = std::string(f[6]),
                   .better = std::string(f[7]),
                   .unit = std::string(f[9]),
-                  .label = std::string(f[10])};
+                  .label = std::string(f[10]),
+                  .reader_text = reader,
+                  .bar_source = std::string(f[f.size() - 2])};
   constexpr std::array<std::string_view, 6> kKinds = {
       kMeasuredRunKind, "multiple", "paths_per_second", "largest", kOracleRunKind, kReportCellKind};
   if (std::ranges::find(kKinds, row.kind) == kKinds.end()) {
@@ -226,6 +292,9 @@ std::expected<HeadlineRow, std::string> parse_spec_row(std::string_view line) {
     return row;
   }
   if (auto checked = check_headline_kind(row, f[5], f[8]); !checked) {
+    return std::unexpected(checked.error());
+  }
+  if (auto checked = check_reader_fields(row, f.back()); !checked) {
     return std::unexpected(checked.error());
   }
   row.target = parse_number(f[5]).value_or(0.0);
@@ -656,6 +725,58 @@ std::expected<VerdictRow, std::string> parse_verdict_row(std::string_view line) 
 
 }  // namespace
 
+namespace {
+
+// The first screen holds one figure a row, all of one machine, named once above the table.
+std::expected<void, std::string> check_screen_places(const HeadlineSpec& spec) {
+  const HeadlineRow* placed = nullptr;
+  for (std::size_t i = 0; i < spec.rows.size(); ++i) {
+    const HeadlineRow& row = spec.rows[i];
+    if (row.screen == 0) {
+      continue;
+    }
+    for (std::size_t j = 0; j < i; ++j) {
+      if (spec.rows[j].screen == row.screen) {
+        return std::unexpected("headline.csv: " + row.id + " on " + row.host +
+                               " takes first-screen row " + std::to_string(row.screen) +
+                               ", which " + spec.rows[j].id + " on " + spec.rows[j].host +
+                               " has: a row there holds one figure");
+      }
+    }
+    if (placed != nullptr && placed->host != row.host) {
+      return std::unexpected("headline.csv: the first screen holds " + placed->host + "'s " +
+                             placed->id + " and " + row.host + "'s " + row.id +
+                             ": its rows are all of one machine");
+    }
+    placed = &row;
+  }
+  return {};
+}
+
+// A row whose reader text begins "The same" follows the same measurement on another host.
+std::expected<void, std::string> check_the_same(const HeadlineSpec& spec) {
+  for (std::size_t i = 0; i < spec.rows.size(); ++i) {
+    const HeadlineRow& row = spec.rows[i];
+    if (!row.reader_text.starts_with("The same")) {
+      continue;
+    }
+    const HeadlineRow* above = i == 0 ? nullptr : &spec.rows[i - 1];
+    const bool same =
+        above != nullptr && above->kind == row.kind && above->id == row.id &&
+        above->detail == row.detail && above->host != row.host &&
+        workload_source(above->source).workload == workload_source(row.source).workload;
+    if (!same) {
+      return std::unexpected("headline.csv: " + row.id + " on " + row.host + ": \"" +
+                             row.reader_text +
+                             "\" begins \"The same\", and the row above is not the same "
+                             "measurement on another host");
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
 std::expected<HeadlineSpec, std::string> parse_headline_spec(std::string_view text) {
   HeadlineSpec spec;
   bool header_seen = false;
@@ -681,6 +802,14 @@ std::expected<HeadlineSpec, std::string> parse_headline_spec(std::string_view te
   }
   if (spec.rows.empty()) {
     return std::unexpected("headline.csv: no headline rows");
+  }
+  if (std::ranges::none_of(spec.rows, [](const HeadlineRow& r) { return r.screen > 0; })) {
+    return std::unexpected("headline.csv: no row is on the README's first screen");
+  }
+  for (const auto& checked : {check_screen_places(spec), check_the_same(spec)}) {
+    if (!checked) {
+      return std::unexpected(checked.error());
+    }
   }
   for (const HeadlineRow& row : spec.rows) {
     const bool listed = std::ranges::any_of(spec.measured_runs, [&row](const HeadlineRow& run) {
@@ -771,6 +900,38 @@ std::optional<std::string> target_heading(std::string_view benchmarks, std::stri
   }
   return std::nullopt;
 }
+
+// The first "- Source:" line under a target's heading, up to the next heading; a target whose
+// block says "- Source and quote: as `MC-1`." has MC-1's.
+namespace {
+
+std::optional<std::string> source_line(std::string_view benchmarks, std::string_view id) {
+  constexpr std::string_view kAs = "- Source and quote: as `";
+  std::string target(id);
+  for (int depth = 0; depth < 2; ++depth) {
+    const std::string prefix = "### " + target + ":";
+    bool under = false;
+    std::string as;
+    for (const std::string_view line : lines(benchmarks)) {
+      if (line.starts_with('#')) {
+        under = line.starts_with(prefix);
+      } else if (under && line.starts_with("- Source:")) {
+        return std::string(line);
+      } else if (under && line.starts_with(kAs) && depth == 0) {
+        const std::string_view rest = line.substr(kAs.size());
+        as = std::string(rest.substr(0, rest.find('`')));
+        break;
+      }
+    }
+    if (as.empty()) {
+      return std::nullopt;
+    }
+    target = as;
+  }
+  return std::nullopt;
+}
+
+}  // namespace
 
 std::expected<std::vector<VerdictRow>, std::string> parse_verdicts(std::string_view text) {
   std::vector<VerdictRow> rows;
@@ -974,6 +1135,77 @@ std::vector<std::string> numbers_of(std::string_view text) {
     }
   }
   return out;
+}
+
+namespace {
+
+// A text as shown: each link's target left out.
+std::string shown_text(std::string_view text) {
+  std::string shown;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text.substr(i).starts_with("](")) {
+      const std::size_t close = text.find(')', i);
+      shown += ']';
+      i = close == std::string_view::npos ? text.size() : close;
+      continue;
+    }
+    shown += text[i];
+  }
+  return shown;
+}
+
+// Why a word of the first screen is refused there, if it is.
+std::optional<std::string> screen_word_refusal(std::string_view word, bool bracketed) {
+  constexpr std::string_view kWhere = "README.md's first screen ";
+  const bool digits_colon =
+      word.size() >= 5 && is_digit(word[0]) && word.contains(':') &&
+      std::ranges::all_of(word, [](char c) { return is_digit(c) || c == ':'; });
+  const bool stamp = word.size() == 16 && word[8] == 'T' && word.back() == 'Z' &&
+                     std::ranges::all_of(word.substr(0, 8), is_digit);
+  if (digits_colon || stamp) {
+    return std::string(kWhere) + "holds the clock reading " + std::string(word);
+  }
+  const bool hex = word.size() >= 7 && word.size() <= 40 && std::ranges::all_of(word, [](char c) {
+                     return is_digit(c) || (c >= 'a' && c <= 'f');
+                   });
+  if (hex && std::ranges::any_of(word, is_digit) &&
+      std::ranges::any_of(word, [](char c) { return c >= 'a' && c <= 'f'; })) {
+    return std::string(kWhere) + "holds the bare hash " + std::string(word);
+  }
+  // An id stands only in brackets after its words.
+  if (is_target_id(word) && word.find_first_of("0123456789") != std::string_view::npos &&
+      word.size() > 1 && !bracketed) {
+    return std::string(kWhere) + "names " + std::string(word) +
+           " with no gloss before it; an id goes in brackets after its words";
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+std::expected<void, std::string> check_first_screen(std::string_view text) {
+  const std::string shown = shown_text(text);
+  const std::string_view s = shown;
+  for (std::size_t at = 0; at < s.size();) {
+    if (!is_alnum(s[at])) {
+      ++at;
+      continue;
+    }
+    std::size_t end = at;
+    while (end < s.size() && (is_alnum(s[end]) || s[end] == '-' || s[end] == ':')) {
+      ++end;
+    }
+    std::string_view word = s.substr(at, end - at);
+    while (word.ends_with(':') || word.ends_with('-')) {
+      word.remove_suffix(1);
+    }
+    const bool bracketed = at > 0 && s[at - 1] == '(' && end < s.size() && s[end] == ')';
+    if (auto refused = screen_word_refusal(word, bracketed)) {
+      return std::unexpected(std::move(*refused));
+    }
+    at = end;
+  }
+  return {};
 }
 
 std::size_t count_numbers(std::string_view text) { return numbers_of(text).size(); }
@@ -1495,6 +1727,18 @@ std::expected<Evaluated, std::string> evaluate_oracle_run(const HeadlineRow& row
   return out;
 }
 
+// Whether `text` holds `words` with no letter or digit just before or after.
+bool holds_words(std::string_view text, std::string_view words) {
+  for (std::size_t at = text.find(words); !words.empty() && at != std::string_view::npos;
+       at = text.find(words, at + 1)) {
+    const std::size_t end = at + words.size();
+    if ((at == 0 || !is_alnum(text[at - 1])) && (end == text.size() || !is_alnum(text[end]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::expected<Evaluated, std::string> evaluate(const HeadlineRow& row, const Hosts& hosts,
                                                const Runs& runs, std::string_view benchmarks) {
   if (row.kind == kOracleRunKind) {
@@ -1506,6 +1750,13 @@ std::expected<Evaluated, std::string> evaluate(const HeadlineRow& row, const Hos
   }
   if (!heading->contains(row.target_text)) {
     return std::unexpected("the heading of " + row.id + " does not say " + row.target_text);
+  }
+  if (const auto source = source_line(benchmarks, row.id);
+      !row.bar_source.empty() && (!source || !holds_words(*source, row.bar_source))) {
+    return std::unexpected("the bar source `" + row.bar_source +
+                           "` is not in the \"Source:\" line "
+                           "under " +
+                           row.id + "'s heading");
   }
   const auto host = hosts.find(row.host);
   if (host == hosts.end()) {
@@ -1666,6 +1917,67 @@ std::string hosts_note(const std::vector<HeadlineRow>& rows, const std::vector<E
   }
   return out + conditions_note(rows, cells, conditions) + commits_note(rows, cells) +
          oracle_note(rows, cells) + "\n";
+}
+
+// A host's name for the reader.
+std::string machine_name(std::string_view host) {
+  if (host == "linux-zen1") {
+    return "Zen 1";
+  }
+  return host == "mac-m4max" ? "M4 Max" : std::string(host);
+}
+
+// A measured cell's figure without its label: "2.18", "1.23 bp of F", "145 of 147 pass".
+std::string figure_of(const HeadlineRow& row, const Evaluated& e) {
+  const std::size_t label =
+      row.label.empty() ? std::string::npos : e.measured.find(" " + row.label);
+  return label == std::string::npos ? e.measured : e.measured.substr(0, label);
+}
+
+// "met", or "missed, by 0.47": the verdict cell's outcome and margin.
+std::string outcome_of(const Evaluated& e) {
+  if (e.verdict.starts_with("met")) {
+    return "met";
+  }
+  return e.verdict;
+}
+
+// The rows the spec puts on the README's first screen, in its order, all of one machine, which
+// the line above the table names: what, the source's bar and whose, the figure linked to its
+// file, the outcome.
+std::string first_screen(const std::vector<HeadlineRow>& rows,
+                         const std::vector<Evaluated>& cells) {
+  std::map<std::size_t, std::size_t> places;
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].screen > 0) {
+      places[rows[i].screen] = i;
+    }
+  }
+  const std::string& host = rows[places.begin()->second].host;
+  std::string out = "Every figure in this table is from " + machine_name(host) +
+                    ", and each links its results file.\n\n"
+                    "| what | the source's bar | measured | verdict |\n|---|---|---|---|\n";
+  for (const auto& [place, i] : places) {
+    const HeadlineRow& row = rows[i];
+    const std::string& link = cells[i].host;
+    const std::size_t open = link.find("](");
+    const std::string path = link.substr(open + 2, link.find(')', open) - open - 2);
+    const std::string bar = row.kind == kOracleRunKind
+                                ? "every comparison within its bound, set before the run"
+                                : cell(row.target_text) + ", " + cell(row.bar_source);
+    out += "| ";
+    out += cell(row.reader_text);
+    out += " | ";
+    out += bar;
+    out += " | [";
+    out += cell(figure_of(row, cells[i]));
+    out += "](";
+    out += path;
+    out += ") | ";
+    out += cell(outcome_of(cells[i]));
+    out += " |\n";
+  }
+  return out;
 }
 
 std::string headline_table(const std::vector<Evaluated>& cells, bool sources) {
@@ -2720,6 +3032,39 @@ std::string verdict_counts(const std::vector<VerdictRow>& rows,
   return out;
 }
 
+// One line of every target's counts by machine, judged, met, missed, met in part and waiting,
+// for the README under its first screen and for the write-up's scoreboard.
+std::string count_line(const std::vector<VerdictRow>& rows,
+                       const std::map<std::string, TargetLink, std::less<>>& links,
+                       const Hosts& hosts) {
+  std::vector<std::string_view> order(kHostLabels.begin(), kHostLabels.end());
+  order.push_back(kAnyHost);
+  std::string out = "Every target, by machine:";
+  std::string_view separator = " ";
+  for (const std::string_view host : order) {
+    if (std::ranges::none_of(rows, [host](const VerdictRow& row) { return row.host == host; })) {
+      continue;
+    }
+    const HostTally t = tally_host(host, rows, links, hosts);
+    std::size_t met = 0;
+    std::size_t missed = 0;
+    std::size_t part = 0;
+    for (const auto& [line, target] : t.order) {
+      const Stated& s = t.by_target.at(target);
+      met += s.met && !s.missed ? 1 : 0;
+      missed += s.missed && !s.met ? 1 : 0;
+      part += s.met && s.missed ? 1 : 0;
+    }
+    out += std::string(separator) +
+           (host == kAnyHost ? std::string("by tests that name no machine") : machine_name(host)) +
+           ", " + std::to_string(met + missed + part) + " judged: " + std::to_string(met) +
+           " met, " + std::to_string(missed) + " missed, " + std::to_string(part) +
+           " met in part, " + std::to_string(t.waiting.size()) + " waiting";
+    separator = "; ";
+  }
+  return out + ". [Every verdict, with its file](RESULTS.md#verdicts).\n";
+}
+
 // A verdicts row's verdict cell.
 std::string verdict_cell(const VerdictRow& row) {
   if (row.verdict == "split") {
@@ -3117,18 +3462,18 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     }
   }
   const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
-  const std::string readme_counts = verdict_counts(*verdicts, *links, hosts, false);
+  const std::string readme_counts = count_line(*verdicts, *links, hosts);
   const std::string page_counts = verdict_counts(*verdicts, *links, hosts, true);
-  const std::string readme_table = headline_table(cells, false);
+  const std::string readme_table = first_screen(spec->rows, cells);
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
-  Docs docs{.headline = readme_table + "\n" + note + "\n" + readme_counts,
+  Docs docs{.headline = readme_table + "\n" + readme_counts,
             .results_md = std::string(kResultsIntro) + page_table + "\n" + note +
                           "\n## Verdicts\n\n" + page_counts + "\n" +
                           verdicts_table(*verdicts, *links, hosts, *conditions) + "\n" +
                           oracle_runs,
             .inventory = {}};
-  std::vector<std::string> computed = {readme_table, page_table, note, note, oracle_runs};
+  std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs};
   for (const auto& [label, host] : hosts) {
     auto section = host_section(label, host, *conditions, *verdicts);
     if (!section) {
@@ -3146,6 +3491,9 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     whole.inventory = inventory_of(whole, computed, counts, *verdicts, *conditions);
   }
   whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
+  if (auto screen = check_first_screen(whole.headline); !screen) {
+    return std::unexpected(screen.error());
+  }
   return whole;
 }
 

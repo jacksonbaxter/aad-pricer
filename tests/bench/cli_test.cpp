@@ -400,9 +400,10 @@ void docs_tree(const fs::path& root) {
   fs::create_directories(root / "references");
   std::ofstream(root / "results" / "linux-zen1" / "a.txt") << text_of(stamped_file("linux-zen1"));
   std::ofstream(root / "results" / "headline.csv")
-      << "kind,id,host,source,detail,target,target_text,better,scale,unit,label\n"
-         "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,\n"
-         "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,\n";
+      << "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,bar_"
+         "source,screen\n"
+         "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,,,,\n"
+         "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,,reference comparisons that pass,,1\n";
   std::ofstream(root / "references" / "r.csv")
       << "# Code run at commit 89abcde.\n"
          "id,estimate,reference,se,bound,verdict\nA,1,1,1,1,pass\nB,1,1,1,1,FAIL\n";
@@ -441,7 +442,9 @@ TEST(Table, DocsWritesBothFilesAndThenFindsThemCurrent) {
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 0) << slurp(dir / "err.txt");
   const std::string readme = slurp(dir / "repo" / "README.md");
   EXPECT_NE(
-      readme.find("| 1 of 2 pass | [linux-zen1](references/r.csv), synthetic | 1 failed: B |"),
+      readme.find(
+          "| reference comparisons that pass | every comparison within its bound, set before the "
+          "run | [1 of 2 pass](references/r.csv) | 1 failed: B |"),
       std::string::npos)
       << readme;
   EXPECT_TRUE(readme.ends_with("<!-- END GENERATED HEADLINE -->\n\nrest\n")) << readme;
@@ -470,10 +473,15 @@ TEST(Table, DocsCountsTheVerdictsAndNeedsThem) {
   docs_tree(dir / "repo");
   ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
   const std::string readme = slurp(dir / "repo" / "README.md");
-  EXPECT_NE(readme.find("- By tests whose \"Measured\" line names no host: 1 target judged. Met, "
-                        "1: [MEM-6](BENCHMARKS.md#mem-6-no-heap-allocation)."),
+  EXPECT_NE(readme.find("Every target, by machine: by tests that name no machine, 1 judged: 1 "
+                        "met, 0 missed, 0 met in part, 0 waiting."),
             std::string::npos)
       << readme;
+  const std::string page = slurp(dir / "repo" / "RESULTS.md");
+  EXPECT_NE(page.find("- By tests whose \"Measured\" line names no host: 1 target judged. Met, "
+                      "1: [MEM-6](BENCHMARKS.md#mem-6-no-heap-allocation)."),
+            std::string::npos)
+      << page;
   fs::remove(dir / "repo" / "results" / "verdicts.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "verdicts.csv: no rows");

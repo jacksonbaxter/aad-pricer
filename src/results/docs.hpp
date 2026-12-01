@@ -35,7 +35,8 @@ inline constexpr std::string_view kHeadlineBegin =
     "<!-- BEGIN GENERATED HEADLINE: aadp_results_table --docs . --write; do not edit -->";
 inline constexpr std::string_view kHeadlineEnd = "<!-- END GENERATED HEADLINE -->";
 inline constexpr std::string_view kHeadlineSpecHeader =
-    "kind,id,host,source,detail,target,target_text,better,scale,unit,label";
+    "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,"
+    "bar_source,screen";
 inline constexpr std::string_view kMeasuredRunHeader = "id,estimate,reference,se,bound,verdict";
 inline constexpr std::string_view kFaultReportMagic = "aadp-fault-injection 1";
 inline constexpr std::string_view kVerdictsHeader =
@@ -69,6 +70,13 @@ struct HeadlineRow {
   double scale = 1.0;
   std::string unit;
   std::string label;
+  // What the row measures in plain words, with no target id: the README's first screen shows
+  // it. A row whose text begins "The same" is the row above it on another host.
+  std::string reader_text;
+  std::string bar_source;  // whose bar: words of the target's "Source:" line in BENCHMARKS.md
+  // Its row on the README's first screen, from 1, or 0 for RESULTS.md only: one row a place,
+  // all of one machine.
+  std::size_t screen = 0;
 };
 
 struct HeadlineSpec {
@@ -301,6 +309,10 @@ struct Docs {
 };
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs);
+
+// The README's first screen, its link targets left out, holds no clock reading (07:08,
+// 20261117T070836Z), no bare hash (8bb2116) and no target id but in brackets after its words.
+std::expected<void, std::string> check_first_screen(std::string_view text);
 
 // The first line, counted from 1, where two texts differ, or 0 if they are equal.
 std::size_t first_difference_line(std::string_view a, std::string_view b);

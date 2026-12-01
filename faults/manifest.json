@@ -887,8 +887,8 @@
       "edits": [
         {
           "file": "README.md",
-          "find": "| 2.18 times one scalar pricing |",
-          "replace": "| 2.08 times one scalar pricing |"
+          "find": "| [2.18](results/linux-zen1/aad1-barrier-20261117T070836Z.txt) | met |",
+          "replace": "| [2.08](results/linux-zen1/aad1-barrier-20261117T070836Z.txt) | met |"
         }
       ],
       "preset": "release",
@@ -12857,6 +12857,120 @@
       "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-reader-text-optional",
+      "kind": "check",
+      "covers": "a headline row needs its reader text",
+      "bug": "A headline row with no reader text reaches the first screen as an empty cell.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.reader_text.empty()) {",
+          "replace": "  if (row.reader_text.empty() && row.id.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAHeadlineRowWithoutReaderWordsOrWithAnIdInThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-the-same-unchecked",
+      "kind": "check",
+      "covers": "a reader text that begins \"The same\" is refused unless the row above is the same measurement on another host",
+      "bug": "\"The same\" may follow any row, so a reader is told two different things are one.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "above->detail == row.detail && above->host != row.host &&",
+          "replace": "above->detail == row.detail &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTheSameUnlessTheRowAboveIsItOnAnotherHost \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-bar-source-unread",
+      "kind": "check",
+      "covers": "a headline row's bar source is words of its target's \"Source:\" line",
+      "bug": "Any name can stand as the bar's author on the first screen.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "!row.bar_source.empty() && (!source || !holds_words(*source, row.bar_source))) {",
+          "replace": "!row.bar_source.empty() && (!source || !holds_words(*source, *source))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAHeadlineRowWithoutReaderWordsOrWithAnIdInThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-first-screen-hash",
+      "kind": "check",
+      "covers": "the README's first screen holds no bare hash",
+      "bug": "A commit hash shows on the first screen.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "const bool hex = word.size() >= 7 && word.size() <= 40 &&",
+          "replace": "const bool hex = word.size() >= 70 && word.size() <= 40 &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheFirstScreenHasNoClockReadingNoHashAndNoBareId \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-screen-place-shared",
+      "kind": "check",
+      "covers": "a place on the first screen holds one row of the spec",
+      "bug": "Two rows of the spec share a place, and the first screen prints the later one over the first.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (spec.rows[j].screen == row.screen) {",
+          "replace": "      if (spec.rows[j].screen == row.screen && spec.rows[j].host != row.host) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-screen-two-machines",
+      "kind": "check",
+      "covers": "every row of the first screen is of the machine named above it",
+      "bug": "A row of another machine reaches the first screen under the line that names one machine.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (placed != nullptr && placed->host != row.host) {",
+          "replace": "    if (placed != nullptr && placed->host != row.host && placed->id != row.id) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen \\(",
       "timeout_s": 300
     }
   ]
