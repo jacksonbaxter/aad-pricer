@@ -1,0 +1,510 @@
+page,line,text,kind,file,cells
+WRITEUP.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
+WRITEUP.md,3,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
+WRITEUP.md,3,11,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.bump-central;aad1-barrier.price
+WRITEUP.md,3,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
+WRITEUP.md,3,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,3,3.0,heading,BENCHMARKS.md,AAD-1
+WRITEUP.md,3,2.8,heading,BENCHMARKS.md,AAD-4
+WRITEUP.md,3,1.72,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.hand
+WRITEUP.md,3,1.25,heading,BENCHMARKS.md,AAD-5
+WRITEUP.md,3,1.43,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape-record;aad4-asian12.hand
+WRITEUP.md,3,4.0,literal,,"paths/s: 0.197e6 (MC-2 heading of BENCHMARKS.md) over mc-asian252.tape paths/s, paths x 1e9 / mean ns, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,3,1.99,literal,,"paths/s: 0.197e6 (MC-2 heading of BENCHMARKS.md) over mc-asian252.tape paths/s, paths x 1e9 / mean ns, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,3,12.5,literal,,"1.044e6 (MC-1 heading of BENCHMARKS.md) over mc-asian252.price paths/s, paths x 1e9 / mean ns, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,3,4.12,literal,,"1.044e6 (MC-1 heading of BENCHMARKS.md) over mc-asian252.price paths/s, paths x 1e9 / mean ns, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,7,23,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,cxx_standard
+WRITEUP.md,7,15,literal,,a count: the lv_sensitivities table of results/linux-zen1/lv-report-20261117T142322Z.txt has 15 rows a contract (5 SVI parameters of 3 expiries)
+WRITEUP.md,9,8,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,logical_cpus
+WRITEUP.md,9,23.1.4,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,compiler_version
+WRITEUP.md,9,4,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,pinned_cpus
+WRITEUP.md,9,12,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;steps
+WRITEUP.md,9,6,literal,,"the pinned CPUs of the two-thread runs, the header pinned_cpus ""4,6"" of results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
+WRITEUP.md,9,3.56,literal,,"GHz: perf_cycles over the time_running_ns of perf_counters_note, header of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt"
+WRITEUP.md,10,16,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,logical_cpus
+WRITEUP.md,10,2,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,simd_double_lanes
+WRITEUP.md,12,3,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,repetitions
+WRITEUP.md,12,5,literal,,"the fewest batches a repetition among the AAD-bench files used here (header batches_per_repetition, e.g. results/linux-zen1/aad1-barrier-20261117T070836Z.txt)"
+WRITEUP.md,12,200,literal,,the most batches a repetition (header batches_per_repetition of results/linux-zen1/lw-worst-20261201T222458Z.txt)
+WRITEUP.md,12,0.053,literal,,percent: the smallest and largest cv (sample sd over mean of the 3 repetitions real_time) of the variants behind the opening: results/linux-zen1/aad1-barrier-20261117T070836Z.txt price results/linux-zen1/aad1-barrier-20261117T070836Z.txt tape results/linux-zen1/aad1-barrier-20261117T070836Z.txt bump-central results/linux-zen1/aad4-asian12-20261117T074943Z.txt price results/linux-zen1/aad4-asian12-20261117T074943Z.txt tape results/linux-zen1/aad4-asian12-20261117T074943Z.txt hand results/linux-zen1/aad4-asian12-20261117T074943Z.txt tape-record results/linux-zen1/mc-asian252-20261117T075630Z.txt price results/linux-zen1/mc-asian252-20261117T075630Z.txt tape results/mac-m4max/mc-asian252-20261118T042341Z.txt price results/mac-m4max/mc-asian252-20261118T042341Z.txt tape
+WRITEUP.md,12,1.44,literal,,percent: the smallest and largest cv (sample sd over mean of the 3 repetitions real_time) of the variants behind the opening: results/linux-zen1/aad1-barrier-20261117T070836Z.txt price results/linux-zen1/aad1-barrier-20261117T070836Z.txt tape results/linux-zen1/aad1-barrier-20261117T070836Z.txt bump-central results/linux-zen1/aad4-asian12-20261117T074943Z.txt price results/linux-zen1/aad4-asian12-20261117T074943Z.txt tape results/linux-zen1/aad4-asian12-20261117T074943Z.txt hand results/linux-zen1/aad4-asian12-20261117T074943Z.txt tape-record results/linux-zen1/mc-asian252-20261117T075630Z.txt price results/linux-zen1/mc-asian252-20261117T075630Z.txt tape results/mac-m4max/mc-asian252-20261118T042341Z.txt price results/mac-m4max/mc-asian252-20261118T042341Z.txt tape
+WRITEUP.md,12,5,literal,,"the 5% line of the display rule for unsteady rows (a rule, no file)"
+WRITEUP.md,16,20,literal,,"percent: the AAD bench contracts sigma 0.2, bench/aad_workloads.cpp lines 83 and 86"
+WRITEUP.md,20,100,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,120,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,150,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,156,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,3,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,5,literal,,"a term of the contract, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,"500,000",field,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier;paths
+WRITEUP.md,20,"3,756",time_ms,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.price
+WRITEUP.md,20,48.2,literal,,"ns: aad1-barrier.price mean over paths x steps, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,20,"1,277",time_ms,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.price
+WRITEUP.md,20,16.4,literal,,"ns: aad1-barrier.price mean over paths x steps, results/mac-m4max/aad1-barrier-20261118T040001Z.txt"
+WRITEUP.md,21,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,21,100,literal,,"a term of the contract, aad_aad4-asian12 description of results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,21,1,literal,,"a term of the contract, aad_aad4-asian12 description of results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,21,"300,000",field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;paths
+WRITEUP.md,21,177.0,time_ms,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.price
+WRITEUP.md,21,49.2,literal,,"ns: aad4-asian12.price mean over paths x steps, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,21,57.7,time_ms,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.price
+WRITEUP.md,21,16.0,literal,,"ns: aad4-asian12.price mean over paths x steps, results/mac-m4max/aad4-asian12-20261118T042112Z.txt"
+WRITEUP.md,22,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,22,"300,000",field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;paths
+WRITEUP.md,22,"3,605",time_ms,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252.price
+WRITEUP.md,22,47.7,literal,,"ns: mc-asian252.price mean over paths x steps, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,22,"1,185",time_ms,results/mac-m4max/mc-asian252-20261118T042341Z.txt,mc-asian252.price
+WRITEUP.md,22,15.7,literal,,"ns: mc-asian252.price mean over paths x steps, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,24,2,literal,,"bump counts for N = 5 inputs: 2N + 1 central, N + 1 forward (aad workload field inputs 5)"
+WRITEUP.md,24,1,literal,,"bump counts for N = 5 inputs: 2N + 1 central, N + 1 forward (aad workload field inputs 5)"
+WRITEUP.md,24,11,literal,,"bump counts for N = 5 inputs: 2N + 1 central, N + 1 forward (aad workload field inputs 5)"
+WRITEUP.md,24,6,literal,,"bump counts for N = 5 inputs: 2N + 1 central, N + 1 forward (aad workload field inputs 5)"
+WRITEUP.md,24,0.94,literal,,"percent: the largest |bump-central/price / 11 - 1| and |bump-forward/price / 6 - 1| over aad1-barrier, aad4-asian12, mc-asian252 in results/linux-zen1/aad1-barrier-20261117T070836Z.txt results/linux-zen1/aad4-asian12-20261117T074943Z.txt results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,24,2.4,literal,,"percent: the largest |bump-central/price / 11 - 1| and |bump-forward/price / 6 - 1| over aad1-barrier, aad4-asian12, mc-asian252 in results/mac-m4max/aad1-barrier-20261118T040001Z.txt results/mac-m4max/aad4-asian12-20261118T042112Z.txt results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,24,0.05,literal,,"the half-width 5 over S0 100, aad_aad1-barrier description of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,24,1.0517,literal,,"the price estimate, ""estimate price value"" of aad_aad8-barrier in results/linux-zen1/aad8-barrier-20261117T133751Z.txt"
+WRITEUP.md,24,0.122,literal,,"aad1-barrier estimate price value less aad8-barrier estimate price value, SE sqrt(se1^2 + se2^2), in results/linux-zen1/aad1-barrier-20261117T070836Z.txt and results/linux-zen1/aad8-barrier-20261117T133751Z.txt"
+WRITEUP.md,24,0.0065,literal,,"aad1-barrier estimate price value less aad8-barrier estimate price value, SE sqrt(se1^2 + se2^2), in results/linux-zen1/aad1-barrier-20261117T070836Z.txt and results/linux-zen1/aad8-barrier-20261117T133751Z.txt"
+WRITEUP.md,24,12,literal,,"percent: that bias over the one-step price, aad1-barrier estimate price value less aad8-barrier estimate price value, SE sqrt(se1^2 + se2^2), in results/linux-zen1/aad1-barrier-20261117T070836Z.txt and results/linux-zen1/aad8-barrier-20261117T133751Z.txt"
+WRITEUP.md,26,4,cell,results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt,pricer_vectorised_loops;loop-2;width
+WRITEUP.md,26,"1,081",literal,,"another author's figure: Savine's active inputs, BENCHMARKS.md AAD-1 ""Source measured"" line"
+WRITEUP.md,26,15,literal,,"a count: 5 SVI parameters of 3 expiries, the lv_sensitivities table of results/linux-zen1/lv-report-20261117T142322Z.txt"
+WRITEUP.md,26,5.34,cell,results/linux-zen1/lv-timing-20261117T144808Z.txt,lv_time;down-out-call-discrete-one-step;ratio
+WRITEUP.md,26,6.75,cell,results/linux-zen1/lv-timing-20261117T144808Z.txt,lv_time;asian-arithmetic-call;ratio
+WRITEUP.md,26,5,cell,results/linux-zen1/lv-timing-20261117T144808Z.txt,lv_time;asian-arithmetic-call;repetitions
+WRITEUP.md,30,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,34,1.04,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.hand;aad4-asian12.price
+WRITEUP.md,34,0.14,literal,,"percent: cv of aad4-asian12.hand over its 3 repetitions, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,35,1.48,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape-record;aad4-asian12.price
+WRITEUP.md,35,0.80,literal,,"percent: cv of aad4-asian12.tape-record, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,36,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
+WRITEUP.md,36,0.09,literal,,"percent: cv of aad4-asian12.tape, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,37,0.30,literal,,"(tape - tape-record) / price, mean times of results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,39,0.85,literal,,"(tape-record - price) / price, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,39,0.33,literal,,"(tape - tape-record) / price, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,39,48,literal,,"percent: 1 - nonzero_payoff_fraction of aad_aad4-asian12, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,41,12,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;steps
+WRITEUP.md,41,2,literal,,"the registration's number, docs/REGISTERED-RUNS.md ""## 2."""
+WRITEUP.md,41,16,literal,,bytes: a Philox4x32 block is 4 words of 32 bits (src/rng/philox.hpp)
+WRITEUP.md,41,5.25,literal,,"tape_statements_per_path over steps, aad_aad4-asian12 of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt"
+WRITEUP.md,41,103,literal,,"tape_bytes_per_path over steps, results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt"
+WRITEUP.md,41,42,literal,,"tape_adjoint_bytes_per_path over steps, results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt"
+WRITEUP.md,45,170.2,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-price;cycles
+WRITEUP.md,45,1.01,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-price;ipc
+WRITEUP.md,45,0.7,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,45,1.2,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,46,174.9,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-hand;cycles
+WRITEUP.md,46,1.00,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-hand;ipc
+WRITEUP.md,46,0.7,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,46,1.2,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,47,250.4,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape-record;cycles
+WRITEUP.md,47,1.64,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape-record;ipc
+WRITEUP.md,47,0.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,47,1.8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,48,299.8,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape;cycles
+WRITEUP.md,48,2.00,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape;ipc
+WRITEUP.md,48,0.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,48,1.8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, addition A; the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,50,250.4,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape-record;cycles
+WRITEUP.md,50,170.2,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-price;cycles
+WRITEUP.md,50,299.8,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape;cycles
+WRITEUP.md,50,5.25,literal,,"tape_statements_per_path over steps, results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt"
+WRITEUP.md,50,15,literal,,"(tape-record cycles - price cycles) / 5.25, branch_counts table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,50,9.4,literal,,"(tape cycles - tape-record cycles) / 5.25, branch_counts table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,50,59.40,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_remainder;aad4-asian12-avx2.price;remainder
+WRITEUP.md,50,30,literal,,"the registered range, docs/REGISTERED-RUNS.md entry 2, addition A (""R positive, 30 to 90"")"
+WRITEUP.md,50,90,literal,,"the registered range, as above"
+WRITEUP.md,50,4,literal,,"lanes: the width the registration gives for that row's loop, docs/REGISTERED-RUNS.md entry 2, added after the run (""the compiler vectorised its loop 4 values wide"")"
+WRITEUP.md,50,93.1,literal,,"percent: the cv the registration gives for the earlier simd-math.philox-scalar row, docs/REGISTERED-RUNS.md entry 2, added after the run (""whose cv is 93.1%""); not recomputed: the kernel rows are being measured again"
+WRITEUP.md,50,71.07,literal,,"R with G at that row's fastest repetition, docs/REGISTERED-RUNS.md entry 2, added after the run (""R is 71.068""), to two places; not recomputed, as above"
+WRITEUP.md,50,30.00,literal,,"R with G at its slowest repetition, docs/REGISTERED-RUNS.md entry 2, added after the run (""R is 30.003""), to two places; not recomputed, as above"
+WRITEUP.md,54,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,58,1.044,heading,BENCHMARKS.md,MC-1
+WRITEUP.md,58,1,literal,,"threads of the published figure, BENCHMARKS.md MC-1 heading (""single thread"")"
+WRITEUP.md,58,"83,220",literal,,"paths/s, paths x 1e9 / mean of mc-asian252.price, 4 figures, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,58,12.5,literal,,"1.044e6 over that, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,58,"253,300",literal,,"paths/s of mc-asian252.price, 4 figures, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,58,4.12,literal,,"1.044e6 over that, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,59,0.197,heading,BENCHMARKS.md,MC-2
+WRITEUP.md,59,1,literal,,"threads of the published figure, BENCHMARKS.md MC-2 heading"
+WRITEUP.md,59,"48,940",literal,,"paths/s of mc-asian252.tape, 4 figures, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,59,4.0,literal,,"0.197e6 over that, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,59,"98,980",literal,,"paths/s of mc-asian252.tape, 4 figures, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,59,1.99,literal,,"0.197e6 over that, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,60,1.245,heading,BENCHMARKS.md,MC-3
+WRITEUP.md,60,8,literal,,"threads of the published figure, BENCHMARKS.md MC-3 heading (""eight threads"")"
+WRITEUP.md,60,"93,210",literal,,"paths/s of mc3-asian252-mt.tape, 4 figures, results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt"
+WRITEUP.md,60,2,field,results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt,mc3-asian252-mt;threads
+WRITEUP.md,60,13.4,literal,,"1.245e6 over that, results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt"
+WRITEUP.md,60,"734,400",literal,,"paths/s of mc3-asian252-mt.tape, 4 figures, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+WRITEUP.md,60,1.70,literal,,"1.245e6 over that, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+WRITEUP.md,62,1.044,heading,BENCHMARKS.md,MC-1
+WRITEUP.md,62,0.197,heading,BENCHMARKS.md,MC-2
+WRITEUP.md,62,5.3,literal,,"1.044 / 0.197, the MC-1 and MC-2 headings of BENCHMARKS.md"
+WRITEUP.md,62,1.70,ratio,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252.tape;mc-asian252.price
+WRITEUP.md,62,12.5,literal,,"1.044e6 over mc-asian252.price paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,62,4.0,literal,,"12.5 x 1.70 / 5.3 written out; equal to 0.197e6 over mc-asian252.tape paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,62,0.197,heading,BENCHMARKS.md,MC-2
+WRITEUP.md,62,0.127,literal,,"another author's figure: the post's fresh-draw rate, BENCHMARKS.md MC-2 ""Source and quote"" line"
+WRITEUP.md,62,2.6,literal,,"0.127e6 over mc-asian252.tape paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,62,1.28,literal,,"0.127e6 over mc-asian252.tape paths/s, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+WRITEUP.md,62,3.80,literal,,"ns: 1e9 / 1.044e6 / 252 (MC-1 heading of BENCHMARKS.md, 252 steps)"
+WRITEUP.md,62,45.0,literal,,"ns: mc-asian252.price mean over paths x steps, results/linux-zen1/mc-asian252-avx2-20261117T115010Z.txt"
+WRITEUP.md,64,1,literal,,"the registration's number, docs/REGISTERED-RUNS.md ""## 1."""
+WRITEUP.md,64,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,68,23.26,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_reference_loop;asian252;cycles
+WRITEUP.md,68,20,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 20 and 28 cycles"")"
+WRITEUP.md,68,28,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 20 and 28 cycles"")"
+WRITEUP.md,69,18.47,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_libm;exp;c_libm
+WRITEUP.md,69,16,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 16 and 24"")"
+WRITEUP.md,69,24,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 16 and 24"")"
+WRITEUP.md,70,42.28,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_libm;exp;c_kernel
+WRITEUP.md,70,1.8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 1.8 and 2.7 times it"")"
+WRITEUP.md,70,2.7,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition D (""between 1.8 and 2.7 times it"")"
+WRITEUP.md,70,2.29,literal,,"c_kernel over c_libm, simd_call_libm table of results/linux-zen1/iteration/simd-call-summary.txt"
+WRITEUP.md,72,170.2,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-price;cycles
+WRITEUP.md,72,2,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_libm;exp;bound_ulps
+WRITEUP.md,76,16,literal,,"bytes of the active type, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""Real 16 B"")"
+WRITEUP.md,76,8,literal,,"bytes of a double, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""Real 16 B"")"
+WRITEUP.md,76,4,literal,,"bytes of an index, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""Real 16 B"")"
+WRITEUP.md,76,1,literal,,"bytes of the layout, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""statement 1 B, operand 12 B"")"
+WRITEUP.md,76,8,literal,,"bytes of the layout, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""statement 1 B, operand 12 B"")"
+WRITEUP.md,76,4,literal,,"bytes of the layout, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""statement 1 B, operand 12 B"")"
+WRITEUP.md,76,12,literal,,"bytes of the layout, tape_config header of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (""statement 1 B, operand 12 B"")"
+WRITEUP.md,76,"1,743",literal,,"tape_bytes_per_path + tape_adjoint_bytes_per_path, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,76,"26,418",literal,,"the same, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,76,"35,583",literal,,"the same, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,76,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,76,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,76,512,literal,,KiB: the L2 size in the benchmark JSON context of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (524288 bytes)
+WRITEUP.md,76,32,literal,,KiB: the L1 data size in the benchmark JSON context of results/linux-zen1/aad4-asian12-20261117T074943Z.txt (32768 bytes)
+WRITEUP.md,80,"172,032",field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;tape_allocated_bytes
+WRITEUP.md,80,1.9,heading,BENCHMARKS.md,MEM-3
+WRITEUP.md,80,3.39,literal,,"MB: the smallest and largest ""peak_rss idle"" of the release-build AAD-bench files of linux-zen1: results/linux-zen1/aad1-barrier-20261117T070836Z.txt results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt results/linux-zen1/aad4-asian12-20261117T074943Z.txt results/linux-zen1/aad8-asian12-20261117T104204Z.txt results/linux-zen1/aad8-barrier-20261117T133751Z.txt results/linux-zen1/mc-asian252-20261117T075630Z.txt results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt results/linux-zen1/lw-worst-20261117T083521Z.txt results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,80,3.69,literal,,"MB: the smallest and largest ""peak_rss idle"" of the release-build AAD-bench files of linux-zen1: results/linux-zen1/aad1-barrier-20261117T070836Z.txt results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt results/linux-zen1/aad4-asian12-20261117T074943Z.txt results/linux-zen1/aad8-asian12-20261117T104204Z.txt results/linux-zen1/aad8-barrier-20261117T133751Z.txt results/linux-zen1/mc-asian252-20261117T075630Z.txt results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt results/linux-zen1/lw-worst-20261117T083521Z.txt results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,80,1.09,heading,BENCHMARKS.md,MEM-5
+WRITEUP.md,82,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,82,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,84,1.05,literal,,"peak_rss tape over peak_rss price, aad section of results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,84,1.00,literal,,"peak_rss tape over peak_rss price, aad section of results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,84,1.04,literal,,"peak_rss tape over peak_rss price, aad section of results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+WRITEUP.md,85,1.15,literal,,"peak_rss tape over peak_rss price, aad section of results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
+WRITEUP.md,85,1.11,literal,,"peak_rss tape over peak_rss price, aad section of results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt"
+WRITEUP.md,86,1.125,literal,,"peak_rss tape over peak_rss price, aad section of results/mac-m4max/aad1-barrier-20261118T040001Z.txt"
+WRITEUP.md,86,1.119,literal,,"peak_rss tape over peak_rss price, aad section of results/mac-m4max/aad4-asian12-20261118T042112Z.txt"
+WRITEUP.md,86,1.119,literal,,the same for results/mac-m4max/mc-asian252-20261118T042341Z.txt (the same digits as the 12-fixing Asian)
+WRITEUP.md,90,256,literal,,"the lane ceiling, header bench_lane_ceiling of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt (4 lanes; 256-bit operations as two 128-bit halves)"
+WRITEUP.md,90,128,literal,,"the lane ceiling, header bench_lane_ceiling of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt (4 lanes; 256-bit operations as two 128-bit halves)"
+WRITEUP.md,90,2,literal,,"the lane ceiling, header bench_lane_ceiling of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt (4 lanes; 256-bit operations as two 128-bit halves)"
+WRITEUP.md,90,4,literal,,"the lane ceiling, header bench_lane_ceiling of results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt (4 lanes; 256-bit operations as two 128-bit halves)"
+WRITEUP.md,94,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
+WRITEUP.md,94,1.55,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.price;aad1-barrier.price-lanes
+WRITEUP.md,94,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
+WRITEUP.md,94,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
+WRITEUP.md,94,1.55,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price
+WRITEUP.md,95,4,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;lane_count
+WRITEUP.md,95,12,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;steps
+WRITEUP.md,95,1.66,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.price;aad4-asian12.price-lanes
+WRITEUP.md,95,1.85,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape;aad4-asian12.price
+WRITEUP.md,95,2.09,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price-lanes
+WRITEUP.md,95,1.27,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price
+WRITEUP.md,96,2,field,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier;lane_count
+WRITEUP.md,96,0.75,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.price;aad1-barrier.price-lanes
+WRITEUP.md,96,2.66,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.tape;aad1-barrier.price
+WRITEUP.md,96,1.83,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
+WRITEUP.md,96,2.43,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price
+WRITEUP.md,97,2,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12;lane_count
+WRITEUP.md,97,12,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12;steps
+WRITEUP.md,97,0.77,ratio,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.price;aad4-asian12.price-lanes
+WRITEUP.md,97,2.56,ratio,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.tape;aad4-asian12.price
+WRITEUP.md,97,2.04,ratio,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price-lanes
+WRITEUP.md,97,2.66,ratio,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price
+WRITEUP.md,99,0.5,literal,,a constant of src/math/inverse_normal.hpp (the central region of AS241)
+WRITEUP.md,99,0.425,literal,,a constant of src/math/inverse_normal.hpp (the central region of AS241)
+WRITEUP.md,99,1.33,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;simd-european-scalar;ipc
+WRITEUP.md,99,1.12,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;simd-european-lanes-4;ipc
+WRITEUP.md,99,4,literal,,"the lane count of the counted row (simd-european-lanes-4), results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,99,2,literal,,"the registration's number, docs/REGISTERED-RUNS.md ""## 2."""
+WRITEUP.md,103,2,literal,,the registration's number
+WRITEUP.md,103,85.0,literal,,"percent: the share of p in (0, 1) with |p - 0.5| <= 0.425, 2 x 0.425 (src/math/inverse_normal.hpp)"
+WRITEUP.md,107,0.164,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;inverse-normal-scalar;misses
+WRITEUP.md,107,0.25,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,107,0.40,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,108,0.000116,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;inverse-normal-lanes-4;misses
+WRITEUP.md,108,0.01,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,108,4,literal,,the lane count of the counted row (inverse-normal-lanes-4)
+WRITEUP.md,109,0.334,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;simd-barrier-onestep-scalar;misses
+WRITEUP.md,109,0.3,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,109,0.8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,110,0.00331,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;simd-barrier-onestep-lanes-4;misses
+WRITEUP.md,110,0.02,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,110,4,literal,,the lane count of the counted row (simd-barrier-onestep-lanes-4)
+WRITEUP.md,111,0.317,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad1-barrier-price;misses
+WRITEUP.md,111,0.3,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,111,0.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,112,0.328,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad8-barrier-price;misses
+WRITEUP.md,112,0.3,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,112,0.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,112,1.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 2, and the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,113,0.059,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_predictions;aad1-barrier.sweep-misses;figure
+WRITEUP.md,113,0.01,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,113,0.06,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,114,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+WRITEUP.md,114,0.078,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_predictions;aad4-asian12.sweep-misses;figure
+WRITEUP.md,114,0.04,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,114,0.15,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,2.058,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-tape;ipc
+WRITEUP.md,116,2.003,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts;aad4-asian12-avx2-tape;ipc
+WRITEUP.md,116,1.0,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,2.0,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,0.9,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,1.8,literal,,"a registered prediction, the predictions table of results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,3.39,literal,,"percent: -time_cost of the wrapper-cost table, inverse-normal-scalar, results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,1.135,literal,,"percent: -cycles_cost, same row, results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,4.40,literal,,"percent: twin_cv, same row, results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,116,1,literal,,percent: the registered bound on the wrapper's cost (docs/REGISTERED-RUNS.md entry 2)
+WRITEUP.md,118,1,literal,,the registration's number
+WRITEUP.md,122,0.0573,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_sorted;inverse-normal;m
+WRITEUP.md,122,0.10,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,122,0.40,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,123,3.18,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_sorted;inverse-normal;s
+WRITEUP.md,123,1.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,123,8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,124,55.4,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_sorted;inverse-normal;cycles_per_miss
+WRITEUP.md,124,8,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,124,25,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 1, addition B"
+WRITEUP.md,128,"1,024",literal,,"paths a block, header bench_thread_setup of results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt (""blocks of 1024 paths"")"
+WRITEUP.md,128,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+WRITEUP.md,128,1.90,literal,,mean mc-asian252.tape of results/linux-zen1/mc-asian252-20261117T075630Z.txt over mean mc3-asian252-mt.tape of results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt
+WRITEUP.md,128,7.42,literal,,mean mc-asian252.tape of results/mac-m4max/mc-asian252-20261118T042341Z.txt over mean mc3-asian252-mt.tape of results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt
+WRITEUP.md,130,1.25,heading,BENCHMARKS.md,AAD-5
+WRITEUP.md,130,2014,literal,,a year: the date of the cited paper (BENCHMARKS.md AAD-5 Source line)
+WRITEUP.md,135,86,literal,,"percent: 1 - nonzero_payoff_fraction of aad_aad1-barrier, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
+WRITEUP.md,135,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
+WRITEUP.md,135,2.00,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape-skip;aad1-barrier.price
+WRITEUP.md,135,2.66,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.tape;aad1-barrier.price
+WRITEUP.md,135,2.14,ratio,results/mac-m4max/aad1-barrier-20261118T040001Z.txt,aad1-barrier.tape-skip;aad1-barrier.price
+WRITEUP.md,135,5.4,literal,,"percent: lw-worst.tape-skip over lw-worst.tape, less 1, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,135,12,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12;steps
+WRITEUP.md,135,0.78,literal,,"percent: aad4-asian12.tape-skip over aad4-asian12.tape, less 1, results/mac-m4max/aad4-asian12-20261118T042112Z.txt"
+WRITEUP.md,139,100,literal,,"the workload, aad_lw-worst description of results/linux-zen1/lw-worst-20261201T222458Z.txt (""100 points, 2000 steps"")"
+WRITEUP.md,139,"2,000",literal,,"the workload, aad_lw-worst description of results/linux-zen1/lw-worst-20261201T222458Z.txt (""100 points, 2000 steps"")"
+WRITEUP.md,139,100,field,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst;inputs
+WRITEUP.md,139,22.8,literal,,"percent: cv of lw-worst.price, results/linux-zen1/lw-worst-20261117T083521Z.txt"
+WRITEUP.md,139,201,literal,,bump pricings: 2N + 1 and N + 1 for N = 100 inputs (aad_lw-worst inputs of results/linux-zen1/lw-worst-20261117T083521Z.txt)
+WRITEUP.md,139,101,literal,,bump pricings: 2N + 1 and N + 1 for N = 100 inputs (aad_lw-worst inputs of results/linux-zen1/lw-worst-20261117T083521Z.txt)
+WRITEUP.md,139,56.9,ratio,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.bump-central;lw-worst.price
+WRITEUP.md,139,28.5,ratio,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.bump-forward;lw-worst.price
+WRITEUP.md,139,4,literal,,the registration's number
+WRITEUP.md,139,1,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
+WRITEUP.md,139,2,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
+WRITEUP.md,139,201,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
+WRITEUP.md,139,101,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
+WRITEUP.md,139,0.36,literal,,"percent: cv of lw-worst.price, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,139,0.32,literal,,"percent: cv of lw-worst.tape, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,139,2.51,literal,,"percent: bump-central over 201 prices, less 1, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,139,2.74,literal,,"percent: bump-forward over 101 prices, less 1, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,144,0.120,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,144,0.145,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,144,0.1291,time_ms,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.price
+WRITEUP.md,145,32,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34 (""32 to 33 times"")"
+WRITEUP.md,145,33,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34 (""32 to 33 times"")"
+WRITEUP.md,145,80,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,145,100,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,145,93.1,ratio,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.tape;lw-worst.price
+WRITEUP.md,146,2.0,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,146,2.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 4"
+WRITEUP.md,146,2.38,ratio,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.hand;lw-worst.price
+WRITEUP.md,148,93.1,ratio,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.tape;lw-worst.price
+WRITEUP.md,148,32,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34"
+WRITEUP.md,148,33,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34"
+WRITEUP.md,148,2,literal,,"lanes: the compiler's vectorisation of this price on linux-zen1, release build, as ruled for the page; the release build's compiler record is not in this tree (docs/NOTES.md, B17 correction), so no file holds it"
+WRITEUP.md,148,0.1324,literal,,"ms: bump-central mean over 201, results/linux-zen1/lw-worst-20261117T083521Z.txt (and over 201 in results/linux-zen1/lw-worst-20261201T222458Z.txt)"
+WRITEUP.md,148,0.1317,literal,,"ms: bump-forward mean over 101, results/linux-zen1/lw-worst-20261117T083521Z.txt"
+WRITEUP.md,148,0.1324,literal,,"ms: bump-central mean over 201, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,148,0.1327,literal,,"ms: bump-forward mean over 101, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,148,0.1291,time_ms,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.price
+WRITEUP.md,148,691,literal,,"tape_statements_per_path over steps, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,148,40.9,literal,,"MB: (tape_bytes_per_path + tape_adjoint_bytes_per_path) / 1e6, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,148,4,literal,,MiB: the L3 size in the benchmark JSON context of results/linux-zen1/lw-worst-20261201T222458Z.txt (4194304 bytes)
+WRITEUP.md,152,2024,literal,,"the trade date 2024-11-15 (README.md, ""Data""; the chain's own date)"
+WRITEUP.md,152,11,literal,,"the trade date 2024-11-15 (README.md, ""Data""; the chain's own date)"
+WRITEUP.md,152,15,literal,,"the trade date 2024-11-15 (README.md, ""Data""; the chain's own date)"
+WRITEUP.md,152,15,literal,,"minutes: TAIFEX's settlement rule (README.md, ""Data"")"
+WRITEUP.md,152,5,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
+WRITEUP.md,152,12,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
+WRITEUP.md,152,33,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
+WRITEUP.md,154,9,literal,,"a setting of the fit, src/svi/fit.hpp"
+WRITEUP.md,154,5,literal,,"a setting of the fit, src/svi/fit.hpp"
+WRITEUP.md,154,4,heading,BENCHMARKS.md,SVI-6
+WRITEUP.md,154,0.73,heading,BENCHMARKS.md,SVI-11
+WRITEUP.md,154,300,literal,,"the index's name (CSI 300), BENCHMARKS.md SVI-11 Source"
+WRITEUP.md,154,15,heading,BENCHMARKS.md,SVI-7
+WRITEUP.md,154,100,literal,,"another author's figure: the steps of the cited fit, BENCHMARKS.md SVI-7"
+WRITEUP.md,156,4,heading,BENCHMARKS.md,SVI-6
+WRITEUP.md,156,0.73,heading,BENCHMARKS.md,SVI-11
+WRITEUP.md,156,15,heading,BENCHMARKS.md,SVI-7
+WRITEUP.md,158,5,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,158,0.287,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi6
+WRITEUP.md,158,0.450,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411;essvi_svi6
+WRITEUP.md,158,0.958,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi11
+WRITEUP.md,158,237.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411;median
+WRITEUP.md,159,12,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,159,1.132,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi6
+WRITEUP.md,159,1.174,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411W4;essvi_svi6
+WRITEUP.md,159,0.410,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi11
+WRITEUP.md,159,112.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411W4;median
+WRITEUP.md,160,33,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,160,1.231,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi6
+WRITEUP.md,160,1.603,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202412;essvi_svi6
+WRITEUP.md,160,1.397,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi11
+WRITEUP.md,160,170.0,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202412;median
+WRITEUP.md,162,81,literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
+WRITEUP.md,162,"3,000",literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
+WRITEUP.md,162,77,literal,,"microseconds: svi_fit_time 202411 median, ms, x 1000 / (81 + 3000), results/linux-zen1/svi-fit-report-20261117T104614Z.txt"
+WRITEUP.md,162,5,literal,,days to the expiry
+WRITEUP.md,162,150,literal,,microseconds a step: the cited 15 ms over its 100 calculation steps (BENCHMARKS.md SVI-7 heading and Source measured line)
+WRITEUP.md,164,1,literal,,a term of the formula b(1 + |rho|)
+WRITEUP.md,164,4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_violations;202411.2;value
+WRITEUP.md,164,2,literal,,"Lee's bound, BENCHMARKS.md SVI-4 heading"
+WRITEUP.md,164,28.9,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_arbitrage;202411;min_g
+WRITEUP.md,164,33,literal,,days to the expiry
+WRITEUP.md,164,1,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
+WRITEUP.md,164,200,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
+WRITEUP.md,164,0.4,literal,,"percent: (non_finite + non_positive_variance + calendar + butterfly + below_floor) over path_steps, row asian-arithmetic-call of the lv_floors table of results/linux-zen1/lv-report-20261117T142322Z.txt (the floored classes of src/svi/local_vol.hpp)"
+WRITEUP.md,164,"138,412,032",cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;path_steps
+WRITEUP.md,164,52,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;capped
+WRITEUP.md,166,24,literal,,"the failed column summed over the required rows of qs_check_tallies, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,166,"3,420",literal,,"the comparisons column summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,166,20,literal,,"the failed column summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
+WRITEUP.md,166,20,literal,,"prices failed: prices.market-fixed + prices.through-parity failed, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,166,28.76,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
+WRITEUP.md,166,20.03,literal,,"the largest worst_ratio of the prices rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
+WRITEUP.md,166,4,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;failed
+WRITEUP.md,166,1.045,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;worst_ratio
+WRITEUP.md,170,3,literal,,the registration's number
+WRITEUP.md,170,0,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,100,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,95,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,0.3,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,0.1,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,0.2,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,50,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,170,"4,194,304",literal,,"paths: 64 batches of 65,536, docs/REGISTERED-RUNS.md entry 3; the verdict table of results/linux-zen1/barrier-bias-20261201T222557Z.txt gives 64 batches"
+WRITEUP.md,170,0.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;alpha_f
+WRITEUP.md,170,3.4178,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;critical_t
+WRITEUP.md,174,0.74,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;value_bias_over_se
+WRITEUP.md,174,0.55,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;delta_bias_over_se
+WRITEUP.md,175,0.71,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;value_bias_over_se
+WRITEUP.md,175,"1,824.13",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;delta_bias_over_se
+WRITEUP.md,176,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;value_bias_over_se
+WRITEUP.md,176,1.09,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;delta_bias_over_se
+WRITEUP.md,177,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator-naive-delta-limit;value_bias_over_se
+WRITEUP.md,177,1.23,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator-naive-delta-limit;delta_bias_over_se
+WRITEUP.md,178,"1,421.21",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator;delta_bias_over_se
+WRITEUP.md,178,"2,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,178,"1,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,179,121.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;value_bias_over_se
+WRITEUP.md,179,51.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;delta_bias_over_se
+WRITEUP.md,179,50,literal,,the 50 monitoring dates of the registered contract
+WRITEUP.md,180,5.25,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;value_bias_over_se
+WRITEUP.md,180,1.07,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;delta_bias_over_se
+WRITEUP.md,180,0.005,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,180,7.6,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,180,1.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,19.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;value_bias_over_se
+WRITEUP.md,181,8.45,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;delta_bias_over_se
+WRITEUP.md,181,0.01,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,181,22.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,10.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,182,70.80,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;value_bias_over_se
+WRITEUP.md,182,41.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;delta_bias_over_se
+WRITEUP.md,182,0.02,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,182,79.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,182,44.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,184,4,literal,,"a count of the registration's unbiased legs already published, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,184,7,literal,,"a count of the registration's unbiased legs already published, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,184,2026,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,184,10,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,184,31,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,184,3.61,literal,,"value_bias of smoothed-width-0.020-S0 over that of smoothed-width-0.010-S0, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,184,3.72,literal,,"value_bias_over_se of the same two rows, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,184,3.0,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,184,4.5,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,184,4,literal,,"a quadratic law's ratio for a doubled half-width, 2^2 (mathematics)"
+WRITEUP.md,184,0.0145,literal,,"critical_t times the bridge value's SE, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,186,4,literal,,"the sub-steps of the local-vol run (lv_bias tables of results/linux-zen1/lv-bias-20261117T142937Z.txt, n = 4)"
+WRITEUP.md,186,2,literal,,the factor of the estimate 2(V(4) - V(8)) (lv_bias_left title of results/linux-zen1/lv-bias-20261117T142937Z.txt)
+WRITEUP.md,186,8,literal,,"the sub-steps of the finer level, V(8)"
+WRITEUP.md,188,2,literal,,"the resolution rule of lv_bias_left (""resolved if beyond 2 SE""), results/linux-zen1/lv-bias-20261117T142937Z.txt"
+WRITEUP.md,190,336.8,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_price;asian-arithmetic-call;price
+WRITEUP.md,190,0.355,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;asian-arithmetic-call;bias
+WRITEUP.md,190,0.030,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;asian-arithmetic-call;bias_se
+WRITEUP.md,191,570.4,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_price;down-out-call-discrete-one-step;price
+WRITEUP.md,191,0.131,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-one-step;bias
+WRITEUP.md,191,0.114,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-one-step;bias_se
+WRITEUP.md,192,570.4,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_levels;down-out-call-discrete-hard.n4;value
+WRITEUP.md,192,0.118,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-hard;bias
+WRITEUP.md,192,0.112,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-hard;bias_se
+WRITEUP.md,193,569.6,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_levels;down-out-call-discrete-smoothed-0.005.n4;value
+WRITEUP.md,193,0.061,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-smoothed-0.005;bias
+WRITEUP.md,193,0.072,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-discrete-smoothed-0.005;bias_se
+WRITEUP.md,193,0.005,literal,,"the half-width over S0, the row's name in lv_bias_left of results/linux-zen1/lv-bias-20261117T142937Z.txt"
+WRITEUP.md,194,552.8,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_price;down-out-call-continuous-bridge;price
+WRITEUP.md,194,0.327,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-continuous-bridge;bias
+WRITEUP.md,194,0.108,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-continuous-bridge;bias_se
+WRITEUP.md,195,552.8,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_levels;down-out-call-continuous-sampled-crossing.n4;value
+WRITEUP.md,195,0.683,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-continuous-sampled-crossing;bias
+WRITEUP.md,195,0.169,cell,results/linux-zen1/lv-bias-20261117T142937Z.txt,lv_bias_left;down-out-call-continuous-sampled-crossing;bias_se
+WRITEUP.md,197,0.1,literal,,"percent: lv_bias_left bias over lv_price price, asian-arithmetic-call, results/linux-zen1/lv-bias-20261117T142937Z.txt and results/linux-zen1/lv-report-20261117T142322Z.txt"
+WRITEUP.md,197,0.06,literal,,percent: the same for down-out-call-continuous-bridge
+WRITEUP.md,201,32,literal,,"bits: float32, the type's name"
+WRITEUP.md,201,"16,777,216",cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_prices;asian12.D;paths
+WRITEUP.md,201,0.00062,literal,,"the largest |mean of D-B| over the B price's standard error, metal tables of results/mac-m4max/metal-table-20261118T063834Z.txt"
+WRITEUP.md,201,0.01,literal,,"my reading of the source's ""orders of magnitude"", BENCHMARKS.md GPU-2"
+WRITEUP.md,271,147,literal,,rows of references/comparison_plan.csv (K = 147 in references/measured_results_run2.csv)
+WRITEUP.md,271,74,literal,,rows of references/comparison_plan.csv whose reference is FD:<h>
+WRITEUP.md,271,145,literal,,rows of references/measured_results_run2.csv with verdict pass
+WRITEUP.md,271,12,literal,,"days to the slice, the 12-day expiry (BENCHMARKS.md SVI-6)"
+WRITEUP.md,271,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_run2.csv"
+WRITEUP.md,271,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
+WRITEUP.md,271,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
+WRITEUP.md,271,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
+WRITEUP.md,273,509,literal,,"a count: the rows of this table, results/writeup-figures.csv, these two among them"
+WRITEUP.md,273,306,literal,,"a count: the rows of this table whose kind is literal, these two among them"
+results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
+results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
+results/missed-why.csv,2,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
+results/missed-why.csv,3,"1,000",literal,,"another author's figure: Savine's ms, BENCHMARKS.md AAD-3 ""Source measured"" line"
+results/missed-why.csv,3,575,literal,,"another author's figure: Savine's ms, BENCHMARKS.md AAD-3 ""Source measured"" line"
+results/missed-why.csv,3,4,field,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt;lane_count
+results/missed-why.csv,3,5.8,literal,,"percent: cv of aad3-barrier-mt.tape, results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt"
+results/missed-why.csv,4,4,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;lane_count
+results/missed-why.csv,4,1.85,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape;aad4-asian12.price
+results/missed-why.csv,4,2.09,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price-lanes
+results/missed-why.csv,5,1.43,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape-record;aad4-asian12.hand
+results/missed-why.csv,5,1.40,ratio,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252.tape-record;mc-asian252.hand
+results/missed-why.csv,5,1.75,ratio,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4-asian12.tape-record;aad4-asian12.hand
+results/missed-why.csv,5,1.82,ratio,results/mac-m4max/mc-asian252-20261118T042341Z.txt,mc-asian252.tape-record;mc-asian252.hand
+results/missed-why.csv,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+results/missed-why.csv,5,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+results/missed-why.csv,6,3.39,literal,,"MB: the smallest and largest ""peak_rss idle"" of the release-build AAD-bench files of linux-zen1: results/linux-zen1/aad1-barrier-20261117T070836Z.txt results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt results/linux-zen1/aad4-asian12-20261117T074943Z.txt results/linux-zen1/aad8-asian12-20261117T104204Z.txt results/linux-zen1/aad8-barrier-20261117T133751Z.txt results/linux-zen1/mc-asian252-20261117T075630Z.txt results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt results/linux-zen1/lw-worst-20261117T083521Z.txt results/linux-zen1/lw-worst-20261201T222458Z.txt"
+results/missed-why.csv,6,2.10,literal,,"MB: ""peak_rss idle"" of results/mac-m4max/aad1-barrier-20261118T040001Z.txt"
+results/missed-why.csv,7,"172,032",field,results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt,aad3-barrier-mt;tape_allocated_bytes
+results/missed-why.csv,7,"344,064",literal,,"2 x tape_allocated_bytes, results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
+results/missed-why.csv,7,"565,248",literal,,"peak_rss tape - peak_rss price, results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
+results/missed-why.csv,7,92,literal,,"percent: 8 x tape_allocated_bytes over (peak_rss tape - peak_rss price), results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt"
+results/missed-why.csv,9,0.127,literal,,"another author's figure: the post's fresh-draw rate, BENCHMARKS.md MC-2"
+results/missed-why.csv,9,2.6,literal,,"0.127e6 over mc-asian252.tape paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+results/missed-why.csv,9,1.28,literal,,"0.127e6 over mc-asian252.tape paths/s, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+results/missed-why.csv,10,4.0,literal,,"0.197e6 over mc-asian252.tape paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+results/missed-why.csv,10,1.70,literal,,"1.245e6 over mc3-asian252-mt.tape paths/s, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+results/missed-why.csv,10,1.60,literal,,"1.245e6 over mc3-asian252-mt.tape-lanes paths/s, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+results/missed-why.csv,14,47,heading,BENCHMARKS.md,RNG-4
+results/missed-why.csv,16,"3,000",literal,,"the fit's budget, src/svi/fit.hpp"
+results/missed-why.csv,16,100,literal,,"another author's figure: the steps of the cited fit, BENCHMARKS.md SVI-7"
+results/missed-why.csv,17,28.76,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
+results/missed-why.csv,17,20.03,literal,,"the largest worst_ratio of the prices rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
+results/missed-why.csv,17,24,literal,,"failed summed over the required rows of qs_check_tallies, results/linux-zen1/qs-check-20261117T224419Z.txt"
+results/missed-why.csv,17,20,literal,,"failed summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
+results/missed-why.csv,17,"3,420",literal,,"comparisons summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
