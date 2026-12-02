@@ -3722,9 +3722,10 @@ TEST(RunSummary, AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary) {
   EXPECT_TRUE(of_pin.has_value()) << of_pin.error();
 }
 
-// A host that waits may hold files of the corrected bench with no summary beside them; a host
-// that does not wait may not.
-TEST(RunSummary, AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits) {
+// A host with files of the corrected bench has its summary, and a host that waits has no file of
+// the binary at the pin: files of the run are placed with the summary, when the host no longer
+// waits.
+TEST(RunSummary, AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone) {
   const DocsFile run_file =
       simd_file("c.txt", {"simd-math.log-novec"}, 3, "linux-zen1", [](ResultsFile& raw) {
         testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
@@ -3735,13 +3736,15 @@ TEST(RunSummary, AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits) {
   DocsInputs waits = remeasured_inputs();
   waits.measured_sources = placed_sources(kRunCommit, "linux-zen1");
   waits.files.push_back(run_file);
-  const auto docs = render_docs(waits);
-  EXPECT_TRUE(docs.has_value()) << docs.error();
+  expect_refused(waits,
+                 "results/linux-zen1/c.txt is a file of bench/simd_bench.cpp at the pin 5e5e5e5, "
+                 "and linux-zen1 waits for registered run 5: a host's files of the run are placed "
+                 "with its summary, when it no longer waits");
   DocsInputs placed = placed_inputs();
   placed.files.push_back(run_file);
   expect_refused(placed, std::string(kSummary) +
-                             " is missing, and linux-zen1 has files of the corrected SIMD bench "
-                             "and does not wait");
+                             " is missing, and linux-zen1 has files of the corrected SIMD bench: "
+                             "registered run 5's summary is committed with them");
   DocsInputs summary = summary_inputs("missed", run_files({kNovec, kPlain}));
   summary.run_records.erase(std::string(kSummary));
   expect_refused(summary, std::string(kSummary) + " is missing");

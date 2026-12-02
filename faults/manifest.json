@@ -18048,58 +18048,58 @@
     {
       "id": "run-summary-missing-accepted",
       "kind": "check",
-      "covers": "a host with files of the corrected bench that does not wait has its summary",
-      "bug": "A placed host's files of the run stand with no summary beside them.",
+      "covers": "a host with files of the corrected bench has its summary",
+      "bug": "A host's files of the run stand with no summary beside them.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (corrected && !host_waits(inputs, label)) {",
-          "replace": "    if (corrected && host_waits(inputs, label)) {"
+          "find": "    if (corrected) {",
+          "replace": "    if (corrected && path.empty()) {"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
       "id": "run-summary-missing-wait-ignored",
       "kind": "check",
-      "covers": "a host that waits may hold files of the corrected bench with no summary",
-      "bug": "A host whose files of the run are in before its summary is refused while it waits.",
+      "covers": "a host that waits has no file of the binary at the pin",
+      "bug": "A placing adds a host's files of the run, forgets its summary and the change of scripts/measured_sources.csv, and passes while the host still waits.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (corrected && !host_waits(inputs, label)) {",
-          "replace": "    if (corrected && (!host_waits(inputs, label) || !label.empty())) {"
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned && row.run.empty()) {"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
       "id": "host-waits-any-row",
       "kind": "check",
-      "covers": "a host waits when a pending source names it",
-      "bug": "Any pending source counts the host as waiting, whatever hosts it names.",
+      "covers": "the waiting host's check is of the pin, not of the measured commit",
+      "bug": "A waiting host's files of the run pass, and its files of the measured commit are refused as the run's.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "           return r.kind == kPending && std::ranges::find(r.waits, label) != r.waits.end();",
-          "replace": "           return r.kind == kPending && !label.empty();"
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured) {"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

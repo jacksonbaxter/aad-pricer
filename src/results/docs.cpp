@@ -3341,7 +3341,7 @@ std::string run_commit_words(const HostFiles& host, const SourceRow& row) {
 }
 
 // A host that waits: every printed row of the binary's files at the measured commit carries a
-// mark, and the host has no replaced row and no replaced/ folder.
+// mark, the host has no file of the binary at the pin, no replaced row and no replaced/ folder.
 std::expected<void, std::string> check_waiting_host(std::string_view label, const HostFiles& host,
                                                     const SourceRow& row,
                                                     const std::vector<NoteRule>& rules,
@@ -3357,6 +3357,13 @@ std::expected<void, std::string> check_waiting_host(std::string_view label, cons
   }
   const auto note = out.hosts.find(label);
   for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == row.pinned) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at the pin " + short_commit(row.pinned) + ", and " +
+                             std::string(label) + " waits for registered run " + row.run +
+                             ": a host's files of the run are placed with its summary, when it no "
+                             "longer waits");
+    }
     if (!is_simd_bench(e.file) || e.file.required("commit") != row.measured) {
       continue;
     }
@@ -4154,14 +4161,6 @@ std::expected<std::string, std::string> steps_sentence(std::string_view label,
          "the earlier commit stands in their place.\n";
 }
 
-// Whether a pending source names the host as waiting for its run.
-bool host_waits(const DocsInputs& inputs, std::string_view label) {
-  const auto sources = parse_sources(inputs.measured_sources);
-  return sources && std::ranges::any_of(*sources, [label](const SourceRow& r) {
-           return r.kind == kPending && std::ranges::find(r.waits, label) != r.waits.end();
-         });
-}
-
 // The host's summary, checked against the host's files and step records: its host, its run
 // commit that of every corrected-bench file among the host's results, and its step record there.
 std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsInputs& inputs,
@@ -4172,10 +4171,10 @@ std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsIn
   if (text == inputs.run_records.end()) {
     const bool corrected = std::ranges::any_of(
         host.results, [](const ResultsEntry& e) { return is_corrected_simd(e.file); });
-    if (corrected && !host_waits(inputs, label)) {
+    if (corrected) {
       return std::unexpected(path + " is missing, and " + std::string(label) +
-                             " has files of the corrected SIMD bench and does not wait: "
-                             "registered run 5's summary is committed with them");
+                             " has files of the corrected SIMD bench: registered run 5's summary "
+                             "is committed with them");
     }
     return std::nullopt;
   }
@@ -6295,7 +6294,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "and on no other row; each mark's words once under its table, their figures read from the "
       "committed summary or compiler record the note's row names; the counts' line of the "
       "targets being measured again; and, for a source measured again, a note for it, a mark on "
-      "every row of that binary on each host that waits, and, on each host that does not, a file "
+      "every row of that binary on each host that waits, which has no file of the binary at the "
+      "new commit, and, on each host that does not, a file "
       "of the new commit, every file of the binary among its results of that commit, and "
       "those of the earlier commit in its `replaced/` folder, which holds nothing else, with the "
       "sentence that says so, from that host's replaced row; once the source is timed again, "
@@ -6307,7 +6307,7 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "Each folder of a host is counted, and its sentence names each file of it that the pages "
       "read, with what reads it, generated from what the tool reads to make them. "
       "It holds a host's summary of registered run 5 (`records/simd-rerun-summary.txt`), "
-      "required once the host has files of the corrected SIMD bench and waits for no source: "
+      "required once the host has files of the corrected SIMD bench: "
       "that it is of that host, names its binary's hash and is of the commit of the host's files "
       "of the corrected SIMD bench, with its step record of that binary beside it; that each "
       "step record is of its host, of that commit and of the commit "

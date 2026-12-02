@@ -733,7 +733,7 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
   expect_reason(dir,
                 "results/linux-zen1/records/simd-rerun-summary.txt is the summary of "
                 "mac-m4max, not of linux-zen1");
-  // With no step record the summary is refused, and with neither, the host, which does not wait.
+  // With no step record the summary is refused, and with neither, the host's files of the run.
   std::ofstream(host / "records" / "simd-rerun-summary.txt") << summary;
   fs::remove(host / "records" / "simd-rerun-steps-1.txt");
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
@@ -744,7 +744,8 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
   expect_reason(dir,
                 "results/linux-zen1/records/simd-rerun-summary.txt is missing, and linux-zen1 "
-                "has files of the corrected SIMD bench and does not wait");
+                "has files of the corrected SIMD bench: registered run 5's summary is committed "
+                "with them");
 }
 
 // A host's replaced/ folder is read: its files of the measured commit are the earlier files its
