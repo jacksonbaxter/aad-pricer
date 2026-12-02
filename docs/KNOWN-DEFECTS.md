@@ -3,9 +3,9 @@
 Measured code is the code a published benchmark times, or whose output a published figure rests
 on: most of `src/`, `bench/`, the measured tools under `tools/`, the bench presets and
 `scripts/run_bench.sh`. If it changes, every figure resting on it is measured again under a
-prediction committed first. So where a defect there changes no published figure, I left the code
-alone and state the defect here, with how I know which figures it can reach and what would fix it
-at the next measured run. An entry with no command shown is seen by reading the lines it names. One
+prediction committed first. So where a defect there changes no published figure, I chose to leave
+the code alone; the defect is stated here, with what shows which figures it can reach and what
+would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. One
 entry is of the build's input, not of measured code: a third-party archive the build fetches.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
 figures were measured at. It does not hold comments, or the files it does not list that are
@@ -25,7 +25,7 @@ verdict rests, as the `<kernel>-indirect` row
 *Reaches:* those four rows, and SIMD-1's kernel ratios and RNG-4's scalar cycles a value
 wherever they are read from them, which `BENCHMARKS.md` says carry the call; not the lane rows,
 Philox or xoshiro256++, whose scalar sides call the generator directly
-(`:436` and `:491`), or any other workload. Philox's
+(`bench/simd_bench.cpp:436` and `:491`), or any other workload. Philox's
 scalar row of 8bb2116 on `linux-zen1` carries another note: the compiler vectorised its loop
 4 values wide (`results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt`, the compiler's record of
 that build).
@@ -46,7 +46,7 @@ indirect runs over their median (`results/linux-zen1/iteration/simd-call-summary
   (`results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201807Z.txt`), and a login to the host, at
   20:18:14Z on 2026-12-01, fell inside that run.
 
-*Verdict, by the registration's rule* (`:42`): three kernels are outside the spread,
+*Verdict, by the registration's rule* (`results/linux-zen1/iteration/simd-call-summary.txt:42`): three kernels are outside the spread,
 so the bench is corrected. Since 4e27cdd each kernel's scalar side is three rows over the same
 inputs: `novec`, a loop calling the kernel directly with vectorising, interleaving and unrolling
 switched off; `plain`, the same loop as the compiler makes it; and `indirect`. Registered run 5
@@ -66,8 +66,8 @@ the binary until its rows of registered run 5 are in, each with a generated note
 stated underflow term and adds 2^-50 of the bound, 2^-1072 and 2^-52 (|hand| + |tape|) a batch.
 *Unaffected:* every term widens the bound. The files print the largest distance over the applied
 bound (`check hand-vs-tape`): at most 3.554e-06 on the pricer workloads and 7.656e-05 on
-`lw-worst`. By reading, the applied bound is at most about twice the stated one; I have not
-recomputed it from a run. *Fix (next measured run):* state the applied bound.
+`lw-worst`. By reading, the applied bound is at most about twice the stated one; it has not
+been recomputed from a run. *Fix (next measured run):* state the applied bound.
 
 ### Tape bytes per path are computed from the counts
 
@@ -107,7 +107,7 @@ measured run):* print both; refuse fewer than 2 lanes.
 `references/oracle_values.csv`: 12 decimals make a change from another maths library unlikely,
 not impossible, since a value within that library's rounding of a half unit in the 12th decimal
 prints differently. Whether any committed row is that close is not checked. *Unaffected:*
-values print by `%.12f` (`:872`), apart from this text, and a ctest
+values print by `%.12f` (`tools/quadrature/quadrature.cpp:872`), apart from this text, and a ctest
 test regenerates the file and compares it. *Fix (next measured run):* "except at a rounding tie".
 
 ### A comment says local volatility needs no kernel change
@@ -155,8 +155,8 @@ next row's, to the bit, recomputable from the file. A `lw-worst` row is the step
 `src/platform/fp_state.cpp:41-52`. *Unaffected:* every file of a measured run under `results/` (not the
 two fault-injection reports, or the summaries and the compiler's records, which are not runs)
 records the register in `fp_state` (MXCSR 0x1fa0, 0x1fb0, 0x1fb2 or 0x1fba on `linux-zen1`; FPCR 0x0 on
-`mac-m4max`), each with round to nearest in its rounding field. I have not shown the worker
-threads' state. *Fix (next measured run):* require the rounding field; say it is per thread.
+`mac-m4max`), each with round to nearest in its rounding field. The worker threads' state
+is not shown. *Fix (next measured run):* require the rounding field; say it is per thread.
 
 ### A two-CPU mask reads as pinned for a one-thread row
 
@@ -173,9 +173,9 @@ the mask with the thread count in the measured code too.
 
 `tools/svi_fit/main.cpp:293`: `FitChain` returns one entry per slice, fitted or not.
 Also `Phi/(n-5)` (`:140`,
-`:412`) divides by zero at 5 quotes, which the fit accepts.
+`:412`) divides by zero at 5 settlements, which the fit accepts.
 *Unaffected:* `:286` checks the same fits; the published slices have 65, 51
-and 64 quotes. *Fix (next measured run):* test each slice's fit; n/a at 5.
+and 64 settlements (the `quotes` column of the `svi-fit-report` files). *Fix (next measured run):* test each slice's fit; n/a at 5.
 
 ### The quote-sensitivity check does not require its alternative fits to converge
 
@@ -220,7 +220,9 @@ a discount factor of 1e308, six puts at prices 1 to 16, two calls at strike = pr
 1e306) gives +inf where the true value is 1.25e305 bp.
 
 *Why it stays:* the object of `src/svi/fit.cpp` is linked into the timed SVI tools (the SVI fit
-tool and the eSSVI, local-volatility and quote-sensitivity reports), and a correction changes
+tool and the eSSVI, local-volatility and quote-sensitivity reports), and the file is a measured source
+(`scripts/measured_sources.csv:217`, class `timed`): a change to it means
+the figures resting on it are measured again. A correction is expected, not found, to change
 that object's machine code beyond this function, moving the fit's timed inner solver. So SVI-7,
 SVI-8 and SVI-10's cost would have to be measured again on both machines, for a value no
 published run reaches: every published SVI-6 is between 0.29 and 1.60 bp, on error sums of at
@@ -229,7 +231,7 @@ the next commit that measures the SVI tools again on both machines.
 
 *What holds it meanwhile:* `FitMetrics.MeanAbsPriceErrorKnownOverflowOnTheFuzzedSlice` and
 `FitMetrics.MeanAbsPriceErrorKnownOverflowOnAHandMadeSlice`
-(`tests/svi/fit_test.cpp:378`, `:428`) pin today's +inf on the two slices
+(`tests/svi/fit_test.cpp:381`, `:431`) pin today's +inf on the two slices
 above, each comment giving the true value, so the correction is a change of one expectation in
 each. The fuzz target requires SVI-6 never to be NaN and, wherever 1e4 times the error sum fits
 in a double, to equal its own computation of the formula bit for bit; fits past that limit are
@@ -311,7 +313,8 @@ archive of Let's Be Rational, the implied-volatility inversion of the svi area, 
 site over plain http and checks it against a pinned SHA-256; the comment above says the hash is
 all that protects it. Two things make that fragile. The site sends the file chunked, with no
 length, and its speed varies: on 2026-12-02 three fetches of it took 1 s, 77 s, and more than
-120 s, the last cut off by a time limit before its end. A transfer cut short has another hash,
+120 s, the last cut off by a time limit before its end (timed by hand; no file of the repository
+records them). A transfer cut short has another hash,
 and the configure then stops. And the pinned file is not the archive alone: the 7z archive ends
 at 8,191,449 bytes, and the pinned file has 8,191,851, the archive and 402 bytes of HTML that the
 site's free web host appends to what it serves. If the host changes that trailer, the pin
@@ -374,7 +377,10 @@ registered run. What differs from the measured commit:
   QuantLib bench under both QuantLib presets (the linked QuantLib bench itself was not compared);
   on `linux-zen1`, the 12 measured binaries of `release` and the 12 of `release-avx2` are byte
   for byte the same. The QuantLib presets were not compared on `linux-zen1`, which publishes no
-QuantLib figure, and builds with other flags were not compared.
+QuantLib figure, and builds with other flags were not compared. No file of the repository records
+  this comparison; a reader repeats it by building the two commits as described here. The two
+  commits are six apart, the comment commit and five others
+  (`git log --oneline 8ebcf4b..3614324`), so the comparison covers those five too.
 
 `src/f32/float_kernels.hpp` and `src/metal/kernels.metal` are not compiled as code alone: CMake
 reads both as text into the GPU library's source
