@@ -7195,6 +7195,7 @@
     },
     {
       "id": "metal-philox-mulhi",
+      "system": "Darwin",
       "kind": "check",
       "covers": "Philox known answers on the GPU",
       "bug": "The GPU's mulhi flips its low bit when a is odd, so only the Metal Philox is wrong.",
@@ -7214,6 +7215,7 @@
     },
     {
       "id": "metal-philox-key-swap",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the GPU's draw stream against the production DrawStep",
       "bug": "DrawBlock keys Philox with the seed's words swapped.",
@@ -7233,6 +7235,7 @@
     },
     {
       "id": "metal-uniform-one",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the GPU's 23-bit uniform, exact and never 0 or 1",
       "bug": "The uniform is float(w) 2^-32, which rounds to 1.0 for the top 128 words.",
@@ -7252,6 +7255,7 @@
     },
     {
       "id": "metal-fast-math",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the library's compile options, safe math and precise functions",
       "bug": "The library is compiled in fast math mode with fast functions.",
@@ -7271,6 +7275,7 @@
     },
     {
       "id": "metal-contract-on",
+      "system": "Darwin",
       "kind": "check",
       "covers": "no contraction in the GPU library",
       "bug": "The library source lets the compiler contract a * b + c into a fused multiply-add.",
@@ -7290,6 +7295,7 @@
     },
     {
       "id": "metal-exp-via-exp2",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the GPU exp the kernels use, within 4 ULP",
       "bug": "exp(x) is computed as exp2(x log2 e), whose rounded product loses accuracy as |x| grows.",
@@ -7309,6 +7315,7 @@
     },
     {
       "id": "metal-log-via-shift",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the GPU log the kernels use, within 4 ULP",
       "bug": "log(x) is computed as log(1 + (x - 1)), which cancels for x near 0 and near 1.",
@@ -7328,6 +7335,7 @@
     },
     {
       "id": "metal-compensation-dropped",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the compensated span sum, as the GPU compiles it",
       "bug": "The carry is set to zero, as a compiler that reassociated (t - sum) - y would leave it.",
@@ -7347,6 +7355,7 @@
     },
     {
       "id": "metal-denormal-probe-normal",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the measured denormal behaviour, as the test pins it",
       "bug": "The smallest denormal input becomes the smallest normal plus one ULP.",
@@ -7366,6 +7375,7 @@
     },
     {
       "id": "metal-uint-probe-truncates",
+      "system": "Darwin",
       "kind": "check",
       "covers": "uint to float on the GPU, round to nearest even",
       "bug": "The probe converts with the low 8 bits truncated, as round toward zero would.",
@@ -7385,6 +7395,7 @@
     },
     {
       "id": "metal-buffer-offset",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the command buffer split",
       "bug": "Every command buffer writes its span sums from the start of the output buffer.",
@@ -7404,6 +7415,7 @@
     },
     {
       "id": "metal-draw-second-word",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-2 on asian12",
       "bug": "The Asian kernel's uniform comes from the block's second word, not the production first.",
@@ -7423,6 +7435,7 @@
     },
     {
       "id": "metal-onestep-weight",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-2 on barrier156",
       "bug": "The one-step weight ignores the survival probability, so every path survives.",
@@ -7442,6 +7455,7 @@
     },
     {
       "id": "metal-no-device-skip",
+      "system": "Darwin",
       "kind": "check",
       "covers": "a GPU test skipped on a Mac with a Metal device",
       "bug": "HasDevice says there is no device, so every Gpu test skips with its reason.",
@@ -7453,7 +7467,7 @@
         }
       ],
       "preset": "release",
-      "targets": ["all"],
+      "targets": ["all", "aadp_metal"],
       "command": ["python3", "-I", "scripts/run_tests.py", "ctest", "release", "--jobs", "{jobs}"],
       "detect": "test",
       "reason": "run_tests: skipped, not allowed: Gpu\\.PhiloxKnownAnswersTenAndSevenRounds",
@@ -11792,6 +11806,7 @@
     },
     {
       "id": "metal-report-stdout",
+      "system": "Darwin",
       "kind": "check",
       "covers": "a Metal report run writes only the report on stdout",
       "bug": "The report run leaves its text on stdout, so the stamp cannot read the file.",
@@ -11812,6 +11827,7 @@
     },
     {
       "id": "metal-report-run-flags-text",
+      "system": "Darwin",
       "kind": "check",
       "covers": "aadp_metal_report's run flags are for the report only",
       "bug": "The text modes take run flags they cannot record.",
@@ -11832,6 +11848,7 @@
     },
     {
       "id": "metal-report-price-cells",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-2's and GPU-3's price table holds the text's figures",
       "bug": "The price table writes each column's mean where its standard error goes.",
@@ -11852,6 +11869,7 @@
     },
     {
       "id": "metal-report-relative",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-3's relative difference is over the subtracted column's mean",
       "bug": "The relative difference D - B is taken over C's mean, not B's.",
@@ -11872,6 +11890,7 @@
     },
     {
       "id": "metal-report-gpu2-ratio",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-2's ratio in the report is the GPU's, not the CPU line's",
       "bug": "The GPU-2 table writes the CPU float32 line's ratio where the GPU's goes.",
@@ -11892,6 +11911,7 @@
     },
     {
       "id": "metal-report-time-price",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-1's time table holds each line's own price",
       "bug": "The time table writes the least time where the line's price goes.",
@@ -11912,6 +11932,7 @@
     },
     {
       "id": "metal-report-time-timed",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-1's time table is a timed table",
       "bug": "The time table is written as not a timing, so the stamp and the table tool take its seconds for derived figures.",
@@ -11932,6 +11953,7 @@
     },
     {
       "id": "metal-report-buffers",
+      "system": "Darwin",
       "kind": "check",
       "covers": "GPU-1's breakdown counts the command buffers",
       "bug": "The breakdown writes one command buffer whatever the split.",
@@ -11952,6 +11974,7 @@
     },
     {
       "id": "metal-report-prices-only",
+      "system": "Darwin",
       "kind": "check",
       "covers": "a Metal report says it holds prices only and no AAD runs on the GPU",
       "bug": "The header stops saying that AAD does not run on the GPU.",
@@ -13143,6 +13166,7 @@
     },
     {
       "id": "metal-report-relative-row-missing",
+      "system": "Darwin",
       "kind": "check",
       "covers": "the Metal table's relative-difference check fails on a missing row, tests/metal/run_bench_metal_test.sh",
       "bug": "The pair D-B is written as DB, so the table has no asian252.D-B row and nothing checks its relative difference.",

@@ -495,14 +495,41 @@ class TheRealManifest(unittest.TestCase):
             self.assertNotIn("fault-injection", steps, entry["id"])
 
     def test_only_the_pinned_faults_carry_a_system(self):
-        # Each is against aadp_count_branches, which cmake/area_bench.cmake builds on Linux only.
-        # Marking one more fault fails here: the mark must never become a way to drop a fault.
+        # The Linux ones are against aadp_count_branches, which cmake/area_bench.cmake builds on
+        # Linux only. The Darwin ones are against aadp_metal_test, aadp_metal_report and
+        # aadp_metal_info, or aadp_metal, which compiles the Metal backend: cmake/area_metal.cmake
+        # builds them on macOS only, since the backend needs an Apple platform. Marking one more
+        # fault fails here: the mark must never become a way to drop a fault.
         pinned = {
             "count-branches-never-enabled": "Linux",
             "count-branches-failure-swallowed": "Linux",
             "count-branches-sha256-round": "Linux",
             "count-branches-signal-not-passed": "Linux",
             "count-branches-orphan": "Linux",
+            "metal-philox-mulhi": "Darwin",
+            "metal-philox-key-swap": "Darwin",
+            "metal-uniform-one": "Darwin",
+            "metal-fast-math": "Darwin",
+            "metal-contract-on": "Darwin",
+            "metal-exp-via-exp2": "Darwin",
+            "metal-log-via-shift": "Darwin",
+            "metal-compensation-dropped": "Darwin",
+            "metal-denormal-probe-normal": "Darwin",
+            "metal-uint-probe-truncates": "Darwin",
+            "metal-buffer-offset": "Darwin",
+            "metal-draw-second-word": "Darwin",
+            "metal-onestep-weight": "Darwin",
+            "metal-no-device-skip": "Darwin",
+            "metal-report-stdout": "Darwin",
+            "metal-report-run-flags-text": "Darwin",
+            "metal-report-price-cells": "Darwin",
+            "metal-report-relative": "Darwin",
+            "metal-report-gpu2-ratio": "Darwin",
+            "metal-report-time-price": "Darwin",
+            "metal-report-time-timed": "Darwin",
+            "metal-report-buffers": "Darwin",
+            "metal-report-prices-only": "Darwin",
+            "metal-report-relative-row-missing": "Darwin",
         }
         marked = {f["id"]: f["system"] for f in self.faults if "system" in f}
         self.assertEqual(marked, pinned)

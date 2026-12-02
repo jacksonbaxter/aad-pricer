@@ -3745,7 +3745,7 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 | 10 | withdrawn and rerun figures | no | copied from results/verdicts.csv; no committed file holds a withdrawn run |
 | 533 | verdict rows' notes | no | copied from results/verdicts.csv |
 | 503 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
-| 5 | the README's count of faults | yes | counted from faults/manifest.json by kind and by system |
+| 6 | the README's count of faults | yes | counted from faults/manifest.json by kind and by system |
 | 391 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14610; held by none: 1050.
+Held by a check: 14611; held by none: 1050.
