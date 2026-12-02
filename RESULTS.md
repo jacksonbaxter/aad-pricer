@@ -376,6 +376,7 @@ The header of run 2, `references/measured_results_run2.csv`:
 |---|---|---|---|---|
 | the run of 2026-11-17 | 39 | 2026-11-17T07:12:05Z | 2026-11-17T14:49:26Z | the host's scheduled timers running; the late run of 2026-11-17 is this host's only run with them paused |
 | the late run of 2026-11-17 | 5 | 2026-11-17T21:56:16Z | 2026-11-17T22:44:19Z | the host's scheduled timers paused (20 system, 3 user) for the whole run |
+| the window of 2026-12-01 | 1 | 2026-12-01T22:25:57Z | 2026-12-01T22:25:57Z | registered runs 1 to 4 in a window of this project's own taken at 20:05:07Z and settled (the 1-minute load under 0.5 for 120 s) before its first step; no other process of this project ran before any step; the window paused the host's scheduled timers (11 system and 3 user) from 20:05:07Z to 22:27:53Z by the window's own log and its records name nothing else on the host as paused or stopped; a status check from another machine logged in to the host 40 times (once a minute from 20:08:12Z to 20:35:19Z then every ten minutes to 22:35:58Z) each time written when the check returned (docs/window-linux-zen1-20261201.txt); 120 of the window's 122 files are in results/linux-zen1/iteration/ and results/linux-zen1/counters/ and are not counted here |
 
 No row of `results/run_conditions.csv` covers a file of this host whose run is `-` in the files table: what ran beside it is only what its header records.
 
@@ -391,6 +392,7 @@ No row of `results/run_conditions.csv` covers a file of this host whose run is `
 | [aad4-asian12-avx2-20261117T114352Z.txt](results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt) | result | `8bb2116` | 2026-11-17T11:44:03Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
 | [aad8-asian12-20261117T104204Z.txt](results/linux-zen1/aad8-asian12-20261117T104204Z.txt) | result | `8bb2116` | 2026-11-17T10:42:11Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
 | [aad8-barrier-20261117T133751Z.txt](results/linux-zen1/aad8-barrier-20261117T133751Z.txt) | result | `8bb2116` | 2026-11-17T13:42:18Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
+| [barrier-bias-20261201T222557Z.txt](results/linux-zen1/barrier-bias-20261201T222557Z.txt) | result | `b61e52b` | 2026-12-01T22:25:57Z | the window of 2026-12-01 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4,6 |
 | [essvi-fit-20261117T104708Z.txt](results/linux-zen1/essvi-fit-20261117T104708Z.txt) | result | `8bb2116` | 2026-11-17T10:47:08Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
 | [essvi-price-20261117T104710Z.txt](results/linux-zen1/essvi-price-20261117T104710Z.txt) | result | `8bb2116` | 2026-11-17T10:47:10Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
 | [essvi-timing-20261117T142319Z.txt](results/linux-zen1/essvi-timing-20261117T142319Z.txt) | result | `8bb2116` | 2026-11-17T14:23:20Z | the run of 2026-11-17 | Linux, os-release VERSION_ID 13, name withheld | AMD Ryzen Embedded V1605B with Radeon Vega Gfx | pinned, CPUs 4 |
@@ -436,6 +438,10 @@ Each plants one bug at a time and records whether its check caught it. The manif
 | file | commit | time (UTC) | faults run | scope | summary |
 |---|---|---|---|---|---|
 | [fault-injection-20261103T165305Z.txt](results/linux-zen1/fault-injection-20261103T165305Z.txt) | `dba8dc5` | 2026-11-03T16:53:05Z | 29 | subset, 29 of 41 faults, leaving out check-asan, check-ubsan, check-tsan, fuzz-smoke, fuzz-cp950, fuzz-taifex-options, fuzz-taifex-futures, fuzz-plan, fuzz-references, fuzz-measure-line, fuzz-results-file, fuzz-results-json. Linux host run: the 9 fuzz faults and the check-asan, check-ubsan and check-tsan sanitizer faults run only on the Mac by rule, so they are left out here | caught=29 not-caught=0 not-applied=0 baseline-failed=0 |
+
+`results/linux-zen1/counters/` holds 42 files: the runs under a hardware-counter wrapper and the plain runs beside them with their summary. No table, figure or verdict on these pages reads them, and no time in them is a published timing; [docs/REGISTERED-RUNS.md](docs/REGISTERED-RUNS.md) explains them.
+
+`results/linux-zen1/iteration/` holds 80 files: the diagnosis runs of one iteration and their summary. No table, figure or verdict on these pages reads them, and no time in them is a published timing; [docs/REGISTERED-RUNS.md](docs/REGISTERED-RUNS.md) explains them.
 
 ### Benchmarks
 
@@ -1373,6 +1379,30 @@ Checks: value-bits pass (0 of its bound); skip-equals-tape pass (0 of its bound)
 | theta | tape-lanes | -2.9296604 | 0.007665 | 0 (pathwise) | - | - | 0.00014 |
 
 ### Reports
+
+#### Bias of each barrier treatment under exact GBM steps, value and pathwise delta by the production tape, against the oracle values
+
+`report_barrier_bias`, commit `b61e52bb91bb`, claim `result`, started 2026-12-01T22:25:57Z. Targets: none. Timings: no. Derived from the option chain: no.
+
+| row | against | value | value_se | value_reference_id | value_reference | value_bias | value_bias_over_se | value_expected | value_ok | delta | delta_se | delta_reference_id | delta_reference | delta_bias | delta_bias_over_se | delta_expected | delta_ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bridge | continuous | 4.394370450259619 | 0.004228249859055217 | O7 | 4.397502559963 | -0.0031321097033805145 | -0.7407579513478351 | unbiased | yes | 0.8559744390401456 | 0.0011361968777778568 | CB095.delta | 0.856602957897 | -0.0006285188568544431 | -0.5531777715176294 | unbiased | yes |
+| sampled-crossing-hard | continuous | 4.394544505271499 | 0.004145440125153865 | O7 | 4.397502559963 | -0.002958054691500678 | -0.7135683069094828 | unbiased | yes | 0.3380281363651444 | 0.0002842858141372912 | CB095.delta | 0.856602957897 | -0.5185748215318556 | -1824.1318973496805 | measured | yes |
+| one-step-survival | discrete | 4.904209671978189 | 0.004057948086711184 | O5 | 4.906789035411 | -0.002579363432810844 | -0.6356324373043722 | unbiased | yes | 0.7972489808156947 | 0.0005169148237340848 | O6 | 0.797814191618 | -0.000565210802305316 | -1.0934312121721546 | unbiased | yes |
+| hard-indicator | discrete | 4.9039424189962375 | 0.004474816708127138 | O5 | 4.906789035411 | -0.0028466164147626927 | -0.6361414557143051 | unbiased | yes | 0.39066064249647386 | 0.00028648466421856854 | O6 | 0.797814191618 | -0.4071535491215262 | -1421.205390634437 | biased | yes |
+| hard-indicator-naive-delta-limit | discrete | 4.9039424189962375 | 0.004474816708127138 | O5 | 4.906789035411 | -0.0028466164147626927 | -0.6361414557143051 | measured | yes | 0.39066064249647386 | 0.00028648466421856854 | DB095.naive | 0.391014328705 | -0.0003536862085261605 | -1.2345729203023645 | unbiased | yes |
+| bridge-on-the-discrete-contract | discrete | 4.394370450259619 | 0.004228249859055217 | O5 | 4.906789035411 | -0.512418585151381 | -121.18928687574736 | biased | yes | 0.8559744390401456 | 0.0011361968777778568 | O6 | 0.797814191618 | 0.05816024742214554 | 51.18852952306451 | measured | yes |
+| smoothed-width-0.005-S0 | discrete | 4.883382866930788 | 0.004458177980374004 | O5 | 4.906789035411 | -0.023406168480212486 | -5.250164659924345 | measured | yes | 0.7992617515742495 | 0.0013575988199752743 | O6 | 0.797814191618 | 0.0014475599562494557 | 1.0662648898559146 | measured | yes |
+| smoothed-width-0.010-S0 | discrete | 4.823979872214499 | 0.004355322394625595 | O5 | 4.906789035411 | -0.08280916319650089 | -19.01332569517384 | measured | yes | 0.8067687420676131 | 0.0010598958233443857 | O6 | 0.797814191618 | 0.008954550449613019 | 8.448519422746578 | measured | yes |
+| smoothed-width-0.020-S0 | discrete | 4.607594704266682 | 0.004225701342926755 | O5 | 4.906789035411 | -0.29919433114431815 | -70.80347304835645 | measured | yes | 0.8327194491036028 | 0.0008511229706177621 | O6 | 0.797814191618 | 0.0349052574856028 | 41.01082768365171 | measured | yes |
+
+#### Verdict: every expectation of the bias table, judged by the absolute bias against t SE
+
+`report_barrier_bias_verdict`, commit `b61e52bb91bb`, claim `result`, started 2026-12-01T22:25:57Z. Targets: none. Timings: no. Derived from the option chain: no.
+
+| row | expectations (count) | failed (count) | critical_t | alpha_f | batches (count) | verdict |
+|---|---|---|---|---|---|---|
+| all | 9 | 0 | 3.4178130216347427 | 0.01 | 64 | every-expectation-holds |
 
 #### eSSVI beside raw SVI per slice: the cost in fit error, settlements
 
@@ -3611,19 +3641,19 @@ The tables derived from the option chain keep its terms. The attribution their f
 
 ## What the check holds
 
-`aadp_results_table --docs . --check` regenerates the README's headline block and this page from the committed files and fails on any difference. It holds: every figure of the headline and of each host's tables, computed from its results file; each headline verdict, from that figure and the bar its row states, the bar checked against the target's heading in BENCHMARKS.md; the oracle runs' counts, from their files; each verdict row against BENCHMARKS.md's "Measured" lines, by target, host and the words it quotes in `results/stated.csv`, and against the headline row it names; that each file, test and curated file a row names exists; that each run of `results/run_conditions.csv` spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. It does not read: the conditions in words of `results/run_conditions.csv`; the notes, and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its headings and the words the rows quote; what a test row's tests assert, or whether they pass, which ctest checks; a curated file's figures against the run they came from; and whether an exported tree's contents are those of the commit it names. Of the 84 reportable results files, 83 were run from an exported tree (`tree_state: exported`), whose commit the stamp takes from the tree's `COMMIT` file.
+`aadp_results_table --docs . --check` regenerates the README's headline block and this page from the committed files and fails on any difference. It holds: every figure of the headline and of each host's tables, computed from its results file; each headline verdict, from that figure and the bar its row states, the bar checked against the target's heading in BENCHMARKS.md; the oracle runs' counts, from their files; each verdict row against BENCHMARKS.md's "Measured" lines, by target, host and the words it quotes in `results/stated.csv`, and against the headline row it names; that each file, test and curated file a row names exists; that each run of `results/run_conditions.csv` spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. It does not read: the conditions in words of `results/run_conditions.csv`; the notes, and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its headings and the words the rows quote; what a test row's tests assert, or whether they pass, which ctest checks; a curated file's figures against the run they came from; and whether an exported tree's contents are those of the commit it names. Of the 85 reportable results files, 84 were run from an exported tree (`tree_state: exported`), whose commit the stamp takes from the tree's `COMMIT` file.
 
 Every number on the two generated pages, by kind (`aadp_results_table --docs . --inventory` prints the same):
 
 | numbers | kind | held by a check | how |
 |---|---|---|---|
-| 13768 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
+| 13889 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
 | 48 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
 | 4 | other rows' conditions | no | copied from results/verdicts.csv |
 | 10 | withdrawn and rerun figures | no | copied from results/verdicts.csv; no committed file holds a withdrawn run |
 | 459 | verdict rows' notes | no | copied from results/verdicts.csv |
-| 411 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
+| 434 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
 | 384 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14238; held by none: 884.
+Held by a check: 14359; held by none: 907.

@@ -1,0 +1,164 @@
+aadp-results 1
+claim: result
+reportable: yes
+reportable_reason: none
+host_label: linux-zen1
+cpu_model: AMD Ryzen Embedded V1605B with Radeon Vega Gfx
+logical_cpus: 8
+arch: x86_64
+kernel: Linux 6.12.118+deb13-amd64
+os: Linux, os-release VERSION_ID 13, name withheld
+compiler_id: Clang
+compiler_version: 23.1.4
+cxx_standard: 23
+cxx_flags: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -march=x86-64-v3 -maes -mpclmul -O3 -DNDEBUG
+build_type: Release
+simd_cmake_target: avx2
+simd_target: AVX2
+simd_double_lanes: 4
+pinning_state: pinned
+pinned_cpus: 4
+meant_idle_cpus: 5 (not enforced)
+pin_method: inherited mask, read back
+observed_cpu: 4
+qos_class: not applicable
+process_nice: 0
+fp_register: MXCSR
+fp_state: 0x1fb0
+fp_ftz: clear
+fp_daz: clear
+timer_source: rdtscp
+timer_calibrated_hz: 1997961206.9
+timer_calibration_spread: 0.000000
+timer_granularity_ticks: 20
+timer_min_delta_ticks: 20
+timer_resolution_ns: 10.010
+timer_read_cost_ns: 19.394
+timer_note: invariant TSC yes
+clock_source: CLOCK_MONOTONIC_RAW
+clock_getres_ns: 1.0
+clock_resolution_ns: 20.0
+repetitions: 1
+batches_per_repetition: 20
+warmup: harness 50 ms, then Google Benchmark min_warmup_time 0.05 s; samples from both discarded
+commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
+commit_source: COMMIT file
+tree_state: exported
+run_started_at: 2026-12-01T20:20:08Z
+bench_workloads: simd-european
+bench_scale: 1 (the workloads' full sizes)
+bench_seed: 20261119
+bench_mc_batches: 50
+bench_threads: 1 for every variant
+bench_instruction_set: AVX2 (AADP_SIMD_TARGET=avx2, Highway static dispatch); scalar variants are the scalar pricer and kernels of the same binary
+simd_lane_widths_timed: 1,2,4
+simd_lane_ceiling: 4 double lanes on AVX2: no SIMD speedup over one lane can exceed 4. NEON is 2 wide, SSE2 2, AVX2 4, AVX-512 8; Zen 1 runs each 256-bit AVX2 operation as two 128-bit halves, so about 2 lanes' throughput there
+simd_check: pass
+smt_siblings: 4-5
+governor: performance
+cpufreq_driver: acpi-cpufreq
+frequency_khz: cpu4:3580909
+max_frequency_khz: 2000000
+turbo: enabled
+perf_counters_source: perf_event_open
+perf_counters_scope: user space only, this thread (exclude_kernel, exclude_hv), measured repetitions only
+perf_cycles: 2374634118
+perf_instructions: 2677324955
+perf_counters_note: time_enabled_ns=671303393 time_running_ns=671303393 not multiplexed
+peak_rss_bytes: 4939776
+measure_start: measure.sh: start load1=1.09 at=2026-12-01T20:20:08Z cpus=4 governor=performance freq_khz=cpu4:2600698 perf_event_paranoid=2
+measure_end: measure.sh: end load1=1.08 exit=0 at=2026-12-01T20:20:10Z cpus=4 governor=performance freq_khz=cpu4:2498033 perf_event_paranoid=2
+
+@section benchmark_json
+{
+  "context": {
+    "date": "2026-12-01T13:20:09-07:00",
+    "num_cpus": 8,
+    "mhz_per_cpu": 2000,
+    "cpu_scaling_enabled": false,
+    "aslr_enabled": true,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 2
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 65536,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 524288,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 4194304,
+        "num_sharing": 8
+      }
+    ],
+    "load_avg": [
+      1.08936,
+      1.02588,
+      0.844727
+    ],
+    "library_version": "v1.10.0",
+    "library_build_type": "release",
+    "json_schema_version": 1
+  },
+  "benchmarks": [
+    {
+      "name": "simd-european.lanes-4/iterations:20/repeats:1/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-european.lanes-4/iterations:20/repeats:1/manual_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 20,
+      "real_time": 3.3568074178378247e+07,
+      "cpu_time": 3.3562954950000003e+07,
+      "time_unit": "ns",
+      "items_per_second": 2.9790210623525031e+01
+    }
+  ]
+}
+@section histogram_simd-european.lanes-4
+unit ns
+batch_units 1
+batches 20
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 33079296
+p50 33374207
+p90 34340863
+p99 34373631
+p99.9 34373631
+p99.99 34373631
+max 34373631
+@section simd_simd-european
+European call, K = S0 = 100, vol 20%, r 3%, T = 1, one exact GBM step, 1,000,000 paths; MC-4's step count and transform are not stated
+targets: MC-4, SIMD-1, SIMD-2
+paths: 1000000 in 50 batches, one thread, seed 20261119
+scalar price: 9.4006029028559386 (SE 0.0132)
+check lanes-1-bits: pass, mean, SE and 50 batch means
+check lanes-2-bits: pass, mean, SE and 50 batch means
+check lanes-4-bits: pass, mean, SE and 50 batch means
+@section branch_counters
+tool aadp_count_branches
+tool_commit b61e52bb91bb59354d08286d9d1e274c6b9a91ab (COMMIT file, tree exported)
+wrapped aadp_bench_simd
+wrapped_sha256 c9ef476e943efcbbbb3efcd543e2ea6df280a739d097b5cd9f25a7b48c60f023
+scope user space only (exclude_kernel, exclude_hv); the wrapped process and every thread and process it starts (inherited), from its exec to its exit
+columns event count enabled_ns running_ns
+event instructions 9201170464 2360847953 2360847953
+event branches 403207857 2360847953 2360847953
+event branch-misses 1446962 2360847953 2360847953
+multiplexed no

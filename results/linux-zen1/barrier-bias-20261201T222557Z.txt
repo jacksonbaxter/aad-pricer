@@ -1,0 +1,108 @@
+aadp-results 1
+claim: result
+reportable: yes
+reportable_reason: none
+host_label: linux-zen1
+cpu_model: AMD Ryzen Embedded V1605B with Radeon Vega Gfx
+logical_cpus: 8
+arch: x86_64
+kernel: Linux 6.12.118+deb13-amd64
+os: Linux, os-release VERSION_ID 13, name withheld
+compiler_id: Clang
+compiler_version: 23.1.4
+cxx_standard: 23
+cxx_flags: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG
+build_type: Release
+simd_cmake_target: baseline
+simd_target: SSE2
+simd_double_lanes: 2
+pinning_state: pinned
+pinned_cpus: 4,6
+meant_idle_cpus: 5 (not enforced)
+pin_method: inherited mask, read back
+observed_cpu: 4
+qos_class: not applicable
+process_nice: 0
+fp_register: MXCSR
+fp_state: 0x1fb2
+fp_ftz: clear
+fp_daz: clear
+timer_source: rdtscp
+timer_calibrated_hz: 1997961266.1
+timer_calibration_spread: 0.000000
+timer_granularity_ticks: 20
+timer_min_delta_ticks: 40
+timer_resolution_ns: 20.020
+timer_read_cost_ns: 24.058
+timer_note: invariant TSC yes
+clock_source: CLOCK_MONOTONIC_RAW
+clock_getres_ns: 1.0
+clock_resolution_ns: 20.0
+repetitions: 1
+batches_per_repetition: 1
+warmup: none
+commit: b61e52bb91bb59354d08286d9d1e274c6b9a91ab
+commit_source: COMMIT file
+tree_state: exported
+run_started_at: 2026-12-01T22:25:57Z
+barrier_bias_run: seed 271828, paths 4194304, batches 64, threads 2; down-and-out call S0 100, K 100, H 95, sigma 0.3, r 0.1, q 0, T 0.2, 50 dates; references references/oracle_values.csv
+smt_siblings: 4-5
+governor: performance
+cpufreq_driver: acpi-cpufreq
+frequency_khz: cpu4:3355296
+max_frequency_khz: 2000000
+turbo: enabled
+perf_counters_source: perf_event_open
+perf_counters_scope: user space only, this thread (exclude_kernel, exclude_hv), measured repetitions only
+perf_cycles: 371237705916
+perf_instructions: 766722419950
+perf_counters_note: time_enabled_ns=110756166505 time_running_ns=110756166505 not multiplexed
+peak_rss_bytes: 4956160
+measure_start: measure.sh: start load1=1.03 at=2026-12-01T22:25:57Z cpus=4,6 governor=performance freq_khz=cpu4:2000000,cpu6:2730506 perf_event_paranoid=2
+measure_end: measure.sh: end load1=1.88 exit=0 at=2026-12-01T22:27:48Z cpus=4,6 governor=performance freq_khz=cpu4:3029802,cpu6:2819046 perf_event_paranoid=2
+
+@section report_barrier_bias
+type table
+title Bias of each barrier treatment under exact GBM steps, value and pathwise delta by the production tape, against the oracle values
+targets none
+timing no
+uses_chain no
+column against text none
+column value real none
+column value_se real none
+column value_reference_id text none
+column value_reference real none
+column value_bias real none
+column value_bias_over_se real none
+column value_expected text none
+column value_ok text none
+column delta real none
+column delta_se real none
+column delta_reference_id text none
+column delta_reference real none
+column delta_bias real none
+column delta_bias_over_se real none
+column delta_expected text none
+column delta_ok text none
+row bridge continuous 4.394370450259619 0.004228249859055217 O7 4.397502559963 -0.0031321097033805145 -0.7407579513478351 unbiased yes 0.8559744390401456 0.0011361968777778568 CB095.delta 0.856602957897 -0.0006285188568544431 -0.5531777715176294 unbiased yes
+row sampled-crossing-hard continuous 4.394544505271499 0.004145440125153865 O7 4.397502559963 -0.002958054691500678 -0.7135683069094828 unbiased yes 0.3380281363651444 0.0002842858141372912 CB095.delta 0.856602957897 -0.5185748215318556 -1824.1318973496805 measured yes
+row one-step-survival discrete 4.904209671978189 0.004057948086711184 O5 4.906789035411 -0.002579363432810844 -0.6356324373043722 unbiased yes 0.7972489808156947 0.0005169148237340848 O6 0.797814191618 -0.000565210802305316 -1.0934312121721546 unbiased yes
+row hard-indicator discrete 4.9039424189962375 0.004474816708127138 O5 4.906789035411 -0.0028466164147626927 -0.6361414557143051 unbiased yes 0.39066064249647386 0.00028648466421856854 O6 0.797814191618 -0.4071535491215262 -1421.205390634437 biased yes
+row hard-indicator-naive-delta-limit discrete 4.9039424189962375 0.004474816708127138 O5 4.906789035411 -0.0028466164147626927 -0.6361414557143051 measured yes 0.39066064249647386 0.00028648466421856854 DB095.naive 0.391014328705 -0.0003536862085261605 -1.2345729203023645 unbiased yes
+row bridge-on-the-discrete-contract discrete 4.394370450259619 0.004228249859055217 O5 4.906789035411 -0.512418585151381 -121.18928687574736 biased yes 0.8559744390401456 0.0011361968777778568 O6 0.797814191618 0.05816024742214554 51.18852952306451 measured yes
+row smoothed-width-0.005-S0 discrete 4.883382866930788 0.004458177980374004 O5 4.906789035411 -0.023406168480212486 -5.250164659924345 measured yes 0.7992617515742495 0.0013575988199752743 O6 0.797814191618 0.0014475599562494557 1.0662648898559146 measured yes
+row smoothed-width-0.010-S0 discrete 4.823979872214499 0.004355322394625595 O5 4.906789035411 -0.08280916319650089 -19.01332569517384 measured yes 0.8067687420676131 0.0010598958233443857 O6 0.797814191618 0.008954550449613019 8.448519422746578 measured yes
+row smoothed-width-0.020-S0 discrete 4.607594704266682 0.004225701342926755 O5 4.906789035411 -0.29919433114431815 -70.80347304835645 measured yes 0.8327194491036028 0.0008511229706177621 O6 0.797814191618 0.0349052574856028 41.01082768365171 measured yes
+@section report_barrier_bias_verdict
+type table
+title Verdict: every expectation of the bias table, judged by the absolute bias against t SE
+targets none
+timing no
+uses_chain no
+column expectations integer count
+column failed integer count
+column critical_t real none
+column alpha_f real none
+column batches integer count
+column verdict text none
+row all 9 0 3.4178130216347427 0.01 64 every-expectation-holds
