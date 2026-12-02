@@ -13575,6 +13575,151 @@
       "reason": "^FAILED: a unit named by a path outside the tree \\(--unit-object\\) is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-arguments-dropped",
+      "kind": "check",
+      "covers": "the second compile asks the compiler for its optimisation record, scripts/simd_vectorisation_record.py",
+      "bug": "The record's arguments are left off the second compile, so the compiler writes no record of either vectoriser.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    added = RECORD_ARGS.format(file=record).split()",
+          "replace": "    added = []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-narrowed-to-loops",
+      "kind": "check",
+      "covers": "the record holds the straight-line vectoriser's remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is filtered to the loop vectoriser's pass, so the straight-line vectoriser's packing is never in it.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang loop-vectorize\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's straight-line pair is reported packed$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-narrowed-to-straight-line",
+      "kind": "check",
+      "covers": "the record holds the loop vectoriser's remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is filtered to the straight-line vectoriser's pass, so no loop is ever reported vectorised.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang slp-vectorizer\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-filter-overridden",
+      "kind": "check",
+      "covers": "the record holds both vectorisers' remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is given two pass filters, one for each vectoriser; the second overrides the first, so the loop vectoriser's remarks are dropped.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang loop-vectorize -Xclang -opt-record-passes -Xclang slp-vectorizer\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-silence-unchecked",
+      "kind": "check",
+      "covers": "a record silent on one vectoriser's pass is refused, scripts/simd_vectorisation_record.py",
+      "bug": "A record with no remark at all of one vectoriser's pass is read, and its every no and none is an absence of remarks.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    silent = silent_passes(record, kept)",
+          "replace": "    silent = []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a record with no remark of the straight-line vectoriser's pass is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

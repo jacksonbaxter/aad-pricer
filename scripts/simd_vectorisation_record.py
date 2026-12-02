@@ -14,7 +14,11 @@ optimisation record:
 It refuses (exit 2) unless the object it makes is the build's object of that file byte for byte,
 and unless <build>/bin/aadp_bench_simd has the given sha256 (the binary the run's step record
 names). The driver's flag -fsave-optimization-record is not used: on mac-m4max it adds debug
-sections to the object, and the object differs.
+sections to the object, and the object differs. It also refuses a record, of either unit, that
+holds no remark at all of the loop vectoriser's pass, or of the straight-line vectoriser's pass
+unless the build's own command switches that one off: a pass that always speaks and is silent
+means a record narrowed to one vectoriser, whose every `no` and `none` would be an absence of
+remarks.
 
 It reads the record for every timed loop of a scalar row, found by its source text:
 - the file as measured at 8bb2116: each math kernel's `<k>-scalar` (the closure that calls the
@@ -87,6 +91,7 @@ INDIRECT = "for (std::size_t i = 0; i < in->size(); ++i) {"
 XOSHIRO = "for (std::uint64_t& word : out) word = generator.Next();"
 PHILOX_PLAIN = "void PhiloxScalar("
 PHILOX_NOVEC = "void PhiloxNovec("
+LOOP_PASS = "loop-vectorize"
 SLP_PASS = "slp-vectorizer"
 
 
@@ -396,8 +401,23 @@ def table_text(rs, rows):
     return rs.table("simd_vectorisation", title, columns, cells)
 
 
+def silent_passes(record, argv):
+    """The vectorisers' passes of which the record holds no remark at all, passed, missed or
+    analysis. Each speaks for a unit with a loop or a straight-line store that the build lets it
+    look at, so a silent one means a record narrowed to the other pass, or made without its
+    arguments, and every `none` read from it would be an absence of remarks, not of vectorising.
+    The straight-line pass is not looked for when the build's own command switches it off
+    (-fno-slp-vectorize, the last of it and -fslp-vectorize); the loop pass speaks of every loop
+    even under -fno-vectorize, that vectorising was not forced."""
+    spoke = {r.get("Pass") for r in remarks(record)}
+    slp_flags = [a for a in argv if a in ("-fslp-vectorize", "-fno-slp-vectorize")]
+    wanted = [LOOP_PASS] if slp_flags[-1:] == ["-fno-slp-vectorize"] else [LOOP_PASS, SLP_PASS]
+    return [p for p in wanted if p not in spoke]
+
+
 def compile_record(build, root, work, rel):
-    """The second compile; returns (object path, record path)."""
+    """The second compile; returns (object path, record path). Refused if the record holds no
+    remark of one of the two vectorisers' passes (silent_passes)."""
     source = (root / rel).resolve()
     with open(build / "compile_commands.json", encoding="utf-8") as h:
         entries = json.load(h)
@@ -420,6 +440,10 @@ def compile_record(build, root, work, rel):
                           capture_output=True, text=True, check=False)  # fmt: skip
     if done.returncode != 0 or not obj.is_file() or not record.is_file():
         raise Refused(f"the second compile failed (exit {done.returncode}): {done.stderr.strip()[-300:]}")
+    silent = silent_passes(record, kept)
+    if silent:
+        raise Refused(f"{rel}: the record holds no remark of the {' or the '.join(silent)} pass, passed, missed or "
+                      "analysis; a record narrowed to one vectoriser, or made without its arguments, is not read")
     return obj, record, kept[0]
 
 

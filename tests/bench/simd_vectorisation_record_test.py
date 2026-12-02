@@ -1,25 +1,46 @@
 #!/usr/bin/env python3
-"""scripts/simd_vectorisation_record.py on synthetic sources, records and a stand-in compiler.
+"""scripts/simd_vectorisation_record.py on synthetic sources, records and a stand-in compiler, and
+on a fixture compiled by a build's own compiler.
 
     python3 -I tests/bench/simd_vectorisation_record_test.py <scratch-dir>
+    python3 -I tests/bench/simd_vectorisation_record_test.py <scratch-dir> --compile <build dir>
 
 Two shapes of bench source are written, as the file stood at 8bb2116 (the math closure through a
 pointer, PhiloxScalar, xoshiro256++) and with Novec<F>, Plain<F> and PhiloxNovec; each record holds
 the remarks a compiler writes for those loops (vectorised or not, at what width, a call left out of
 line). The stand-in compiler writes an object from the source's bytes and, when asked for the
 record, the record kept for that unit. Each refusal is shown on a record or build changed in one
-respect. Exit 0 if all hold.
+respect.
+
+With --compile, nothing of the stand-in: tests/bench/vectorisation_fixture.cpp is compiled with the
+build's own command of src/pricer/pricer.cpp, and the script's --unit mode makes its record with
+the real compiler. The record must report the fixture's loop vectorised, with its width, and its
+straight-line pair packed; a record narrowed to either vectoriser's pass, or to one by two filters
+of which the last overrides the first, or made without the record's arguments, must be refused.
+Exit 77 (skipped) when the build's command cannot report both vectorisers at compile time: a
+compiler other than Clang, an optimisation level below -O2, LTO (the vectorisers then run at the
+link), or either vectoriser switched off.
+
+Exit 0 if all hold.
 """
 
+import contextlib
 import hashlib
+import importlib.util
+import io
 import json
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "simd_vectorisation_record.py"
+FIXTURE = "tests/bench/vectorisation_fixture.cpp"
+# The arguments registration 5 names for the second compile, as the script must give them.
+RECORD_ARGS = "-Xclang -opt-record-file -Xclang {file} -Xclang -opt-record-format -Xclang yaml"
+SKIPPED = 77
 COMMIT = "c" * 40
 failures = []
 
@@ -82,7 +103,7 @@ def missed(function, line):
     return remark("Missed", "loop-vectorize", "MissedDetails", function, line)
 
 
-def bench_record(new=True, novec_vectorised=False, drop=None):
+def bench_record(new=True, novec_vectorised=False, drop=None, slp=True):
     out = [missed(MATH_CLOSURE, INDIRECT), missed(XOSHIRO_CLOSURE, XOSHIRO), vectorised(PHILOX_CLOSURE, PHILOX),
            missed("_ZN12_GLOBAL__N_111PrepareMathERKNS_7OptionsE", PHILOX)]  # fmt: skip
     if not new:
@@ -100,8 +121,9 @@ def bench_record(new=True, novec_vectorised=False, drop=None):
     out.append(remark("Analysis", "loop-vectorize", "AllDisabled", "_ZN12_GLOBAL__N_111PhiloxNovecEmmNSt3__14spanIjLm1EEE",
                       PHILOX_NOVEC))  # fmt: skip
     # The straight-line vectoriser: in the out-of-line normal CDF, and in exp's plain loop.
-    out.append(straight_line("_ZN4aadp6pricer9NormalCdfEd", 99, "src/math/exp.hpp"))
-    out.append(straight_line(mangled("Plain", "InlineExp"), PLAIN))
+    if slp:
+        out.append(straight_line("_ZN4aadp6pricer9NormalCdfEd", 99, "src/math/exp.hpp"))
+        out.append(straight_line(mangled("Plain", "InlineExp"), PLAIN))
     return "".join(out)
 
 
@@ -110,8 +132,9 @@ def straight_line(function, line, file="bench/simd_bench.cpp"):
 
 
 def pricer_record(loops=True):
-    if not loops:
-        return missed("_ZN4aadp6pricer5PriceEv", 40)
+    if not loops:  # both vectorisers looked and did nothing
+        return missed("_ZN4aadp6pricer5PriceEv", 40) + remark(
+            "Missed", "slp-vectorizer", "NotBeneficial", "_ZN4aadp6pricer5PriceEv", 41, file="src/pricer/pricer.cpp")
     return (vectorised("_ZN4aadp6pricer6detail10AccumulateEv", 77, "2", "src/pricer/estimate.hpp")
             + missed("_ZN4aadp6pricer5PriceEv", 40)
             + straight_line("_ZN4aadp6pricer9NormalCdfEd", 76, "src/pricer/normal_cdf.hpp"))  # fmt: skip
@@ -140,7 +163,7 @@ def check(what, ok):
         failures.append(what)
 
 
-def tree(scratch, name, source, bench_yaml, pricer_yaml):
+def tree(scratch, name, source, bench_yaml, pricer_yaml, flags=("-O3",)):
     """A root with the two units, and a build with their commands, objects and the binary."""
     root = scratch / name
     shutil.rmtree(root, ignore_errors=True)
@@ -155,7 +178,7 @@ def tree(scratch, name, source, bench_yaml, pricer_yaml):
         path.write_text(text, encoding="utf-8")
         (root / (path.stem + ".yaml")).write_text(yaml_text, encoding="utf-8")
         (build / obj).parent.mkdir(parents=True, exist_ok=True)
-        command = [sys.executable, "-I", str(root / "cc.py"), "-O3", "-o", obj, "-c", str(path)]
+        command = [sys.executable, "-I", str(root / "cc.py"), *flags, "-o", obj, "-c", str(path)]
         entries.append({"directory": str(build), "arguments": command, "file": str(path), "output": obj})
     (root / "cc.py").write_text(COMPILER, encoding="utf-8")
     (build / "compile_commands.json").write_text(json.dumps(entries), encoding="utf-8")
@@ -312,16 +335,164 @@ def make_cases(scratch):
     rc, so, err = make(root3, build3, sha3, out)
     check("a build whose record shows a vectorised novec loop is refused", rc == 2 and not out.exists())
 
+    silence_cases(scratch, out)
+
+
+def silence_cases(scratch, out):
+    """A record silent on one vectoriser's pass is refused: its `no` and `none` would be absences
+    of remarks. The straight-line pass may be silent only where the build's command switches it off."""
+    root, build, sha = tree(scratch, "silent-slp", NEW, bench_record(slp=False), pricer_record())
+    rc, so, err = make(root, build, sha, out)
+    check("a record with no remark of the straight-line vectoriser's pass is refused",
+          rc == 2 and "simd_bench.cpp: the record holds no remark of the slp-vectorizer pass" in err
+          and not out.exists())  # fmt: skip
+    pricer_slp_only = remark("Missed", "slp-vectorizer", "NotBeneficial", "_ZN4aadp6pricer5PriceEv", 41,
+                             file="src/pricer/pricer.cpp")  # fmt: skip
+    root, build, sha = tree(scratch, "silent-loop", NEW, bench_record(), pricer_slp_only)
+    rc, so, err = make(root, build, sha, out)
+    check("a record with no remark of the loop vectoriser's pass is refused",
+          rc == 2 and "pricer.cpp: the record holds no remark of the loop-vectorize pass" in err
+          and not out.exists())  # fmt: skip
+    loops_only = missed("_ZN4aadp6pricer5PriceEv", 40)
+    unit = ["--unit", "src/pricer/pricer.cpp", "--unit-object", "CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o",
+            "--commit", COMMIT, "--host", "host-a"]  # fmt: skip
+    out_unit = scratch / "make-out" / "unit-silent.txt"
+    for name, flags, ok in (("-fno-slp-vectorize", ("-O3", "-fno-vectorize", "-fno-slp-vectorize"), True),
+                            ("-fno-slp-vectorize then -fslp-vectorize", ("-O3", "-fno-slp-vectorize", "-fslp-vectorize"), False),
+                            ("-fno-vectorize alone", ("-O3", "-fno-vectorize"), False)):  # fmt: skip
+        root, build, _ = tree(scratch, "silent-off", NEW, bench_record(), loops_only, flags)
+        out_unit.unlink(missing_ok=True)
+        rc, so, err = run(*unit, "--build", str(build), "--root", str(root), "--out", str(out_unit))
+        if ok:
+            check(f"a unit whose build has {name} is recorded with no straight-line remark",
+                  rc == 0 and rows_of(out_unit.read_text(encoding="utf-8"), "unit_slp") == {"site.0": ["none", "none"]})
+        else:
+            check(f"a unit whose build has {name} and no straight-line remark is refused",
+                  rc == 2 and "no remark of the slp-vectorizer pass" in err and not out_unit.exists())  # fmt: skip
+
+
+def build_command(build):
+    """The build's own command for src/pricer/pricer.cpp, as argv, without its output, its source
+    and any dependency-file options; None if the build has no such command."""
+    pricer = (ROOT / "src" / "pricer" / "pricer.cpp").resolve()
+    entries = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
+    match = [e for e in entries if pathlib.Path(e["directory"], e["file"]).resolve() == pricer]
+    if len(match) != 1:
+        return None
+    argv = match[0].get("arguments") or shlex.split(match[0]["command"])
+    kept, skip = [], False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a in ("-o", "-MF", "-MT", "-MQ"):
+            skip = True
+        elif a not in ("-c", "-MD", "-MMD") and pathlib.Path(match[0]["directory"], a).resolve() != pricer:
+            kept.append(a)
+    return kept
+
+
+def cannot_report(argv):
+    """Why a compile with this command cannot report both vectorisers at compile time, or None."""
+    version = subprocess.run([argv[0], "--version"], capture_output=True, text=True, check=False).stdout
+    levels = [a for a in argv if a.startswith("-O")]
+    last = {flag: [a for a in argv if a in (f"-f{flag}", f"-fno-{flag}")][-1:] for flag in ("vectorize", "slp-vectorize")}
+    if "clang version" not in version:
+        return f"the build's compiler is not Clang ({version.splitlines()[0] if version else argv[0]})"
+    if not levels or levels[-1] not in ("-O2", "-O3", "-Ofast"):
+        return f"the build optimises at {levels[-1] if levels else '-O0'}, below -O2"
+    if any(a.startswith("-flto") for a in argv):
+        return "the build uses LTO, so the vectorisers run at the link"
+    if any(v == [f"-fno-{flag}"] for flag, v in last.items()):
+        return "the build switches a vectoriser off"
+    return None
+
+
+def script_module():
+    sys.dont_write_bytecode = True  # importing leaves no scripts/__pycache__ in the tracked tree
+    spec = importlib.util.spec_from_file_location("simd_vectorisation_record", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def compile_cases(scratch, build):
+    """The fixture through the script's own compile, with the build's compiler and command."""
+    flags = build_command(build)
+    if flags is None:
+        check(f"{build}/compile_commands.json has one command for src/pricer/pricer.cpp", False)
+        return
+    reason = cannot_report(flags)
+    if reason:
+        print(f"skipped: {reason}")
+        return SKIPPED
+    work = scratch / "compile"
+    fixture_build = work / "build"
+    fixture_build.mkdir(parents=True)
+    source = (ROOT / FIXTURE).resolve()
+    command = [*flags, "-o", "fixture.o", "-c", str(source)]
+    entry = {"directory": str(fixture_build), "arguments": command, "file": str(source), "output": "fixture.o"}
+    (fixture_build / "compile_commands.json").write_text(json.dumps([entry]), encoding="utf-8")
+    done = subprocess.run(command, cwd=fixture_build, capture_output=True, text=True, check=False)
+    check("the fixture compiles with the build's own command", done.returncode == 0)
+    if done.returncode != 0:
+        print(done.stderr[-2000:])
+        return
+    lines = [line.strip() for line in source.read_text(encoding="utf-8").splitlines()]
+    loop_at = [f"vectorisation_fixture.cpp:{i + 1}" for i, line in enumerate(lines) if line.startswith("for (")]
+    pair_at = {f"vectorisation_fixture.cpp:{i + 1}" for i, line in enumerate(lines) if line.startswith("out[")}
+    unit = ["--unit", FIXTURE, "--unit-object", "fixture.o", "--build", str(fixture_build), "--root", str(ROOT),
+            "--commit", COMMIT, "--host", "host-a"]  # fmt: skip
+
+    out = work / "fixture.txt"
+    rc, so, err = run(*unit, "--out", str(out))
+    text = out.read_text(encoding="utf-8") if out.is_file() else ""
+    if rc != 0:
+        print(err.strip())
+    loops = list(rows_of(text, "unit_vectorised_loops").values())
+    print(f"the fixture's record: loops {loops}; straight-line sites {list(rows_of(text, 'unit_slp').values())}")
+    check("the fixture's loop is reported vectorised, with its width",
+          rc == 0 and len(loop_at) == 1 and any(f == "fixture::Loop" and w == loop_at[0] and int(vf) >= 2
+                                                 for f, w, vf in loops))  # fmt: skip
+    check("the fixture's straight-line pair is reported packed",
+          rc == 0 and any(f == "fixture::Pair" and w in pair_at for f, w in rows_of(text, "unit_slp").values()))
+
+    # The same compile with the record's arguments narrowed, dropped, or filtered twice: each
+    # record is refused by the script itself, not read as one with nothing vectorised.
+    module = script_module()
+    narrowed = "-Xclang -opt-record-passes -Xclang {}"
+    for name, args, words in (
+        ("narrowed to the loop vectoriser's pass", f"{RECORD_ARGS} {narrowed.format('loop-vectorize')}",
+         "no remark of the slp-vectorizer pass"),
+        ("narrowed to the straight-line vectoriser's pass", f"{RECORD_ARGS} {narrowed.format('slp-vectorizer')}",
+         "no remark of the loop-vectorize pass"),
+        ("filtered twice, the second filter overriding the first",
+         f"{RECORD_ARGS} {narrowed.format('loop-vectorize')} {narrowed.format('slp-vectorizer')}",
+         "no remark of the loop-vectorize pass"),
+        ("made without the record's arguments", "", "the second compile failed"),
+    ):  # fmt: skip
+        module.RECORD_ARGS = args
+        out_narrow = work / "narrowed.txt"
+        out_narrow.unlink(missing_ok=True)
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()):
+            rc = module.main([*unit, "--out", str(out_narrow)])
+        check(f"a record {name} is refused", rc == 2 and words in stderr.getvalue() and not out_narrow.exists())
+    return None
+
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 4) or (len(sys.argv) == 4 and sys.argv[2] != "--compile"):
         print(__doc__, file=sys.stderr)
         return 2
     scratch = pathlib.Path(sys.argv[1]).resolve()
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
-    read_cases(scratch)
-    make_cases(scratch)
+    if len(sys.argv) == 4:
+        if compile_cases(scratch, pathlib.Path(sys.argv[3]).resolve()) == SKIPPED:
+            return SKIPPED
+    else:
+        read_cases(scratch)
+        make_cases(scratch)
     if failures:
         print(f"simd_vectorisation_record_test: {len(failures)} FAILED")
         return 1
