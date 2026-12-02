@@ -1342,9 +1342,9 @@ TEST(Docs, RefusesWhatIsNotARetiredNamesTable) {
   }
 }
 
-// Ruling of the lead: a counted "Measured" line that names a results file, by its path, its name
-// or its stamp-ended stem, names one the tree holds under that host. A folder's files are not
-// read, and a line that names one is not held to this.
+// A counted "Measured" line that names a results file, by its path, its name or its
+// stamp-ended stem, names one the tree holds under that host. A folder's files are not read,
+// and a line that names one is not held to this.
 TEST(Verdicts, RefusesACountedLineNamingAResultsFileNotInTheTree) {
   DocsInputs in = judged_inputs();
   in.files.push_back(named_file("s-20260102T030407Z.txt", kOld, {"simd-math.exp-lanes-1"}));
