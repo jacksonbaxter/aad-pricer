@@ -17673,8 +17673,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (host == hosts.end() || count_numbers(row.note) == 0) {",
-          "replace": "    if (host == hosts.end() || count_numbers(row.note) != 99) {"
+          "find": "  if (count_numbers(row.note) == 0) {\n    return {};",
+          "replace": "  if (count_numbers(row.note) != 99) {\n    return {};"
         }
       ],
       "preset": "release",
@@ -18290,6 +18290,44 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-cells-figure-accepted",
+      "kind": "check",
+      "covers": "a row citing a file of registered run 5 has empty withdrawn and rerun cells",
+      "bug": "The run's figures reach the page by hand through the runs cells of a row citing it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (name && (!row.withdrawn.empty() || !row.rerun.empty())) {",
+          "replace": "  if (name && row.withdrawn == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.NoFigureOfTheRunReachesARowByHand(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "judged-note-figure-accepted",
+      "kind": "check",
+      "covers": "on a host with its summary, the judged row's note holds no number, citing a file or not",
+      "bug": "A figure of the run stands in the note of the judged row while it waits.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (summarised && summary_kernel(row.target) && row.condition == judged_condition(row.target)) {",
+          "replace": "  if (summarised && row.note.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.NoFigureOfTheRunReachesARowByHand(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

@@ -3612,8 +3612,9 @@ TEST(RunSummary, OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore) {
 TEST(RunSummary, ASplitOrMarkedRowOfATargetTheSummaryJudgesIsRefused) {
   DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
   state(in.benchmarks, "RNG-4", "on `linux-zen1`: 40.0 cycles, met, marked; not counted.");
+  // It cites no file of the run: one that did would be refused for its runs cells first.
   in.verdicts +=
-      "RNG-4,linux-zen1,plain,marked,files," + run_files({kPlain}) + ",,,met 40.0,twice\n";
+      "RNG-4,linux-zen1,plain,marked,files," + run_files({"a.txt"}) + ",,,met 40.0,twice\n";
   expect_refused(in,
                  "results/verdicts.csv: RNG-4 on linux-zen1: the row (plain) is marked, whose "
                  "runs print met or missed");
@@ -3683,6 +3684,34 @@ TEST(RunSummary, ANoteOnARowCitingTheRunHoldsNoFigure) {
   words.verdicts = swapped(words.verdicts, other, other + "at 2 seeds");
   const auto docs = render_docs(words);
   EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+// No figure of the run by hand: a row citing a file of the run has empty withdrawn and rerun cells,
+// and on a host with its summary the judged row's note holds no number while it waits too.
+TEST(RunSummary, NoFigureOfTheRunReachesARowByHand) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1 (47 scalar): ";
+  // The reviewer's first case: the runs cells of the judged row, which cites the run's files.
+  DocsInputs runs = summary_inputs("missed", both);
+  const std::string judged = "47 scalar,missed,files," + both + ",,,,";
+  runs.verdicts = swapped(runs.verdicts, judged,
+                          "47 scalar,missed,files," + both + ",,missed 55.0,missed 55.0,");
+  expect_refused(runs, at + "it cites " + std::string(kNovec) +
+                           ", a file of registered run 5, and its withdrawn or rerun cell is not "
+                           "empty");
+  // The second: the judged row waiting, citing no file, with a figure in its note.
+  DocsInputs waiting = summary_inputs("not-judged-withdrawn", run_files({kPlain}), "waiting");
+  waiting.files.erase(std::ranges::find(waiting.files, std::string(kNovec), &DocsFile::name));
+  waiting.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-plain ran none\nrow simd-math-inverse-normal-lanes-4 ran "
+      "none\n");
+  const auto in_words = render_docs(waiting);
+  ASSERT_TRUE(in_words.has_value()) << in_words.error();
+  waiting.verdicts = swapped(waiting.verdicts, "47 scalar,waiting,pending,,,,,\n",
+                             "47 scalar,waiting,pending,,,,,plain 50.1 cycles\n");
+  expect_refused(waiting, at + "its note holds a figure, and it is the row registered run 5's "
+                               "summary judges on a host with its summary");
 }
 
 // SIMD-1's row citing a file of the run carries the summary's ratios, each one the summary does

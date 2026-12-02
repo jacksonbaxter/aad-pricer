@@ -4449,21 +4449,49 @@ std::optional<std::string> run_file_cited(const VerdictRow& row, const HostFiles
   return std::nullopt;
 }
 
-// A row citing a file of registered run 5 holds no number in its hand note: the run's figures on
-// the pages are generated from its files and its summary.
-std::expected<void, std::string> check_run_notes(const std::vector<VerdictRow>& verdicts,
+// One row's hand cells under registered run 5: a row citing a file of the run has empty withdrawn
+// and rerun cells and no number in its note; on a host with its summary, the row of the condition
+// a summary target's summary judges holds no number in its note, whether or not it cites a file.
+std::expected<void, std::string> check_run_cells(const VerdictRow& row, const HostFiles& host,
+                                                 bool summarised) {
+  const std::string where = "results/verdicts.csv: " + row.target + " on " + row.host + " (" +
+                            (row.condition.empty() ? std::string("-") : row.condition) + "): ";
+  const auto name = run_file_cited(row, host);
+  if (name && (!row.withdrawn.empty() || !row.rerun.empty())) {
+    return std::unexpected(where + "it cites " + *name +
+                           ", a file of registered run 5, and its withdrawn or rerun cell is not "
+                           "empty: the run's figures reach the pages from its files and summary "
+                           "alone");
+  }
+  if (count_numbers(row.note) == 0) {
+    return {};
+  }
+  if (name) {
+    return std::unexpected(where + "its note holds a figure, and it cites " + *name +
+                           ", a file of registered run 5, whose figures the pages generate from "
+                           "its files and summary; a note on such a row holds words only");
+  }
+  if (summarised && summary_kernel(row.target) && row.condition == judged_condition(row.target)) {
+    return std::unexpected(where +
+                           "its note holds a figure, and it is the row registered run 5's summary "
+                           "judges on a host with its summary, whose figures the pages generate; "
+                           "a note on such a row holds words only");
+  }
+  return {};
+}
+
+std::expected<void, std::string> check_run_notes(const DocsInputs& inputs,
+                                                 const std::vector<VerdictRow>& verdicts,
                                                  const Hosts& hosts) {
   for (const VerdictRow& row : verdicts) {
     const auto host = hosts.find(row.host);
-    if (host == hosts.end() || count_numbers(row.note) == 0) {
+    if (host == hosts.end()) {
       continue;
     }
-    if (const auto name = run_file_cited(row, host->second)) {
-      return std::unexpected("results/verdicts.csv: " + row.target + " on " + row.host + " (" +
-                             (row.condition.empty() ? std::string("-") : row.condition) +
-                             "): its note holds a figure, and it cites " + *name +
-                             ", a file of registered run 5, whose figures the pages generate from "
-                             "its files and summary; a note on such a row holds words only");
+    const bool summarised =
+        inputs.run_records.contains("results/" + row.host + std::string(kSummaryPath));
+    if (auto held = check_run_cells(row, host->second, summarised); !held) {
+      return held;
     }
   }
   return {};
@@ -4701,7 +4729,7 @@ std::expected<void, std::string> hold_summary(const std::string& label, const Ho
 // held against results/verdicts.csv.
 std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const Hosts& hosts,
                                                  const std::vector<VerdictRow>& verdicts) {
-  if (auto notes = check_run_notes(verdicts, hosts); !notes) {
+  if (auto notes = check_run_notes(inputs, verdicts, hosts); !notes) {
     return std::unexpected(notes.error());
   }
   HostRuns out;
@@ -6444,7 +6472,9 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "files give; that file is there, or the step record names its step withdrawn, and then "
       "the stretch row has neither met nor missed and the page gives the step and the record's "
       "reason beside it. "
-      "A verdict row citing a file of registered run 5 holds no number in its note; the figures "
+      "A verdict row citing a file of registered run 5 holds no number in its note and nothing "
+      "in its withdrawn and rerun cells, and on a host with its summary the row of the condition "
+      "the summary judges holds no number in its note whether or not it cites one; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
       "each ratio it does not judge with its mark and reason. "
       "Each \"Measured\" or \"Waiting\" line of BENCHMARKS.md for a target on a host where a "
