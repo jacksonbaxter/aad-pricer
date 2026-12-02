@@ -2230,6 +2230,48 @@ std::map<std::string, std::string, std::less<>> waiting_notes(std::string_view l
   return notes;
 }
 
+// The note of a row that states no verdict, word for word from results/verdicts.csv, as it stands
+// under the heading of an AAD workload.
+std::string none_row_note(std::string_view label, const VerdictRow& row) {
+  std::string out = "The note of " + row.target + "'s verdict row on `" + std::string(label) +
+                    "` ([Verdicts](#verdicts)): " + cell(row.note);
+  if (!out.ends_with('.')) {
+    out += '.';
+  }
+  return out;
+}
+
+// The notes of the host's AAD workloads: the waiting notes, then, under each workload whose
+// targets name the target of a row of the host that states no verdict and cites a file of the
+// workload, that row's note.
+std::map<std::string, std::string, std::less<>> host_workload_notes(
+    std::string_view label, const HostFiles& host, const std::vector<VerdictRow>& rows) {
+  std::map<std::string, std::string, std::less<>> notes = waiting_notes(label, host, rows);
+  for (const VerdictRow& row : rows) {
+    if (row.host != label || row.verdict != "none" || row.note.empty()) {
+      continue;
+    }
+    const std::string line = none_row_note(label, row);
+    for (const ResultsEntry& entry : host.results) {
+      for (const AadWorkload& w : entry.workloads) {
+        const std::string& name = w.fields.at("workload");
+        if (!names_target(w.fields.at("targets"), row.target) || !cites_workload(row, host, name)) {
+          continue;
+        }
+        std::string& note = notes[name];
+        if (note.contains(line)) {
+          continue;
+        }
+        if (!note.empty()) {
+          note += "\n\n";
+        }
+        note += line;
+      }
+    }
+  }
+  return notes;
+}
+
 // One line per folder of a host: what it holds, that nothing here reads it, and where it is
 // explained.
 std::string folders_note(std::string_view label, const HostFiles& host) {
@@ -2443,7 +2485,7 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
   }
   const TableOptions options{.iteration = false,
                              .host_heading = false,
-                             .workload_notes = waiting_notes(label, host, verdicts),
+                             .workload_notes = host_workload_notes(label, host, verdicts),
                              .registrations = registrations};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
@@ -3719,6 +3761,23 @@ std::size_t condition_numbers(std::string_view text, const Conditions& condition
   return n;
 }
 
+// The numbers of the notes of rows that state no verdict where they stand under AAD workloads'
+// headings in `text` (none_row_note).
+std::size_t none_note_numbers(std::string_view text, const std::vector<VerdictRow>& rows) {
+  std::set<std::string, std::less<>> seen;
+  std::size_t n = 0;
+  for (const VerdictRow& row : rows) {
+    if (row.verdict != "none" || row.note.empty()) {
+      continue;
+    }
+    const std::string line = none_row_note(row.host, row);
+    if (seen.insert(line).second) {
+      n += count_numbers(cell(row.note)) * occurrences(text, line);
+    }
+  }
+  return n;
+}
+
 // Numbers the verdict counts repeat, in brackets, from results/verdicts.csv: the conditions of
 // rows not judged, and the withdrawn and rerun figures of rows not counted.
 struct Repeated {
@@ -3767,10 +3826,12 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
       "files",
       true, "recomputed from the committed files by --check", computed);
   std::size_t in_computed = 0;
+  std::size_t in_notes = 0;
   for (const std::string& piece : computed) {
     in_computed += condition_numbers(piece, conditions);
+    in_notes += none_note_numbers(piece, rows);
   }
-  from_files.numbers -= std::min(from_files.numbers, in_computed);
+  from_files.numbers -= std::min(from_files.numbers, in_computed + in_notes);
   std::vector<InventoryRow> out = {
       std::move(from_files),
       tally("verdict counts", true,
@@ -3793,6 +3854,8 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
   out[1].numbers -= std::min(out[1].numbers, repeated.conditions + repeated.runs);
   out[3].numbers += repeated.conditions;
   out[4].numbers += repeated.runs;
+  // And out[5] the notes, wherever they stand under a workload's heading.
+  out[5].numbers += in_notes;
   std::size_t counted = 0;
   for (const InventoryRow& row : out) {
     counted += row.numbers;

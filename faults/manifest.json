@@ -15040,6 +15040,63 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRegistrationsAndTheirPage \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-none-row-note-dropped",
+      "kind": "check",
+      "covers": "an AAD table under a heading that names a target, whose row there states no verdict and cites the table's file, carries the row's note word for word",
+      "bug": "The lw-worst table of linux-zen1 shows tape 93.1 times price under a heading that names B34's 32 to 33, with no word that B34's row does not read it beside that figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.host != label || row.verdict != \"none\" || row.note.empty()) {",
+          "replace": "    if (row.host != label || row.verdict != \"none\" || !row.note.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATableARowWithNoVerdictCitesCarriesTheRowsNote \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-none-row-note-other-workload",
+      "kind": "check",
+      "covers": "a row's note is printed only beside the workloads of the files it cites",
+      "bug": "A row's note is printed beside every table whose heading names its target, the tables of files it does not cite among them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (!names_target(w.fields.at(\"targets\"), row.target) || !cites_workload(row, host, name)) {",
+          "replace": "        if (!names_target(w.fields.at(\"targets\"), row.target)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATableARowWithNoVerdictCitesCarriesTheRowsNote \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-none-row-note-counted-held",
+      "kind": "check",
+      "covers": "the numbers of a row's note printed beside a table are counted with the notes, held by no check",
+      "bug": "The inventory counts the note's numbers beside the table as computed from the files, and so as held by --check.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  out[5].numbers += in_notes;",
+          "replace": "  out[5].numbers += in_notes / 2U;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATableARowWithNoVerdictCitesCarriesTheRowsNote \\(",
+      "timeout_s": 300
     }
   ]
 }

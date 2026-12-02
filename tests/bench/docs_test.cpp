@@ -2055,6 +2055,51 @@ TEST(Verdicts, ATableAWaitingTargetNamesPublishesNoFigureOfIt) {
   EXPECT_FALSE(has(plain->results_md, "is published from this table")) << plain->results_md;
 }
 
+// A row of the host that states no verdict cites the file of an AAD workload whose heading names
+// its target: the row's note, word for word, stands under the heading, and its numbers are counted
+// with the notes, held by no check, wherever it is shown.
+TEST(Verdicts, ATableARowWithNoVerdictCitesCarriesTheRowsNote) {
+  const std::string note = "read beside 2.5 with care, 7 of 8 checks";
+  const std::string row = "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,";
+  DocsInputs in = judged_inputs();
+  in.files.front().text = results_text("linux-zen1", section("AAD-1, AAD-5, MC-1, AAD-8"));
+  in.verdicts = swapped(in.verdicts, row + "\n", row + note + "\n");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "##### w (AAD-1, AAD-5, MC-1, AAD-8)\n\nThe note of AAD-8's verdict row on "
+                  "`linux-zen1` ([Verdicts](#verdicts)): read beside 2.5 with care, 7 of 8 "
+                  "checks.\n\nd. Differences"))
+      << docs->results_md;
+  std::map<std::string, std::size_t, std::less<>> by_kind;
+  std::size_t all = 0;
+  for (const InventoryRow& kind : docs->inventory) {
+    by_kind[kind.kind] = kind.numbers;
+    all += kind.numbers;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  // In the verdicts table and under the heading.
+  EXPECT_EQ(by_kind["verdict rows' notes"], 2 * count_numbers(note));
+
+  // Under a heading that does not name the target, or from a row that cites no file of the
+  // workload, or with no note, nothing is said.
+  DocsInputs other = in;
+  other.files.front().text = results_text("linux-zen1", section());
+  DocsInputs elsewhere = in;
+  elsewhere.verdicts =
+      swapped(in.verdicts, row + note, "AAD-8,linux-zen1,,none,test,Other.Test,,,," + note);
+  DocsInputs bare = judged_inputs();
+  bare.files.front().text = in.files.front().text;
+  for (const DocsInputs& without : {other, elsewhere, bare}) {
+    const auto plain = render_docs(without);
+    ASSERT_TRUE(plain.has_value()) << plain.error();
+    EXPECT_FALSE(has(plain->results_md, "##### w (AAD-1, AAD-5, MC-1, AAD-8)\n\nThe note of"))
+        << plain->results_md;
+    EXPECT_FALSE(has(plain->results_md, "##### w (AAD-1, AAD-5, MC-1)\n\nThe note of"))
+        << plain->results_md;
+  }
+}
+
 // --- results/run_conditions.csv ---
 
 constexpr std::string_view kQuietRun =

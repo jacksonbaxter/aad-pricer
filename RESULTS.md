@@ -967,6 +967,8 @@ Checks: value-bits pass (0 of its bound); skip-equals-tape pass (0 of its bound)
 
 ##### aad8-asian12 (AAD-8 (proposed): second order on AAD-4's contract)
 
+The note of AAD-8's verdict row on `linux-zen1` ([Verdicts](#verdicts)): second order reported with its own multiples; no numeric target, so no verdict.
+
 arithmetic Asian call, S0 = K = 100, 12 fixings, 1 year, 300,000 paths; gamma, vanna and volga by forward over reverse on the conditional kernels. Differences from the target: AAD-4's contract and paths; the second-order and cond-* variants price the last step's expectation in closed form, so their primal is cond-price, not price.
 
 Paths 300000 in 50 batches, 1 thread(s), seed 20261103; nonzero-payoff fraction 0.523697; tape 63 statements per path.
@@ -1037,6 +1039,8 @@ Checks: value-bits pass (0 of its bound); for-gradient-bits pass (0 of its bound
 
 ##### aad8-barrier (AAD-8 (proposed): second order on AAD-1's contract)
 
+The note of AAD-8's verdict row on `linux-zen1` ([Verdicts](#verdicts)): second order reported with its own multiples; no numeric target, so no verdict.
+
 up-and-out call, S0 100, K 120, H 150, discrete at 156 weekly dates, one-step survival, 3 years, 500,000 paths; gamma, vanna and volga by forward over reverse on the conditional kernels. Differences from the target: AAD-1's contract with one-step survival (Gerstner, Harrach, Roth, arXiv 1804.03975v3) in place of Savine's smoothing, which has no unbiased second derivative; price and tape run the production one-step kernel.
 
 Paths 500000 in 50 batches, 1 thread(s), seed 20261103; nonzero-payoff fraction 0.286480; tape 1408 statements per path.
@@ -1106,6 +1110,8 @@ Checks: value-bits pass (0 of its bound); for-gradient-bits pass (0 of its bound
 - commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
 
 ##### lw-worst (B34 (Hogan's LW: Adept 32 to 33 times, hand 2.1))
+
+The note of B34's verdict row on `linux-zen1` ([Verdicts](#verdicts)): published as B34 asks: tape 25.9 times price, but not to be read beside Hogan's 32 to 33 yet: the price variant took 0.4675 ms a call, 3.45 times its 0.1355 ms at d1596e0 on this host, while the same primal inside the bumps did not slow down (0.132 ms a pricing); why is not established, and nothing was run to find it.
 
 Lax-Wendroff advection, 100 points, 2000 steps, c = 0.5, gradient of J = w . q by 100 inputs. Differences from the target: c = 0.5, which Hogan does not state; the 100 output adjoints are seeded with a ramp w through J = w . q.
 
@@ -2527,6 +2533,8 @@ Checks: value-bits pass (0 of its bound); skip-equals-tape pass (0 of its bound)
 
 ##### aad8-asian12 (AAD-8 (proposed): second order on AAD-4's contract)
 
+The note of AAD-8's verdict row on `mac-m4max` ([Verdicts](#verdicts)): second order reported with its own multiples; no numeric target, so no verdict.
+
 arithmetic Asian call, S0 = K = 100, 12 fixings, 1 year, 300,000 paths; gamma, vanna and volga by forward over reverse on the conditional kernels. Differences from the target: AAD-4's contract and paths; the second-order and cond-* variants price the last step's expectation in closed form, so their primal is cond-price, not price.
 
 Paths 300000 in 50 batches, 1 thread(s), seed 20261103; nonzero-payoff fraction 0.523697; tape 63 statements per path.
@@ -2596,6 +2604,8 @@ Checks: value-bits pass (0 of its bound); for-gradient-bits pass (0 of its bound
 - commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
 
 ##### aad8-barrier (AAD-8 (proposed): second order on AAD-1's contract)
+
+The note of AAD-8's verdict row on `mac-m4max` ([Verdicts](#verdicts)): second order reported with its own multiples; no numeric target, so no verdict.
 
 up-and-out call, S0 100, K 120, H 150, discrete at 156 weekly dates, one-step survival, 3 years, 500,000 paths; gamma, vanna and volga by forward over reverse on the conditional kernels. Differences from the target: AAD-1's contract with one-step survival (Gerstner, Harrach, Roth, arXiv 1804.03975v3) in place of Savine's smoothing, which has no unbiased second derivative; price and tape run the production one-step kernel.
 
@@ -3654,8 +3664,8 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
 | 4 | other rows' conditions | no | copied from results/verdicts.csv |
 | 10 | withdrawn and rerun figures | no | copied from results/verdicts.csv; no committed file holds a withdrawn run |
-| 459 | verdict rows' notes | no | copied from results/verdicts.csv |
+| 466 | verdict rows' notes | no | copied from results/verdicts.csv |
 | 434 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
 | 384 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14361; held by none: 907.
+Held by a check: 14361; held by none: 914.
