@@ -261,7 +261,7 @@ TEST(PathAgreement, LibmPremisesHoldOnTheStage1aTable) {
         inverse_libm, math::testing::RelativeError(aadp::inverse_normal(p.input), p.hi, p.lo));
   }
   std::printf(
-      "measured on stage 1a's table: libm exp %.4f ULP (ours %.4f), libm log %.4f ULP (ours "
+      "measured on the reference table: libm exp %.4f ULP (ours %.4f), libm log %.4f ULP (ours "
       "%.4f), reference AS241 %.3g relative\n",
       exp_libm, exp_own, log_libm, log_own, inverse_libm);
   EXPECT_LT(exp_libm, Accuracy::kLibmExp);

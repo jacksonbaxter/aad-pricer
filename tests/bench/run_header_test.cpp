@@ -35,9 +35,10 @@ std::expected<std::vector<std::string>, std::string> take(std::vector<std::strin
   return take_run_flags(static_cast<int>(argv.size()), argv.data(), options);
 }
 
-// The key order of every committed results file, written before the header moved here
-// (results/mac-m4max/aad1-barrier-20261104T071059Z.txt without the stamp's keys and the
-// benchmark's own fields, which come after run_started_at).
+// The key order of every results file committed before the header moved here, as those files
+// list it, without the stamp's keys and the benchmark's own fields, which come after
+// run_started_at. One of them, results/mac-m4max/aad1-barrier-20261104T071059Z.txt, was removed
+// from the tree in 86d0880 and is in its history (git show 86d0880^:<path>).
 constexpr auto kCommittedOrder = std::to_array<std::string_view>({
     "claim",
     "host_label",
