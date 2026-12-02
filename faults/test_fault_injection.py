@@ -8,7 +8,9 @@ build/fault-selftest/. Each test copies the runner into a project of its own and
 user would, so the exit code and the output are what is checked.
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import platform
@@ -46,6 +48,10 @@ LISTS = """cmake_minimum_required(VERSION 3.25)
 project(tiny CXX)
 add_executable(tiny_check main.cpp)
 set_target_properties(tiny_check PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+# A target this build never has, as aadp_count_branches on macOS, for a fault of another system.
+if(TINY_ELSEWHERE)
+  add_executable(tiny_elsewhere main.cpp)
+endif()
 """
 MAIN = """#include <cstdio>
 #include <cstring>
@@ -488,6 +494,19 @@ class TheRealManifest(unittest.TestCase):
             steps = command[command.index("--only") + 1].split(",")
             self.assertNotIn("fault-injection", steps, entry["id"])
 
+    def test_only_the_pinned_faults_carry_a_system(self):
+        # Each is against aadp_count_branches, which cmake/area_bench.cmake builds on Linux only.
+        # Marking one more fault fails here: the mark must never become a way to drop a fault.
+        pinned = {
+            "count-branches-never-enabled": "Linux",
+            "count-branches-failure-swallowed": "Linux",
+            "count-branches-sha256-round": "Linux",
+            "count-branches-signal-not-passed": "Linux",
+            "count-branches-orphan": "Linux",
+        }
+        marked = {f["id"]: f["system"] for f in self.faults if "system" in f}
+        self.assertEqual(marked, pinned)
+
     def test_every_fault_applies_to_this_tree(self):
         done = subprocess.run(
             [sys.executable, "-I", str(RUNNER), "--static"], cwd=REPO, stdout=subprocess.PIPE,
@@ -744,9 +763,9 @@ open(os.path.join(dwarf, os.path.basename(sys.argv[1])), "w").write("dwarf")
 MACH_O = b"\xcf\xfa\xed\xfe" + bytes(60)
 
 
-def load_fault_injection():
+def load_fault_injection(path=RUNNER):
     sys.dont_write_bytecode = True  # no scripts/__pycache__ in the tracked tree
-    spec = importlib.util.spec_from_file_location("fault_injection_under_test", RUNNER)
+    spec = importlib.util.spec_from_file_location("fault_injection_under_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -858,6 +877,177 @@ class Symbolizer(unittest.TestCase):
         self.assertEqual(module.debug_info(command, build, llvm, "Linux"), ([], []))
         system = {"ASAN_SYMBOLIZER_PATH": "/usr/bin/atos"}
         self.assertEqual(module.debug_info(command, build, system, "Darwin"), ([], []))
+
+
+SYSTEMS = ("Linux", "Darwin")
+
+
+def other_than(system):
+    return "Darwin" if system == "Linux" else "Linux"
+
+
+class Systems(unittest.TestCase):
+    """A fault marked for another system by its system field. Each test runs the project's runner
+    in this process with a stand-in for this system passed to main, once as Linux and once as
+    Darwin, so both directions are covered on any host. tiny_elsewhere is the target this build
+    never has, as aadp_count_branches on macOS."""
+
+    def run_as(self, system, project, *arguments):
+        module = load_fault_injection(project.root / "scripts" / "fault_injection.py")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = module.main(list(arguments), system=system)
+        return code, output.getvalue()
+
+    def test_a_fault_for_another_system_is_neither_built_nor_run(self):
+        for system in SYSTEMS:
+            other = other_than(system)
+            with self.subTest(system=system):
+                away = fault(
+                    "away",
+                    [swap("a + b", "a - b")],
+                    targets=["tiny_check", "tiny_elsewhere"],
+                    system=other,
+                )
+                project = Project(f"elsewhere-{system.lower()}", [away]).committed()
+                code, output = self.run_as(system, project)
+                self.assertEqual(
+                    project.rows(output)["away"][2:],
+                    ["-", "-", f"needs {other}: tiny_elsewhere not built on {system}",
+                     "other-system"],
+                    output,
+                )  # fmt: skip
+                self.assertEqual(code, 0, output)
+                self.assertEqual(list((project.root / "build/fault/logs").glob("away-*")), [])
+
+    def test_a_fault_marked_for_this_system_runs_as_any_other(self):
+        for system in SYSTEMS:
+            with self.subTest(system=system):
+                here = fault("here", [swap("a + b", "a - b")], system=system)
+                # With no mark, a target the build lacks is a baseline that fails, as ever.
+                unmarked = fault("unmarked", [swap("a + b", "a - b")], targets=["tiny_elsewhere"])
+                project = Project(f"here-{system.lower()}", [here, unmarked]).committed()
+                code, output = self.run_as(system, project)
+                rows = project.rows(output)
+                self.assertEqual(rows["here"][2:], ["pass", "1", "ADD IS WRONG", "caught"], output)
+                self.assertEqual(rows["unmarked"][5], "baseline-failed", output)
+                self.assertIn("baseline build failed", rows["unmarked"][4])
+                self.assertEqual(code, 1, output)
+
+    def test_the_counts_never_merge(self):
+        for system in SYSTEMS:
+            other = other_than(system)
+            with self.subTest(system=system):
+                project = Project(
+                    f"counts-{system.lower()}",
+                    [
+                        fault("real", [swap("a + b", "a - b")]),
+                        fault(
+                            "away",
+                            [swap("a + b", "a - b")],
+                            targets=["tiny_elsewhere"],
+                            system=other,
+                        ),
+                        fault("same", [swap("a + b", "b + a")]),
+                    ],
+                ).committed()
+                code, output = self.run_as(system, project)
+                self.assertIn(
+                    f"scope: all 3 faults; 1 marked for {other}, not run on {system}\n", output
+                )
+                self.assertIn(
+                    "summary: caught=1 not-caught=1 not-applied=0 baseline-failed=0 "
+                    "false-system-mark=0 other-system=1\n",
+                    output,
+                )
+                self.assertEqual(code, 1, output)
+                code, output = self.run_as(system, project, "--only", "real,away")
+                self.assertIn(
+                    f"scope: subset, 2 of 3 faults, leaving out same; 1 marked for {other}, "
+                    f"not run on {system}\n",
+                    output,
+                )
+                self.assertIn(
+                    "summary: caught=1 not-caught=0 not-applied=0 baseline-failed=0 "
+                    "false-system-mark=0 other-system=1\n",
+                    output,
+                )
+                self.assertEqual(code, 0, output)
+
+    def test_the_mark_is_checked_against_the_build_not_trusted(self):
+        for system in SYSTEMS:
+            other = other_than(system)
+            with self.subTest(system=system):
+                project = Project(
+                    f"mark-{system.lower()}",
+                    [
+                        fault("built", [swap("a + b", "a - b")], system=other),
+                        # all is in no codemodel, but every build has it.
+                        fault("all", [swap("a + b", "a - b")], targets=["all"], system=other),
+                        fault(
+                            "no-target", [swap("a + b", "a - b")], system=other, **script("exit 0")
+                        ),
+                    ],
+                ).committed()
+                code, output = self.run_as(system, project)
+                rows = project.rows(output)
+                reason = f"marked for {other}, but no target of it is missing on {system}"
+                for name in ("built", "all", "no-target"):
+                    self.assertEqual(
+                        rows[name][2:], ["-", "-", reason, "false-system-mark"], output
+                    )
+                self.assertIn("false-system-mark=3 other-system=0\n", output)
+                self.assertEqual(code, 1, output)
+
+    def test_a_system_must_be_linux_or_darwin(self):
+        for value in ("Windows", "", "linux", None, ["Linux"]):
+            with self.subTest(value=value):
+                entry = fault("real", [swap("a + b", "a - b")], system=value)
+                done = Project("system-value", [entry]).committed().run("--list")
+                self.assertEqual(done.returncode, 2, done.stdout)
+                self.assertIn("real: system must be one of Linux, Darwin", done.stdout)
+        for value in SYSTEMS:
+            entry = fault("real", [swap("a + b", "a - b")], system=value)
+            done = Project("system-value", [entry]).committed().run("--list")
+            self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_the_static_check_judges_the_edits_of_every_system(self):
+        project = Project(
+            "system-static",
+            [
+                fault("linux", [swap("a * b", "a - b")], system="Linux"),
+                fault("darwin", [swap("a * b", "a - b")], system="Darwin"),
+                fault("fine", [swap("a + b", "a - b")], system=other_than(platform.system())),
+            ],
+        ).committed()
+        done = project.run("--static")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("static: 3 faults, 3 edits: applies=1 not-applied=2 unjudged=0", done.stdout)
+
+
+class CheckScript(unittest.TestCase):
+    def test_the_fault_steps_line_gives_the_faults_for_another_system_apart(self):
+        away = fault(
+            "away",
+            [swap("a + b", "a - b")],
+            targets=["tiny_elsewhere"],
+            system=other_than(platform.system()),
+        )
+        project = Project("check-line", [fault("real", [swap("a + b", "a - b")]), away])
+        shutil.copy(REPO / "scripts" / "check.sh", project.root / "scripts" / "check.sh")
+        project.commit()
+        done = subprocess.run(
+            ["bash", "scripts/check.sh", "--only", "fault-injection"], cwd=project.root,
+            env=dict(os.environ, AADP_JOBS="2"), stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True,
+        )  # fmt: skip
+        self.assertEqual(done.returncode, 3, done.stdout)
+        self.assertRegex(
+            done.stdout,
+            r"(?m)^PASS  fault-injection +\d+s  build/logs/check/check-fault-injection\.log  "
+            r"caught=1 not-caught=0 not-applied=0 baseline-failed=0 false-system-mark=0 "
+            r"other-system=1$",
+        )
 
 
 if __name__ == "__main__":

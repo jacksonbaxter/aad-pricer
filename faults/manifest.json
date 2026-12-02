@@ -12272,6 +12272,7 @@
     },
     {
       "id": "count-branches-never-enabled",
+      "system": "Linux",
       "kind": "check",
       "covers": "the branch-counter wrapper's counts follow the wrapped run",
       "bug": "The wrapper opens its counters disabled and never enables them at exec, so every count is zero.",
@@ -12292,6 +12293,7 @@
     },
     {
       "id": "count-branches-failure-swallowed",
+      "system": "Linux",
       "kind": "check",
       "covers": "the branch-counter wrapper passes the wrapped binary's failure through",
       "bug": "The wrapper exits 0 when the wrapped binary failed.",
@@ -12312,6 +12314,7 @@
     },
     {
       "id": "count-branches-sha256-round",
+      "system": "Linux",
       "kind": "check",
       "covers": "the branch-counter wrapper names the wrapped binary by its true sha256",
       "bug": "The last SHA-256 round constant is off by one, so the digest names no file.",
@@ -12332,6 +12335,7 @@
     },
     {
       "id": "count-branches-signal-not-passed",
+      "system": "Linux",
       "kind": "check",
       "covers": "the branch-counter wrapper passes SIGTERM on to the wrapped binary",
       "bug": "The wrapper handles SIGUSR2 instead of SIGTERM, so SIGTERM from measure.sh kills it and the binary's output is lost.",
@@ -12352,6 +12356,7 @@
     },
     {
       "id": "count-branches-orphan",
+      "system": "Linux",
       "kind": "check",
       "covers": "the wrapped binary does not outlive a killed branch-counter wrapper",
       "bug": "The child sets no parent-death signal, so a SIGKILL of the wrapper leaves the binary running.",
@@ -16237,6 +16242,166 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRemeasureNotesAndWhatTheyRead \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "fault-injection-other-system-counted-caught",
+      "kind": "check",
+      "covers": "fault_injection.py: a fault for another system is never counted as caught, held by faults/test_fault_injection.py",
+      "bug": "The run counts a fault for another system as caught, so the faults it never ran read as catches.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "            baseline, mutated, reason, verdict = run_fault(layout, fault, args.jobs)\n        counts[verdict] += 1\n",
+          "replace": "            baseline, mutated, reason, verdict = run_fault(layout, fault, args.jobs)\n        counts[\"caught\" if verdict == \"other-system\" else verdict] += 1\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "Systems.test_the_counts_never_merge"],
+      "detect": "test",
+      "reason": "^FAIL: test_the_counts_never_merge \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-other-system-fails-run",
+      "kind": "check",
+      "covers": "fault_injection.py: a fault for another system does not fail the run, held by faults/test_fault_injection.py",
+      "bug": "The run passes only when every selected fault is caught, so a fault for another system fails the whole fault step on the system it cannot run on.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "    return 0 if counts[\"caught\"] == len(selected) - counts[\"other-system\"] else 1\n",
+          "replace": "    return 0 if counts[\"caught\"] == len(selected) else 1\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "Systems.test_the_counts_never_merge"],
+      "detect": "test",
+      "reason": "^FAIL: test_the_counts_never_merge \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-system-field-ignored",
+      "kind": "check",
+      "covers": "fault_injection.py: a fault for another system is not run, held by faults/test_fault_injection.py",
+      "bug": "The system field is ignored, so a fault for another system is run and ends baseline-failed on the target this system does not build.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "    return fault.get(\"system\", system) != system\n",
+          "replace": "    return False\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "Systems.test_a_fault_for_another_system_is_neither_built_nor_run"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_fault_for_another_system_is_neither_built_nor_run \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-system-mark-trusted",
+      "kind": "check",
+      "covers": "fault_injection.py: a fault's system mark is checked against the build, held by faults/test_fault_injection.py",
+      "bug": "Every target of a fault marked for another system is taken as missing without asking the build, so marking a fault that builds here makes it disappear as other-system.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "    absent = [target for target in fault[\"targets\"] if target not in targets]\n",
+          "replace": "    absent = list(fault[\"targets\"])\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "Systems.test_the_mark_is_checked_against_the_build_not_trusted"],
+      "detect": "test",
+      "reason": "^FAIL: test_the_mark_is_checked_against_the_build_not_trusted \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-system-value-unchecked",
+      "kind": "check",
+      "covers": "fault_injection.py: a system other than Linux or Darwin is refused, held by faults/test_fault_injection.py",
+      "bug": "Any text is accepted as a fault's system, so a misspelt one marks the fault for a system that never runs it.",
+      "edits": [
+        {
+          "file": "scripts/fault_injection.py",
+          "find": "        isinstance(system, str) and system in SYSTEMS,\n",
+          "replace": "        isinstance(system, str),\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "Systems.test_a_system_must_be_linux_or_darwin"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_system_must_be_linux_or_darwin \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-system-pin-ordinary-marked",
+      "kind": "check",
+      "covers": "the manifest's faults marked for one system are the pinned ones, held by faults/test_fault_injection.py",
+      "bug": "An ordinary fault, fuzz-smoke, is marked for Darwin with no test pinning it, so the set of faults one system leaves out has grown unseen.",
+      "edits": [
+        {
+          "file": "faults/manifest.json",
+          "find": "      \"id\": \"fuzz-smoke\",\n",
+          "replace": "      \"id\": \"fuzz-smoke\",\n      \"system\": \"Darwin\",\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "TheRealManifest.test_only_the_pinned_faults_carry_a_system"],
+      "detect": "test",
+      "reason": "^FAIL: test_only_the_pinned_faults_carry_a_system \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-system-pin-mark-dropped",
+      "kind": "check",
+      "covers": "the manifest's faults marked for one system are the pinned ones, held by faults/test_fault_injection.py",
+      "bug": "A branch-counter fault loses its Linux mark, so the Mac's fault step fails on a target it does not build.",
+      "edits": [
+        {
+          "file": "faults/manifest.json",
+          "find": "      \"id\": \"count-branches-orphan\",\n      \"system\": \"Linux\",\n",
+          "replace": "      \"id\": \"count-branches-orphan\",\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "TheRealManifest.test_only_the_pinned_faults_carry_a_system"],
+      "detect": "test",
+      "reason": "^FAIL: test_only_the_pinned_faults_carry_a_system \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-check-line-other-system-dropped",
+      "kind": "check",
+      "covers": "check.sh's fault-injection line gives the faults for another system apart, held by faults/test_fault_injection.py",
+      "bug": "check.sh's fault step line no longer carries the runner's counts, so a full check does not say that faults for another system were not run.",
+      "edits": [
+        {
+          "file": "scripts/check.sh",
+          "find": "    note=\"$note  ${faults#summary: }\"\n",
+          "replace": "    :\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "CheckScript"],
+      "detect": "test",
+      "reason": "^FAIL: test_the_fault_steps_line_gives_the_faults_for_another_system_apart \\(",
+      "timeout_s": 600,
+      "mutated_exit": 1
     }
   ]
 }
