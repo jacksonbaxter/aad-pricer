@@ -34,8 +34,8 @@ Exceptions, each counted in the output so that none is silent:
     file out, exact to the file. A notes file that git tracks is always a finding, at any path.
   - A mention of the research folder is not a note: docs and scripts name it on purpose.
   - TAIFEX: the first line of each file, the column header, is not a data row. A row with a
-    changed field is not caught, only a whole one. With no data/ this check cannot run, and
-    the output says so.
+    changed field is not caught, only a whole one. With no data/ this check cannot run: the
+    output says so, and the exit is 2 unless another finding gives 1.
 """
 
 import argparse
@@ -375,6 +375,10 @@ def run(root):
     if scan.findings:
         print(f"scan_repo: FAIL, {len(scan.findings)} findings")
         return 1
+    if rows is None:
+        # The check that keeps raw data out did not run, so the scan cannot pass.
+        print("scan_repo: could not run the TAIFEX row check: there is no data/ directory")
+        return 2
     print("scan_repo: clean")
     return 0
 

@@ -87,7 +87,20 @@ def speed_row(row, column, median):
     return f"row {row}.{column} " + " ".join(cells)
 
 
-def speed_file(column, with_ours, reportable="yes", host="mac-m4max", commit=COMMIT, scale=1):
+STAMP = {
+    "claim": "result",
+    "build_type": "Release",
+    "process_nice": "0",
+    "tree_state": "exported",
+    "run_started_at": "2026-01-02T03:04:06Z",
+    "measure_start": "measure.sh: start load1=1.20 at=2026-01-02T03:04:05Z",
+    "measure_end": "measure.sh: end load1=1.10 exit=0 at=2026-01-02T03:05:05Z",
+}
+
+
+def speed_file(column, with_ours, reportable="yes", host="mac-m4max", commit=COMMIT, scale=1,
+               **stamp):  # fmt: skip
+    """A stamped speed file. stamp: header fields to change, a value of None leaves one out."""
     ours, ql = timings()
     index = {"ql-default": 0, "ql-tuned-nolto": 1, "ql-tuned": 2}[column]
     rows = []
@@ -98,15 +111,18 @@ def speed_file(column, with_ours, reportable="yes", host="mac-m4max", commit=COM
             rows.append(speed_row(row, "ours-scalar" + suffix, scalar))
             if lanes is not None:
                 rows.append(speed_row(row, "ours-lanes" + suffix, lanes))
+    fields = dict(STAMP, **stamp)
     header = [
         "aadp-results 1",
-        "claim: result",
         f"reportable: {reportable}",
         f"reportable_reason: {'none' if reportable == 'yes' else 'iteration'}",
         f"host_label: {host}",
         f"commit: {commit}",
         f"report_tool: aadp_bench_quantlib speed --report --ql x --ours y --repetitions 3 --scale {scale}",
         f"ql_column: {column}",
+    ]
+    header += [f"{key}: {value}" for key, value in fields.items() if value is not None]
+    header += [
         "",
         "@section report_ql_speed",
         "type table",
@@ -213,11 +229,12 @@ def main():
     c.expect("the supplement's R1 row", "| R1 | 7.629e-07 | 1.526e-05 | 1.373e-05 | 1.221e-05 | 20 | 16 |" in text)
     c.expect("no iteration banner on reportable files", "ITERATION ONLY" not in text)
 
-    def refused(what, accuracy_text_, files, iteration=False):
+    def refused(what, accuracy_text_, files, iteration=False, because=""):
+        """Refused, and when `because` is given, for a reason that starts with it."""
         try:
             summary.summarise(accuracy_text_, files, iteration)
-        except summary.Refused:
-            c.expect(f"refuses {what}", True)
+        except summary.Refused as error:
+            c.expect(f"refuses {what}: {error}", str(error).startswith(because))
             return
         c.expect(f"refuses {what}", False)
 
@@ -234,6 +251,26 @@ def main():
     refused("an accuracy file validate refuses", accuracy.replace(",0.5,pass,", ",0.7,pass,", 1), files)
     refused("ours in two files", accuracy, files[:2] + [("x", speed_file("ql-tuned", True))])
     refused("a file that is not stamped", accuracy, files[:2] + [("x", "@section report_ql_speed\n")])
+    # A file that says "reportable: yes" must also meet the rules the stamp applied, which a
+    # committed file keeps: each is broken alone, the rest of the file as stamped.
+    for what, stamp in (
+        ("a reportable file with no measure.sh start line", {"measure_start": None}),
+        ("a reportable file with no measure.sh end line", {"measure_end": None}),
+        ("a reportable file whose start line does not parse",
+         {"measure_start": "measure.sh: start load1=high at=2026-01-02T03:04:05Z"}),
+        ("a reportable file whose run exited non-zero",
+         {"measure_end": "measure.sh: end load1=1.10 exit=1 at=2026-01-02T03:05:05Z"}),
+        ("a reportable file from a dirty tree", {"tree_state": "dirty"}),
+        ("a reportable file of a Debug build", {"build_type": "Debug"}),
+        ("a reportable file run at nice 5", {"process_nice": "5"}),
+        ("a reportable file started outside its measure lines",
+         {"run_started_at": "2026-01-02T03:06:00Z"}),
+        ("a reportable file with no claim", {"claim": None}),
+        ("a reportable file from host other", {"host": "other"}),
+        ("a reportable file with a short commit", {"commit": "0123456"}),
+    ):  # fmt: skip
+        bad = ("x", speed_file("ql-tuned", False, **stamp))
+        refused(what, accuracy, files[:2] + [bad], because="x: not as stamped: ")
 
     iteration_files = files[:2] + [("x", speed_file("ql-tuned", False, reportable="no", scale=64))]
     s2 = summary.summarise(accuracy, iteration_files, iteration=True)

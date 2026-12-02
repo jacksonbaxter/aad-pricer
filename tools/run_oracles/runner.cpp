@@ -392,9 +392,16 @@ std::vector<PilotRow> RunPilot(const std::vector<PlanTemplateRow>& rows,
     const std::uint64_t paths = row.paths / config.paths_divisor / config.batches * config.batches;
     return {row.instrument, paths, config.batches, config.seed};
   };
-  // Run 1's rows only; stage 8's have their own pilot (production.hpp).
+  const auto no_reference = [](const PlanTemplateRow& row) {
+    return std::runtime_error("pilot: no reference " + row.reference + " for " + row.id);
+  };
+  // Run 1's rows only; stage 8's have their own pilot (production.hpp). A row with no reference
+  // is refused before anything runs, since the plan needs every row's pilot.
   for (const PlanTemplateRow& row : rows) {
     if (row.status != RowStatus::kRun || row.stage8) continue;
+    if (!FiniteDifferenceStep(row.reference) && references.Find(row.reference) == nullptr) {
+      throw no_reference(row);
+    }
     const GroupKey key = key_of(row);
     GroupRequest& group = groups[key];
     group.instrument = row.instrument;
@@ -432,10 +439,7 @@ std::vector<PilotRow> RunPilot(const std::vector<PlanTemplateRow>& rows,
       out.two_h_se = two_h.standard_error;
     } else {
       const Reference* reference = references.Find(row.reference);
-      if (reference == nullptr) {
-        log << "pilot: no reference " << row.reference << "\n";
-        continue;
-      }
+      if (reference == nullptr) throw no_reference(row);
       result = CheckAgainstReference(estimate, reference->value, report);
     }
     out.estimate = result.estimate;
@@ -739,7 +743,7 @@ Plan BuildPlan(const std::vector<PlanTemplateRow>& rows, const ReferenceTable& r
     }
     if (row.status == RowStatus::kRun) {
       const auto found = by_id.find(row.id);
-      if (found == by_id.end()) continue;
+      if (found == by_id.end()) throw std::runtime_error("emit-plan: no pilot row for " + row.id);
       const PilotRow& result = *found->second;
       out.paths = row.paths;
       out.seed = measured_seed;

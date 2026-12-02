@@ -125,6 +125,14 @@ def repo_cases(scratch):
     git(scratch, "init", "-q")
     git(scratch, "add", "--", "README.md", ".gitignore")
     code, output = scan(scratch)
+    yield "with no data/ the row check cannot run, so the scan cannot pass", code, 2, output
+    said = "scan_repo: could not run the TAIFEX row check: there is no data/ directory"
+    yield "the scan says why it could not run", int(said in output.splitlines()), 1, output
+    # A made-up data file, untracked, so that the row check runs; no line of it is real data.
+    os.makedirs(os.path.join(scratch, "data"))
+    with open(os.path.join(scratch, "data", "Synthetic.csv"), "wb") as file:
+        file.write(b"Header,Of,The,File\nSYNTH-1,a made-up row,0.5,1\n")
+    code, output = scan(scratch)
     yield "untracked root notes file passes the scan", code, 0, output
     ignored = subprocess.run(
         ["git", "-C", scratch, "check-ignore", "-q", "--", NOTES], check=False

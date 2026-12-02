@@ -43,7 +43,13 @@ TEST(BumpStudy, ChoosesTheFirstOfTwoStablePairs) {
   const std::vector<StudyRow> rows = Tabulate(Points(1.0, 1e-6, 20));
   const StudyChoice choice = ChooseStep(rows, pricer::BumpScheme::kCentral);
   const std::size_t chosen = Chosen(choice);
-  // 0.75 h^3 <= 3e-6 first at h = 2^-6 (h^3 = 3.8e-6 at 2^-6 is too big; 2^-7 gives 4.8e-7).
+  // 0.75 h^3 <= 3e-6, so h^3 <= 4e-6: first at h = 2^-6 (h^3 = 3.8e-6); 2^-5 gives 3.1e-5.
+  EXPECT_EQ(chosen, 6U);
+  // Each row's verdict worked out here from the rule, not read back from Tabulate.
+  for (std::size_t j = 0; j + 1 < rows.size(); ++j) {
+    const double h = std::ldexp(1.0, -static_cast<int>(j));
+    EXPECT_EQ(rows[j].stable, 0.75 * h * h <= 3e-6 / h) << "row " << j;
+  }
   for (std::size_t j = 0; j < chosen; ++j) {
     EXPECT_FALSE(rows[j].stable && rows[j + 1].stable);
   }

@@ -133,6 +133,12 @@ if(TARGET aadp_bench_cli)
       "$<TARGET_FILE:aadp_bench_cli>"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(aadp_git_environment_script PROPERTIES LABELS "unit;cli" RUN_SERIAL TRUE)
+
+  # The assembly extractor's loop selector (scripts/extract_asm.py) on hand-made disassembly.
+  add_test(NAME aadp_extract_asm_selftest
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/bench/extract_asm_test.py"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_extract_asm_selftest PROPERTIES LABELS "unit;fast")
 endif()
 
 aadp_fuzz(fuzz_measure_line

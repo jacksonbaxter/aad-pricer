@@ -44,8 +44,8 @@ EXCERPT_LINES = 40
 # (name, demangled-name regex with {lanes}, how the loop is found, how much is printed)
 TARGETS = [
     ("lane-sweep", r"^aadp::simd::LaneTape<hwy::\w+::Simd<double, {lanes}ul, 0> ?>::SweepBack\(",
-     "mul", "all"),
-    ("scalar-sweep", r"^aadp::ad::Tape::SweepBack\(", "mul", "all"),
+     "packed-mul", "all"),
+    ("scalar-sweep", r"^aadp::ad::Tape::SweepBack\(", "scalar-mul", "all"),
     ("lane-primal", r"aadp::simd::lane_detail::OutSmoothed<aadp::simd::LaneReal<hwy::\w+::Simd<"
      r"double, {lanes}ul, 0> ?>", "widest", "excerpt"),
     ("scalar-primal", r"aadp::pricer::kernel_detail::OutSmoothed<double,", "widest", "excerpt"),
@@ -163,11 +163,12 @@ def find_loop(rows, x86, how):
         return None
     if how == "widest":
         return max(ranges, key=lambda r: r[1] - r[0])
-    want = "packed double arithmetic" if how == "mul" else how
+    # Only a multiply of the sweep's own kind finds its loop: a scalar tail or prologue in the
+    # lane sweep, or a packed one in the scalar sweep, must not.
+    want = {"packed-mul": "packed double arithmetic", "scalar-mul": "scalar double arithmetic"}[how]
     for i, (_, mnemonic, operands) in enumerate(rows):
         found = kind(mnemonic, operands) or ""
-        is_mul = "mul" in mnemonic and ("arithmetic" in found)
-        if is_mul and (found.startswith(want) or found == "scalar double arithmetic"):
+        if "mul" in mnemonic and found.startswith(want):
             holding = [r for r in ranges if r[0] <= i <= r[1]]
             if not holding:
                 continue

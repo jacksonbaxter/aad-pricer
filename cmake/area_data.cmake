@@ -85,6 +85,20 @@ if(AADP_BUILD_TESTS)
             -R "^data_fault_injection_script$")
   set_tests_properties(data_fault_injection_registered PROPERTIES
     LABELS "unit;fast" PASS_REGULAR_EXPRESSION "Total Tests: 1")
+
+  # Each ctest run of the workflow and the verifier that writes a junit file keeps a passing
+  # test's whole output, so that run_tests.py sees a late "SKIP " line.
+  add_test(NAME data_ci_workflow_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/ci_workflow_test.py"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_ci_workflow_script PROPERTIES LABELS "unit;fast")
+
+  # check_fault_counts.py on made-up trees: README.md's fault counts against the manifest's.
+  add_test(NAME data_fault_counts_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/fault_counts_test.py"
+            "${PROJECT_BINARY_DIR}/fault_counts_test"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_fault_counts_script PROPERTIES LABELS "unit;fast")
 endif()
 
 aadp_fuzz(fuzz_cp950

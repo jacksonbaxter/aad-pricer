@@ -125,6 +125,7 @@ class RunOraclesTool : public ::testing::Test {
       "references/oracle_values.csv --smoke --threads 2";
 
   [[nodiscard]] std::string Data() const { return " --data " + ShellArg(dir_.string()); }
+  [[nodiscard]] const fs::path& Dir() const { return dir_; }
 
  private:
   fs::path dir_;
@@ -155,6 +156,21 @@ TEST_F(RunOraclesTool, AProductionRunWithoutTheChainCarriesNoAttribution) {
   EXPECT_NE(result.status, 0) << result.output;
   EXPECT_EQ(result.output.find("NO DATA"), 0U) << result.output;
   EXPECT_EQ(result.output.find(attribution_text()), std::string::npos) << result.output;
+}
+
+// The fingerprint file stands for every plan row, so without the chain it is refused and not
+// written, rather than written without the surface rows.
+TEST_F(RunOraclesTool, AFingerprintWithoutTheChainIsRefused) {
+  const fs::path out = Dir() / "fingerprint.txt";
+  fs::remove(out);  // the scratch folder outlives a run
+  const RunResult result = RunTool(
+      "fingerprint --plan references/comparison_plan.csv --references references/oracle_values.csv "
+      "--threads 2 --out " +
+      ShellArg(out.string()));
+  ASSERT_TRUE(WIFEXITED(result.status)) << result.output;
+  EXPECT_EQ(WEXITSTATUS(result.status), 2) << result.output;
+  EXPECT_NE(result.output.find("fingerprint needs --data"), std::string::npos) << result.output;
+  EXPECT_FALSE(fs::exists(out)) << result.output;
 }
 
 }  // namespace

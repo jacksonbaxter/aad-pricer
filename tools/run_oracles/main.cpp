@@ -7,14 +7,15 @@
 //     [--threads <n>]
 // aadp_run_oracles emit-plan --references <file> --pilot <file> --measured-seed <n> --out <file>
 //     [--pilot-stage8 <file> --ladder <file>]
-// aadp_run_oracles fingerprint --plan <file> --references <file> --out <file> [--data <dir>]
+// aadp_run_oracles fingerprint --plan <file> --references <file> --out <file> --data <dir>
 //     [--threads <n>]
 //
 // run --estimator production --data opens its output with the chain's attribution (NOTICE).
 //
 // run exits non-zero on any failed, skipped or unresolved run row, or if the row count differs
 // from K. The reference estimator runs the rows of run 1 and lists the others; the production
-// estimator runs every row and refuses a plan with an awaiting row.
+// estimator runs every row and refuses a plan with an awaiting row. fingerprint exits 2 without
+// --data, and on a plan whose row count is not K or whose critical value is not its own.
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -271,10 +272,16 @@ int main(int argc, char** argv) try {
   if (command == "emit-plan") return EmitPlan(arguments);
   if (command == "fingerprint") {
     const auto surface = LoadSurface(arguments);
+    // The file stands for every plan row, and without the chain the surface rows cannot run.
+    if (!surface) {
+      std::fprintf(stderr,
+                   "fingerprint needs --data: without the chain the surface rows would be "
+                   "left out of the file\n");
+      return 2;
+    }
     WriteFile(Required(arguments, "out"),
               std::string(kFingerprintHeader) +
-                  Fingerprint(LoadPlan(arguments), LoadReferences(arguments),
-                              surface ? &*surface : nullptr, threads));
+                  Fingerprint(LoadPlan(arguments), LoadReferences(arguments), &*surface, threads));
     return 0;
   }
   std::fprintf(stderr, "unknown command %s\n", argv[1]);
