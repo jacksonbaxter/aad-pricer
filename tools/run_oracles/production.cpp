@@ -806,7 +806,16 @@ std::string Fingerprint(const Plan& plan, const ReferenceTable& references,
   std::ostringstream discard;
   const ProductionOptions options{
       .threads = threads, .seed_override = kFingerprintSeed, .paths_divisor = kFingerprintDivisor};
-  RunPlanProduction(plan, references, surface, options, discard, &rows);
+  const RunSummary summary = RunPlanProduction(plan, references, surface, options, discard, &rows);
+  // The run's own report goes to discard, so its two plan errors are raised here instead.
+  if (summary.rows != summary.declared_k) {
+    throw std::runtime_error(Format("fingerprint: the plan has %zu rows, its K is %zu",
+                                    summary.rows, summary.declared_k));
+  }
+  if (!summary.critical_matches_plan) {
+    throw std::runtime_error(Format("fingerprint: the critical value is %.6f, the plan's %.6f",
+                                    summary.critical, plan.header.critical));
+  }
   std::string out;
   for (const ProductionRow& row : rows) {
     if (row.verdict == "SKIPPED") {

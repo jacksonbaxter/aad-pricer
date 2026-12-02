@@ -78,8 +78,51 @@ def user_cases():
     ), 1
 
 
+HOST = "deb" + "ian"  # split, so that this file does not match the scan's forbidden name
+
+
+def name_findings(text=None, path=None, file="docs/NOTES.md", kind="forbidden-name"):
+    scan = scan_repo.Scan(None, None, None)
+    if path is not None:
+        scan.scan_path(path)
+    else:
+        scan.scan_file(file, text.encode())
+    return [found for _, _, found in scan.findings].count(kind)
+
+
+# Measured files that once held the name in a comment: the rule reads them as it reads any file.
+ONCE_NAMED = (
+    "bench/harness_selftest.cpp",
+    "src/platform/cpu_info.hpp",
+    "src/results/provenance.hpp",
+)
+
+
+NAME_CASES = [
+    (f"on {HOST} the test failed", 1),
+    (f"`{HOST}` runs the bench", 1),
+    (f"{HOST.capitalize()}, `linux-zen1`.", 1),
+    (f"an AMD machine running {HOST.capitalize()})", 1),
+    (f"{HOST.upper()} AT NIGHT", 1),
+    (f"an export from {HOST}_sync has no .git", 1),
+    (f"the x{HOST}_sync tool", 1),
+    (f"`linux-zen1` runs {HOST.capitalize()} 13 on an AMD Ryzen", 0),
+    (f"{HOST}\t12 and {HOST}13", 0),
+    (f"a {HOST}ish name", 0),
+]
+
+
 def cases():
     yield from user_cases()
+    for text, expected in NAME_CASES:
+        yield f"forbidden name in {text!r}", name_findings(text), expected
+    yield "a path naming the host is a finding", name_findings(path=f"docs/{HOST}.md"), 1
+    text = f"// on {HOST} the test failed"
+    yield (
+        "the name in a comment of each once-named measured file is a finding",
+        sum(name_findings(text, file=path) for path in ONCE_NAMED),
+        len(ONCE_NAMED),
+    )
     for path in NOTE_PATHS:
         yield f"tracked {path} is a finding", note_findings(path), 1
     for path in PLAIN_PATHS:
@@ -124,6 +167,14 @@ def repo_cases(scratch):
             file.write(content)
     git(scratch, "init", "-q")
     git(scratch, "add", "--", "README.md", ".gitignore")
+    code, output = scan(scratch)
+    yield "with no data/ the row check cannot run, so the scan cannot pass", code, 2, output
+    said = "scan_repo: could not run the TAIFEX row check: there is no data/ directory"
+    yield "the scan says why it could not run", int(said in output.splitlines()), 1, output
+    # A made-up data file, untracked, so that the row check runs; no line of it is real data.
+    os.makedirs(os.path.join(scratch, "data"))
+    with open(os.path.join(scratch, "data", "Synthetic.csv"), "wb") as file:
+        file.write(b"Header,Of,The,File\nSYNTH-1,a made-up row,0.5,1\n")
     code, output = scan(scratch)
     yield "untracked root notes file passes the scan", code, 0, output
     ignored = subprocess.run(

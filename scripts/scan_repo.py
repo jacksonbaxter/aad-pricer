@@ -24,9 +24,9 @@ Exceptions, each counted in the output so that none is silent:
     192.168/16: an address there always fails, whatever precedes it.
   - IPv4, by file: SYNTHETIC_ADDRESSES lists exact file and address pairs.
   - A dotted run of five or more parts, or an octet above 255, is not an address.
-  - User and host: a name that identifies nobody, such as the CI account or a host named after
-    its distribution, or a name under three characters, is not searched for, and the output
-    says so. A scan on such a machine is weaker than one on a personal machine.
+  - User and host: a name that identifies nobody, such as the CI account, or under three letters,
+    is not searched for, and the output says so. The Linux host's name is a forbidden-name finding
+    in every file the scan reads unless a version follows, as in the distribution's own name.
   - User: the account segment of the repository's own address, https://github.com/<name>/
     aad-pricer, in CITATION.cff only, which must give it. The same name anywhere else in that
     file, or the address in any other file, is still a finding.
@@ -34,8 +34,8 @@ Exceptions, each counted in the output so that none is silent:
     file out, exact to the file. A notes file that git tracks is always a finding, at any path.
   - A mention of the research folder is not a note: docs and scripts name it on purpose.
   - TAIFEX: the first line of each file, the column header, is not a data row. A row with a
-    changed field is not caught, only a whole one. With no data/ this check cannot run, and
-    the output says so.
+    changed field is not caught, only a whole one. With no data/ this check cannot run: the
+    output says so, and the exit is 2 unless another finding gives 1.
 """
 
 import argparse
@@ -69,8 +69,8 @@ DOCUMENTATION_RANGES = ((192, 0, 2), (198, 51, 100), (203, 0, 113))
 SYNTHETIC_ADDRESSES = {("tests/bench/privacy_test.cpp", (10, 1, 2, 3))}
 SYNTHETIC_HOME_PATHS = {("tests/bench/privacy_test.cpp", b"C:" + rb"\\Users\\bob")}
 
-GENERIC_USERS = {"root", "runner", "admin", "administrator", "ubuntu", "debian", "user", "ci"}
-GENERIC_HOSTS = {"localhost", "debian", "ubuntu", "fedora", "archlinux", "raspberrypi"}
+GENERIC_USERS = {"root", "runner", "admin", "administrator", "ubuntu", "deb" "ian", "user", "ci"}
+GENERIC_HOSTS = {"localhost", "deb" "ian", "ubuntu", "fedora", "archlinux", "raspberrypi"}
 
 NOTE_FILES = re.compile(
     r"(?:^|/)(?:CLAUDE(?:\.local)?\.md|AGENTS\.md|GEMINI\.md|\.cursorrules|\.windsurfrules"
@@ -93,11 +93,24 @@ REPOSITORY_URL_FILE = "CITATION.cff"
 REPOSITORY_URL_BEFORE = b'"https://github.com/'
 REPOSITORY_URL_AFTER = b'/aad-pricer"'
 
+# The Linux host is named after its distribution, so the host rule above cannot search for it
+# there, and on another machine it does not know the name. So it is searched for everywhere: as a
+# word, in any case, unless a version number follows (the distribution's own name and release),
+# and the name of the tool that syncs to it, the host name and "_sync", anywhere. Split so that
+# this file does not match itself.
+HOST_WORD = b"deb" + b"ian"
+FORBIDDEN_NAME = re.compile(
+    re.escape(HOST_WORD) + rb"_sync"
+    rb"|(?<![A-Za-z0-9_])" + re.escape(HOST_WORD) + rb"(?![A-Za-z0-9])(?![ \t]*\d)",
+    re.IGNORECASE,
+)
+
 KINDS = (
     "home-path",
     "ipv4",
     "user",
     "host",
+    "forbidden-name",
     "private-note",
     "taifex-row",
     "tracked-data",
@@ -305,6 +318,8 @@ class Scan:
         if self.host_pattern is not None:
             for match in self.host_pattern.finditer(content):
                 self.hit("host", path, line_for(match.start()))
+        for match in FORBIDDEN_NAME.finditer(content):
+            self.hit("forbidden-name", path, line_for(match.start()))
 
     def scan_notes(self, path, content):
         for match in NOTE_MARKERS.finditer(content):
@@ -375,6 +390,10 @@ def run(root):
     if scan.findings:
         print(f"scan_repo: FAIL, {len(scan.findings)} findings")
         return 1
+    if rows is None:
+        # The check that keeps raw data out did not run, so the scan cannot pass.
+        print("scan_repo: could not run the TAIFEX row check: there is no data/ directory")
+        return 2
     print("scan_repo: clean")
     return 0
 

@@ -363,6 +363,92 @@ TEST(FitMetrics, ImpliedVolRmseFiniteAtATinyExpiry) {
   EXPECT_NEAR(rmse / reference, 1.0, 1e-12);
 }
 
+// A known defect, docs/KNOWN-DEFECTS.md#fit-error-overflow: MeanAbsPriceErrorBp forms 1e4 * sum
+// before it divides by n F, so where 1e4 times the error sum is past the largest double it returns
+// +inf, even where SVI-6 itself fits in one. The code is left as it is, for the reason the page
+// gives. These two tests pin what it returns today on slices FitRawSvi accepts. Each comment
+// works the true value apart from the library, in exact arithmetic on the doubles, rounded once;
+// a correction changes only the expectation under "Today".
+
+// The fuzzer's input that found it, decoded: a mutation of the hand-made seed slice_a_12 with a
+// discount factor of 1.8e308 and four calls at K = price = noise = 1.38e306. Every field is finite
+// and positive. With the fuzz target's options the fit prices those calls at 0, so the error sum
+// is 4 (1.3824172084878715e306) plus 86.674 from the other eight quotes, 5.5297e306, and the
+// true value is 5.5297e306 / 12 (1e4 / 22800) = 2.021077790186947e305 bp.
+TEST(FitMetrics, MeanAbsPriceErrorKnownOverflowOnTheFuzzedSlice) {
+  FitOptions fuzz_options;
+  fuzz_options.grid_m = 3;
+  fuzz_options.grid_sigma = 3;
+  fuzz_options.starts = 2;
+  fuzz_options.max_evaluations_per_start = 40;
+  fuzz_options.max_inner_steps = 20;
+  constexpr double kHuge = 1.3824172084878715e306;
+  FitSlice slice{.forward = 22800.0,
+                 .discount = 1.7975133655488297e308,
+                 .expiry = 0.0136986301369863,
+                 .quotes = {}};
+  slice.quotes = {
+      {.strike = 19700.0,
+       .price = 3.369814971944379,
+       .type = OptionType::kPut,
+       .noise = 2.000000476837158},
+      {.strike = 20100.0, .price = 5.342201493849643, .type = OptionType::kPut, .noise = 2.0},
+      {.strike = 20500.0, .price = 8.433396336123678, .type = OptionType::kPut, .noise = 2.0},
+      {.strike = 20900.000032424927,
+       .price = 13.282623120697053,
+       .type = OptionType::kPut,
+       .noise = 2.0},
+      {.strike = 21300.0, .price = 20.942945283583867, .type = OptionType::kPut, .noise = 2.0},
+      {.strike = 21700.0, .price = 33.303070992802986, .type = OptionType::kPut, .noise = 2.0},
+      {.strike = 22100.0, .price = 54.517224358179305, .type = OptionType::kPut, .noise = 2.0},
+      {.strike = 99.890625,
+       .price = 2.0,
+       .type = OptionType::kPut,
+       .noise = 1.3824168755881147e306},
+      {.strike = kHuge, .price = kHuge, .type = OptionType::kCall, .noise = kHuge},
+      {.strike = kHuge, .price = kHuge, .type = OptionType::kCall, .noise = kHuge},
+      {.strike = kHuge, .price = kHuge, .type = OptionType::kCall, .noise = kHuge},
+      {.strike = kHuge, .price = kHuge, .type = OptionType::kCall, .noise = kHuge}};
+  const auto fit = FitRawSvi(slice, fuzz_options);
+  ASSERT_TRUE(fit.has_value()) << FitErrorName(fit.error().code);
+  double sum = 0.0;
+  for (std::size_t i = 0; i < slice.quotes.size(); ++i) {
+    sum += std::fabs(fit->model_price[i] - slice.quotes[i].price);
+  }
+  ASSERT_TRUE(std::isfinite(sum) && !std::isfinite(1e4 * sum)) << sum;
+  const double bp = MeanAbsPriceErrorBp(slice, fit->model_price);
+  // Today: +inf. Corrected: 2.021077790186947e305, to the few roundings of the corrected order.
+  EXPECT_EQ(bp, std::numeric_limits<double>::infinity());
+}
+
+// The same, hand-made and smaller: F = 20000, D = 1e308, six puts at prices 1 to 16 and two calls
+// at K = price = noise = 1e306, priced at 0 by the fit (the hand-made fuzz seed fit_error_overflow
+// is this slice). The puts' errors add 35.0, so the true value is (2e306 + 35.0) / 8 (1e4 / 20000)
+// = 1.25e305 bp.
+TEST(FitMetrics, MeanAbsPriceErrorKnownOverflowOnAHandMadeSlice) {
+  FitSlice slice{.forward = 20000.0, .discount = 1e308, .expiry = 0.02, .quotes = {}};
+  for (std::size_t i = 0; i < 6; ++i) {
+    slice.quotes.push_back({.strike = 17000.0 + (500.0 * static_cast<double>(i)),
+                            .price = 1.0 + (3.0 * static_cast<double>(i)),
+                            .type = OptionType::kPut,
+                            .noise = 2.0});
+  }
+  for (std::size_t i = 0; i < 2; ++i) {
+    slice.quotes.push_back(
+        {.strike = 1e306, .price = 1e306, .type = OptionType::kCall, .noise = 1e306});
+  }
+  const auto fit = FitRawSvi(slice);
+  ASSERT_TRUE(fit.has_value()) << FitErrorName(fit.error().code);
+  double sum = 0.0;
+  for (std::size_t i = 0; i < slice.quotes.size(); ++i) {
+    sum += std::fabs(fit->model_price[i] - slice.quotes[i].price);
+  }
+  ASSERT_TRUE(std::isfinite(sum) && !std::isfinite(1e4 * sum)) << sum;
+  const double bp = MeanAbsPriceErrorBp(slice, fit->model_price);
+  // Today: +inf. Corrected: 1.25e305, to the few roundings of the corrected order.
+  EXPECT_EQ(bp, std::numeric_limits<double>::infinity());
+}
+
 TEST(FitErrors, AreValuesWithNames) {
   const FitSlice good = MakeSlice(kA, GridStrikes(kA));
   FitSlice bad = good;

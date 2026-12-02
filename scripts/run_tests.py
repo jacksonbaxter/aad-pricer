@@ -9,8 +9,9 @@
                                     [--wrapper-wait <s>]
 
 A test that ctest did not run, a disabled test, and a passing test whose output has a line
-starting "SKIP " all count as skipped. A skipped test fails the run unless the regex names it,
-and then it is printed and counted. The last line of a ctest or verdict run carries the counts.
+starting "SKIP " or unittest's closing line with a skip in it ("OK (skipped=1)") all count as
+skipped. A skipped test fails the run unless the regex names it, and then it is printed and
+counted. The last line of a ctest or verdict run carries the counts.
 
 A sanitizer report cannot hang a run. A sanitizer runs a symbolizer to name the frames of its
 report, and the system's own can hang when the machine's developer authorization has lapsed. So
@@ -92,7 +93,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PASSED_OUTPUT_BYTES = 10_000_000
-INNER_SKIP = re.compile(r"^SKIP\s", re.MULTILINE)
+# A line starting "SKIP ", or unittest's closing line when it skipped any: "OK (skipped=1)",
+# "OK (expected failures=1, skipped=2)".
+INNER_SKIP = re.compile(r"^SKIP\s|^OK \((?:[a-z ]+=\d+, )*skipped=[1-9]\d*\)", re.MULTILINE)
 SYMBOLIZER_VARIABLES = ("ASAN_SYMBOLIZER_PATH", "UBSAN_SYMBOLIZER_PATH", "TSAN_SYMBOLIZER_PATH")
 CACHE_ENTRY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):[A-Z_]+=(.*)$", re.MULTILINE)
 SANITIZER_TEST_TIMEOUT_S = 1500

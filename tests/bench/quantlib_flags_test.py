@@ -22,11 +22,18 @@ QL = QL_SOURCE + "/" + flags.QUANTLIB_SAMPLE
 QL_DEFAULT = "/b/_deps/quantlib-src/" + flags.QUANTLIB_SAMPLE  # FetchContent's own place.
 
 
-def database(ql_args, bench_args, use_command=False, drop=None, ql_path=QL):
+def database(ql_args, bench_args, use_command=False, drop=None, ql_path=QL, per_unit=None,
+             ql_others=None):  # fmt: skip
+    """per_unit: {path suffix: extra args} for single units; ql_others: {QuantLib unit relative
+    to its source dir: its args}, more QuantLib units beside the sample."""
     entries = []
-    units = [ql_path] + ["/repo/" + unit for unit in flags.BENCH_UNITS]
+    others = {QL_SOURCE + "/" + unit: args for unit, args in (ql_others or {}).items()}
+    units = [ql_path] + list(others) + ["/repo/" + unit for unit in flags.BENCH_UNITS]
     for path in units:
-        args = list(ql_args if path == ql_path else bench_args)
+        args = list(ql_args if path == ql_path else others.get(path, bench_args))
+        for suffix, extra in (per_unit or {}).items():
+            if path.endswith(suffix):
+                args += extra
         args += ["-o", "x.o", "-c", path]
         if drop is not None and path.endswith(drop):
             continue
@@ -70,6 +77,32 @@ CASES = [
     ("different -arch", database(BASE + ["-arch", "arm64"], BASE + ["-arch", "x86_64"]), 1),
     ("no QuantLib unit", database(BASE, BASE, drop="mcbarrierengine.cpp"), 2),
     ("a bench unit missing", database(BASE, BASE, drop="quantlib_side.cpp"), 2),
+    # Code generation set on one target or one file, not through the global flags.
+    ("-funroll-loops on one bench unit",
+     database(BASE, BASE, per_unit={"bench/quantlib/ours.cpp": ["-funroll-loops"]}), 1),
+    ("-fno-vectorize on QuantLib only", database(BASE + ["-fno-vectorize"], BASE), 1),
+    ("-fno-slp-vectorize on the bench only", database(BASE, bench_variant(["-fno-slp-vectorize"])),
+     1),
+    ("-fomit-frame-pointer on one bench unit",
+     database(BASE, BASE, per_unit={"src/pricer/pricer.cpp": ["-fno-omit-frame-pointer"]}), 1),
+    ("-fstrict-aliasing on QuantLib only", database(BASE + ["-fno-strict-aliasing"], BASE), 1),
+    ("-fno-exceptions on the bench only", database(BASE, bench_variant(["-fno-exceptions"])), 1),
+    ("an -mllvm value that differs",
+     database(BASE + ["-mllvm", "-inline-threshold=100"],
+              bench_variant(["-mllvm", "-inline-threshold=500"])), 1),
+    ("an -Xclang option on the bench only",
+     database(BASE, bench_variant(["-Xclang", "-fno-pch-timestamp"])), 1),
+    ("another QuantLib unit at -O2",
+     database(BASE, BASE,
+              ql_others={"ql/math/matrix.cpp": bench_variant(["-O2"], remove=("-O3",))}), 1),
+    ("another QuantLib unit with the sample's flags",
+     database(BASE, BASE, ql_others={"ql/math/matrix.cpp": BASE}), 0),
+    # CMake gives a library -fPIC and an executable -fPIE by its target type, on both sides.
+    ("-fPIC on libraries, -fPIE on the bench's executable",
+     database(BASE + ["-fPIC"], BASE + ["-fPIC"],
+              per_unit={"bench/quantlib/main.cpp": ["-fPIE"]}), 0),
+    ("colour and diagnostics flags differ",
+     database(BASE + ["-fdiagnostics-show-option"], BASE + ["-fcolor-diagnostics"]), 0),
 ]
 
 

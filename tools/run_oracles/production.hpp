@@ -141,7 +141,9 @@ Stage8Pilot RunStage8Pilot(const std::vector<PlanTemplateRow>& rows,
 std::string EncodeLadder(const std::vector<std::pair<std::string, SurfaceLadder>>& ladders);
 
 // The development-seed fingerprint of run 2's code: every row's estimate, reference and SE as
-// hex floats, at seed 20261128 and N / 1024. Surface rows only with a surface.
+// hex floats, at seed 20261128 and N / 1024. Surface rows only with a surface. Throws
+// std::runtime_error when the plan's row count is not its K, or its critical value is not the
+// one its alpha_F, rows and batches give.
 inline constexpr std::uint64_t kFingerprintSeed = 20261128;
 inline constexpr std::uint64_t kFingerprintDivisor = 1024;
 std::string Fingerprint(const Plan& plan, const ReferenceTable& references,

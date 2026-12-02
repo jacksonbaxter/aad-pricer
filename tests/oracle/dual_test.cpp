@@ -5,9 +5,11 @@
 // flags each raises against double's.
 //
 // Finite-difference tolerance is fixed from the method: the five-point stencil has truncation
-// h^4 |f^(5)| / 30 and round-off about 1e-16 |f| / h. The closest input to a singularity is
-// 0.01 away, where truncation at h = 1e-4 is about 3e-10 |f'|, and round-off is 1e-12 |f|. So
-// 1e-8 relative to 1 + |derivative| is a margin a wrong chain rule still cannot meet.
+// h^4 |f^(5)| / 30 and round-off about 1e-16 |f| / h. The tightest point is inverse_normal at
+// 0.01 and 0.99, 0.01 from its singularity: f' = 37.5 and f^(5) = 7.1e10 there, so truncation at
+// h = 1e-4 is 2.4e-7, or 6.3e-9 |f'|, against a tolerance of 3.9e-7: a margin of only 1.6.
+// Round-off is 1e-12 |f|. A wrong chain rule misses 1e-8 relative to 1 + |derivative| by far
+// more than that.
 #include "support/dual.hpp"
 
 #include <gtest/gtest.h>

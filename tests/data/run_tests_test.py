@@ -12,10 +12,13 @@ as check.sh and CI drive it, so its exit code and output are what is checked. Ne
 and ninja. Takes about a minute.
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -297,6 +300,34 @@ class Units(unittest.TestCase):
         self.assertEqual(runner.leak_environment({}, "Linux"), ({}, None))
         self.assertTrue((REPO / "scripts" / "lsan_suppressions.txt").is_file())
 
+    def test_a_passing_test_that_reports_a_skip_counts_as_skipped(self):
+        runner = load_runner()
+        cases = {
+            "says_skip": "a line first\nSKIP  no capture, so the rows did not run\n",
+            "unittest_skip": "..s\n------\nRan 3 tests in 0.1s\n\nOK (skipped=1)\n",
+            "unittest_skips_and_more": "Ran 4 tests\n\nOK (expected failures=1, skipped=2)\n",
+            "unittest_plain": "...\n------\nRan 3 tests in 0.1s\n\nOK\n",
+            "says_skipped_midline": "nothing was SKIP ped here; OK (skipped=0)\n",
+        }
+        junit = SCRATCH / "units-judge" / "junit.xml"
+        junit.parent.mkdir(parents=True, exist_ok=True)
+        rows = "".join(
+            f'<testcase name="{name}" status="run"><system-out>{text}</system-out></testcase>'
+            for name, text in cases.items()
+        )
+        junit.write_text(f"<testsuite>{rows}</testsuite>")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = runner.judge(str(junit), None, 0, "units")
+        self.assertEqual(code, 1, out.getvalue())
+        counts = "run_tests: units total=5 passed=2 failed=0 skipped=3 allowed=0"
+        self.assertIn(counts, out.getvalue())
+        for name in ("says_skip", "unittest_skip", "unittest_skips_and_more"):
+            self.assertIn(f"run_tests: skipped, not allowed: {name}\n", out.getvalue())
+        allow = re.compile(r"^(says_skip|unittest_skip|unittest_skips_and_more)$")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(runner.judge(str(junit), allow, 0, "units"), 0)
+
     def debug_info_fixture(self, name, with_dsymutil=True):
         root = SCRATCH / name
         if root.exists():
@@ -562,6 +593,8 @@ class Symbolizer(unittest.TestCase):
         project.reset()
         done = project.run("fuzz", "--seconds", "1")
         self.assertEqual(done.returncode, 0, done.stdout)
+        # One slice of each target, so the loop below cannot pass on a run that ran none.
+        self.assertEqual(len(project.calls()), len(TARGETS), done.stdout)
         for call in project.calls():
             self.assertEqual(self.symbolizers(call), [project.symbolizer] * 3)
         self.assertIn(
@@ -576,6 +609,7 @@ class Symbolizer(unittest.TestCase):
             "fuzz", "--seconds", "1", extra_env={"ASAN_SYMBOLIZER_PATH": "/caller/symbolizer"}
         )
         self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(len(project.calls()), len(TARGETS), done.stdout)
         for call in project.calls():
             expected = ["/caller/symbolizer", project.symbolizer, project.symbolizer]
             self.assertEqual(self.symbolizers(call), expected)
@@ -586,6 +620,8 @@ class Symbolizer(unittest.TestCase):
         project.reset()
         done = project.run("fuzz", "--seconds", "1", "--preset", "nosym")
         self.assertEqual(done.returncode, 0, done.stdout)
+        # None, the empty run's value too, is what is checked below, so the count must hold.
+        self.assertEqual(len(project.calls()), len(TARGETS), done.stdout)
         for call in project.calls():
             self.assertEqual(self.symbolizers(call), [None] * 3)
         compiler = project.root / "toolchain-nosym" / "bin" / "clang++"
@@ -608,18 +644,26 @@ class Symbolizer(unittest.TestCase):
         self.assertEqual(list(probe.values()), [None] * 3)
 
 
-    @unittest.skipUnless(platform.system() == "Darwin", "dSYM bundles are for macOS")
+    # Not skipped elsewhere, since a skip here would read as a pass: off macOS the same runs must
+    # print no debug-info line at all.
     def test_on_macos_fuzz_runs_and_sanitizer_ctest_runs_see_to_their_debug_info(self):
         project = self.project
         dsymutil = project.root / "toolchain" / "bin" / "dsymutil"
         line = f"run_tests: debug info: dSYM bundles from {dsymutil}, "
+        on_macos = platform.system() == "Darwin"
         project.reset()
         done = project.run("fuzz", "--seconds", "1")
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertIn(line, done.stdout)
+        if on_macos:
+            self.assertIn(line, done.stdout)
+        else:
+            self.assertNotIn("debug info", done.stdout)
         done = project.run("ctest", "fuzz", "--junit", str(project.state / "junit.xml"))
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertIn(line, done.stdout)
+        if on_macos:
+            self.assertIn(line, done.stdout)
+        else:
+            self.assertNotIn("debug info", done.stdout)
         done = project.run("ctest", "plain", "--junit", str(project.state / "junit.xml"))
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertNotIn("debug info", done.stdout)

@@ -11,7 +11,11 @@
 #
 # The second step, fault-edits, checks with no build that every fault in faults/manifest.json still
 # applies to the tree on disk: each edit's file is there and each find text matches exactly once,
-# so a fault that a code change left stale fails in seconds, by name, and not hours later.
+# so a fault that a code change left stale fails in seconds, by name, and not hours later. The
+# third, fault-count, fails unless README.md's sentence of fault counts states the manifest's
+# total and its count of each kind. The docs tool writes that sentence from the manifest
+# (aadp_results_table --docs . --write), so a fault added without the README written again fails
+# here.
 #
 # The last step, fault-injection, runs every fault in faults/manifest.json against the committed
 # HEAD, in a copy under build/fault, so uncommitted edits have no effect on it. Faults that test
@@ -41,8 +45,8 @@ set -uo pipefail
 
 readonly MAX_JOBS=6
 readonly COULD_NOT_RUN=77
-readonly ALL_STEPS='nice fault-edits format tidy repo-scan release debug asan-ubsan tsan fuzz
-  measured-plan results-docs data-verify actionlint fault-injection'
+readonly ALL_STEPS='nice fault-edits fault-count format tidy repo-scan release debug asan-ubsan
+  tsan fuzz measured-plan results-docs data-verify actionlint fault-injection'
 
 usage() {
   printf 'usage: check.sh [--only <step,...>] [--allow-skip-step <step,...>]\n' >&2
@@ -216,6 +220,7 @@ run_body() {
   case $1 in
     nice) step_nice ;;
     fault-edits) tool python3 -I scripts/fault_injection.py --static ;;
+    fault-count) tool python3 -I scripts/check_fault_counts.py ;;
     format) tool scripts/check_format.sh ;;
     tidy) tool scripts/run_clang_tidy.sh --jobs "$jobs" release fuzz ;;
     repo-scan) tool python3 -I scripts/scan_repo.py ;;

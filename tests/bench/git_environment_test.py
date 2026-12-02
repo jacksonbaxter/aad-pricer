@@ -232,8 +232,9 @@ def main():
         ("verify_commits.sh",
          ["bash", os.path.join(verify_home, "scripts", "verify_commits.sh"), empty_range], None),
     ]  # fmt: skip
-    # The verifier refuses a range with no commits with exit 2, before it builds anything.
-    expected_exit = {"verify_commits.sh": 2}
+    # The verifier refuses a range with no commits with exit 2, before it builds anything. Home
+    # has no data/, so the scan lists its files but cannot run its row check: exit 2 too.
+    expected_exit = {"verify_commits.sh": 2, "scan_repo.py --root home": 2}
     extra_environment = {"check_format.sh": {"CLANG_FORMAT": clang_format}}
 
     failures = 0

@@ -1,5 +1,14 @@
-# Mirrors scripts/check.sh job by job. The two share run_tests.py, so a skipped test fails here
-# as it does there. QuantLib stays off: AAD_PRICER_BUILD_QUANTLIB_COMPARE is set in configure.
+# Runs most of scripts/check.sh's steps, not all. The two share run_tests.py, so a skipped test
+# fails here as it does there. Only a local check.sh runs: nice (here each test step sets its own
+# level), measured-plan (the byte-for-byte rerun of oracle run 1), the full fault-injection
+# run (here only its --static check, in repo-scan), and fault-count (README.md's sentence of
+# fault counts, which the docs tool writes from faults/manifest.json with aadp_results_table
+# --docs . --write, checked against the manifest); data-verify runs as the setup action's
+# fetch and checksum. clang-tidy runs on Linux only, so the Apple-only code is tidied only by
+# check.sh on a Mac: src/metal/metal_backend.mm, and the __APPLE__ branches of src/platform
+# (affinity, cpu_info, memory_info, perf_counters, timer), src/results/provenance.cpp,
+# tests/bench/cli_test.cpp and tests/bench/platform_test.cpp.
+# QuantLib stays off: AAD_PRICER_BUILD_QUANTLIB_COMPARE is set in configure.
 # Actions are pinned to the commit of the tag in the comment, resolved with git ls-remote.
 name: CI
 
@@ -418,8 +427,11 @@ jobs:
           junit="$PWD/build/logs/simd-lanes-junit.xml"
           status=0
           start=$SECONDS
+          # The whole of a passing test's output, as run_tests.py keeps it, so that the verdict
+          # sees a "SKIP " line wherever the test prints it; ctest's default is 1024 bytes.
           nice -n "$offset" ctest --test-dir "build/$PRESET" -L simd --no-tests=error \
-            --output-on-failure --parallel "$AADP_JOBS" --output-junit "$junit" || status=$?
+            --output-on-failure --parallel "$AADP_JOBS" --output-junit "$junit" \
+            --test-output-size-passed 10000000 || status=$?
           python3 -I scripts/run_tests.py verdict "$junit" || status=1
           printf '%s: %s, in %s s\n' "$LANE_JOB" "$summary" "$((SECONDS - start))"
           printf '### %s\n\n%s, in %s s\n' "$LANE_JOB" "$summary" "$((SECONDS - start))" \
