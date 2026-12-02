@@ -170,9 +170,11 @@ prediction's 1.5% to 4%, since a call and its return remain in both forms. The d
 is not changed to force inlining.
 
 Added after the run: (2026-12-02) the run and its result. It ran on linux-zen1 on 2026-12-01,
-from 20:07:13Z to 20:19:32Z, the first of the four registered runs in one window of this
-project's own, which took them in the order 1, 2, 4, 3 from 20:07:09Z to 22:27:49Z; every step
-exited 0. Every step's start and end, beside the file it wrote, and the logins below, are listed
+from 20:07:13Z to 20:19:32Z, in one window of this project's own that ran from 20:07:09Z to
+22:27:49Z. The window began with step 0 of registration 2, the harness's self-test, plain from
+20:07:09Z to 20:07:10Z and wrapped from 20:07:11Z to 20:07:12Z; then came this run, the rest of
+run 2, run 4 and run 3, in that order; every step exited 0. Every step's start and end, beside
+the file it wrote, and the logins below, are listed
 in `docs/window-linux-zen1-20261201.txt`; every time in these additions is from it, but where a
 time is said to be a file's own. The diagnosis is the one built from the export of b61e52b named
 above, and every file's `commit` line is b61e52b. Its 79 stamped files, the 75 timing runs and
@@ -489,8 +491,14 @@ table judges it:
   tape-record 0.9 to 1.8: 1.640, held; tape 0.9 to 1.8: 2.003, missed.
 - R between 30 and 90 cycles a path step: 59.40. Held, as registered; two of its terms, I (55.66)
   and E (44.74), are the published rows timed through the per-value pointer call, so R rests on
-  that call as those rows include it (with c_I 5.52 and c_E 2.33, entry 1's measure of it; G
-  18.25; P 170.20).
+  that call as those rows include it (with c_I 5.52 and c_E 2.33, entry 1's measure of it; P
+  170.20). Its term G, 18.25, is the figure of the published `simd-math.philox-scalar` row over
+  its five repetitions together, whose cv is 93.1% and which `RESULTS.md` says is not a scalar row
+  (the compiler vectorised its loop 4 values wide); with G at that row's fastest repetition, 6.58,
+  R is 71.07, and at its slowest, 47.64, R is 30.003, so the registered range of 30 to 90 holds
+  across them, at the slowest by 0.003 cycles. The file's `perf_cycles` counts the whole run and
+  has no value for one repetition: G at a repetition is G scaled by that repetition's manual time
+  over the mean of the five.
 
 The summary's table: 43 rows, 39 held, 4 missed. The four missed: the scalar inverse normal's
 misses, 0.164 a value (0.25 to 0.40); the aad1-barrier sweep, -0.0591 a path step (0.01 to 0.06);
@@ -584,7 +592,9 @@ in a window of this project's own, about 10 minutes.
 Added after the run: (2026-12-02) a correction to this entry's sentence above that says seed 271828
 "has never been run on this table". That is true of the tool: `aadp_barrier_bias_report` had not
 run on that seed. It is not true of the table's figures. Measured run 1,
-`references/measured_results.csv` (32dd5e1, 2026-10-31), published at this seed in 64 batches the
+`references/measured_results.csv` (committed on 2026-10-31 (UTC) at 32dd5e1 and on `main` of this
+repository on the hosting service from 2026-11-11, in the push that started CI run 43062491881;
+either date is before this entry's registration), holds at this seed in 64 batches the
 rows CB095.value, CB095.delta, DB095.value and DB095.delta, and this entry's run reproduces them
 to every printed digit, value and SE: they are the bridge's value and delta and one-step
 survival's value and delta. So 4 of the entry's 7 unbiased legs were already known when it was
@@ -603,7 +613,9 @@ The verdict, by the rule: 9 expectations, 0 failed, critical t 3.4178 (Bonferron
 family-wise alpha of 0.01, 64 batches): every-expectation-holds. 4 of its 7 unbiased legs were
 already known: the bridge's value and delta and one-step survival's value and delta are, to every
 printed digit, the rows CB095.value, CB095.delta, DB095.value and DB095.delta of
-`references/measured_results.csv`, published at this seed in 64 batches on 2026-10-31 (32dd5e1);
+`references/measured_results.csv`, committed at this seed in 64 batches on 2026-10-31 (UTC) at
+32dd5e1 and on `main` of this repository on the hosting service from 2026-11-11 (CI run
+43062491881), either date before this entry's registration;
 the biased leg of the bridge on the discrete contract follows from those rows by arithmetic (see
 the correction above). New at this seed: the sampled crossing's value (unbiased) and
 delta (measured), the hard indicator's value (unbiased), its delta against the naive limit
@@ -779,9 +791,10 @@ Added after the run: (2026-12-02) a correction to the paragraph of 2026-11-28 ab
 "what was run and seen before this page was public", which says "Entry 3 never ran on its seed".
 That is true of the tool, which had not run on seed 271828. It is not true of the figures: 4 of
 entry 3's 7 unbiased legs, the bridge's value and delta and one-step survival's value and delta,
-were published at that seed before entry 3 was registered (`references/measured_results.csv`,
-32dd5e1, 2026-10-31), and the bridge on the discrete contract follows from them, as the correction
-under entry 3 says. The committed sentence is not edited.
+were already in this repository at that seed before entry 3 was registered
+(`references/measured_results.csv`, committed on 2026-10-31 (UTC) at 32dd5e1 and on `main` on the
+hosting service from 2026-11-11, CI run 43062491881; either date is before that registration),
+and the bridge on the discrete contract follows from them, as the correction under entry 3 says. The committed sentence is not edited.
 
 Added after the run: (2026-12-02) when this page became public. The registrations of entries 1 to
 4 first reached the public repository in the push of 2026-12-01T17:22:52Z, which started CI run
