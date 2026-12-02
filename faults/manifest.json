@@ -17279,6 +17279,44 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "remeasure-note-row-of-placed-host-accepted",
+      "kind": "check",
+      "covers": "a note row (call, other or vectorised) of a host that no longer waits for the run that measures its rows again is refused",
+      "bug": "A placed host keeps its note rows beside its replaced row while another host still waits, and the page goes on marking rows that the run has replaced.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();",
+          "replace": "  const bool waits = !row->waits.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowOfAHostThatDoesNotWaitIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-note-row-of-timed-source-accepted",
+      "kind": "check",
+      "covers": "a note row of a source that is no longer measured again (its row timed, no host waiting) is refused",
+      "bug": "Once the last host is placed and the source's row is timed, a note row left in the list is still read and its rows marked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();",
+          "replace": "  const bool waits = row->waits.empty() || std::ranges::find(row->waits, rule.host) != row->waits.end();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowOfAHostThatDoesNotWaitIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

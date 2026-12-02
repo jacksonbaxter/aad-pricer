@@ -3214,6 +3214,27 @@ std::expected<std::string, std::string> measured_commit(const std::vector<Source
   return row->measured;
 }
 
+// A note row (call, other or vectorised) stands only while its host waits: its source's row is
+// pending and names the host among those that wait. A placed host has its replaced row alone.
+std::expected<void, std::string> check_note_waits(const std::vector<SourceRow>& sources,
+                                                  const NoteRule& rule) {
+  const auto row = std::ranges::find(sources, rule.source, &SourceRow::path);
+  if (rule.form == kReplacedFolder || row == sources.end()) {
+    return {};
+  }
+  // Only a pending row names hosts that wait; any other row's list is empty.
+  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();
+  if (waits) {
+    return {};
+  }
+  return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule.line) + ": " +
+                         rule.host + "'s note row (" + rule.form + ") on " + rule.source +
+                         ": scripts/measured_sources.csv does not name " + rule.host +
+                         " as waiting for the run that measures it again; a note row stands "
+                         "only while its host waits, and a host whose new files are placed has "
+                         "its replaced row alone");
+}
+
 std::expected<void, std::string> mark_host(const DocsInputs& inputs, std::string_view label,
                                            const HostFiles& host,
                                            const std::vector<NoteRule>& rules,
@@ -3493,13 +3514,15 @@ std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, 
                              ": docs/REGISTERED-RUNS.md has no heading \"" + rule.registration +
                              "\"");
     }
-    const auto commit = measured_commit(*sources, rule.source);
-    if (!commit) {
-      return std::unexpected(commit.error());
-    }
     if (rule.reads != "-" && !inputs.note_files.contains(rule.reads)) {
       return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule.line) +
                              ": " + rule.reads + " is not in the tree");
+    }
+    const auto commit = check_note_waits(*sources, rule).and_then([&] {
+      return measured_commit(*sources, rule.source);
+    });
+    if (!commit) {
+      return std::unexpected(commit.error());
     }
     const auto host = hosts.find(rule.host);
     if (host == hosts.end() || out.hosts.contains(rule.host)) {

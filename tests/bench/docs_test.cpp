@@ -2576,7 +2576,8 @@ std::string record_text(std::string_view vectorised, std::string_view width,
 }
 
 // judged_inputs() with s.txt, a file of aadp_bench_simd at the measured commit, cited by AAD-8's
-// row, the three rules of linux-zen1 and what they read.
+// row, the three rules of linux-zen1 and what they read; the source is measured again, and
+// linux-zen1 waits for it.
 DocsInputs remeasured_inputs() {
   DocsInputs in = citing({"s.txt"});
   in.files.push_back(simd_file(
@@ -2584,9 +2585,8 @@ DocsInputs remeasured_inputs() {
   in.registered_runs = "# Registered runs\n\n## 1. One\n\n## 5. Again\n";
   in.measured_sources =
       "# a comment\npath,class,measured,pinned,rule,lines,sha256,why\n"
-      "bench/simd_bench.cpp,timed," +
-      std::string(testing::kCommit) + "," + std::string(testing::kCommit) +
-      ",c,1,0,in the measured folders\n";
+      "bench/simd_bench.cpp,remeasure-pending," +
+      std::string(testing::kCommit) + ",fedcba9,c,1,0,registered run 5; waits for: linux-zen1\n";
   in.remeasure_notes =
       "host,form,source,names,reads,registration\n"
       "linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar,results/s.txt,5. Again\n"
@@ -2642,7 +2642,8 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
   DocsInputs other = remeasured_inputs();
   other.measured_sources =
       "path,class,measured,pinned,rule,lines,sha256,why\n"
-      "bench/simd_bench.cpp,timed,abc,abc,c,1,0,in the measured folders\n";
+      "bench/simd_bench.cpp,remeasure-pending,abc,fedcba9,c,1,0,registered run 5; waits for: "
+      "linux-zen1\n";
   const auto unmarked = render_docs(other);
   ASSERT_TRUE(unmarked.has_value()) << unmarked.error();
   EXPECT_FALSE(has(unmarked->results_md, "(R5")) << unmarked->results_md;
@@ -2743,6 +2744,9 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
   DocsInputs done = in;
   done.measured_sources = head + "bench/simd_bench.cpp,remeasure-pending," + measured +
                           ",fedcba9,c,1,0,registered run 5; waits for: mac-m4max\n";
+  done.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
   const auto measured_here = render_docs(done);
   ASSERT_FALSE(measured_here.has_value());
   EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
@@ -2857,6 +2861,8 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
           "linux-zen1's replaced row: linux-zen1 has no file of fffffff to stand in the replaced "
           "rows' place");
   DocsInputs unrowed_folder = remeasured_inputs();
+  unrowed_folder.measured_sources = timed;
+  unrowed_folder.remeasure_notes = "host,form,source,names,reads,registration\n";
   unrowed_folder.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
   refused(unrowed_folder,
           "results/linux-zen1/replaced/ is a folder of a host with no replaced row in "
@@ -2919,6 +2925,49 @@ TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
                   "linux-zen1 does not wait, and has no file of fedcba9; the run's files are of "
                   "5e5e5e5"))
       << docs.error();
+}
+
+// A note row (call, other or vectorised) stands only while its host waits: one of a placed host,
+// or of a source no longer measured again, is refused; one of a host that still waits stands.
+TEST(Remeasure, ANoteRowOfAHostThatDoesNotWaitIsRefused) {
+  const std::string mac_other = "mac-m4max,other,bench/simd_bench.cpp,*,-,5. Again\n";
+  DocsInputs waiting = placed_inputs();
+  waiting.remeasure_notes += mac_other;
+  const auto docs = render_docs(waiting);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+
+  for (const auto& [form, rest] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"call", "simd-math.exp-scalar,-"},
+           {"other", "*,-"},
+           {"vectorised", "simd-math.philox-scalar,results/r.txt"}}) {
+    DocsInputs left = placed_inputs();
+    left.remeasure_notes += "linux-zen1," + std::string(form) + ",bench/simd_bench.cpp," +
+                            std::string(rest) + ",5. Again\n";
+    const auto refused = render_docs(left);
+    ASSERT_FALSE(refused.has_value()) << form;
+    EXPECT_TRUE(has(refused.error(),
+                    "results/remeasure-notes.csv: line 3: linux-zen1's note row (" +
+                        std::string(form) +
+                        ") on bench/simd_bench.cpp: scripts/measured_sources.csv does not name "
+                        "linux-zen1 as waiting for the run that measures it again; a note row "
+                        "stands only while its host waits, and a host whose new files are placed "
+                        "has its replaced row alone"))
+        << refused.error();
+  }
+
+  DocsInputs timed = placed_inputs();
+  timed.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  timed.remeasure_notes += mac_other;
+  const auto refused = render_docs(timed);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "results/remeasure-notes.csv: line 3: mac-m4max's note row (other) on "
+                  "bench/simd_bench.cpp: scripts/measured_sources.csv does not name mac-m4max"))
+      << refused.error();
 }
 
 // --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---
