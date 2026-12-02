@@ -80,7 +80,8 @@ void check_report_file(const r::ResultsFile& file) {
                                                     .workload_notes = {},
                                                     .registrations = {},
                                                     .row_marks = {},
-                                                    .benchmark_note = {}});
+                                                    .benchmark_note = {},
+                                                    .row_words = {}});
   FUZZ_ASSERT(tables.has_value() || !tables.error().empty());
 }
 
@@ -108,7 +109,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                                                               .workload_notes = {},
                                                               .registrations = {},
                                                               .row_marks = {},
-                                                              .benchmark_note = {}});
+                                                              .benchmark_note = {},
+                                                              .row_words = {}});
     FUZZ_ASSERT(iteration.has_value() || !iteration.error().empty());
     FUZZ_ASSERT(!tables.has_value() || iteration.has_value());
     check_report_file(*file);

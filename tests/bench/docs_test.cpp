@@ -2511,7 +2511,8 @@ TEST(Verdicts, AVerdictWordIsOneOfItsFormsAndNoWordThatBeginsWithIt) {
 // A stamped file of linux-zen1 with the benchmark names given and `keys` of the three header keys
 // that make a file aadp_bench_simd's.
 DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view> names,
-                   std::size_t keys = 3, std::string_view label = "linux-zen1") {
+                   std::size_t keys = 3, std::string_view label = "linux-zen1",
+                   const std::function<void(ResultsFile&)>& more = {}) {
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "claim", "result");
   testing::set_field(raw, "host_label", label);
@@ -2539,6 +2540,9 @@ DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view
     raw.sections.push_back({.name = "histogram_" + std::string(n),
                             .body = "unit ns\nbatches 60000\ngate_ns 200.0\np50 100\np99 120\n"
                                     "max 900\n"});
+  }
+  if (more) {
+    more(raw);
   }
   testing::StampCase test_case;
   test_case.raw = testing::text_of(raw);
@@ -2742,6 +2746,279 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
   ASSERT_FALSE(measured_here.has_value());
   EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
       << measured_here.error();
+}
+
+// --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---
+
+constexpr std::string_view kFirstFlags = "-O3 -DNDEBUG";
+constexpr std::string_view kSecondFlags = "-O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize";
+constexpr std::string_view kSecondBinary =
+    "be00000000000000000000000000000000000000000000000000000000000000";
+
+// A file of the corrected SIMD bench (simd_scalar_forms beside the binary's three keys) of
+// linux-zen1, with its cxx_flags and start.
+DocsFile corrected_file(std::string_view name, std::string_view started,
+                        std::initializer_list<std::string_view> names,
+                        std::string_view flags = kFirstFlags) {
+  return simd_file(name, names, 3, "linux-zen1", [&](ResultsFile& raw) {
+    testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
+    testing::set_field(raw, "cxx_flags", flags);
+    testing::set_field(raw, "run_started_at", started);
+  });
+}
+
+std::string record_table(std::string_view name, std::string_view columns, std::string_view rows) {
+  return "@section report_" + std::string(name) +
+         "\ntype table\ntitle A table\ntargets none\ntiming no\nuses_chain no\n" +
+         std::string(columns) + std::string(rows);
+}
+
+std::string step_record_text(std::string_view second = kSecondBinary) {
+  return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
+         std::string(testing::kCommit) + "\nsecond_binary_sha256_before: " + std::string(second) +
+         "\n\n" + record_table("simd_rerun_steps", "column status text none\n", "row s ran\n");
+}
+
+// The record of the second build's pricer unit: rows of loops "row loop-1 f draws.hpp:39 4\n" and
+// of straight-line sites "row site.1 f common.hpp:40\n", or none of either.
+std::string unit_record_text(std::string_view loops = "row none none none 0\n",
+                             std::string_view sites = "row site.0 none none\n",
+                             std::string_view binary = kSecondBinary) {
+  return "aadp-results 1\nsummary: unit_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
+         "\nhost_label: linux-zen1\nbinary_sha256: " + std::string(binary) + "\n\n" +
+         record_table("unit_vectorised_loops",
+                      "column function text -\ncolumn source_line text -\n"
+                      "column width integer lanes\n",
+                      loops) +
+         record_table("unit_slp", "column function text -\ncolumn source_line text -\n", sites);
+}
+
+constexpr std::string_view kStepRecord = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+constexpr std::string_view kUnitRecord =
+    "results/linux-zen1/records/unit-vectorisation-pricer-1.txt";
+
+constexpr std::string_view kOffRow =
+    "AAD-8,linux-zen1,the scalar pricer vectorisers off,none,files,results/linux-zen1/a.txt "
+    "results/linux-zen1/p2.txt,";
+
+// judged_inputs() with the first build's file of a pricing workload, p1.txt, the second build's,
+// p2.txt, cited by AAD-8's row, which states no verdict and whose condition says "vectorisers
+// off", and the step record and the clean record of the second build.
+DocsInputs two_build_inputs() {
+  DocsInputs in = citing({"p2.txt"});
+  in.verdicts = swapped(in.verdicts,
+                        "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt "
+                        "results/linux-zen1/p2.txt,",
+                        kOffRow);
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  return in;
+}
+
+// Each pricing workload's scalar row is named by its build, from its file's cxx_flags, and the
+// second build's rows stand with the record's line when the record of its pricer unit is clean.
+TEST(TwoBuilds, EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord) {
+  const auto docs = render_docs(two_build_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
+  EXPECT_TRUE(has(page, "| simd-european.scalar, vectorisers off | ")) << page;
+  EXPECT_TRUE(has(page, "| simd-european.lanes-1 | ")) << page;
+  EXPECT_FALSE(has(page, "| simd-european.scalar | ")) << page;
+  EXPECT_TRUE(has(page,
+                  "\nRows named `simd-european.scalar, as built` are of the first build of the "
+                  "corrected SIMD bench. Rows named `simd-european.scalar, vectorisers off` are of "
+                  "a second build of the same commit and preset with the compiler's two "
+                  "vectorisers switched off: their file's `cxx_flags` is the first build's "
+                  "followed by `-fno-vectorize -fno-slp-vectorize`."))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "The compiler's record of the second build's pricer unit "
+                  "([unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
+                  "unit-vectorisation-pricer-1.txt)) shows no vectorised loop and no straight-line "
+                  "packing. No verdict rests on them.\n"))
+      << page;
+  // A file of the bench before its correction names no build.
+  DocsInputs old = citing({"s.txt"});
+  old.files.push_back(simd_file("s.txt", {"simd-european.scalar"}));
+  const auto before = render_docs(old);
+  ASSERT_TRUE(before.has_value()) << before.error();
+  EXPECT_TRUE(has(before->results_md, "| simd-european.scalar | ")) << before->results_md;
+  EXPECT_FALSE(has(before->results_md, "as built")) << before->results_md;
+}
+
+// The second build's rows are absent, with the reason under the table, when the record of its
+// pricer unit shows a vectorised loop or straight-line packing, or there is no such record of
+// the step record's second binary, or no step record, or no file of the second build.
+TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean) {
+  const auto absent = [](const DocsInputs& in, std::string_view why) {
+    const auto docs = render_docs(in);
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    const std::string& page = docs->results_md;
+    EXPECT_FALSE(has(page, "| simd-european.scalar, vectorisers off | ")) << page;
+    EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
+    EXPECT_TRUE(has(page,
+                    "The second build's rows, `simd-european.scalar, vectorisers off`, are not "
+                    "published: " +
+                        std::string(why) +
+                        ". No figure of them is on these pages, and no verdict rests on them.\n"))
+        << page;
+  };
+  const std::string link =
+      "the compiler's record of its pricer unit ([unit-vectorisation-pricer-1.txt](results/"
+      "linux-zen1/records/unit-vectorisation-pricer-1.txt)) shows ";
+  // No verdict row cites a file whose rows are not published.
+  const auto uncited = [] {
+    DocsInputs in = two_build_inputs();
+    in.verdicts = citing({}).verdicts;
+    return in;
+  };
+  DocsInputs in = uncited();
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 aadp::pricer::RunBatches draws.hpp:39 4\n");
+  absent(in, link +
+                 "a vectorised loop: `aadp::pricer::RunBatches` at draws.hpp:39, 4 lanes; no "
+                 "straight-line packing");
+  in.run_records[std::string(kUnitRecord)] = unit_record_text(
+      "row none none none 0\n", "row site.1 aadp::pricer::NormalCdf common.hpp:40\n");
+  absent(in, link +
+                 "no vectorised loop; straight-line packing: `aadp::pricer::NormalCdf` at "
+                 "common.hpp:40");
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row none none none 0\n", "row site.0 none none\n", std::string(64, 'c'));
+  absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
+  in.run_records.erase(std::string(kUnitRecord));
+  absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
+  in = uncited();
+  in.run_records.erase(std::string(kStepRecord));
+  absent(in, "no step record of its run at `0123456` is in the tree");
+  in = uncited();
+  in.files.pop_back();
+  absent(in, "no file of it is in the tree");
+  // Two records of the second build's pricer unit are refused.
+  in = two_build_inputs();
+  in.run_records["results/linux-zen1/records/unit-vectorisation-pricer-2.txt"] = unit_record_text();
+  const auto two = render_docs(in);
+  ASSERT_FALSE(two.has_value());
+  EXPECT_TRUE(has(two.error(), "are both the record of linux-zen1's second build")) << two.error();
+}
+
+// A file of the second build is never a later run of a file of the first, nor the reverse: the
+// build is the file's simd_cmake_target and its cxx_flags.
+TEST(TwoBuilds, ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse) {
+  // The second build's file, later, holds every name of an earlier first-build file cited.
+  DocsInputs in = citing({"p1.txt"});
+  in.files.push_back(corrected_file("p1.txt", kOld, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  const auto later_second = render_docs(in);
+  EXPECT_TRUE(later_second.has_value()) << later_second.error();
+  // A first-build file, later, holds every name of an earlier second-build file cited.
+  in = citing({"p2.txt"});
+  in.verdicts = swapped(in.verdicts, "AAD-8,linux-zen1,,", "AAD-8,linux-zen1,vectorisers off,");
+  in.files.push_back(corrected_file("p1.txt", kNew, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p2.txt", kOld, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  const auto later_first = render_docs(in);
+  EXPECT_TRUE(later_first.has_value()) << later_first.error();
+  // Of one build, the later file replaces the earlier as before.
+  in = citing({"p1.txt"});
+  in.files.push_back(corrected_file("p1.txt", kOld, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p3.txt", kNew, {"simd-european.scalar"}));
+  const auto same = render_docs(in);
+  ASSERT_FALSE(same.has_value());
+  EXPECT_TRUE(has(same.error(), "cites p1.txt, and p3.txt is a later run of every benchmark"))
+      << same.error();
+}
+
+// A file of the corrected bench whose cxx_flags is neither the first build's nor the second's is
+// refused, and so is a second build with no first beside it.
+TEST(TwoBuilds, RefusesAFileWhoseCxxFlagsIsNeitherBuilds) {
+  const auto refused = [](const DocsFile& extra, std::string_view words) {
+    DocsInputs in = two_build_inputs();
+    in.files.push_back(extra);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value());
+    EXPECT_TRUE(has(docs.error(), words)) << docs.error();
+  };
+  const std::string neither =
+      "cxx_flags `-O2` is neither build's of the corrected SIMD bench in build baseline: the "
+      "first build's is `-O3 -DNDEBUG`, the second's that followed by `-fno-vectorize "
+      "-fno-slp-vectorize`";
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O2"),
+          "results/linux-zen1/p3.txt: " + neither);
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O3 -DNDEBUG -fno-vectorize"),
+          "results/linux-zen1/p3.txt: cxx_flags `-O3 -DNDEBUG -fno-vectorize` is neither build's");
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O3 -fno-slp-vectorize"),
+          "is neither build's");
+  DocsInputs alone = citing({"p2.txt"});
+  alone.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  const auto docs = render_docs(alone);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/linux-zen1/p2.txt: a file of the second build of the corrected SIMD "
+                  "bench, and no file of the first build beside it"))
+      << docs.error();
+}
+
+// No verdict rests on the second build's rows: a row with a verdict citing its file is refused;
+// a row that states none may cite it.
+TEST(TwoBuilds, RefusesAVerdictRowCitingASecondBuildFile) {
+  DocsInputs in = two_build_inputs();
+  in.verdicts = swapped(in.verdicts, "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt,",
+                        "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt "
+                        "results/linux-zen1/p2.txt,");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/verdicts.csv: AAD-5 on linux-zen1 cites results/linux-zen1/p2.txt, a "
+                  "file of the second build (its cxx_flags ends in `-fno-vectorize "
+                  "-fno-slp-vectorize`): no verdict rests on its rows"))
+      << docs.error();
+}
+
+// A row that states no verdict may cite a file of the second build: the verdicts table follows
+// that file's link with "vectorisers off" and the row's note opens with the words that no
+// verdict rests on it, and the counts give the row's condition, which says "vectorisers off".
+// Without those words in its condition, or citing a file whose rows are not published, the row is
+// refused.
+TEST(TwoBuilds, ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords) {
+  const auto docs = render_docs(two_build_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "[p2.txt](results/linux-zen1/p2.txt) (vectorisers off) | ")) << page;
+  EXPECT_TRUE(has(page, "| no verdict rests on the second build's rows (vectorisers off)")) << page;
+  EXPECT_TRUE(has(page, "Measured with no verdict stated: [AAD-8](BENCHMARKS.md#") &&
+              has(page, ") (the scalar pricer vectorisers off)"))
+      << page;
+
+  DocsInputs unsaid = two_build_inputs();
+  unsaid.verdicts =
+      swapped(unsaid.verdicts, kOffRow,
+              "AAD-8,linux-zen1,the scalar pricer,none,files,results/linux-zen1/a.txt "
+              "results/linux-zen1/p2.txt,");
+  const auto refused = render_docs(unsaid);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "results/verdicts.csv: AAD-8 on linux-zen1 cites results/linux-zen1/p2.txt, a "
+                  "file of the second build (its cxx_flags ends in `-fno-vectorize "
+                  "-fno-slp-vectorize`): its condition does not say \"vectorisers off\""))
+      << refused.error();
+
+  DocsInputs withheld = two_build_inputs();
+  withheld.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 f draws.hpp:39 4\n");
+  const auto hidden = render_docs(withheld);
+  ASSERT_FALSE(hidden.has_value());
+  EXPECT_TRUE(has(hidden.error(),
+                  "cites results/linux-zen1/p2.txt, a file of the second build (its cxx_flags "
+                  "ends in `-fno-vectorize -fno-slp-vectorize`), whose rows are not published"))
+      << hidden.error();
 }
 
 }  // namespace

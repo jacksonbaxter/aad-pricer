@@ -331,6 +331,10 @@ struct DocsInputs {
   std::string measured_sources;
   std::map<std::string, std::string, std::less<>> note_files;
   std::string faults_manifest;  // faults/manifest.json
+  // The records of registered run 5 in results/<host>/records/ that the pages read, by path: each
+  // step record (simd-rerun-steps-<stamp>.txt) and each record of the second build's pricer unit
+  // (unit-vectorisation-pricer-<stamp>.txt).
+  std::map<std::string, std::string, std::less<>> run_records;
 };
 
 // The paths of the committed files that the rows of results/remeasure-notes.csv read, for the

@@ -146,6 +146,7 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
   const std::string build =
       "`" + cell(file.required("simd_cmake_target")) + "`, " + cell(file.required("simd_target"));
   const auto marked = std::ranges::find(options.row_marks, file, &RowMarks::value_type::first);
+  const auto worded = std::ranges::find(options.row_words, file, &RowMarks::value_type::first);
   std::string rows;
   bool any_histogram = false;
   for (const ResultsSection& section : file.sections) {
@@ -161,6 +162,10 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
     }
     rows += "| ";
     rows += cell(name);
+    if (worded != options.row_words.end()) {
+      const auto words = worded->second.find(name);
+      rows += words == worded->second.end() ? "" : ", " + cell(words->second);
+    }
     if (marked != options.row_marks.end()) {
       const auto mark = marked->second.find(name);
       rows += mark == marked->second.end() ? "" : " (" + mark->second + ")";

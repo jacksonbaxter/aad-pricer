@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <expected>
@@ -3358,11 +3359,356 @@ std::expected<void, std::string> check_marks(
   return {};
 }
 
+// --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---
+
+// A file of the corrected bench writes simd_scalar_forms beside the three keys of the binary. Its
+// first build's files carry the build's cxx_flags F; the second build, of the same commit and
+// preset with both vectorisers off, carries F followed by these two flags and every other key as
+// the first build's: cxx_flags is the one key that tells the two apart.
+constexpr std::string_view kScalarFormsKey = "simd_scalar_forms";
+constexpr std::string_view kVectorisersOff = " -fno-vectorize -fno-slp-vectorize";
+constexpr std::string_view kRecordsDir = "/records/";
+constexpr std::string_view kStepRecordPrefix = "simd-rerun-steps-";
+constexpr std::string_view kUnitRecordPrefix = "unit-vectorisation-pricer-";
+
+enum class Build : std::uint8_t { kFirst, kSecond };
+
+bool is_corrected_simd(const ResultsFile& file) {
+  return is_simd_bench(file) && file.value(kScalarFormsKey).has_value();
+}
+
+bool has_vectoriser_flag(std::string_view flags) {
+  return std::ranges::any_of(split(flags, ' '), [](std::string_view token) {
+    return token == "-fno-vectorize" || token == "-fno-slp-vectorize";
+  });
+}
+
+std::string flags_of(const ResultsEntry& e) {
+  return std::string(e.file.value("cxx_flags").value_or(""));
+}
+
+// A pricing workload's scalar row: "<workload>.scalar"; the math kernels' rows end "-scalar".
+bool is_pricing_scalar(std::string_view name) { return name.ends_with(".scalar"); }
+
+// What the pages know of one host's two builds.
+struct HostBuilds {
+  std::map<std::string, Build, std::less<>> builds;  // file name -> its build
+  std::set<std::string, std::less<>> unpublished;    // second-build files whose rows are absent
+  std::string paragraph;                             // under the host's benchmark table
+};
+
+using Builds = std::map<std::string, HostBuilds, std::less<>>;
+
+std::string build_refusal(std::string_view label, const ResultsEntry& e, std::string_view first) {
+  return "results/" + std::string(label) + "/" + e.name + ": cxx_flags `" + flags_of(e) +
+         "` is neither build's of the corrected SIMD bench in build " +
+         std::string(e.file.required("simd_cmake_target")) + ": the first build's is `" +
+         std::string(first) + "`, the second's that followed by `" +
+         std::string(kVectorisersOff.substr(1)) + "`";
+}
+
+// Each corrected-bench file of a host by build: one cxx_flags F without either vectoriser flag in
+// a simd_cmake_target, and F followed by both flags; anything else is refused, and so is a
+// second build with no first beside it.
+std::expected<std::map<std::string, Build, std::less<>>, std::string> host_builds(
+    std::string_view label, const HostFiles& host) {
+  std::map<std::string, std::string, std::less<>> first;  // simd_cmake_target -> F
+  for (const ResultsEntry& e : host.results) {
+    const std::string flags = flags_of(e);
+    if (!is_corrected_simd(e.file) || has_vectoriser_flag(flags)) {
+      continue;
+    }
+    const auto [at, added] =
+        first.try_emplace(std::string(e.file.required("simd_cmake_target")), flags);
+    if (!added && at->second != flags) {
+      return std::unexpected(build_refusal(label, e, at->second));
+    }
+  }
+  std::map<std::string, Build, std::less<>> out;
+  for (const ResultsEntry& e : host.results) {
+    if (!is_corrected_simd(e.file)) {
+      continue;
+    }
+    const std::string flags = flags_of(e);
+    const auto f = first.find(e.file.required("simd_cmake_target"));
+    if (f == first.end()) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name +
+                             ": a file of the second build of the corrected SIMD bench, and no "
+                             "file of the first build beside it");
+    }
+    if (flags == f->second) {
+      out[e.name] = Build::kFirst;
+    } else if (flags == f->second + std::string(kVectorisersOff)) {
+      out[e.name] = Build::kSecond;
+    } else {
+      return std::unexpected(build_refusal(label, e, f->second));
+    }
+  }
+  return out;
+}
+
+// The one committed record in results/<host>/records/ whose name starts with `prefix` and whose
+// header gives `keys`; none is nullopt, two are refused.
+std::expected<std::optional<std::pair<std::string, ResultsFile>>, std::string> one_record(
+    const DocsInputs& inputs, std::string_view label, std::string_view prefix,
+    const std::vector<std::pair<std::string_view, std::string>>& keys) {
+  const std::string start =
+      "results/" + std::string(label) + std::string(kRecordsDir) + std::string(prefix);
+  std::optional<std::pair<std::string, ResultsFile>> found;
+  for (const auto& [path, text] : inputs.run_records) {
+    if (!path.starts_with(start)) {
+      continue;
+    }
+    auto file = parse_results_file(text);
+    const bool fits = file.has_value() && std::ranges::all_of(keys, [&file](const auto& k) {
+                        return file->value(k.first) == k.second;
+                      });
+    if (!fits) {
+      continue;
+    }
+    if (found) {
+      return std::unexpected(found->first + " and " + path + " are both the record of " +
+                             std::string(label) + "'s second build");
+    }
+    found.emplace(path, std::move(*file));
+  }
+  return found;
+}
+
+// "`f` at l, w lanes" for each row of a record's table `name`, which the caller has found, or
+// empty for its one row of none.
+std::vector<std::string> record_rows(const std::vector<ReportTable>& tables, std::string_view name,
+                                     std::string_view none) {
+  std::vector<std::string> out;
+  const auto t = std::ranges::find(tables, name, &ReportTable::name);
+  for (const ReportRow& r : t->rows) {
+    if (r.key == none && t->rows.size() == 1) {
+      continue;
+    }
+    std::string row = "`" + (r.cells.empty() ? r.key : r.cells.front()) + "`";
+    row += r.cells.size() > 1 ? " at " + r.cells[1] : std::string();
+    row += r.cells.size() > 2 ? ", " + r.cells[2] + " lanes" : std::string();
+    out.push_back(std::move(row));
+  }
+  return out;
+}
+
+// Why the second build's rows are not published, or empty when its pricer unit's record, the one
+// of its commit whose binary is the step record's second binary, shows no vectorised loop and no
+// straight-line packing; `link` is that record's link.
+std::expected<std::string, std::string> second_build_refusal(const DocsInputs& inputs,
+                                                             std::string_view label,
+                                                             std::string_view commit,
+                                                             std::string& link) {
+  const auto steps =
+      one_record(inputs, label, kStepRecordPrefix,
+                 {{"commit", std::string(commit)}, {"host_label", std::string(label)}});
+  if (!steps) {
+    return std::unexpected(steps.error());
+  }
+  if (!*steps) {
+    return "no step record of its run at `" + short_commit(commit) + "` is in the tree";
+  }
+  const std::string binary(steps.value()->second.required("second_binary_sha256_before"));
+  const auto unit = one_record(inputs, label, kUnitRecordPrefix,
+                               {{"summary", "unit_vectorisation 1"},
+                                {"commit", std::string(commit)},
+                                {"host_label", std::string(label)},
+                                {"binary_sha256", binary}});
+  if (!unit) {
+    return std::unexpected(unit.error());
+  }
+  if (!*unit) {
+    return "no record of its pricer unit, of its binary in the step record, is in the tree";
+  }
+  const std::string& path = unit.value()->first;
+  link = "[" + path.substr(path.rfind('/') + 1) + "](" + path + ")";
+  const auto tables = read_report(unit.value()->second);
+  if (!tables) {
+    return std::unexpected(path + ": " + tables.error().detail);
+  }
+  for (const std::string_view table : {"unit_vectorised_loops", "unit_slp"}) {
+    if (std::ranges::find(*tables, table, &ReportTable::name) == tables->end()) {
+      return std::unexpected(path + " has no table " + std::string(table));
+    }
+  }
+  const auto loops = record_rows(*tables, "unit_vectorised_loops", "none");
+  const auto sites = record_rows(*tables, "unit_slp", "site.0");
+  if (loops.empty() && sites.empty()) {
+    return std::string();
+  }
+  std::string out = "the compiler's record of its pricer unit (" + link + ") shows ";
+  out += loops.empty() ? "no vectorised loop" : "a vectorised loop: " + joined(loops);
+  out += sites.empty() ? "; no straight-line packing" : "; straight-line packing: " + joined(sites);
+  return out;
+}
+
+std::string named_rows(const std::vector<std::string>& workloads, std::string_view words) {
+  std::vector<std::string> out;
+  out.reserve(workloads.size());
+  for (const std::string& w : workloads) {
+    out.push_back("`" + w + ".scalar, " + std::string(words) + "`");
+  }
+  return joined(out);
+}
+
+// The paragraph under a host's benchmark table on the two builds, and which second-build files'
+// rows are absent: published only when the record of the second build's pricer unit shows no
+// vectorised loop and no straight-line packing.
+std::expected<HostBuilds, std::string> second_build(
+    const DocsInputs& inputs, std::string_view label, const HostFiles& host,
+    std::map<std::string, Build, std::less<>> builds) {
+  HostBuilds out{.builds = std::move(builds), .unpublished = {}, .paragraph = {}};
+  std::set<std::string, std::less<>> commits;
+  std::vector<std::string> workloads;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = out.builds.find(e.name);
+    if (b == out.builds.end()) {
+      continue;
+    }
+    for (const std::string& name : e.benchmarks) {
+      const std::string w = name.substr(0, name.size() - std::string_view(".scalar").size());
+      if (is_pricing_scalar(name) && std::ranges::find(workloads, w) == workloads.end()) {
+        workloads.push_back(w);
+      }
+    }
+    if (b->second == Build::kSecond) {
+      commits.emplace(e.file.required("commit"));
+      out.unpublished.insert(e.name);
+    }
+  }
+  if (workloads.empty()) {
+    return out;
+  }
+  if (commits.size() > 1) {
+    return std::unexpected("results/" + std::string(label) +
+                           ": the second build's files are of two commits or more");
+  }
+  std::string link;
+  std::string why = "no file of it is in the tree";
+  if (!commits.empty()) {
+    auto refused = second_build_refusal(inputs, label, *commits.begin(), link);
+    if (!refused) {
+      return std::unexpected(refused.error());
+    }
+    why = std::move(*refused);
+  }
+  const std::string off = named_rows(workloads, "vectorisers off");
+  out.paragraph = "\nRows named " + named_rows(workloads, "as built") +
+                  " are of the first build of the corrected SIMD bench. ";
+  if (!why.empty()) {
+    out.paragraph += "The second build's rows, " + off + ", are not published: " + why +
+                     ". No figure of them is on these pages, and no verdict rests on them.\n";
+    return out;
+  }
+  out.unpublished.clear();
+  out.paragraph += "Rows named " + off +
+                   " are of a second build of the same commit and preset with the compiler's two "
+                   "vectorisers switched off: their file's `cxx_flags` is the first build's "
+                   "followed by `" +
+                   std::string(kVectorisersOff.substr(1)) +
+                   "`. They time the same scalar pricer with neither vectoriser at work. The "
+                   "compiler's record of the second build's pricer unit (" +
+                   link +
+                   ") shows no vectorised loop and no straight-line packing. No verdict rests on "
+                   "them.\n";
+  return out;
+}
+
+constexpr std::string_view kOffWords = "vectorisers off";
+
+// Whether `path`, a cited results/<host>/<name>, is a file of the host's second build.
+bool is_second_build(const Builds& builds, std::string_view host, std::string_view path) {
+  const auto h = builds.find(host);
+  if (h == builds.end()) {
+    return false;
+  }
+  const auto b = h->second.builds.find(path.substr(path.rfind('/') + 1));
+  return b != h->second.builds.end() && b->second == Build::kSecond;
+}
+
+// A verdict row rests on none of the second build's rows: only a row that states no verdict
+// cites a file of it, that file's rows are published, and the row's condition, which the counts
+// and the verdicts table print, says "vectorisers off".
+std::expected<void, std::string> rows_cite_no_second_build(const std::vector<VerdictRow>& rows,
+                                                           const Builds& builds) {
+  for (const VerdictRow& row : rows) {
+    if (row.basis != "files") {
+      continue;
+    }
+    for (const std::string& path : row.files) {
+      if (!is_second_build(builds, row.host, path)) {
+        continue;
+      }
+      std::string at = "results/verdicts.csv: ";
+      at += row.target;
+      at += " on ";
+      at += row.host;
+      at += " cites ";
+      at += path;
+      at += ", a file of the second build (its cxx_flags ends in `";
+      at += kVectorisersOff.substr(1);
+      at += "`)";
+      if (row.verdict != "none") {
+        return std::unexpected(at + ": no verdict rests on its rows");
+      }
+      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1))) {
+        return std::unexpected(at + ", whose rows are not published");
+      }
+      if (!row.condition.contains(kOffWords)) {
+        return std::unexpected(at + ": its condition does not say \"" + std::string(kOffWords) +
+                               "\"");
+      }
+    }
+  }
+  return {};
+}
+
+std::expected<Builds, std::string> two_builds(const DocsInputs& inputs, const Hosts& hosts,
+                                              const std::vector<VerdictRow>& verdicts) {
+  Builds out;
+  for (const auto& [label, host] : hosts) {
+    auto builds = host_builds(label, host);
+    if (!builds) {
+      return std::unexpected(builds.error());
+    }
+    auto words = second_build(inputs, label, host, std::move(*builds));
+    if (!words) {
+      return std::unexpected(words.error());
+    }
+    out[label] = std::move(*words);
+  }
+  if (auto cited = rows_cite_no_second_build(verdicts, out); !cited) {
+    return std::unexpected(cited.error());
+  }
+  return out;
+}
+
+// Each pricing workload's scalar row of the corrected bench named by its build.
+RowMarks build_words(const HostFiles& host, const HostBuilds& builds) {
+  RowMarks out;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = builds.builds.find(e.name);
+    if (b == builds.builds.end()) {
+      continue;
+    }
+    std::map<std::string, std::string, std::less<>> words;
+    for (const std::string& name : e.benchmarks) {
+      if (is_pricing_scalar(name)) {
+        words[name] = b->second == Build::kFirst ? "as built" : "vectorisers off";
+      }
+    }
+    out.emplace_back(e.file, std::move(words));
+  }
+  return out;
+}
+
 std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
                                                      const Conditions& conditions,
                                                      const std::vector<VerdictRow>& verdicts,
                                                      const FileLinks& registrations,
-                                                     const HostNote& note) {
+                                                     const HostNote& note,
+                                                     const HostBuilds& builds) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
                     files_table(label, host, conditions) + folders_note(label, host);
@@ -3374,6 +3720,9 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
   RowMarks marks;
   std::size_t marked = 0;
   for (const ResultsEntry& e : host.results) {
+    if (builds.unpublished.contains(e.name)) {
+      continue;  // the second build's rows, absent with the reason under the table
+    }
     (e.reports.empty() ? benchmarks : reports).push_back(e.file);
     const auto file = note.marks.find(e.name);
     if (file != note.marks.end()) {
@@ -3386,7 +3735,8 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
                              .workload_notes = host_workload_notes(label, host, verdicts),
                              .registrations = registrations,
                              .row_marks = marks,
-                             .benchmark_note = note_paragraphs(note)};
+                             .benchmark_note = note_paragraphs(note) + builds.paragraph,
+                             .row_words = build_words(host, builds)};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
     if (!table) {
@@ -3661,8 +4011,11 @@ bool holds_name(const ResultsEntry& later, std::string_view name, const Retired&
 // a report table, or all its benchmarks, when `other` holds each of its benchmark names or a
 // successor of it (a file that holds only some of them replaces nothing). Empty if nothing.
 std::string rerun_of(const ResultsEntry& entry, const ResultsEntry& other, const Retired& retired) {
+  // A build is its simd_cmake_target and its cxx_flags: registered run 5's second build shares the
+  // first's target and differs in its flags alone, and runs again nothing of the first.
   if (&other == &entry ||
       other.file.required("simd_cmake_target") != entry.file.required("simd_cmake_target") ||
+      other.file.value("cxx_flags") != entry.file.value("cxx_flags") ||
       other.file.required("claim") != entry.file.required("claim") ||
       !(other.file.required("run_started_at") > entry.file.required("run_started_at"))) {
     return {};
@@ -4697,23 +5050,54 @@ std::string run_conditions_cell(const VerdictRow& row, const Hosts& hosts,
   return out.empty() ? "-" : cell(out);
 }
 
+// A row citing a file of the second build: each such file's link followed by "(vectorisers
+// off)", and the note's first words that no verdict rests on that build's rows.
+struct SecondBuildWords {
+  std::string files;
+  std::string note;
+};
+
+SecondBuildWords second_build_words(const VerdictRow& row, const Builds& builds) {
+  if (row.basis != "files" || std::ranges::none_of(row.files, [&](const std::string& path) {
+        return is_second_build(builds, row.host, path);
+      })) {
+    return {.files = files_cell(row), .note = {}};
+  }
+  std::string files;
+  for (const std::string& path : row.files) {
+    files += files.empty() ? "" : ", ";
+    files += file_link(row.host, path.substr(path.rfind('/') + 1));
+    if (is_second_build(builds, row.host, path)) {
+      files += " (";
+      files += kOffWords;
+      files += ')';
+    }
+  }
+  return {.files = files,
+          .note = "no verdict rests on the second build's rows (" + std::string(kOffWords) + ")"};
+}
+
 std::string verdicts_table(const std::vector<VerdictRow>& rows,
                            const std::map<std::string, TargetLink, std::less<>>& links,
-                           const Hosts& hosts, const Conditions& conditions,
-                           const Remeasure& notes) {
+                           const Hosts& hosts, const Conditions& conditions, const Remeasure& notes,
+                           const Builds& builds) {
   std::string out =
       "| target | host | condition | verdict | runs | headline row | files | run conditions | "
       "note |\n|---|---|---|---|---|---|---|---|---|\n";
   for (const VerdictRow& row : rows) {
     const auto marks = notes.rows.find(&row);
+    const SecondBuildWords second = second_build_words(row, builds);
     std::string note = marks == notes.rows.end() ? std::string() : marks->second;
+    if (!second.note.empty()) {
+      note += (note.empty() ? "" : "; ") + second.note;
+    }
     if (!row.note.empty()) {
       note += (note.empty() ? "" : "; ") + cell(row.note);
     }
     out += "| " + target_link(row.target, links) + " | " + row.host + " | " +
            (row.condition.empty() ? "-" : cell(row.condition)) + " | " + verdict_cell(row) + " | " +
            runs_cell(row) + " | " + (row.headline.empty() ? "-" : "`" + row.headline + "`") +
-           " | " + files_cell(row) + " | " + run_conditions_cell(row, hosts, conditions) + " | " +
+           " | " + second.files + " | " + run_conditions_cell(row, hosts, conditions) + " | " +
            (note.empty() ? "-" : note) + " |\n";
   }
   return out;
@@ -5083,14 +5467,16 @@ namespace {
 // section that speaks of prediction is refused.
 std::expected<std::vector<std::string>, std::string> host_sections(
     const Hosts& hosts, const Conditions& conditions, const std::vector<VerdictRow>& verdicts,
-    const RegisteredFiles& registered, const Remeasure& notes) {
+    const RegisteredFiles& registered, const Remeasure& notes, const Builds& builds) {
   std::vector<std::string> out;
   for (const auto& [label, host] : hosts) {
     const auto files = registered.find(label);
     const auto marks = notes.hosts.find(label);
+    const auto built = builds.find(label);
     auto section = host_section(label, host, conditions, verdicts,
                                 files == registered.end() ? FileLinks{} : files->second,
-                                marks == notes.hosts.end() ? HostNote{} : marks->second);
+                                marks == notes.hosts.end() ? HostNote{} : marks->second,
+                                built == builds.end() ? HostBuilds{} : built->second);
     if (!section) {
       return std::unexpected(section.error());
     }
@@ -5170,13 +5556,18 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!remeasured) {
     return std::unexpected(remeasured.error());
   }
+  const auto builds = two_builds(inputs, hosts, *verdicts);
+  if (!builds) {
+    return std::unexpected(builds.error());
+  }
   const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
   const std::string readme_counts = count_line(*verdicts, *links, hosts, *remeasured);
   const std::string page_counts = verdict_counts(*verdicts, *links, hosts, *remeasured, true);
   const std::string readme_table = first_screen(spec->rows, cells);
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
-  const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured);
+  const std::string table =
+      verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured, *builds);
   const std::string table_notes = verdict_notes(*remeasured);
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
       !marked) {
@@ -5195,7 +5586,8 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
             .counts = readme_counts,
             .figures = headline_figures(spec->rows, cells)};
   std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs, table_notes};
-  const auto sections = host_sections(hosts, *conditions, *verdicts, *registered, *remeasured);
+  const auto sections =
+      host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds);
   if (!sections) {
     return std::unexpected(sections.error());
   }

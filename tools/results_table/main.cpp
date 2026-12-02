@@ -105,12 +105,32 @@ std::string slurp(const fs::path& path) {
   return text.str();
 }
 
+// Registered run 5's records that the pages read from a host's records/ folder: its step records
+// and the records of the second build's pricer unit (DocsInputs::run_records).
+void read_run_records(const fs::path& folder, const std::string& host,
+                      aadp::results::DocsInputs& inputs) {
+  for (const auto& entry : fs::directory_iterator(folder)) {
+    const std::string file = entry.path().filename().string();
+    if (entry.is_regular_file() &&
+        (file.starts_with("simd-rerun-steps-") || file.starts_with("unit-vectorisation-pricer-"))) {
+      std::string path = "results/";
+      path += host;
+      path += "/records/";
+      path += file;
+      inputs.run_records[path] = slurp(entry.path());
+    }
+  }
+}
+
 // One host's directory: its .txt files are read, each folder in it is counted and none of the
-// folder's files is read, and anything else is refused.
+// folder's files is read but registered run 5's records, and anything else is refused.
 bool read_host_directory(const fs::path& path, const std::string& name,
                          aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> files;
   for (const auto& entry : fs::directory_iterator(path)) {
+    if (entry.is_directory() && entry.path().filename() == "records") {
+      read_run_records(entry.path(), name, inputs);
+    }
     if (entry.is_directory()) {
       // A folder of a host is counted and described, and none of its files is read.
       std::size_t count = 0;

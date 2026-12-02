@@ -157,7 +157,8 @@ TEST(IterationTable, AdmitsAFileThatIsNotReportableUnderABanner) {
                                                .workload_notes = {},
                                                .registrations = {},
                                                .row_marks = {},
-                                               .benchmark_note = {}});
+                                               .benchmark_note = {},
+                                               .row_words = {}});
   ASSERT_TRUE(table.has_value()) << table.error();
   EXPECT_LT(table->find("**ITERATION ONLY: not results.** Not reportable: iteration run."),
             table->find("| benchmark |"))
@@ -174,7 +175,8 @@ TEST(IterationTable, AReportableFileRendersAsWithoutIt) {
                                        .workload_notes = {},
                                        .registrations = {},
                                        .row_marks = {},
-                                       .benchmark_note = {}}),
+                                       .benchmark_note = {},
+                                       .row_words = {}}),
             *render_host_table(files));
 }
 

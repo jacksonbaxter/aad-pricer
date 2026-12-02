@@ -16632,6 +16632,277 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] FaultReport\\.CountsALineForAnotherSystemApartFromTheFaultsRun \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "two-builds-later-run-by-target-alone",
+      "kind": "check",
+      "covers": "a later run is of the same simd_cmake_target and cxx_flags: the second build's file never runs again a first-build file, nor the reverse",
+      "bug": "The build is keyed by simd_cmake_target alone, so the second build's later file of a workload replaces the first build's file and a row citing it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      other.file.value(\"cxx_flags\") != entry.file.value(\"cxx_flags\") ||",
+          "replace": "      other.file.value(\"cxx_flags\") == std::nullopt ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-rows-unnamed",
+      "kind": "check",
+      "covers": "each pricing workload's scalar row of the corrected SIMD bench is named by its build, as built or vectorisers off",
+      "bug": "No scalar pricing row carries its build's words, so the two builds' rows stand under one name.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (is_pricing_scalar(name)) {",
+          "replace": "      if (is_pricing_scalar(name) && name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-second-named-as-built",
+      "kind": "check",
+      "covers": "the second build's scalar rows are named vectorisers off, from their file's cxx_flags",
+      "bug": "The second build's rows are named as built, like the first build's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        words[name] = b->second == Build::kFirst ? \"as built\" : \"vectorisers off\";",
+          "replace": "        words[name] = b->second == Build::kFirst ? \"as built\" : \"as built\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-third-first-flags-accepted",
+      "kind": "check",
+      "covers": "a corrected-bench file without the vectorisers-off flags whose cxx_flags is not the first build's is refused",
+      "bug": "A third set of cxx_flags is taken for a build of its own, and its rows are published beside the first build's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!added && at->second != flags) {",
+          "replace": "    if (!added && at->second != flags && flags.empty()) {"
+        },
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (flags == f->second) {",
+          "replace": "    if (flags == f->second || !has_vectoriser_flag(flags)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-partial-flags-accepted",
+      "kind": "check",
+      "covers": "a corrected-bench file with a vectoriser flag whose cxx_flags is not the first build's followed by both flags is refused",
+      "bug": "A file with one of the two flags, or the two after other flags, is let through unnamed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else {\n      return std::unexpected(build_refusal(label, e, f->second));",
+          "replace": "    } else if (flags.empty()) {\n      return std::unexpected(build_refusal(label, e, f->second));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-second-alone-accepted",
+      "kind": "check",
+      "covers": "a second build's file with no first-build file beside it is refused",
+      "bug": "The second build's file is accepted with no first build to compare its flags with.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (f == first.end()) {\n      return std::unexpected(",
+          "replace": "    if (f == first.end()) {\n      continue;\n      return std::unexpected("
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-published-on-half-a-record",
+      "kind": "check",
+      "covers": "the second build's rows are published only if its pricer unit's record shows no vectorised loop and no straight-line packing",
+      "bug": "The rows are published when either table of the record is clean, so a vectorised loop or packing alone does not keep them off the pages.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (loops.empty() && sites.empty()) {",
+          "replace": "  if (loops.empty() || sites.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unpublished-rows-shown",
+      "kind": "check",
+      "covers": "the second build's rows not published are absent from the benchmark table",
+      "bug": "The page says the rows are not published and shows them all the same.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (builds.unpublished.contains(e.name)) {",
+          "replace": "    if (builds.unpublished.contains(e.name) && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-verdict-cites-second",
+      "kind": "check",
+      "covers": "no verdict row with a verdict cites a file of the second build",
+      "bug": "Only a met row is held, so a missed verdict rests on the second build's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (row.verdict != \"none\") {",
+          "replace": "      if (row.verdict == \"met\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAVerdictRowCitingASecondBuildFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-records-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads registered run 5's step records and second-build records from a host's records/ folder",
+      "bug": "The tool looks for the records in a folder no host has, so the second build's rows are never published.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory() && entry.path().filename() == \"records\") {",
+          "replace": "    if (entry.is_directory() && entry.path().filename() == \"record\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-none-row-words-unheld",
+      "kind": "check",
+      "covers": "a row stating no verdict cites a file of the second build only when its condition, printed in the counts and the verdicts table, says vectorisers off",
+      "bug": "Any condition but an empty one passes, so the counts name the row's target and condition with no word of the build its file is of.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!row.condition.contains(kOffWords)) {",
+          "replace": "      if (row.condition.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unpublished-file-cited",
+      "kind": "check",
+      "covers": "no verdict row cites a file of the second build whose rows are not published",
+      "bug": "A row may cite the second build's file while its rows are withheld, so the verdicts table links rows that no page shows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1))) {",
+          "replace": "      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1)) && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-cited-file-unnamed",
+      "kind": "check",
+      "covers": "the verdicts table follows the link of each cited file of the second build with vectorisers off",
+      "bug": "The cited file of the second build stands in the files cell as any other, with no word of its build.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_second_build(builds, row.host, path)) {",
+          "replace": "    if (is_second_build(builds, row.host, path) && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-no-verdict-words-dropped",
+      "kind": "check",
+      "covers": "a verdict row citing a file of the second build carries the generated words that no verdict rests on that build's rows",
+      "bug": "The generated words are dropped from the row's note, so the row reads as any row with no verdict stated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!second.note.empty()) {",
+          "replace": "    if (second.note.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
     }
   ]
 }

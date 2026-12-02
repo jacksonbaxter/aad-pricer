@@ -633,6 +633,76 @@ TEST(Table, DocsReadsTheRemeasureNotesAndWhatTheyRead) {
   expect_reason(dir, "scripts/measured_sources.csv is missing");
 }
 
+// A file of the corrected SIMD bench timing simd-european.scalar alone, of the build `flags`.
+std::string corrected_simd_file(std::string_view flags, std::string_view started) {
+  results::ResultsFile file = stamped_file("linux-zen1");
+  set_field(file, "claim", "result");
+  for (const std::string_view key :
+       {"simd_lane_widths_timed", "simd_lane_ceiling", "simd_check", "simd_scalar_forms"}) {
+    set_field(file, key, "1");
+  }
+  set_field(file, "cxx_flags", flags);
+  set_field(file, "run_started_at", started);
+  for (results::ResultsSection& s : file.sections) {
+    if (s.name == "benchmark_json") {
+      s.body =
+          "{\n  \"context\": {\"date\": \"2026-01-03T00:00:00+00:00\"},\n  \"benchmarks\": "
+          "[{\"run_name\": \"simd-european.scalar/manual_time\", \"aggregate_name\": \"mean\", "
+          "\"time_unit\": \"ns\", \"real_time\": 100}]\n}\n";
+    } else if (s.name.starts_with("histogram_")) {
+      s.name = "histogram_simd-european.scalar";
+    }
+  }
+  return text_of(file);
+}
+
+// The step record and the record of the second build's pricer unit are read from the host's
+// records/ folder, whose other files are not.
+TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const fs::path host = repo / "results" / "linux-zen1";
+  std::ofstream(host / "p1.txt") << corrected_simd_file("-O3", "2026-01-02T03:04:07Z");
+  std::ofstream(host / "p2.txt") << corrected_simd_file("-O3 -fno-vectorize -fno-slp-vectorize",
+                                                        "2026-01-02T03:04:08Z");
+  std::ofstream(repo / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,3,the one run,nothing stopped\n";
+  std::ofstream(repo / "results" / "folders.csv")
+      << "folder,what,explained\nrecords,the run's records,docs/RUNS.md\n";
+  fs::create_directories(host / "records");
+  const std::string sha(64, 'b');
+  const std::string commit(kCommit);
+  const std::string table = "\ntype table\ntitle A table\ntargets none\ntiming no\nuses_chain no\n";
+  std::ofstream(host / "records" / "simd-rerun-steps-1.txt")
+      << "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " + commit +
+             "\nsecond_binary_sha256_before: " + sha + "\n\n@section report_simd_rerun_steps" +
+             table + "column status text none\nrow s ran\n";
+  std::ofstream(host / "records" / "unit-vectorisation-pricer-1.txt")
+      << "aadp-results 1\nsummary: unit_vectorisation 1\ncommit: " + commit +
+             "\nhost_label: linux-zen1\nbinary_sha256: " + sha +
+             "\n\n@section report_unit_vectorised_loops" + table +
+             "column function text -\ncolumn source_line text -\ncolumn width integer lanes\n"
+             "row none none none 0\n@section report_unit_slp" +
+             table + "column function text -\ncolumn source_line text -\nrow site.0 none none\n";
+  std::ofstream(host / "records" / "other.txt") << "not read\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_NE(page.find("| simd-european.scalar, vectorisers off | "), std::string::npos) << page;
+  EXPECT_NE(page.find("unit-vectorisation-pricer-1.txt)) shows no vectorised loop"),
+            std::string::npos)
+      << page;
+  fs::remove(host / "records" / "simd-rerun-steps-1.txt");
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string without = slurp(repo / "RESULTS.md");
+  EXPECT_EQ(without.find("| simd-european.scalar, vectorisers off | "), std::string::npos)
+      << without;
+  EXPECT_NE(without.find("are not published: no step record of its run at `0123456`"),
+            std::string::npos)
+      << without;
+}
+
 TEST(Table, DocsReadsTheTestsUnderTests) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");

@@ -187,7 +187,8 @@ TEST(ReportTables, RefuseAReportThatIsNotReportableUnlessIteration) {
                                                    .workload_notes = {},
                                                    .registrations = {},
                                                    .row_marks = {},
-                                                   .benchmark_note = {}});
+                                                   .benchmark_note = {},
+                                                   .row_words = {}});
   ASSERT_TRUE(iteration.has_value()) << iteration.error();
   EXPECT_NE(iteration->find("ITERATION ONLY"), std::string::npos) << *iteration;
 }

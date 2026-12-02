@@ -35,6 +35,9 @@ struct TableOptions {
   // "(R5a)", and the words of the marks, under the benchmark table and before any AAD table.
   std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>> row_marks;
   std::string benchmark_note;
+  // Words after the benchmark name of each row named here, by file and benchmark name, after a
+  // comma and before any mark: "simd-european.scalar, as built".
+  std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>> row_words;
 };
 
 using RowMarks =
