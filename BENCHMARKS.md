@@ -112,6 +112,8 @@ The bound is on operation counts, not wall time. Griewank gives "the complexity 
 
 ### How Phase 3 numbers are produced
 
+Phase 3 is the project's implementation phase (`docs/TASKS.md`, "Phase 3: Implementation"). This section says how the reported benchmark numbers were produced.
+
 One binary, `aadp_bench_aad` (`bench/aad_bench.cpp`), one results file per workload. Each first-order workload times seven variants as Google Benchmarks named `<workload>.<variant>`: `price` (the scalar primal), `tape` (value and all Greeks), `tape-skip` (the same with the zero-adjoint skip, B9), `tape-record` (record and rewind only, so reverse = tape - tape-record), `hand` (hand-written adjoint, where one exists), `bump-central` (2N + 1 pricings) and `bump-forward` (N + 1). One timed batch is one run over all the workload's paths.
 
 The two second-order workloads (stage 4, fb97650) time `price`, `tape` and four more, so the bench has 11 variants: `cond-price` (the primal of the conditional kernels, which take the last step's expectation in closed form), `cond-tape` (value and five Greeks on them, one reverse sweep), `for-spot` (forward over reverse with one tangent lane: gamma and vanna too) and `for-spot-vol` (two lanes: volga too). Each is one record and one sweep per path.
@@ -139,7 +141,9 @@ Before anything is timed, every variant runs once at the benchmark's own size an
 
 Bump steps come from the h study, committed as `bench/bump_size_study.csv` (every halving, its change, round-off scale and verdict) and `bench/aad_steps.hpp` (the chosen step, bias, bias SE and bias bound per Greek). The ctest `aadp_bump_study_committed` checks that one chooses the other. To redo it: `build/release/bin/aadp_bump_study --threads=8 --out=bench/bump_size_study.csv`, then `build/release/bin/aadp_bump_study --steps-header=bench/bump_size_study.csv` into `bench/aad_steps.hpp` and clang-format.
 
-On `mac-m4max`, from a clean checkout of the commit, with the toolchain sourced:
+The commands below were run with two scripts kept outside this repository, and neither is needed to build or test it. The toolchain script puts the pinned LLVM 23.1.4 and Ninja first on `PATH`, exports `CC` and `CXX` as its clang and, on macOS, `SDKROOT`, keeps the compiler's temporary files and module cache in its own folder, and sets variables for tools this project does not use. The job wrapper, `heavy.sh` (`<heavy.sh>` in the commands), starts a build or another heavy job that is not a measurement and holds it back while a measurement has the machine.
+
+On `mac-m4max`, from a clean checkout of the commit, with the toolchain script sourced:
 
 ```sh
 cmake --preset release && cmake --build --preset release -j 6
@@ -154,13 +158,13 @@ scripts/run_bench.sh $B lw-worst --aadp-workload=lw-worst --aadp-require-valid -
 build/release/bin/aadp_results_table build/release/results/mac-m4max
 ```
 
-`run_bench.sh` runs each under `measure.sh`, passes `--reportable`, and stamps the file into `build/release/results/<host>/`. It reaches `results/<host>/` only when copied there after reading. At one batch per run, `aad1-barrier` and `mc-asian252` take about 15 minutes each on `mac-m4max`, mostly in `bump-central`.
+`run_bench.sh` runs each under `measure.sh`, passes `--reportable`, and stamps the file into `build/release/results/<host>/`. `measure.sh` is the measuring wrapper, the program `$AADP_MEASURE` names, and nothing else is looked for (since 3614324; the `run_bench.sh` of the reported runs at 8bb2116 also looked for it next to the repository and under the home folder); it is kept outside this repository too. It runs the command with the machine to itself, under an exclusive lock and once the load has fallen, and prints a start and an end load line, which the stamp checks; a run made without it is marked not reportable. It reaches `results/<host>/` only when copied there after reading. At one batch per run, `aad1-barrier` and `mc-asian252` take about 15 minutes each on `mac-m4max`, mostly in `bump-central`.
 
-On `linux-zen1`, in the export of the same commit, with `$HOME/quant-projects/.toolchain/env.sh` sourced, builds through `$HOME/quant-projects/bin/heavy.sh` at `-j 2`, and each run detached with its output in a file on the host:
+On `linux-zen1`, in the export of the same commit, with the toolchain script sourced, builds through the job wrapper at `-j 2`, and each run detached with its output in a file on the host:
 
 ```sh
-$HOME/quant-projects/bin/heavy.sh cmake --preset release
-$HOME/quant-projects/bin/heavy.sh cmake --build --preset release -j 2
+<heavy.sh> cmake --preset release
+<heavy.sh> cmake --build --preset release -j 2
 python3 -I scripts/run_tests.py ctest release
 B=build/release/bin/aadp_bench_aad
 scripts/run_bench.sh $B aad1-barrier --aadp-workload=aad1-barrier --aadp-require-valid --batches=5 --repetitions=3
@@ -225,8 +229,8 @@ scripts/run_bench.sh $Q qs-timing --report --mode timing
 Then, in the same export, from the `release-avx2` preset (AVX2, 4 lanes), built beside `release`: all four `aadp_bench_simd` workloads, the per-kernel runs, and the five first-order pricer workloads of `aadp_bench_aad` again, for their lane variants:
 
 ```sh
-$HOME/quant-projects/bin/heavy.sh cmake --preset release-avx2
-$HOME/quant-projects/bin/heavy.sh cmake --build --preset release-avx2 -j 2
+<heavy.sh> cmake --preset release-avx2
+<heavy.sh> cmake --build --preset release-avx2 -j 2
 S=build/release-avx2/bin/aadp_bench_simd
 scripts/run_bench.sh $S simd-european --aadp-workload=simd-european --aadp-require-valid --batches=20 --repetitions=5
 scripts/run_bench.sh $S simd-asian252 --aadp-workload=simd-asian252 --aadp-require-valid --batches=5 --repetitions=5
@@ -267,10 +271,10 @@ On `mac-m4max`, the rule registered on 2026-11-25 by the commit that adds this p
 - Withdrawn runs stay visible: for each withdrawn step, the withdrawn run's figure is given beside the rerun's. Where a verdict's outcome differs between the two, the pages show both figures and both outcomes in the same row, and that verdict raises no count, no ranking sentence and no first-screen line. This covers `QL-1` and every ratio target, since load on the run of a ratio's denominator flatters the ratio. In `results/verdicts.csv` such a verdict is `split`, and one resting on a step that failed the rule on every run it was allowed is `marked`; neither is counted.
 - When it was set, and on what: on 2026-11-25, after the first Mac batch of 2026-11-18 and before its rerun, from that batch's load and process records. The whole-record clause and the reading of the kernel's entry were set at 16:58Z the same day, also before the rerun, when no record of it existed. Of that batch's results, what had been seen when the rule was set: none of the bench files' figures; of the QuantLib and Metal part, the summary's printed verdict for `QL-1` (met on 8 of 8 rows), the range of its ratios, the two figures of one speed-only row, and `GPU-2`'s pass. Among that batch's timed steps the largest foreign share kept is 5.9% and the smallest withdrawn 21.1%; the processes at or over the threshold were the system's media-analysis daemon, the system indexer and a command-line tool. The threshold applies unchanged to the rerun and to every later Mac run, and does not move again. Under it, 19 timed steps of the first Mac batch are withdrawn and run again once.
 
-The QuantLib comparison on `mac-m4max` (`QL-1`, `QL-2`, `QL-3`), from its own two presets: `quantlib` (QuantLib v1.44 and Boost 1.92.0 fetched pinned, the bench's flags, no LTO) and `quantlib-lto` (the same with ThinLTO on both sides). `QL-1`'s three columns are three report files: QuantLib's default column with ours, from `quantlib`; QuantLib tuned without LTO, from `quantlib`; QuantLib tuned, from `quantlib-lto`. `QL-2`'s accuracy run is a correctness run, not a timing, so it goes through `heavy.sh`, the machine's lock wrapper, which sits next to the repo as `measure.sh` does; its output is curated into `references/quantlib_accuracy.csv`, which `check` compares with the run's rows byte for byte. The summary reads the curated file and the three stamped files and prints `QL-1`'s paths/s and RMSE² × time ratios, its verdict on the strictly like-for-like rows, and the SE²-only supplement, which has no verdict. In the same checkout or export, after the commands above:
+The QuantLib comparison on `mac-m4max` (`QL-1`, `QL-2`, `QL-3`), from its own two presets: `quantlib` (QuantLib v1.44 and Boost 1.92.0 fetched pinned, the bench's flags, no LTO) and `quantlib-lto` (the same with ThinLTO on both sides). `QL-1`'s three columns are three report files: QuantLib's default column with ours, from `quantlib`; QuantLib tuned without LTO, from `quantlib`; QuantLib tuned, from `quantlib-lto`. `QL-2`'s accuracy run is a correctness run, not a timing, so it goes through `heavy.sh`, the job wrapper; its output is curated into `references/quantlib_accuracy.csv`, which `check` compares with the run's rows byte for byte. The summary reads the curated file and the three stamped files and prints `QL-1`'s paths/s and RMSE² × time ratios, its verdict on the strictly like-for-like rows, and the SE²-only supplement, which has no verdict. In the same checkout or export, after the commands above:
 
 ```sh
-H=heavy.sh   # the machine's lock wrapper, outside this repository
+H=<heavy.sh>   # the job wrapper, outside this repository
 $H cmake --preset quantlib && $H cmake --build --preset quantlib -j 4
 $H cmake --preset quantlib-lto && $H cmake --build --preset quantlib-lto -j 4
 $H python3 -I scripts/run_tests.py ctest quantlib
@@ -310,7 +314,7 @@ Tape memory is the main practical limit of AAD, so every AAD multiple is reporte
 - Source: Sagebaum, Albring, Gauger, arXiv 1709.07229, p.7. https://arxiv.org/pdf/1709.07229
 - Quote: "k ∗ 8 + k ∗ 4 + 1 = 12 ∗ k + 1 for each statement."
 - Class: `STRUCTURAL`. Preprint; the ACM TOMS 2019 version was not opened. Source check: done.
-- Measured at 8bb2116 on `linux-zen1` and on `mac-m4max`: met exactly, on every workload and both hosts, with the same counts on both. Tape bytes per path are statements plus 12 times operands: 1,078 + 12 × 1,393 = 17,794 B on `aad1-barrier`, 63 + 12 × 98 = 1,239 B on `aad4-asian12`, 1,263 + 12 × 2,018 = 25,479 B on `mc-asian252`, and 1,408 + 12 × 2,188 = 27,664 B on `aad8-barrier`. Files: `results/linux-zen1/aad1-barrier-20261117T070836Z.txt`, `results/mac-m4max/aad1-barrier-20261118T040001Z.txt`, `results/linux-zen1/aad4-asian12-20261117T074943Z.txt`, `results/mac-m4max/aad4-asian12-20261118T042112Z.txt`, `results/linux-zen1/mc-asian252-20261117T075630Z.txt`, `results/mac-m4max/mc-asian252-20261118T042341Z.txt`, `results/linux-zen1/aad8-barrier-20261117T133751Z.txt`, `results/mac-m4max/aad8-barrier-20261118T044627Z.txt`.
+- Measured at 8bb2116 on `linux-zen1` and on `mac-m4max`: met, on every workload and both hosts, with the same counts on both. Tape bytes per path are computed from the tape's counts, statements plus 12 times operands: 1,078 + 12 × 1,393 = 17,794 B on `aad1-barrier`, 63 + 12 × 98 = 1,239 B on `aad4-asian12`, 1,263 + 12 × 2,018 = 25,479 B on `mc-asian252`, and 1,408 + 12 × 2,188 = 27,664 B on `aad8-barrier`. Files: `results/linux-zen1/aad1-barrier-20261117T070836Z.txt`, `results/mac-m4max/aad1-barrier-20261118T040001Z.txt`, `results/linux-zen1/aad4-asian12-20261117T074943Z.txt`, `results/mac-m4max/aad4-asian12-20261118T042112Z.txt`, `results/linux-zen1/mc-asian252-20261117T075630Z.txt`, `results/mac-m4max/mc-asian252-20261118T042341Z.txt`, `results/linux-zen1/aad8-barrier-20261117T133751Z.txt`, `results/mac-m4max/aad8-barrier-20261118T044627Z.txt`. Since the measured commit, `TapeMemory.HeldBytesAreTheChunksAndTheAdjointsAlone` in `tests/ad/allocation_test.cpp` counts the bytes a fresh tape asks the allocator for while it records 262,143 statements and 262,142 operands, and requires them to be at least the stated layout of its chunks and adjoints and the tape's own report, and no more than 4,096 B over that report; it prints its figures on every run. Beyond the report the tape keeps its two vectors of chunk pointers, 8 B and 24 B a chunk (`src/ad/tape.hpp`), 1,024 B for those 32 chunks, which the bound lets through; an extra under 4,096 B a tape it cannot see.
 - Lane tape, stages 5b and 5c, not a results file. A group of N lanes records each statement once, 1 B, and each operand once, a 4-byte index, a 1-byte lane mask and N 8-byte partials: 5 + 8N bytes, so 21, 37 and 69 B at 2, 4 and 8 lanes, and 12 B at one lane, which needs no mask. Tape bytes per path are the group's bytes over N. From the bench's iteration runs at 1078a20, against the scalar tape's 17,794, 1,239 and 25,479 B: `aad1-barrier` 15,165.5 and 13,506.2 B at 2 and 4 lanes, `aad4-asian12` 1,071.0 and 931.5 B, `mc-asian252` 21,820.5 and 18,991.5 B. From `LaneTapeMemory.BytesPerPathAtEveryWidthBesideTheScalarTape` at 252 steps, at 1, 2 and 4 lanes: European call 15,927, 13,651.5 and 11,881.8 B; arithmetic Asian with spot 25,503, 21,841.5 and 19,000.8 B; down-in bridge 73,472, 62,867.5 and 54,661.8 B. One lane equals the scalar tape. The test passed at 8 lanes in CI under Intel SDE, but its printed figures are not in that log. Measured at 8bb2116 on `linux-zen1`, the reported files give the same bytes as those iteration runs: 15,165.5, 1,071.0 and 21,820.5 B at 2 lanes (`release`, SSE2) and 13,506.2, 931.5 and 18,991.5 B at 4 (`release-avx2`, AVX2). Measured at 8bb2116 on `mac-m4max`: the same 15,165.5, 1,071.0 and 21,820.5 B at 2 lanes (`release`, NEON).
 
 ### MEM-3: peak memory at most 1.9 MB with a per-path tape, n = 10, and 7.1 MB at n = 222
@@ -752,50 +756,85 @@ What the narrow pass found for `GPU-1`, neither of which is a target:
 
 Drawn from reading XAD, Adept, CoDiPack, FastAD, Stan Math, CppAD, ADOL-C, autodiff, Savine's CompFinance, QuantLib and QuantLib-Risks at recorded commits. "Exceeds" means the surveyed libraries mostly do not do it.
 
+Under each item but B37, whose words stand until the write-up lands, a "Status" line says whether the repository meets it, and where to see it, or why not.
+
 **Tape and memory**
 - B1. `static_assert` the active type is 16 bytes (XAD, Adept, CoDiPack).
+  - Status: met: `static_assert(sizeof(Real) == 16)` at `src/ad/tape.hpp:104`.
 - B2. Statement at most 8 bytes and operand at most 12 bytes, asserted at compile time, with struct-of-arrays or a recorded reason otherwise.
+  - Status: met: the statement is 1 byte and the operand 12, asserted at `src/ad/tape.hpp:69-70` and exactly at `tests/ad/memory_test.cpp:47-48`, in separate statement and operand arrays (`src/ad/tape.hpp:281-282`).
 - B3. Tape bytes per statement and per operand reported by the tape itself (XAD `src/Tape.cpp:903-912`).
+  - Status: met: the tape's `Memory()` reports statements, operands and the bytes of each (`src/ad/tape.cpp:286-292`), tested by `Tape.MemoryReportCountsStatementsAndOperands` (`tests/ad/tape_test.cpp:779`), and every AAD results file prints tape bytes per path from the counts (MEM-2).
 - B4. Chunked storage with no relocation while recording, chunk size justified by a sweep (CoDiPack Table V).
+  - Status: met: chunks of 2^13 entries that are never resized, so nothing relocates while recording (`src/ad/tape.hpp:14-15`); the size was swept from 2^10 to 2^16 on four workloads, iteration only (`docs/NOTES.md`, "The tape's chunk size"), and 2^13 stays.
 - B5. No heap allocation after warm-up, proved by a counting allocator. Exceeds.
+  - Status: met: `TapeAllocation.NoHeapAllocationAfterWarmUp` (`tests/ad/allocation_test.cpp:239`) counts every allocation through replaced global allocation functions and finds none after warm-up, on every product (MEM-6).
 - B6. Mark and rewind per path, then one mark-to-start sweep for set-up (design in `CompFinance/mcBase.h`).
+  - Status: met: the pricer records the set-up once, marks, and records, sweeps and rewinds one path at a time (`src/ad/tape.hpp:17-20`); the set-up is swept from the mark to the start once per block of 1,024 paths, one tape per worker, not once per path (`TapeThreads.TheSetUpIsSweptOncePerBlockNeverPerPath`, `tests/ad/thread_test.cpp:172`; `Tape.OneSetUpSweepEqualsTheSumOfPerPathSweeps`, `tests/ad/tape_test.cpp:739`).
 - B7. A position or checkpoint API with its own test (XAD `test/Checkpointing_test.cpp`).
+  - Status: met: `GetPosition()` and `Rewind(mark)` (`src/ad/tape.hpp:137-141`), tested by `Tape.RewindKeepsMemoryAndReRecordsTheSame` (`tests/ad/tape_test.cpp:719`).
 - B8. Slot-reuse decision recorded with measurements (CoDiPack found it mixed; XAD ships it off).
+  - Status: not met. I chose linear indexing, one new slot per statement (MEM-2's 12k + 1 bytes rest on it), and did not implement or measure slot reuse, so there is no measurement to record.
 - B9. Zero-adjoint skip kept only if our measurement supports it.
+  - Status: met: measured as the bench variant `tape-skip` beside `tape` in the AAD results files of the first-order workloads (the `aad8-*` files time second order and have no `tape-skip`); it is not the default, because with the present sweep it is slower than the plain sweep on `lw-worst` on `mac-m4max` and in the AVX2 build on `linux-zen1`, and on `aad4-asian12` on `mac-m4max`, iteration only (`docs/NOTES.md`, "The zero-adjoint skip as the default sweep (B9)"; `docs/TASKS.md`, the B9 item).
 
 **Threads**
 - B10. Thread-local active tape, with a second activation on a thread an error, and an RAII scope (XAD `Tape.hpp:140-141`, Stan `nested_rev_autodiff.hpp:27-29`).
+  - Status: met: a `thread_local` active-tape slot (`src/ad/tape.hpp:303`), set by the RAII `TapeScope`; a second activation on one thread is an error, tested by `TapeDeathTest.ASecondActivationOnOneThreadIsAnError` (`tests/ad/tape_test.cpp:794`).
 - B11. N-thread gradient equals one-thread gradient for fixed seeds, within a stated tolerance. Exceeds XAD, which has no threaded tests.
+  - Status: met, with no tolerance: `TapeThreads.OneTwoThreeAndEightThreadsGiveTheSameBitsForEveryGreek` (`tests/ad/thread_test.cpp:71`) requires the same bits for every Greek on 1, 2, 3 and 8 threads.
 - B12. Threading tests in CI as a named job under TSan. Exceeds: no AD library surveyed runs TSan.
+  - Status: met: the CI jobs `linux-tsan` and `macos-tsan` build the `tsan` preset and run the whole suite, the threading tests and the threaded bench smoke run among them (`.github/workflows/ci.yml:49`, `:62`).
 - B13. Cost of the thread-local pointer reported, with and without it ("a few percent" in Hogan, "roughly a 20% penalty" in Stan).
+  - Status: met, iteration only: timed behind the CMake option `AAD_PRICER_TAPE_SLOT_STATIC` (`docs/NOTES.md`, "The thread-local slot"; `docs/TASKS.md`, the B13 item); no results file holds it, and the default stays `thread_local`.
 - B14. Merge documented and order-independent.
+  - Status: met: block sums go to per-block slots, merged in block order after the workers join (`src/ad/gradient.hpp:43-47`), tested by `TapeThreads.SingleAndThreeThreadRunsAreThePlainLoopBlockByBlock` (`tests/ad/thread_test.cpp:125`).
 
 **SIMD and vector adjoints**
 - B15. Any claim of a vectorised reverse pass is shown with generated assembly (FastAD paper p.7-8).
+  - Status: met: the vector tape's operand loop in the AVX2, AVX-512 and NEON builds, extracted from the binaries, in `docs/asm/`.
 - B16. Vector adjoint mode tested against N scalar sweeps (`XAD/test/TestHelpers.hpp`).
+  - Status: met: `LaneTape.RandomProgramsMatchNScalarSweepsAndTheDotProduct` (`tests/simd/lane_tape_test.cpp:366`).
 - B17. Benchmarks record whether the primal auto-vectorised, because it can move the ratio by an order of magnitude.
+  - Status: not met: no results file records whether the primal auto-vectorised. The first check, at 1078a20, found no vectorised loop, but the compiler's records of the published builds at 8bb2116 report loops of `src/pricer` vectorised on both machines (`results/mac-m4max/records/simd-vectorisation-20261202T030234Z.txt`, `results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt`; `docs/NOTES.md`, "Stage 5c", the correction below B17). The box stays open until the compiler's record of each measured build and the rows' words are committed (`docs/TASKS.md`, the B17 item).
 
 **Derivative testing**
 - B18. Every operation has an analytic derivative test, in reverse and tangent mode.
+  - Status: met: `Tape.EveryUnaryOperationHasItsAnalyticPartialInReverseAndTangentMode` and `Tape.EveryBinaryOperationHasItsAnalyticPartialsInReverseAndTangentMode` (`tests/ad/tape_test.cpp:116`, `:149`).
 - B19. One generic harness checks every operation against finite differences, and checks exception, NaN, inf and zero parity with `double` (Stan `test_ad.hpp:326-332`). The most demanding test design surveyed.
+  - Status: met: `tests/oracle/dual_test.cpp` runs a table of operations on `double` and on the test `Dual` (`tests/oracle/dual_test.cpp:85`, `:163`), and the same checks on the tape's own `ad::Real` from tables of the operations the tape has (`:379`, `:446`; the tape has no expm1, log1p, fabs, normal pdf or pow): every operation against five-point finite differences, in reverse and tangent mode on the tape (`TapeGeneric`, `tests/oracle/dual_test.cpp:509`); values equal to `double`'s at NaN, infinity, zero and the other special inputs, bit for bit (`TapeParity.ValuesMatchDoubleAtSpecialInputs`, `:542`); and the floating-point exception flags, which on constants are exactly `double`'s and on the tape are `double`'s and those of the partials recording computes, pinned operation by operation (`TapeParity.ExceptionFlagsMatchDoubleAtSpecialInputs`, `:627`, and its binary twin).
 - B20. Dot-product identity between tangent and adjoint for whole programs, at about 1e-14 (CoDiPack).
+  - Status: met: `DotProduct.HoldsOnRandomStraightLinePrograms` and `DotProduct.HoldsOnWholePricedPathsOfEveryProduct` (`tests/ad/dot_product_test.cpp:79`, `:143`), each against a round-off bound the test derives rather than a fixed 1e-14.
 - B21. Whole-pricer AAD against bumped Greeks and closed-form Black-Scholes.
+  - Status: met: measured oracle run 2 compares the Greeks of the production pricer and tape with closed forms and with central differences on the same paths (`references/measured_results_run2.csv`, 147 rows, 2 failing on the SE ceiling; `BENCHMARKS.md`, section 10), and `OracleEquivalence.TapeEstimatesEqualTheDualOnEveryRunRow` (`tests/ad/oracle_equivalence_test.cpp:121`) holds the tape to the forward-mode estimates of those rows. Run 1 (`references/measured_results.csv`, 90 rows, all pass) ran the earlier reference kernels in `src/mc/` with Greeks from the forward-mode `Dual`, not the pricer's AAD.
 - B22. Compile-failure tests for misuse, and a multi-translation-unit include test.
+  - Status: met: every header of `src/` compiles alone (`aadp_header_alone`), and the ctest `aadp_header_link` links four translation units in which every header is in at least two and every two headers share a unit, but for the headers kept apart by one name clash in `src/f32` (`cmake/area_headers.cmake:109`; `docs/KNOWN-DEFECTS.md`); and the four `aadp_compile_fail_*` tests (a copied tape, a tape scope's conversion, a forged index, a `Dual` absolute value on a float) require each misuse to fail to compile while its control compiles (`cmake/area_headers.cmake:114-123`).
 - B23. Fuzz pricer entry points under sanitizers (QuantLib `fuzz-test-suite`). Fuzzing operation sequences against finite differences exceeds every project surveyed.
+  - Status: met: `fuzz_pricer` and `fuzz_pricer_gradient` fuzz the pricer's entry points under ASan and UBSan (the `fuzz` preset), and `fuzz_tape_operations` fuzzes operation sequences against finite differences; CI's `fuzz-smoke` job runs them.
 
 **CI**
 - B24. Two compilers, two OSes, Debug and Release, every tape layout option on the matrix.
+  - Status: met for compilers, systems and build types: clang and GCC, Linux and macOS, Debug and Release (`.github/workflows/ci.yml:44-62`). Not met for the tape layout options: they are CMake options for timing builds only, in which the tests fail by design, so CI builds and tests the default layout that every result rests on (`docs/TASKS.md`, the tape-layout item).
 - B25. ASan and UBSan with `-fno-sanitize-recover=all` on every PR. Exceeds.
+  - Status: met: the `asan-ubsan` preset compiles with `-fno-sanitize-recover=all` (`CMakePresets.json:56-57`), and CI runs the whole suite under it on Linux and macOS on every push and pull request.
 - B26. Coverage published.
+  - Status: not met: no coverage figure is published. What the tests hold is measured instead by the seeded faults of `faults/manifest.json`, each of which a named test or check must catch for its stated reason (`scripts/fault_injection.py`).
 - B27. clang-tidy with a checked-in config in CI.
+  - Status: met: `.clang-tidy` in the repository, run by the CI jobs `clang-tidy` and `clang-tidy-libstdcxx`.
 - B28. Pinned clang-format check.
+  - Status: met: `scripts/check_format.sh` requires clang-format 23.1.4 (`scripts/check_format.sh:11`), run by the CI job `format`.
 - B29. Install and consume test.
+  - Status: not met: the project has no install rule, since it is not packaged as a library to be consumed; the usage example (B36) builds inside the tree.
 
 **Benchmarks**
 - B30. Primal, hand-coded adjoint, AAD and bump on the same machine in one run.
+  - Status: met: each first-order AAD results file times the primal, the tape, the bumps and, where the workload has one, the hand adjoint, in one run of one binary (`aad4-asian12`, `mc-asian252`, `mc3-asian252-mt` and `lw-worst` have the hand adjoint); the `aad8-*` files time the price, the tape and the second-order variants.
 - B31. AAD time split into record and reverse.
+  - Status: met: the `tape-record` variant times recording alone, and `RESULTS.md` gives each workload's reverse sweep as `tape - tape-record`.
 - B32. Each number carries hardware, compiler and flags, versions, thread count, pinning state, repetitions, median and spread.
+  - Status: met: the header of every results file of a measured run (all but the two fault-injection reports; the summaries and the compiler's records in the host folders are not runs) records the CPU, compiler and version, flags, thread count, pinning, governor, turbo and repetitions, and its benchmark rows the median and spread.
 - B33. Gradient correctness verified inside the benchmark run.
+  - Status: met: every AAD results file carries its in-run checks and `gradient_check: pass`: on the first-order workloads `check value-bits`, `central-vs-tape`, `forward-vs-tape`, `hand-vs-tape` where there is a hand adjoint, and the others; on the `aad8-*` workloads their own (`value-bits`, `for-gradient-bits`, `spot-row-bits`, `vanna-symmetry`).
 - B34. One adversarial workload with no transcendental functions, always published (Hogan's LW case: Adept's adjoint, recording plus reverse pass, runs at 32 to 33 times the original algorithm).
   - Source: Hogan, ACM TOMS 40(4), 2014, Table I, p.26:12. https://www.met.reading.ac.uk/~swrhgnrj/publications/adept.pdf
   - Quote: "Adept (thread unsafe) 32 (21 + 11)" and "Adept (thread safe) 33 (22 + 11)" (the LW column, table cells joined); "“Relative cost” is the execution time divided by the time to run the original algorithm."
@@ -803,10 +842,15 @@ Drawn from reading XAD, Adept, CoDiPack, FastAD, Stan Math, CppAD, ADOL-C, autod
   - Note, 2026-11-14, iteration only, not a result: the `lw-worst` hand adjoint changed at the commit that adds this note. Its reverse pass is now in gather form, each adjoint one sum a step in the old order, with the same bits, so the gradient and the in-run check are unchanged but its time is not. In the stage 11 driver's runs, against ce6e805, it takes 29.4% fewer cycles on `linux-zen1` (SSE2 build, 2 lanes) and 37.9% fewer on the AVX2 build (4 lanes), both scalar code, and 32.8% less wall time on `mac-m4max` (macOS); hand over primal goes from 3.40 to 2.41, 3.36 to 2.08 and 3.42 to 2.30. So the hand figures and the hand ratios in the d1596e0 files (on `linux-zen1` a file of 2026-11-04 that is no longer in the repository, and `results/mac-m4max/lw-worst-20261104T081214Z.txt`) are the old form's, and are not to be compared with figures after this change without saying so (`docs/NOTES.md`, "The Lax-Wendroff hand adjoint in gather form"). The tape and price figures are not affected.
   - Measured on `linux-zen1` at 8bb2116 (`release`, SSE2, scalar code, one thread), in two files, both published as B34 asks and judged by the rule of [registered run 4](docs/REGISTERED-RUNS.md#4-a-plain-rerun-of-lw-worst-linux-zen1), committed before the second ran: a file is sound when every variant's cv over its 3 repetitions is under 1% and the central and forward bumps take within 2% of 201 and 101 times the price. In the rerun of 2026-12-01, the same binary and command, `tape` is 93.1 times `price` (registered range 80 to 100) and `hand` 2.38 times, the bumps 206.0 (central) and 103.8 (forward). That file fails the rule on the bump term alone, 2.51% and 2.74% against 2%; the `price` and `tape` variants were steady (cv 0.36% and 0.32%), and every variant's cv is under 1%. So 93.1 is not offered as a sound comparison with Hogan's 32 to 33, but it is the multiple this file measures, well outside that range. A pricing inside the bumps took 0.1324 ms (central) and 0.1327 ms (forward), against 0.1291 ms for `price` alone; why a pricing inside the bumps takes longer is not established. The first file, of 2026-11-17, is not sound either: its `price` variant took 0.4675 ms a call with a cv of 22.8%, while a pricing inside its bumps took 0.1324 and 0.1317 ms; its multiples divide by that `price`: `tape` 25.9 times, `hand` 0.629 times, the bumps 56.9 and 28.5. Why its `price` variant alone was slow is not established. The rule's text for an unsound rerun named a slow price as the reason; the rerun's price was not slow, and the rule is applied by its terms: both files are published, no ratio of either is read beside Hogan's range, and there is no third run. The d1596e0 Linux file named in the note above was replaced in `results/` by the first. Files: `results/linux-zen1/lw-worst-20261117T083521Z.txt`, `results/linux-zen1/lw-worst-20261201T222458Z.txt`.
   - Waiting on `mac-m4max`: `lw-worst`'s run at 8bb2116 in the batch of 2026-11-18 was withdrawn under that host's rule (a command-line tool at 21.1% of a core before it). It ran again once on 2026-11-26, as the rerun's first step, from 08:00:02Z, ten seconds before the system's media-analysis daemons were held stopped, and was withdrawn a second time: its record before it shows that daemon at 58.9% of a core (`docs/NOTES.md`, "The Mac's rerun of 2026-11-26"). Under the rule it gets one more run, in a later quiet hour; after that its figure is published with its mark, and any verdict resting on it is not counted. So B34 waits for that run there. Until then the Mac's `lw-worst` file in `results/` is the one of d1596e0, whose hand figures are the old form's (the note above), and no B34 figure is published from it.
+  - Status: published on `linux-zen1` (the line "Measured on `linux-zen1`" above); on `mac-m4max` it waits for `lw-worst`'s last run there.
 - B35. Benchmarks run in CI, and raw results live in the repo. XAD's published evidence no longer resolves.
+  - Status: met for the AAD, SIMD and implied-vol benches: CI's test jobs run them at reduced size, every in-run check required, as tests whose names say they are not results (`cmake/area_aad_bench.cmake:55` and its siblings). Not in CI for the QuantLib bench: its smoke test (`cmake/area_quantlib.cmake:84`) exists only in a build with `AAD_PRICER_BUILD_QUANTLIB_COMPARE` on, which every CI job turns off, so it runs only in a local QuantLib build. The stamped raw results live in `results/<host>/`.
 
 **API, docs, licence**
 - B36. A short usage example that compiles in CI.
+  - Status: met: `examples/price_asian.cpp`, built by every preset, run by the ctest `aadp_example_price_asian`, which judges its printed numbers against a closed form (`cmake/area_examples.cmake:15`).
 - B37. Tape design document with a byte-level layout (CoDiPack `TapingStrategy.md`).
 - B38. Independent implementation. Nothing copied from AGPL, GPL or proprietary sources: XAD, CoDiPack, parts of QuantLib-Risks, and CompFinance, which is not open source.
+  - Status: met as far as a reader can check it: nothing is vendored, and each third-party library is fetched at a pinned version with its hash and named in `NOTICE`; none of the four sources named is among them. Whether any line was copied from those sources cannot be checked from the tree.
 - B39. `CITATION.cff` and `CHANGELOG.md`.
+  - Status: met: `CITATION.cff` and `CHANGELOG.md`.

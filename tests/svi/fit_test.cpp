@@ -1,5 +1,8 @@
-// The raw SVI fit (src/svi/fit.hpp) on hand-made parameters only, never chain data. Every slice,
-// seed and tolerance here was stated in docs/NOTES.md, "Stage 6b", before any of these tests ran.
+// The raw SVI fit (src/svi/fit.hpp) on hand-made parameters only, never chain data. The slices,
+// seeds and tolerances of stage 6b were stated in docs/NOTES.md, "Stage 6b", before those tests
+// ran. Those added since are recorded in docs/NOTES.md with their tests: the implied-vol RMSE
+// slices under "Stage 11", and the two that pin SVI-6's overflow under "The fit error's
+// overflow, pinned".
 #include "svi/fit.hpp"
 
 #include <gtest/gtest.h>

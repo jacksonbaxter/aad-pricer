@@ -104,7 +104,7 @@ TEST(MathInverseNormal, Phase2WorstPointsAreSeparated) {
       if (point.input != p) continue;
       found = true;
       std::printf(
-          "Phase 2 point p = %a: exact %a%+a, AS241 reference %a, error %.3e; "
+          "erfc reference's worst point p = %a: exact %a%+a, AS241 reference %a, error %.3e; "
           "production %a, error %.3e\n",
           p, point.hi, point.lo, aadp::inverse_normal(p),
           RelativeError(aadp::inverse_normal(p), point.hi, point.lo), math::inverse_normal(p),
