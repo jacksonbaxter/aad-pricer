@@ -16435,8 +16435,8 @@
       "edits": [
         {
           "file": "faults/test_fault_injection.py",
-          "find": "        raise AssertionError(f\"no row for {name!r} in the runner's output:\\n{self.output}\")\n",
-          "replace": "        raise AssertionError(f\"no row for {name!r} in the runner's output\")\n"
+          "find": "        message = f\"no row for {name!r} in the runner's output:\\n{self.output}\"\n",
+          "replace": "        message = f\"no row for {name!r} in the runner's output\"\n"
         }
       ],
       "preset": "release",
@@ -16444,6 +16444,26 @@
       "command": ["python3", "-I", "faults/test_fault_injection.py", "MissingRows"],
       "detect": "test",
       "reason": "^FAIL: test_a_missing_row_fails_with_the_runners_output_and_a_present_one_is_read \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "fault-injection-missing-row-log-dropped",
+      "kind": "check",
+      "covers": "faults/test_fault_injection.py: a report row that is missing fails the test with the end of the project's logs, held by faults/test_fault_injection.py",
+      "bug": "A report row that is missing fails the test without the end of the runner's logs, so a run that stopped on a failed configure names a log that a CI machine throws away and shows none of it.",
+      "edits": [
+        {
+          "file": "faults/test_fault_injection.py",
+          "find": "        raise AssertionError(message + log_tails(self.root))\n",
+          "replace": "        raise AssertionError(message)\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "MissingRows"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_missing_row_shows_the_end_of_each_log_the_runner_left \\(",
       "timeout_s": 120,
       "mutated_exit": 1
     },

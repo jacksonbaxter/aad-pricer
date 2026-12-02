@@ -95,16 +95,45 @@ def swap(find, replace, file="main.cpp"):
     return {"file": file, "find": find, "replace": replace}
 
 
+LOGS = Path("build/fault/logs")  # The runner's log folder in a project, as the runner lays it out.
+LOG_LINES = 40  # The last lines of each log that a missing row shows,
+LOG_FILES = 12  # of the newest logs, at most this many.
+
+
+def log_tails(root):
+    """The end of each log the runner left in the project at root, newest last, each under its
+    path in the project. A run that stopped early names its log, which a CI machine throws away."""
+    if root is None:
+        return ""
+    logs = sorted(
+        (log for log in (root / LOGS).glob("*") if log.is_file()),
+        key=lambda log: (log.stat().st_mtime, log.name),
+    )
+    if not logs:
+        return f"\nno log in {LOGS}"
+    text = ""
+    if len(logs) > LOG_FILES:
+        text += f"\n{len(logs) - LOG_FILES} older logs of {LOGS} not shown"
+        logs = logs[-LOG_FILES:]
+    for log in logs:
+        lines = log.read_text(errors="replace").splitlines()
+        cut = f", its last {LOG_LINES} of {len(lines)} lines" if len(lines) > LOG_LINES else ""
+        text += f"\n--- {log.relative_to(root)}{cut}:\n" + "\n".join(lines[-LOG_LINES:])
+    return text
+
+
 class Rows(dict):
     """A report's rows by fault id. Reading one that is not there fails the test with the runner's
-    whole output, since a run that stopped before its faults prints why and no row."""
+    whole output, since a run that stopped before its faults prints why and no row, and with the
+    end of the project's logs when there is a project."""
 
-    def __init__(self, rows, output):
+    def __init__(self, rows, output, root=None):
         super().__init__(rows)
-        self.output = output
+        self.output, self.root = output, root
 
     def __missing__(self, name):
-        raise AssertionError(f"no row for {name!r} in the runner's output:\n{self.output}")
+        message = f"no row for {name!r} in the runner's output:\n{self.output}"
+        raise AssertionError(message + log_tails(self.root))
 
 
 class Project:
@@ -151,21 +180,51 @@ class Project:
             fields = [part.strip() for part in line.split(" | ")]
             if len(fields) == 6 and not line.startswith("columns:"):
                 rows[fields[0]] = fields
-        return Rows(rows, output)
+        return Rows(rows, output, self.root)
 
 
 class MissingRows(unittest.TestCase):
+    def made_up(self, name):
+        """A project root with nothing in it but what the test puts there."""
+        root = SCRATCH / name
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir(parents=True)
+        return type("MadeUp", (), {"root": root})
+
     def test_a_missing_row_fails_with_the_runners_output_and_a_present_one_is_read(self):
+        project = self.made_up("missing-row")
         stopped = "fault_injection: could not run: RuntimeError('no build tree')\n"
         with self.assertRaises(AssertionError) as caught:
-            Project.rows(None, stopped)["built"]
+            Project.rows(project, stopped)["built"]
         self.assertIn(stopped, str(caught.exception))
         self.assertIn("no row for 'built'", str(caught.exception))
         row = "built | the adder | pass | 1 | ADD IS WRONG | caught\n"
         self.assertEqual(
-            Project.rows(None, stopped + row)["built"],
+            Project.rows(project, stopped + row)["built"],
             ["built", "the adder", "pass", "1", "ADD IS WRONG", "caught"],
         )
+
+    def test_a_missing_row_shows_the_end_of_each_log_the_runner_left(self):
+        project = self.made_up("missing-row-logs")
+        logs = project.root / LOGS
+        logs.mkdir(parents=True)
+        missing = 'CMake Error: Unable to find a build program corresponding to "Ninja".'
+        (logs / "configure-release.txt").write_text(f"-- Configuring incomplete\n{missing}\n")
+        long = [f"long log line {n:02d}" for n in range(1, LOG_LINES + 6)]
+        (logs / "real-baseline-run.txt").write_text("\n".join(long) + "\n")
+        stopped = "fault_injection: could not run: CannotRun('cmake --preset release failed')\n"
+        with self.assertRaises(AssertionError) as caught:
+            Project.rows(project, stopped)["built"]
+        message = str(caught.exception)
+        self.assertIn(stopped, message)
+        self.assertIn(f"--- {LOGS}/configure-release.txt:\n", message)
+        self.assertIn(missing, message)
+        cut = f", its last {LOG_LINES} of {len(long)} lines:\n"
+        self.assertIn(f"--- {LOGS}/real-baseline-run.txt{cut}", message)
+        self.assertIn(long[-1], message)
+        self.assertNotIn(long[4], message)
+        self.assertNotIn(str(project.root), message)
 
 
 class Verdicts(unittest.TestCase):
@@ -605,6 +664,15 @@ class Static(unittest.TestCase):
         self.assertEqual(rows["lap"][0], "not-applied")
         self.assertIn("static: 4 faults, 4 edits: applies=1 not-applied=3 unjudged=0", done.stdout)
         self.assertFalse((project.root / "build").exists())
+
+    def test_a_missing_row_fails_with_the_output(self):
+        project = Project("static-missing", [fault("fine", [swap("a + b", "a - b")])]).committed()
+        done, rows = self.static(project)
+        self.assertIn("static: 1 faults, 1 edits: applies=1", done.stdout)
+        with self.assertRaises(AssertionError) as caught:
+            rows["fine"]
+        self.assertIn(f"no row for 'fine' in the runner's output:\n{done.stdout}",
+                      str(caught.exception))
 
     def test_a_bare_gtest_reason_is_named_and_fails(self):
         edit = [swap("a + b", "a - b")]
