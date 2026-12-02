@@ -106,6 +106,22 @@ if(AADP_BUILD_TESTS)
             "${PROJECT_BINARY_DIR}/fault_counts_test"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(data_fault_counts_script PROPERTIES LABELS "unit;fast")
+
+  # check_writeup_figures.py on made-up trees: each class of literal row holding and failing, a
+  # row without a recipe and a recipe without a row.
+  add_test(NAME data_writeup_figures_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/writeup_figures_test.py"
+            "${PROJECT_BINARY_DIR}/writeup_figures_test"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_writeup_figures_script PROPERTIES LABELS "unit;fast")
+
+  # The write-up's literal figures on this tree, each recomputed from the files its recipe in
+  # scripts/writeup_recipes.csv names or found in the line it names.
+  add_test(NAME data_writeup_figures
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/check_writeup_figures.py"
+            --root "${PROJECT_SOURCE_DIR}"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_writeup_figures PROPERTIES LABELS "unit;fast")
 endif()
 
 aadp_fuzz(fuzz_cp950

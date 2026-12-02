@@ -17282,6 +17282,115 @@
       "reason": "invariant failed: SVI-6 left out only where 1e4 times the error sum overflows",
       "timeout_s": 180,
       "output_files": ["build/fuzz/fault-fuzz/svi-fuzz-fit-svi6-exclusion-widened/*", "build/fuzz/fault-fuzz/svi-fuzz-fit-svi6-exclusion-widened/corpus/*"]
+    },
+    {
+      "id": "writeup-figures-computed-not-compared",
+      "kind": "check",
+      "covers": "scripts/check_writeup_figures.py: a computed literal row is compared with the value its recipe gives",
+      "bug": "The check evaluates a computed row's recipe but never compares the value with the figure on the page, so a figure its files no longer give passes.",
+      "edits": [
+        {
+          "file": "scripts/check_writeup_figures.py",
+          "find": "        return None if got == text else f\"the files give {got}\"\n",
+          "replace": "        return None\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/writeup_figures_test.py", "{build}/writeup-figures-selftest"],
+      "detect": "test",
+      "reason": "^FAILED a computed figure that differs from its files fails: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "writeup-figures-found-not-searched",
+      "kind": "check",
+      "covers": "scripts/check_writeup_figures.py: a found literal row's words and figure are searched for in the line its recipe names",
+      "bug": "The check reads a found row's recipe but never searches the file it names, so a figure its source no longer writes, or words that name no single line, pass.",
+      "edits": [
+        {
+          "file": "scripts/check_writeup_figures.py",
+          "find": "        one_line(tree, path, words, text)\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/writeup_figures_test.py", "{build}/writeup-figures-selftest"],
+      "detect": "test",
+      "reason": "^FAILED a found figure its source no longer holds fails: exit 0, expected 1$(?=[\\s\\S]*^FAILED words that match two lines fail: exit 0, expected 1$)",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "writeup-figures-row-without-recipe",
+      "kind": "check",
+      "covers": "scripts/check_writeup_figures.py: every literal row of the figures table has a recipe",
+      "bug": "The check no longer counts recipes against literal rows, so a literal figure added to the page and its table with no recipe passes unheld.",
+      "edits": [
+        {
+          "file": "scripts/check_writeup_figures.py",
+          "find": "        if rows > have:\n",
+          "replace": "        if False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/writeup_figures_test.py", "{build}/writeup-figures-selftest"],
+      "detect": "test",
+      "reason": "^FAILED a literal row without a recipe fails: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "writeup-figures-recipe-without-row",
+      "kind": "check",
+      "covers": "scripts/check_writeup_figures.py: every recipe has a literal row of the figures table",
+      "bug": "The check no longer counts literal rows against recipes, so a recipe left behind when its figure leaves the page passes.",
+      "edits": [
+        {
+          "file": "scripts/check_writeup_figures.py",
+          "find": "        if have > rows:\n",
+          "replace": "        if False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/writeup_figures_test.py", "{build}/writeup-figures-selftest"],
+      "detect": "test",
+      "reason": "^FAILED a recipe without a literal row fails: exit 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "writeup-figures-page-figure-changed",
+      "kind": "check",
+      "covers": "ctest data_writeup_figures: the write-up's literal figures against the committed files their recipes name",
+      "bug": "MEM-5's why cell says linux-zen1's barrier added 565,249 bytes, its row of the figures table and its recipe's key say the same, so the docs tool finds the figure on its line; the results file gives 565,248.",
+      "edits": [
+        {
+          "file": "results/missed-why.csv",
+          "find": "two are 344,064 of linux-zen1's 565,248 added bytes",
+          "replace": "two are 344,064 of linux-zen1's 565,249 added bytes"
+        },
+        {
+          "file": "results/writeup-figures.csv",
+          "find": "results/missed-why.csv,7,\"565,248\",literal,",
+          "replace": "results/missed-why.csv,7,\"565,249\",literal,"
+        },
+        {
+          "file": "scripts/writeup_recipes.csv",
+          "find": "results/missed-why.csv,7,\"565,248\",computed,",
+          "replace": "results/missed-why.csv,7,\"565,249\",computed,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["ctest", "--test-dir", "{build}", "--no-tests=error", "--output-on-failure", "-R", "^data_writeup_figures$"],
+      "detect": "test",
+      "reason": "check_writeup_figures: FAILED results/missed-why\\.csv:7 \"565,249\": the files give 565,248",
+      "timeout_s": 120
     }
   ]
 }

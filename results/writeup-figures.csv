@@ -428,8 +428,11 @@ WRITEUP.md,257,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_
 WRITEUP.md,257,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
 WRITEUP.md,257,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,257,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,259,470,literal,,"a count: the rows of this table, results/writeup-figures.csv, this row among them"
-WRITEUP.md,259,256,literal,,"a count: the rows of this table whose kind is literal, this row among them"
+WRITEUP.md,259,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+WRITEUP.md,259,262,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,259,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,12,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
 results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
 results/missed-why.csv,2,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
@@ -468,4 +471,7 @@ results/missed-why.csv,17,24,literal,,"failed summed over the required rows of q
 results/missed-why.csv,17,20,literal,,"failed summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
 results/missed-why.csv,17,"3,420",literal,,"comparisons summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
 README.md,25,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-README.md,25,256,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,262,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+README.md,25,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+README.md,25,12,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
