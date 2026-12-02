@@ -17483,8 +17483,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "                         !widest.empty() && cited.size() == 1 && cited.contains(widest);",
-          "replace": "                         !widest.empty() && !cited.empty();"
+          "find": "  const bool stretch = stretch_row && cited.size() == 1 && cited.contains(out.widest);",
+          "replace": "  const bool stretch = stretch_row && !cited.empty();"
         }
       ],
       "preset": "release",
@@ -17844,8 +17844,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    const bool stretch = target == \"RNG-4\" && row.condition.starts_with(\"stretch\") &&",
-          "replace": "    const bool stretch = target == \"RNG-4\" &&"
+          "find": "  const bool stretch_row = target == \"RNG-4\" && row.condition.starts_with(\"stretch\");",
+          "replace": "  const bool stretch_row = target == \"RNG-4\";"
         }
       ],
       "preset": "release",
@@ -17863,8 +17863,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (++stretches > 1) {",
-          "replace": "    if (++stretches > 2) {"
+          "find": "    if (*stretch && ++stretches > 1) {",
+          "replace": "    if (*stretch && ++stretches > 2) {"
         }
       ],
       "preset": "release",
@@ -17877,20 +17877,20 @@
     {
       "id": "run-summary-widest-not-largest",
       "kind": "check",
-      "covers": "the widest lanes' file is the run's largest lane count of the kernel",
-      "bug": "The narrowest lane count is taken for the widest, so a one-lane row passes as the stretch.",
+      "covers": "the widest lanes' step is the one of the run files' lane ceiling",
+      "bug": "The one-lane file is taken for the widest, so a one-lane row passes as the stretch.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (count > most) {",
-          "replace": "    if (most == 0 || count < most) {"
+          "find": "      ceilings.emplace(value.substr(0, static_cast<std::size_t>(digits)));",
+          "replace": "      ceilings.emplace(digits >= 0 ? \"1\" : \"1\");"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -17901,8 +17901,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (!stretch) {",
-          "replace": "    if (!stretch && row.verdict == \"?\") {"
+          "find": "  if (!stretch) {\n    return std::unexpected(says.append(",
+          "replace": "  if (!stretch && row.verdict == \"?\") {\n    return std::unexpected(says.append("
         }
       ],
       "preset": "release",
@@ -18195,6 +18195,101 @@
       "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheBenchmarksFiguresTable(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "waiting-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "a waiting host's files of the binary are of the measured commit",
+      "bug": "A waiting host keeps a file of the binary at a third commit, unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.measured) {\n      return std::unexpected(",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.measured && row.run.empty()) {\n      return std::unexpected("
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AWaitingHostsFilesOfTheBinaryAreOfTheMeasuredCommit(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-widest-missing-accepted",
+      "kind": "check",
+      "covers": "the widest lanes' file absent with its step not withdrawn is refused",
+      "bug": "The widest lanes' file is left out of the placing, and the stretch goes unjudged.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (target == \"RNG-4\" && !widest_ran && withdrawn == runs.withdrawn.end()) {",
+          "replace": "  if (target == \"RNG-4\" && !widest_ran && withdrawn == runs.withdrawn.end() && target.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-withdrawn-word-accepted",
+      "kind": "check",
+      "covers": "with the widest step withdrawn, a stretch row saying met or missed is refused",
+      "bug": "The stretch is judged on a narrower file once the widest step is withdrawn.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (stretch_row && judged_word(row) == !widest_ran) {",
+          "replace": "  if (stretch_row && judged_word(row) == !widest_ran && widest_ran) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-present-unjudged-accepted",
+      "kind": "check",
+      "covers": "with the widest file there, a stretch row with neither word is refused",
+      "bug": "The stretch is left unjudged though its file is there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (stretch_row && judged_word(row) == !widest_ran) {",
+          "replace": "  if (stretch_row && judged_word(row) == !widest_ran && !widest_ran) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-withdrawn-why-dropped",
+      "kind": "check",
+      "covers": "the unjudged stretch has the step and the step record's reason beside it",
+      "bug": "The stretch row waits with no why on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (rows->unjudged_stretch != nullptr) {",
+          "replace": "  if (rows->unjudged_stretch != nullptr && rows->widest.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

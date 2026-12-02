@@ -3341,8 +3341,8 @@ std::string run_commit_words(const HostFiles& host, const SourceRow& row) {
   return commits.size() == 1 ? "; the run's files are of " + short_commit(*commits.begin()) : "";
 }
 
-// A host that waits: every printed row of the binary's files at the measured commit carries a
-// mark, the host has no file of the binary at the pin, no replaced row and no replaced/ folder.
+// A host that waits: every printed row of the binary's files carries a mark, and those files are
+// of the measured commit (none at the pin); the host has no replaced row and no replaced/ folder.
 std::expected<void, std::string> check_waiting_host(std::string_view label, const HostFiles& host,
                                                     const SourceRow& row,
                                                     const std::vector<NoteRule>& rules,
@@ -3365,7 +3365,16 @@ std::expected<void, std::string> check_waiting_host(std::string_view label, cons
                              ": a host's files of the run are placed with its summary, when it no "
                              "longer waits");
     }
-    if (!is_simd_bench(e.file) || e.file.required("commit") != row.measured) {
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.measured) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at " + short_commit(e.file.required("commit")) +
+                             ", and " + std::string(label) + " waits for registered run " +
+                             row.run +
+                             ": a waiting host's files of that binary are of the "
+                             "measured commit " +
+                             short_commit(row.measured));
+    }
+    if (!is_simd_bench(e.file)) {
       continue;
     }
     const bool all = note != out.hosts.end() && note->second.marks.contains(e.name) &&
@@ -4025,6 +4034,7 @@ struct RunRecords {
   std::map<const VerdictRow*, std::string> why;           // a row the summary does not judge -> why
   std::map<const VerdictRow*, std::string> figures;       // a row citing the run's files -> figures
   std::map<std::string, std::string, std::less<>> reads;  // path -> what on the pages reads it
+  std::map<std::string, std::string, std::less<>> withdrawn;  // step -> its step record's reason
 };
 
 using HostRuns = std::map<std::string, RunRecords, std::less<>>;
@@ -4110,11 +4120,10 @@ std::expected<void, std::string> check_step_record(std::string_view label, const
 
 // One step record's sentence: how many steps it names and each withdrawn one with the record's
 // reason. A results file of a withdrawn step, of the record's commit, is refused.
-std::expected<std::string, std::string> steps_sentence(std::string_view label,
-                                                       const HostFiles& host,
-                                                       const std::optional<std::string>& pin,
-                                                       const std::string& path,
-                                                       const std::string& text) {
+std::expected<std::string, std::string> steps_sentence(
+    std::string_view label, const HostFiles& host, const std::optional<std::string>& pin,
+    const std::string& path, const std::string& text,
+    std::map<std::string, std::string, std::less<>>& reasons) {
   const auto file = parse_results_file(text);
   const auto tables = record_tables(path, text);
   if (!tables) {
@@ -4146,6 +4155,7 @@ std::expected<std::string, std::string> steps_sentence(std::string_view label,
       }
     }
     withdrawn.push_back("`" + row.key + "` (" + *reason + ")");
+    reasons[row.key] = *reason;
   }
   std::string out = "\nThe step record of the run at `" + short_commit(commit) +
                     "` on this host ([" + path.substr(path.rfind('/') + 1) + "](" + path +
@@ -4232,27 +4242,23 @@ std::set<std::string, std::less<>> run_steps_cited(const VerdictRow& row, const 
   return out;
 }
 
-// The step of the widest lane count of a kernel among the host's files of the run
-// ("simd-math-<kernel>-lanes-<N>", the largest N), or empty.
-std::string widest_step(const HostFiles& host, std::string_view commit, std::string_view kernel) {
-  const std::string lanes = "simd-math-" + std::string(kernel) + "-lanes-";
-  std::string widest;
-  std::size_t most = 0;
+// The step of the widest lane count of a kernel in the host's run: "simd-math-<kernel>-lanes-<N>",
+// N the lane ceiling (simd_lane_ceiling) of the host's files of the run, which agree on it.
+std::expected<std::string, std::string> widest_step(const HostFiles& host, std::string_view commit,
+                                                    std::string_view kernel) {
+  std::set<std::string, std::less<>> ceilings;  // each file's leading lane count ("4 double ...")
   for (const ResultsEntry& e : host.results) {
-    const std::string step = step_of(e.name);
-    const std::string_view n = std::string_view(step).substr(std::min(lanes.size(), step.size()));
-    if (!step.starts_with(lanes) || n.empty() || !std::ranges::all_of(n, is_digit) ||
-        e.file.required("commit") != commit) {
-      continue;
-    }
-    std::size_t count = 0;
-    std::from_chars(n.data(), n.data() + n.size(), count);
-    if (count > most) {
-      most = count;
-      widest = step;
+    if (is_corrected_simd(e.file) && e.file.required("commit") == commit) {
+      const std::string_view value = e.file.required("simd_lane_ceiling");
+      const auto digits = std::ranges::find_if_not(value, is_digit) - value.begin();
+      ceilings.emplace(value.substr(0, static_cast<std::size_t>(digits)));
     }
   }
-  return widest;
+  if (ceilings.size() != 1 || ceilings.begin()->empty()) {
+    return std::unexpected("the files of the run at " + short_commit(commit) +
+                           " do not agree on one lane ceiling (simd_lane_ceiling)");
+  }
+  return "simd-math-" + std::string(kernel) + "-lanes-" + *ceilings.begin();
 }
 
 bool judged_word(const VerdictRow& row) { return row.verdict == "met" || row.verdict == "missed"; }
@@ -4266,6 +4272,9 @@ std::string_view judged_condition(std::string_view target) {
 // The rows of a target the summary judges, on its host: the row of the condition it judges.
 struct SummaryRows {
   std::vector<const VerdictRow*> judged;
+  std::string widest;                            // the widest lanes' step of the run
+  std::string reason;                            // the step record's, when that step was withdrawn
+  const VerdictRow* unjudged_stretch = nullptr;  // RNG-4's stretch, its widest step withdrawn
 };
 
 // Every row of the target on the host: a split or marked row is refused; a row of the condition
@@ -4273,22 +4282,76 @@ struct SummaryRows {
 // summary does not judge; RNG-4's stretch, a met or missed row whose condition begins "stretch"
 // and whose files of the run are the widest lanes' file of the kernel alone, is judged as
 // before, at most one; any other met or missed row is refused.
+std::string row_named(const VerdictRow& row) {
+  return "the row (" + (row.condition.empty() ? "-" : row.condition) + ")";
+}
+
+// A row of a summary target other than the row it judges: RNG-4's stretch on the widest lanes'
+// file alone (true); a context row with neither word, or the stretch with neither word when its
+// widest step was withdrawn, kept in `out` (false); refused otherwise.
+std::expected<bool, std::string> other_summary_row(const VerdictRow& row, const std::string& at,
+                                                   std::string_view target, const HostFiles& host,
+                                                   std::string_view commit, bool widest_ran,
+                                                   SummaryRows& out) {
+  const bool stretch_row = target == "RNG-4" && row.condition.starts_with("stretch");
+  std::string says = at + row_named(row) + " says " + row.verdict;
+  if (stretch_row && judged_word(row) == !widest_ran) {
+    return std::unexpected(
+        says.append(": the stretch is judged on the widest lanes' file (")
+            .append(out.widest)
+            .append(widest_ran ? "), which the run has: the row says met or missed"
+                               : "), whose step was withdrawn: the row has neither met nor "
+                                 "missed, and the page says why"));
+  }
+  if (!judged_word(row)) {
+    // a context row, which the summary does not judge, or the stretch, its widest step withdrawn
+    out.unjudged_stretch = stretch_row ? &row : out.unjudged_stretch;
+    return false;
+  }
+  const auto cited = run_steps_cited(row, host, commit);
+  const bool stretch = stretch_row && cited.size() == 1 && cited.contains(out.widest);
+  if (!stretch) {
+    return std::unexpected(says.append(": a met or missed row of a target the summary judges is "
+                                       "the row of the condition it judges, or RNG-4's stretch on "
+                                       "the widest lanes' file alone (")
+                               .append(out.widest)
+                               .append(")"));
+  }
+  return true;
+}
+
 std::expected<SummaryRows, std::string> summary_rows(std::string_view label, const HostFiles& host,
                                                      const std::vector<VerdictRow>& verdicts,
                                                      std::string_view commit,
                                                      std::string_view target,
-                                                     std::string_view kernel) {
+                                                     std::string_view kernel,
+                                                     const RunRecords& runs) {
   const std::string at = summary_where(label, target);
-  const std::string widest = widest_step(host, commit, kernel);
-  SummaryRows out;
+  const auto widest_of = widest_step(host, commit, kernel);
+  if (!widest_of) {
+    return std::unexpected(at + widest_of.error());
+  }
+  const std::string& widest = *widest_of;
+  const bool widest_ran = std::ranges::any_of(host.results, [&](const ResultsEntry& e) {
+    return step_of(e.name) == widest && e.file.required("commit") == commit;
+  });
+  const auto withdrawn = runs.withdrawn.find(widest);
+  if (target == "RNG-4" && !widest_ran && withdrawn == runs.withdrawn.end()) {
+    return std::unexpected(at + "the run has no file of its widest lanes' step " + widest +
+                           ", and no step record of the host names that step withdrawn");
+  }
+  SummaryRows out{
+      .judged = {},
+      .widest = widest,
+      .reason = widest_ran || withdrawn == runs.withdrawn.end() ? std::string() : withdrawn->second,
+      .unjudged_stretch = nullptr};
   std::size_t stretches = 0;
   for (const VerdictRow& row : verdicts) {
     if (row.target != target || row.host != label) {
       continue;
     }
-    const std::string named = "the row (" + (row.condition.empty() ? "-" : row.condition) + ")";
     if (row.verdict == "split" || row.verdict == "marked") {
-      return std::unexpected(at + named + " is " + row.verdict +
+      return std::unexpected(at + row_named(row) + " is " + row.verdict +
                              ", whose runs print met or missed: under registered run 5's summary a "
                              "row of the target is the summary's, the stretch's or a context row "
                              "with neither word");
@@ -4297,20 +4360,11 @@ std::expected<SummaryRows, std::string> summary_rows(std::string_view label, con
       out.judged.push_back(&row);
       continue;
     }
-    if (!judged_word(row)) {
-      continue;  // a context row: the summary does not judge it
-    }
-    const auto cited = run_steps_cited(row, host, commit);
-    const bool stretch = target == "RNG-4" && row.condition.starts_with("stretch") &&
-                         !widest.empty() && cited.size() == 1 && cited.contains(widest);
+    const auto stretch = other_summary_row(row, at, target, host, commit, widest_ran, out);
     if (!stretch) {
-      return std::unexpected(at + named + " says " + row.verdict +
-                             ": a met or missed row of a target the summary judges is the row of "
-                             "the condition it judges, or RNG-4's stretch on the widest lanes' "
-                             "file alone" +
-                             (widest.empty() ? std::string() : " (" + widest + ")"));
+      return std::unexpected(stretch.error());
     }
-    if (++stretches > 1) {
+    if (*stretch && ++stretches > 1) {
       return std::unexpected(
           std::string(at).append("two stretch rows on the widest lanes' file ").append(widest));
     }
@@ -4331,7 +4385,7 @@ std::expected<void, std::string> hold_summary_verdict(
     return std::unexpected("the summary of " + std::string(label) + " judges " +
                            std::string(target) + ", whose kernel the tool does not know");
   }
-  const auto rows = summary_rows(label, host, verdicts, commit, target, *kernel);
+  const auto rows = summary_rows(label, host, verdicts, commit, target, *kernel, out);
   if (!rows) {
     return std::unexpected(rows.error());
   }
@@ -4340,6 +4394,11 @@ std::expected<void, std::string> hold_summary_verdict(
   if (rows->judged.empty()) {
     return std::unexpected(at + "no row of the condition " + condition +
                            ", which the summary judges");
+  }
+  if (rows->unjudged_stretch != nullptr) {
+    out.why[rows->unjudged_stretch] =
+        "not judged under registered run 5 (" + link + "): the step `" + rows->widest +
+        "`, on whose file the stretch is judged, was withdrawn (" + rows->reason + ")";
   }
   const VerdictRow& row = *rows->judged.front();
   const std::string novec = "simd-math-" + std::string(*kernel) + "-novec";
@@ -4595,7 +4654,7 @@ std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std:
     if (!path.starts_with(steps)) {
       continue;
     }
-    auto sentence = steps_sentence(label, host, pin, path, text);
+    auto sentence = steps_sentence(label, host, pin, path, text, runs.withdrawn);
     if (!sentence) {
       return std::unexpected(sentence.error());
     }
@@ -6354,8 +6413,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "and on no other row; each mark's words once under its table, their figures read from the "
       "committed summary or compiler record the note's row names; the counts' line of the "
       "targets being measured again; and, for a source measured again, a note for it, a mark on "
-      "every row of that binary on each host that waits, which has no file of the binary at the "
-      "new commit, and, on each host that does not, a file "
+      "every row of that binary on each host that waits, whose files of the binary are all of "
+      "the measured commit, and, on each host that does not, a file "
       "of the new commit, every file of the binary among its results of that commit, and "
       "those of the earlier commit in its `replaced/` folder, which holds nothing else, with the "
       "sentence that says so, from that host's replaced row; once the source is timed again, "
@@ -6381,7 +6440,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "judge, with neither met nor missed and the page's why beside it alone; no split or marked "
       "row of the target there, and no other met or missed row but RNG-4's stretch, whose "
       "condition begins \"stretch\" and whose files of the run are the widest lanes' file of "
-      "the inverse normal alone, judged as before. "
+      "the inverse normal alone, judged as before, the widest being the lane ceiling the run's "
+      "files give; that file is there, or the step record names its step withdrawn, and then "
+      "the stretch row has neither met nor missed and the page gives the step and the record's "
+      "reason beside it. "
       "A verdict row citing a file of registered run 5 holds no number in its note; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
       "each ratio it does not judge with its mark and reason. "

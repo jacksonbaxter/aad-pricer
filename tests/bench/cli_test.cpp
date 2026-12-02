@@ -684,17 +684,17 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
              "\nbinary_sha256_before: " + first + "\nsecond_binary_sha256_before: " + sha +
              "\n\n@section report_simd_rerun_steps" + table +
              "column status text none\nrow s ran\n";
-  // The run's summary, which does not judge RNG-4, beside RNG-4's waiting row.
+  // The run's summary, which does not judge RNG-1, beside RNG-1's waiting row.
   std::ofstream(host / "records" / "simd-rerun-summary.txt")
       << "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
              commit + "\nbinary_sha256: " + first + "\n\n@section report_rerun_verdicts" + table +
              "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
              "column plain_vectorised text none\ncolumn verdict text none\n"
-             "row RNG-4 cycles 52.1 48.3 yes not-judged-withdrawn\n";
+             "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n";
   std::ofstream(repo / "results" / "verdicts.csv", std::ios::app)
-      << "RNG-4,linux-zen1,47 scalar,waiting,pending,,,,,\n";
+      << "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
   std::ofstream(repo / "BENCHMARKS.md", std::ios::app)
-      << "\n### RNG-4: inverse normal\n\n- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
+      << "\n### RNG-1: philox\n\n- Waiting on `linux-zen1` for the verdict.\n";
   std::ofstream(host / "records" / "unit-vectorisation-pricer-1.txt")
       << "aadp-results 1\nsummary: unit_vectorisation 1\ncommit: " + commit +
              "\nhost_label: linux-zen1\nbinary_sha256: " + sha +

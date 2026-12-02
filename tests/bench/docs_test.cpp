@@ -2654,16 +2654,18 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
       << docs->counts;
   EXPECT_FALSE(has(page, "| simd-math.exp-scalar |")) << page;
 
-  // The file of another commit is not the published one: nothing is marked or counted apart.
+  // A waiting host's file of another commit than the measured one is refused.
   DocsInputs other = remeasured_inputs();
   other.measured_sources =
       "path,class,measured,pinned,rule,lines,sha256,why\n"
       "bench/simd_bench.cpp,remeasure-pending,abc,fedcba9,c,1,0,registered run 5; waits for: "
       "linux-zen1\n";
   const auto unmarked = render_docs(other);
-  ASSERT_TRUE(unmarked.has_value()) << unmarked.error();
-  EXPECT_FALSE(has(unmarked->results_md, "(R5")) << unmarked->results_md;
-  EXPECT_FALSE(has(unmarked->counts, "being measured again")) << unmarked->counts;
+  ASSERT_FALSE(unmarked.has_value());
+  EXPECT_TRUE(has(unmarked.error(),
+                  "a waiting host's files of that binary are of the measured "
+                  "commit abc"))
+      << unmarked.error();
 
   // A record that says the loop was not vectorised says so.
   DocsInputs plain = remeasured_inputs();
@@ -2767,6 +2769,28 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
   ASSERT_FALSE(measured_here.has_value());
   EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
       << measured_here.error();
+}
+
+// A host that waits has its files of the binary at the measured commit: one of a third commit is
+// refused.
+TEST(Remeasure, AWaitingHostsFilesOfTheBinaryAreOfTheMeasuredCommit) {
+  DocsInputs in = remeasured_inputs();
+  in.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,remeasure-pending," +
+      std::string(testing::kCommit) + ",fedcba9,c,1,0,registered run 5; waits for: linux-zen1\n";
+  const auto waiting = render_docs(in);
+  ASSERT_TRUE(waiting.has_value()) << waiting.error();
+  in.files.push_back(
+      simd_file("t.txt", {"simd-math.log-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", std::string(40, 'b')); }));
+  const auto third = render_docs(in);
+  ASSERT_FALSE(third.has_value());
+  EXPECT_TRUE(has(third.error(),
+                  "results/linux-zen1/t.txt is a file of bench/simd_bench.cpp at bbbbbbb, and "
+                  "linux-zen1 waits for registered run 5: a waiting host's files of that binary "
+                  "are of the measured commit 0123456"))
+      << third.error();
 }
 
 constexpr std::string_view kRunCommit = "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e";
@@ -2995,18 +3019,15 @@ TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
                   "[docs/R.md](docs/R.md) explains them.\n"))
       << one->results_md;
 
-  // The source's published rows are of another commit: no row is marked, and the note takes
-  // nothing from the record, which the tool has all the same.
+  // The source's published rows of another commit on a waiting host are refused.
   DocsInputs unread = with(2);
   unread.measured_sources = swapped(unread.measured_sources, testing::kCommit, "abc");
   const auto none = render_docs(unread);
-  ASSERT_TRUE(none.has_value()) << none.error();
-  EXPECT_TRUE(
-      has(none->results_md,
-          "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. No table, "
-          "figure or verdict on these pages reads them, and no time in them is a published "
-          "timing; [docs/R.md](docs/R.md) explains them.\n"))
-      << none->results_md;
+  ASSERT_FALSE(none.has_value());
+  EXPECT_TRUE(has(none.error(),
+                  "a waiting host's files of that binary are of the measured "
+                  "commit abc"))
+      << none.error();
 }
 
 // A note row (call, other or vectorised) stands only while its host waits: one of a placed host,
@@ -3066,6 +3087,8 @@ DocsFile corrected_file(std::string_view name, std::string_view started,
                         std::string_view flags = kFirstFlags) {
   return simd_file(name, names, 3, "linux-zen1", [&](ResultsFile& raw) {
     testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
+    testing::set_field(raw, "simd_lane_ceiling",
+                       "4 double lanes on AVX2: no SIMD speedup over one lane can exceed 4");
     testing::set_field(raw, "cxx_flags", flags);
     testing::set_field(raw, "run_started_at", started);
   });
@@ -3088,15 +3111,14 @@ std::string step_record_text(std::string_view second = kSecondBinary) {
          record_table("simd_rerun_steps", "column status text none\n", "row s ran\n");
 }
 
-constexpr std::string_view kWaitingRng4 = "RNG-4,linux-zen1,47 scalar,waiting,pending,,,,,\n";
+constexpr std::string_view kWaitingRng1 = "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
 
-// linux-zen1's summary of its run beside step_record_text(), which does not judge RNG-4 (its novec
-// step withdrawn), with RNG-4's waiting row: a host with files of the corrected bench that does
-// not wait has its summary.
+// linux-zen1's summary of its run beside step_record_text(), which does not judge RNG-1 (its novec
+// step withdrawn), with RNG-1's waiting row: a host with files of the corrected bench has its
+// summary. RNG-1 has no stretch, so the run needs no lanes file.
 void add_summary(DocsInputs& in) {
-  in.benchmarks +=
-      "\n### RNG-4: inverse normal\n\n- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
-  in.verdicts += kWaitingRng4;
+  in.benchmarks += "\n### RNG-1: philox\n\n- Waiting on `linux-zen1` for the verdict.\n";
+  in.verdicts += kWaitingRng1;
   in.benchmarks_figures = "page,line,text,kind,file,cells\n";
   in.run_records[std::string(kSummary)] =
       "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
@@ -3104,7 +3126,7 @@ void add_summary(DocsInputs& in) {
       record_table("rerun_verdicts",
                    "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
                    "column plain_vectorised text none\ncolumn verdict text none\n",
-                   "row RNG-4 cycles 52.1 48.3 yes not-judged-withdrawn\n");
+                   "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n");
 }
 
 // The record of the second build's pricer unit: rows of loops "row loop-1 f draws.hpp:39 4\n" and
@@ -3206,7 +3228,7 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
   // No verdict row cites a file whose rows are not published.
   const auto uncited = [] {
     DocsInputs in = two_build_inputs();
-    in.verdicts = citing({}).verdicts + std::string(kWaitingRng4);
+    in.verdicts = citing({}).verdicts + std::string(kWaitingRng1);
     return in;
   };
   DocsInputs in = uncited();
@@ -3771,6 +3793,66 @@ TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
   expect_refused(unrecorded, std::string(kSummary) +
                                  ": the step record of its run (commit 0123456, its "
                                  "binary_sha256) is not in results/linux-zen1/records/");
+}
+
+// RNG-4's stretch is judged on the lanes of the run files' lane ceiling (4 here). With that step
+// withdrawn by the step record, the stretch row has neither word and the page gives the step and
+// the record's reason; with its file absent and the step not withdrawn, the run is refused; with
+// the file there, a stretch row with neither word is refused.
+TEST(RunSummary, TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string steps = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+  const std::string stretch_row =
+      "stretch,missed,files,results/linux-zen1/" + std::string(kLanes) + ",";
+  const auto without_widest = [&](std::string_view widest_status) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.files.erase(std::ranges::find(in.files, std::string(kLanes), &DocsFile::name));
+    in.run_records[steps] = run_step_record(
+        "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran "
+        "none\nrow simd-math-inverse-normal-lanes-4 " +
+        std::string(widest_status) + "\n");
+    return in;
+  };
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  // The reviewer's case: the widest step withdrawn, the stretch row on the one-lane file.
+  DocsInputs narrower = without_widest("withdrawn cpu5-busy");
+  narrower.files.push_back(corrected_file(kLanes1, kOld, {"simd-math.inverse-normal-lanes-1"}));
+  narrower.verdicts =
+      swapped(narrower.verdicts, stretch_row,
+              "stretch,missed,files,results/linux-zen1/" + std::string(kLanes1) + ",");
+  expect_refused(narrower, at + "the row (stretch) says missed: the stretch is judged on the "
+                                "widest lanes' file (simd-math-inverse-normal-lanes-4), whose step "
+                                "was withdrawn");
+  // Withdrawn, the stretch row waits, with the step and the record's reason beside it.
+  DocsInputs waits = without_widest("withdrawn cpu5-busy");
+  waits.verdicts = swapped(waits.verdicts, stretch_row, "stretch,waiting,pending,,");
+  quote(waits, "RNG-4,linux-zen1,stretch", "");
+  waits.benchmarks = swapped(waits.benchmarks, "; the stretch, missed.", ".");
+  waits.benchmarks += "- Waiting on `linux-zen1` for the stretch verdict.\n";
+  const auto docs = render_docs(waits);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "not judged under registered run 5 ([simd-rerun-summary.txt](" +
+                      std::string(kSummary) +
+                      ")): the step `simd-math-inverse-normal-lanes-4`, on whose file the "
+                      "stretch is judged, was withdrawn (cpu5-busy)"))
+      << docs->results_md;
+  // Absent and not withdrawn: a placing error.
+  DocsInputs missing = without_widest("ran none");
+  missing.verdicts = waits.verdicts;
+  missing.stated = waits.stated;
+  missing.benchmarks = waits.benchmarks;
+  expect_refused(missing, at + "the run has no file of its widest lanes' step "
+                               "simd-math-inverse-normal-lanes-4, and no step record of the host "
+                               "names that step withdrawn");
+  // There: the stretch is judged, and a row with neither word is refused.
+  DocsInputs judged = summary_inputs("missed", both);
+  judged.verdicts = waits.verdicts;
+  judged.stated = waits.stated;
+  judged.benchmarks = waits.benchmarks;
+  expect_refused(judged, at + "the row (stretch) says waiting: the stretch is judged on the "
+                              "widest lanes' file (simd-math-inverse-normal-lanes-4), which the "
+                              "run has: the row says met or missed");
 }
 
 // A step record is of its host and of the commit of the host's files of the run, and names its
