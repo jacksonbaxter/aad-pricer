@@ -169,6 +169,102 @@ made after reading the assembly: the normal CDF's Delta between 0.5% and 2.5%, b
 prediction's 1.5% to 4%, since a call and its return remain in both forms. The diagnosis's code
 is not changed to force inlining.
 
+Added after the run: (2026-12-02) the run and its result. It ran on linux-zen1 on 2026-12-01,
+from 20:07:13Z to 20:19:32Z, the first of the four registered runs in one window of this
+project's own, which took them in the order 1, 2, 4, 3 from 20:07:09Z to 22:27:49Z; every step
+exited 0. Every step's start and end, beside the file it wrote, and the logins below, are listed
+in `docs/window-linux-zen1-20261201.txt`; every time in these additions is from it, but where a
+time is said to be a file's own. The diagnosis is the one built from the export of b61e52b named
+above, and every file's `commit` line is b61e52b. Its 79 stamped files, the 75 timing runs and
+the 4 counted runs, are in `results/linux-zen1/iteration/`, with the summary
+`results/linux-zen1/iteration/simd-call-summary.txt`, whose tables give every figure below.
+
+Validity. Every bit check passed in all 79 files: each array form against the indirect form, the
+sorted form's output against the scrambled form's as a multiset, the C library's `exp` within its
+2 ULP bound (the largest difference 1 ULP), and the reference loop's price within 4 combined
+standard errors of the bench's. C(k, indirect) against the published row's cycles a value: exp
+44.61 against 44.74 (-0.29%), log 62.80 against 63.96 (-1.82%), the inverse normal 56.30 against
+55.66 (+1.15%), the normal CDF 126.98 against 127.26 (-0.22%), each within 3%. The run is valid.
+
+The figures, cycles a value (the median of 5 runs), and the rule's terms:
+
+| kernel | indirect | scalar-inline | direct | indirect less scalar-inline | Delta | cv | r | s | 2 s | within 2 s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| exp | 44.61 | 42.28 | 19.15 | 2.33 | 5.22% | 0.686% | 0.890% | 0.890% (r) | 1.78% | no |
+| log | 62.80 | 52.03 | 24.08 | 10.76 | 17.14% | 0.115% | 0.252% | 0.252% (r) | 0.50% | no |
+| inverse normal | 56.30 | 50.78 | 50.66 | 5.52 | 9.80% | 0.805% | 3.027% | 3.027% (r) | 6.05% | no |
+| normal CDF | 126.98 | 123.68 | 123.47 | 3.30 | 2.60% | 0.213% | 2.332% | 2.332% (r) | 4.66% | yes |
+
+The verdict, by the rule. Three kernels are outside the spread: exp, log and the inverse normal.
+So, as the rule says, "the bench is corrected and every `aadp_bench_simd` row is measured again
+on both hosts at one commit, with its predictions registered first". That correction is under
+way, under
+[registration 5](#5-the-corrected-simd-bench-three-scalar-forms-of-each-math-kernel-linux-zen1-and-mac-m4max)
+below. Until its rows are in, no page computes from these figures what a published ratio of the
+bench would be: only the new run says that.
+
+The normal CDF. Its Delta is 2.60%. Its spread s is 2.332%, the larger of its two terms: r,
+2.332%, against the published row's cv, 0.213%. r is set by one indirect run, 129.420 cycles a
+value, from 20:18:08Z to 20:18:21Z by the file's own times
+(`results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201807Z.txt`), and a login
+to the host at 20:18:14Z fell inside that run (see below). With |Delta| at 2.60% and 2 s at
+4.66%, the rule's letter puts the normal CDF's call within the spread.
+
+Each prediction against its figure, in the order written above:
+- "The call and its loop cost 2 to 5 cycles a value on every kernel, about the same in absolute
+  terms": indirect less scalar-inline is 2.33 on exp, 10.76 on log, 5.52 on the inverse normal
+  and 3.30 on the normal CDF. Missed: log and the inverse normal are above 5, and the four are
+  not about the same.
+- Delta on exp, 4% to 11%: 5.22%. Held.
+- Delta on log, 3% to 8%: 17.14%. Missed.
+- Delta on the inverse normal, 4% to 9%: 9.80%. Missed.
+- Delta on the normal CDF, 1.5% to 4%: 2.60%. Held.
+- "every kernel is outside 2 s_k": missed. The normal CDF is within by the rule's letter.
+- "and the bench is corrected": held.
+- "`direct` is not vectorised for log, the inverse normal and the normal CDF ..., and may be for
+  exp": missed for log, as the addition on the diagnosis's binary said before the run (log's
+  `direct` is 24.08 cycles a value against 52.03 for `scalar-inline`); held for the inverse
+  normal (50.66 against 50.78) and the normal CDF (123.47 against 123.68), by that disassembly;
+  exp's `direct` is vectorised too (19.15 against 42.28).
+- The sorted form: M between 0.10 and 0.40 a value: 0.0573. Missed. The sorted form's misses
+  below 0.005 a value: -0.00003706 (a difference of two counts). Held. S between 1.5 and 8 cycles
+  a value: 3.18 (50.78 scrambled against 47.60 sorted). Held. S / M between 8 and 25 cycles, given
+  since M is above 0.05: 55.4. Missed.
+- C(exp, libm) between 16 and 24 cycles a value: 18.47. Held. C(exp, scalar-inline) between 1.8
+  and 2.7 times it: 2.29. Held.
+- The reference loop between 20 and 28 cycles a path step: 23.26. Held. Its price check passed:
+  5.3633 (SE 0.0607) on 16,384 paths.
+
+10 held, 7 missed. The second expectation for the normal CDF's Delta, 0.5% to 2.5%, withdrawn as
+a prediction above because a dry figure was known when it was written: 2.60%, outside it.
+
+What happened during the run. During the window a status check from another machine logged in
+to the host: once a minute from 20:08:12Z to 20:35:19Z (28 logins), then every ten minutes from
+20:45:55Z to 22:35:58Z (12 more), 40 in all (`docs/window-linux-zen1-20261201.txt`, table B).
+Each time was written when the check returned, so each login began a second or two before it.
+The registration did not forbid logins, and no step was voided for one. Twelve fell in this
+entry's timing: 20:08:12Z, between the inverse normal's indirect and direct runs of round 1;
+20:09:12Z in round 1's normal-CDF scalar-inline run; 20:10:12Z in round 2's log direct; 20:11:12Z
+at the end of round 2's normal-CDF indirect; 20:12:13Z in round 3's exp scalar-inline; 20:13:13Z
+at the start of round 3's inverse-normal sorted run; 20:14:13Z in round 3's reference loop;
+20:15:13Z in round 4's inverse-normal indirect; 20:16:14Z at the start of round 4's normal-CDF
+scalar-inline; 20:17:14Z in round 5's log indirect; 20:18:14Z in round 5's normal-CDF indirect;
+20:19:14Z in the first counted run of the sorted form. How many of the 79 runs had a login inside
+is a range, 9 to 14, because of the second or two before each time: counted strictly by each
+file's own start and end, 9; by the step times of `docs/window-linux-zen1-20261201.txt`, 11;
+allowing up to two seconds before each time, 12 by the files' own times and 14 by the step
+times. Of the 8 runs more than 1% over their form's median, one had a login inside: the normal
+CDF's indirect run of 129.420 above. For the three kernels outside, no indirect run reaches any
+scalar-inline run: exp 44.46 to 44.86 against 42.14 to 42.51, log 62.73 to 62.88 against 51.97
+to 52.21, the inverse normal 55.88 to 57.58 against 50.61 to 50.87.
+
+What it did not establish: what the bench's published ratios become after the correction (only
+the corrected run says that); anything on mac-m4max, where this was not run; why the call costs
+what it costs; why the sorted form's figures are what they are for the pricer's own draws or for
+any other kernel; the other author's figure on their hardware. And, from the logins: the normal
+CDF's spread is set by the one run with a login inside it, and this run does not establish what
+that spread is without it.
+
 ## 2. Branch counts of the reported run's bench binaries (linux-zen1)
 
 What it asks. How many branches, and how many mispredicted branches, do the scalar and lane
@@ -345,6 +441,89 @@ and its other rows, so a count around that program would isolate nothing about t
 Added before the run: (2026-11-28) window. With the nine runs of the AVX2 build's `aad4-asian12`,
 about 2.5 minutes each: about 92 minutes of timed window on linux-zen1.
 
+Added after the run: (2026-12-02) the run and its result. It ran on linux-zen1 on 2026-12-01 in
+the window of entry 1's addition: step 0 from 20:07:09Z to 20:07:12Z, then its 41 runs from
+20:19:33Z to 22:24:56Z; every step exited 0. Step 0's two self-tests gave measure.sh lines that
+agree but for times, load and frequency, by the runner's log, which is not in the repository (the
+self-tests wrote no committed file), so the run went on. The benches are the reported run's own
+binaries in its 8bb2116 export, and every file's `commit` line is 8bb2116; the wrapper is from
+the export of b61e52b, as each file's `tool_commit` line says. Each binary's sha256 was the
+registered one before and after every step, by the runner's log, which is not in the repository;
+in the repository, each of the 36 wrapped files' own `wrapped_sha256` line gives the registered
+hash of its binary. None of the 36 wrapped files' counts was multiplexed. The 41 files, 36
+wrapped and 5 plain twins, are in `results/linux-zen1/counters/`, with the summary
+`results/linux-zen1/counters/branch-counts-summary.txt`, whose tables give every figure below.
+
+Each prediction against its figure, in the order written above, as the summary's predictions
+table judges it:
+- The inverse normal, scalar, 0.25 to 0.40 misses a value: 0.164. Missed. Lanes-4, below 0.01:
+  0.000116. Held. The scalar counts were taken on the bench's form with the pointer call, one
+  call a value, so they describe the earlier `simd-math` rows timed in that form and not the
+  rows of registration 5.
+- simd-european, scalar, 0.25 to 0.45 misses a path step: 0.304. Held. Lanes-4, below 0.02:
+  0.00112. Held.
+- simd-barrier-onestep, scalar, 0.3 to 0.8: 0.334. Held. Lanes-4, below 0.02: 0.00331. Held.
+- aad1-barrier.price (smoothed), 0.3 to 0.9: 0.317. Held. aad8-barrier.price (one-step), 0.3 to
+  0.9: 0.328. Held. Neither more than 1.5 times the other: 1.037. Held.
+- The sweep, as tape minus tape-record: on aad1-barrier, 0.01 to 0.06 misses a path step: -0.0591
+  (0.361 in tape against 0.420 in tape-record). Missed. The difference was negative, so tape minus
+  tape-record does not isolate the sweep on that workload. On aad4-asian12, 0.04 to 0.15: 0.0781.
+  Held; the same subtraction gives it, and on aad1-barrier that subtraction does not isolate the
+  sweep.
+- aad4-asian12 IPC: price 0.8 to 1.3: 1.247, held; hand 0.8 to 1.3: 1.241, held; tape-record 1.0
+  to 2.0: 1.770, held; tape 1.0 to 2.0: 2.058, missed.
+- The cross-check within 0.5% on every variant: held on all 18, the largest difference 0.283%
+  (the inverse normal, scalar).
+- The wrapper's cost under 1% of the bench's mean time "on all four twins": held, as the
+  registered script judges it, signed (the wrapped run's mean time less its plain twin's, over
+  the twin's). On the scalar inverse normal the wrapped run's mean time was 3.39% below its plain
+  twin's, and its cycles 1.135% below; the plain twin's cv was 4.40%, its first repetition taking
+  18.011 ms against 16.33 to 16.49 ms for the other four. So this test does not bound the
+  wrapper's cost to 1% on that kernel. Why the two differ is not established. The others, wrapped
+  against plain in mean time: simd-barrier-onestep, scalar, -0.03%; aad4-asian12 tape -0.81%;
+  aad1-barrier tape +0.16%; the AVX2 build's aad4-asian12 price +0.03%. Five twins were judged
+  where the entry says "all four twins": the addition on the AVX2 build's `aad4-asian12` adds one
+  plain twin, `br-plain-aad4-asian12-avx2-price-r3`, and says that the figures above apply to its
+  four variants as to the others and that none of it changes a figure or a prediction above.
+- The AVX2 build's aad4-asian12 IPC: price 0.7 to 1.2: 1.015, held; hand 0.7 to 1.2: 1.002, held;
+  tape-record 0.9 to 1.8: 1.640, held; tape 0.9 to 1.8: 2.003, missed.
+- R between 30 and 90 cycles a path step: 59.40. Held, as registered; two of its terms, I (55.66)
+  and E (44.74), are the published rows timed through the per-value pointer call, so R rests on
+  that call as those rows include it (with c_I 5.52 and c_E 2.33, entry 1's measure of it; G
+  18.25; P 170.20).
+
+The summary's table: 43 rows, 39 held, 4 missed. The four missed: the scalar inverse normal's
+misses, 0.164 a value (0.25 to 0.40); the aad1-barrier sweep, -0.0591 a path step (0.01 to 0.06);
+aad4-asian12 tape's IPC, 2.058 (1.0 to 2.0); the AVX2 build's tape IPC, 2.003 (0.9 to 1.8). The
+wrapper's cost is among the 39 held only as the script judges it, signed.
+
+The counts a call, per value or path step (misses, branches, instructions, miss rate, IPC and
+cycles of every variant) are the summary's first table; this page does not repeat them.
+
+What happened during the run. The logins described in entry 1's addition
+(`docs/window-linux-zen1-20261201.txt`) fell in this entry's steps as follows, 26 in all, none in
+step 0: the scalar simd-european run at 5 repetitions (20:20:12Z to 20:20:23Z), one, at
+20:20:15Z; the scalar simd-barrier-onestep run at 1 repetition (20:20:32Z to 20:24:48Z), four,
+20:21:15Z to 20:24:16Z; its lanes-4 run at 1 (20:24:50Z to 20:27:38Z), three, 20:25:16Z to
+20:27:17Z; its scalar run at 5 (20:27:40Z to 20:37:24Z), eight, 20:28:17Z to 20:35:19Z;
+aad1-barrier price at 1 (20:42:47Z to 20:50:18Z), one, 20:45:55Z; tape-record at 1 (20:50:19Z to
+20:58:22Z), 20:55:56Z; tape at 1 (20:58:23Z to 21:06:39Z), 21:05:56Z; aad8-barrier price at 1
+(21:06:41Z to 21:16:18Z), 21:15:56Z; aad1-barrier price at 3 (21:18:28Z to 21:26:36Z), 21:25:56Z;
+tape at 3 (21:35:52Z to 21:45:28Z), 21:35:57Z; aad8-barrier price at 3 (21:45:30Z to 21:56:34Z),
+two, 21:45:57Z and 21:55:57Z; the plain twin of the scalar simd-barrier-onestep (22:04:11Z to
+22:13:55Z), 22:05:57Z; the plain twin of aad1-barrier tape (22:14:44Z to 22:24:21Z), 22:15:58Z.
+So 13 of the entry's 41 steps had a login inside them, and of the 26 logins that fell in the
+entry's steps, 8 fell in the wrapped scalar simd-barrier-onestep run at 5 repetitions. Each
+count's scope is the bench's own process and those it starts, user space only (each file's
+`branch_counters` section), so by the entry's terms no outcome changes.
+
+What it did not establish: the registration's list above (which branch mispredicts; that the
+misses cause any part of a time difference; the hard indicator's branches; the sweep before its
+straight-line change; anything on mac-m4max, whose counters cannot be read without privileges);
+how R divides among its parts, and anything of the `release` build's R. And, from the logins:
+whether a login touched the times or cycles of the steps it fell in, the two plain twins among
+them.
+
 ## 3. The barrier treatments' bias under exact GBM steps (linux-zen1)
 
 What it asks. For BGK's down-and-out call (S0 = K = 100, H = 95, sigma 0.3, r 0.1, q 0, T 0.2,
@@ -401,6 +580,78 @@ a failure to detect a bias at this N, not a proof that there is none.
 
 Window: not timed, about 3 minutes of work on two threads; as a reported run on the host it goes
 in a window of this project's own, about 10 minutes.
+
+Added after the run: (2026-12-02) a correction to this entry's sentence above that says seed 271828
+"has never been run on this table". That is true of the tool: `aadp_barrier_bias_report` had not
+run on that seed. It is not true of the table's figures. Measured run 1,
+`references/measured_results.csv` (32dd5e1, 2026-10-31), published at this seed in 64 batches the
+rows CB095.value, CB095.delta, DB095.value and DB095.delta, and this entry's run reproduces them
+to every printed digit, value and SE: they are the bridge's value and delta and one-step
+survival's value and delta. So 4 of the entry's 7 unbiased legs were already known when it was
+registered, and the bridge on the discrete contract, -121.19 SE, follows from those rows by
+arithmetic (CB095.value's estimate and SE against O5). New at this seed were the sampled
+crossing's rows, the hard indicator's rows and the smoothed rows. The committed sentence above is
+not edited.
+
+Added after the run: (2026-12-02) the run and its result. It ran on linux-zen1 on 2026-12-01
+from 22:25:57Z to 22:27:49Z, the last of the window of entry 1's addition, and exited 0. The
+report is the one built from the export of b61e52b, and the file's `commit` line is b61e52b.
+4,194,304 paths in 64 batches, seed 271828, 2 threads pinned to cpus 4 and 6. The file is
+`results/linux-zen1/barrier-bias-20261201T222557Z.txt`.
+
+The verdict, by the rule: 9 expectations, 0 failed, critical t 3.4178 (Bonferroni over 9 at a
+family-wise alpha of 0.01, 64 batches): every-expectation-holds. 4 of its 7 unbiased legs were
+already known: the bridge's value and delta and one-step survival's value and delta are, to every
+printed digit, the rows CB095.value, CB095.delta, DB095.value and DB095.delta of
+`references/measured_results.csv`, published at this seed in 64 batches on 2026-10-31 (32dd5e1);
+the biased leg of the bridge on the discrete contract follows from those rows by arithmetic (see
+the correction above). New at this seed: the sampled crossing's value (unbiased) and
+delta (measured), the hard indicator's value (unbiased), its delta against the naive limit
+(unbiased) and against O6 (biased), and the smoothed rows (measured).
+
+Bias over SE, value and delta, as the file's table gives them:
+
+| treatment | against | value | delta |
+|---|---|---|---|
+| bridge, continuous contract | O7, CB095.delta | -0.74 (unbiased, holds; published row) | -0.55 (unbiased, holds; published row) |
+| sampled crossing, hard | O7, CB095.delta | -0.71 (unbiased, holds) | -1,824.13 (measured) |
+| one-step survival | O5, O6 | -0.64 (unbiased, holds; published row) | -1.09 (unbiased, holds; published row) |
+| hard indicator | O5, O6 | -0.64 (unbiased, holds) | -1,421.21 (biased, holds) |
+| hard indicator, delta against the naive limit | O5, DB095.naive | -0.64 (measured) | -1.23 (unbiased, holds) |
+| bridge on the discrete contract | O5, O6 | -121.19 (biased, holds; from published rows) | 51.19 (measured; from published rows) |
+| smoothed, half-width 0.005 S0 | O5, O6 | -5.25 (measured) | 1.07 (measured) |
+| smoothed, half-width 0.01 S0 | O5, O6 | -19.01 (measured) | 8.45 (measured) |
+| smoothed, half-width 0.02 S0 | O5, O6 | -70.80 (measured) | 41.01 (measured) |
+
+Every row is priced on the same paths, so the four unbiased value legs (-0.74, -0.71, -0.64 and
+-0.64) are one draw, not four confirmations.
+
+Each prediction against its figure, in the order written above. 4 of its 7 unbiased legs were
+already known (above), so the verdict was in part foreseeable from published rows:
+- The verdict "every-expectation-holds": every-expectation-holds. Held.
+- The smoothed value at 0.005 S0, -7.6 to -1.4: -5.25. Held.
+- At 0.01 S0, -22.9 to -10.5: -19.01. Held.
+- At 0.02 S0, -79.4 to -44.4: -70.80. Held.
+- "About quadratic in the width", bias(0.02) / bias(0.01) between 3.0 and 4.5: 3.61 as a ratio of
+  the biases, 3.72 as a ratio of the biases over SE; inside the band. Held, as the band only: a
+  quadratic law gives 4, and this run does not establish it.
+- The bridge on the discrete contract, -135 to -80: -121.19, inside. Not counted as a prediction:
+  its figure follows by arithmetic from rows published before the registration.
+- The hard indicator's delta against O6, -2,100 to -1,100: -1,421.21. Held: inside the range both
+  as first written (-1,830 to -1,100) and as widened.
+
+6 held, none missed, of the predictions counted; 4 of its 7 unbiased legs were already known, and
+the range for the bridge on the discrete contract is not counted.
+
+What happened during the run. Of the logins described in entry 1's addition
+(`docs/window-linux-zen1-20261201.txt`), one fell in this run, at 22:25:58Z, a second after it
+began. The report is not timed: its tables are `timing no`.
+
+What it did not establish: the registration's list above (anything under Euler steps or local
+volatility, any other contract or barrier distance; and a pass of an unbiased row is a failure to
+detect a bias at this N, not a proof that there is none). At this N a pass rules out only a bias
+larger than about 0.0145 in value (t times the bridge value's SE, 3.4178 x 0.00423). And that the
+smoothed bias is quadratic in the width.
 
 ## 4. A plain rerun of `lw-worst` (linux-zen1)
 
@@ -523,6 +774,74 @@ counts and the two check lines given above, and before the dry run of 01:20Z. Th
 adds this paragraph changes this page alone: `git diff --stat` from 5729829 to it shows one file,
 docs/REGISTERED-RUNS.md, with 14 lines added and none removed. The export of the window's
 programs stays that of b61e52b.
+
+Added after the run: (2026-12-02) a correction to the paragraph of 2026-11-28 above that begins
+"what was run and seen before this page was public", which says "Entry 3 never ran on its seed".
+That is true of the tool, which had not run on seed 271828. It is not true of the figures: 4 of
+entry 3's 7 unbiased legs, the bridge's value and delta and one-step survival's value and delta,
+were published at that seed before entry 3 was registered (`references/measured_results.csv`,
+32dd5e1, 2026-10-31), and the bridge on the discrete contract follows from them, as the correction
+under entry 3 says. The committed sentence is not edited.
+
+Added after the run: (2026-12-02) when this page became public. The registrations of entries 1 to
+4 first reached the public repository in the push of 2026-12-01T17:22:52Z, which started CI run
+46702470231 (created at 17:22:56Z), 2 h 42 min before the window began at 20:05:07Z by pausing
+the host's scheduled timers (`docs/window-linux-zen1-20261201.txt`); the times given with each
+commit above are commit times, not times of publication.
+
+Added after the run: (2026-12-02) the run and its result. It ran once on linux-zen1 on
+2026-12-01, from 22:24:58Z to 22:25:55Z, in the window of entry 1's addition, and exited 0. The
+binary is the reported run's own `aadp_bench_aad` of its 8bb2116 export, whose sha256 was the
+registered one before and after the step, by the runner's log, which is not in the repository;
+the file's `commit` line is 8bb2116, and the file records no hash of its binary. The file is
+`results/linux-zen1/lw-worst-20261201T222458Z.txt`, beside the first.
+
+Validity, applied to both files alike. The rerun: the cv of every variant's manual time over its
+3 repetitions is under 1% (price 0.36%, tape 0.32%, tape-skip 0.15%, tape-record 0.18%, hand
+0.57%, central bumps 0.08%, forward bumps 0.17%); the price's mean is 0.1291 ms; the central
+bumps' mean, 26.61 ms, is 206.0 times it, 2.51% over 201 times, and the forward bumps', 13.40 ms,
+103.8 times, 2.74% over 101 times. Both bump terms are outside 2%: the rerun is not sound. The
+first file: its price's cv is 22.82%, and its bumps take 56.9 and 28.5 times its price: it is not
+sound.
+
+Each prediction against its figure, in the order written above. The ranges for the price, tape
+over price and hand over price were derived from the first file's figures, which had been read
+when they were written (below):
+- The rerun is sound: missed (the two bump terms).
+- The price's mean between 0.120 and 0.145 ms a call with its cv under 1%: 0.1291 ms, cv 0.36%.
+  Held.
+- Both bumps within 2% of their pricings: 2.51% and 2.74%. Missed.
+- Tape over price between 80 and 100, near 91, well outside 32 to 33: 93.1. Held. The file
+  fails the rule on the bump term alone (2.51% and 2.74% against 2%), and the price and the tape
+  variants were steady (cv 0.36% and 0.32%): the multiple it measures is well outside 32 to 33.
+- Hand over price between 2.0 and 2.5: 2.38. Held.
+
+3 held, 2 missed. The first prediction, that the rerun is sound, is one of the two missed, on
+the bump term. The three that held are ranges, for the price, for tape over price and for hand
+over price, and each was derived from the first file's figures, as the registration's own
+arithmetic shows (the first file's tape against a pricing inside its bumps gives 91): the first
+file had been read when they were written.
+
+A pricing inside the bumps, mean over 201 and over 101 pricings: in the first file 0.1324 and
+0.1317 ms, in the rerun 0.1324 and 0.1327 ms, against the rerun's price alone at 0.1291 ms. Why a
+pricing inside the bumps takes longer than the price alone is not established.
+
+The rule, applied by its terms. The rerun is not sound, so both files are published, no ratio
+of either is read beside Hogan's 32 to 33 as a sound comparison, and there is no third run; the
+generated tables read the rerun as the latest `lw-worst` file of linux-zen1, and the first stays
+in the repository and in the Files table. The rule's text for an unsound rerun named a slow
+price: "the pages say that the slow price reproduces". The price was not slow: the rerun's price
+took 0.1291 ms a call with a cv of 0.36%, inside the range registered for it, which was derived
+from the first file's figures, and the rerun fails on its bumps alone. So no page says that the
+slow price reproduces, and the rule is applied by its terms. Why the first file's price was slow
+is not established.
+
+What happened during the run. No login described in entry 1's addition
+(`docs/window-linux-zen1-20261201.txt`) fell in this step; the nearest were at 22:15:58Z and
+22:25:58Z.
+
+What it did not establish: the registration's list above (why the first run's price was slow;
+anything on mac-m4max); and why the rerun's bumps exceed 201 and 101 pricings by more than 2%.
 
 ## 5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
 
