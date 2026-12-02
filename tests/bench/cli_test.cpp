@@ -719,7 +719,7 @@ TEST(Table, DocsReadsAHostsReplacedFolder) {
   std::ofstream(host / "replaced" / "s.txt") << corrected_simd_file("-O3", "2026-01-02T03:04:08Z");
   std::ofstream(repo / "results" / "run_conditions.csv")
       << "host,from,to,files,run,conditions\n"
-         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,2,the one run,nothing stopped\n";
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,3,the one run,nothing stopped\n";
   fs::create_directories(repo / "docs");
   std::ofstream(repo / "docs" / "REGISTERED-RUNS.md") << "# Registered runs\n\n## 5. Again\n";
   std::ofstream(repo / "results" / "remeasure-notes.csv")
@@ -735,6 +735,7 @@ TEST(Table, DocsReadsAHostsReplacedFolder) {
   EXPECT_NE(page.find("The 1 earlier file is in [`results/linux-zen1/replaced/`]"),
             std::string::npos)
       << page;
+  EXPECT_NE(page.find("| the one run | 3 (1 replaced) |"), std::string::npos) << page;
   std::ofstream(host / "replaced" / "notes.md") << "not a results file\n";
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
   expect_reason(dir, "results/linux-zen1/replaced/notes.md is not a results file");

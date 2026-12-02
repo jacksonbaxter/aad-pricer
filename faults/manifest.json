@@ -17208,6 +17208,44 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "replaced-uncounted-in-run",
+      "kind": "check",
+      "covers": "a run of results/run_conditions.csv counts the files its host moved to replaced/ that started in its span",
+      "bug": "Files moved to replaced/ leave their run's count, so a placing must lower an old run's count by hand and misstates that run.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      count = count_in_span(host->second.results, row) + replaced;",
+          "replace": "      count = count_in_span(host->second.results, row);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-run-count-unmarked",
+      "kind": "check",
+      "covers": "the table of runs says how many of a run's files are in replaced/",
+      "bug": "The runs table gives the count with no word that some of its files are replaced.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      files += \" (\" + std::to_string(replaced) + \" replaced)\";",
+          "replace": "      files += \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced \\(",
+      "timeout_s": 300
     }
   ]
 }

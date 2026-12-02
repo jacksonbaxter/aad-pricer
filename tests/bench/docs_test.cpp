@@ -2790,7 +2790,8 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
                   "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), and "
                   "this host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
                   "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
-                  "replaced/); no table, figure or verdict on these pages reads it.\n"))
+                  "replaced/); no figure or verdict on these pages reads it, and the table of runs "
+                  "counts it in its run as replaced.\n"))
       << page;
   EXPECT_FALSE(has(page, "s.txt")) << page;
   EXPECT_FALSE(has(page, "(R5")) << page;
@@ -2884,6 +2885,31 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
 
 // A host that does not wait with no file of the pinned commit is refused with the commit its run's
 // files carry, when they all carry one.
+// A file moved to replaced/ is counted in the run whose span it started in, and the table of runs
+// shows how many of a run's files are replaced; a count that leaves them out is refused.
+TEST(Remeasure, AReplacedFileIsCountedInItsRunAsReplaced) {
+  const auto with = [](std::string_view count) {
+    DocsInputs in = placed_inputs();
+    in.run_conditions =
+        "host,from,to,files,run,conditions\nlinux-zen1,2026-01-02T03:00:00Z,"
+        "2026-01-02T04:00:00Z," +
+        std::string(count) + ",the quiet run,nothing stopped\n";
+    return in;
+  };
+  const auto docs = render_docs(with("3"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "| the quiet run | 3 (1 replaced) | 2026-01-02T03:04:06Z | "
+                  "2026-01-02T03:04:07Z | nothing stopped |"))
+      << docs->results_md;
+  const auto short_count = render_docs(with("2"));
+  ASSERT_FALSE(short_count.has_value());
+  EXPECT_TRUE(has(short_count.error(),
+                  "results/run_conditions.csv: the quiet run on linux-zen1 gives 2 files, and 3 "
+                  "results files of linux-zen1 started in its span (1 of them in replaced/)"))
+      << short_count.error();
+}
+
 TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
   DocsInputs in = placed_inputs();
   in.measured_sources = placed_sources("fedcba9876543210fedcba9876543210fedcba98", "mac-m4max");

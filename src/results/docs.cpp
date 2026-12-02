@@ -1693,20 +1693,31 @@ std::string count_of(std::size_t n, std::string_view noun) {
   return std::to_string(n) + " " + std::string(noun) + (n == 1 ? "" : "s");
 }
 
-// Each row's span holds exactly the files it says, so a span cannot lose or gain a file unseen.
+// How many of `files` started in the run's span.
+std::size_t count_in_span(const std::vector<ResultsEntry>& files, const RunConditions& row) {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(files, [&row](const ResultsEntry& e) { return in_span(e, row); }));
+}
+
+// Each row's span holds exactly the files it says, those its host moved to replaced/ among them,
+// so a span cannot lose or gain a file unseen, and a placing moves files without changing a run.
 std::expected<void, std::string> check_run_conditions(const Conditions& conditions,
                                                       const Hosts& hosts) {
   for (const RunConditions& row : conditions) {
     std::size_t count = 0;
+    std::size_t replaced = 0;
     if (const auto host = hosts.find(row.host); host != hosts.end()) {
-      count = static_cast<std::size_t>(std::ranges::count_if(
-          host->second.results, [&row](const ResultsEntry& e) { return in_span(e, row); }));
+      replaced = count_in_span(host->second.replaced, row);
+      count = count_in_span(host->second.results, row) + replaced;
     }
     if (count != row.files) {
-      return std::unexpected("results/run_conditions.csv: " + row.run + " on " + row.host +
-                             " gives " + count_of(row.files, "file") + ", and " +
-                             count_of(count, "results file") + " of " + row.host +
-                             " started in its span");
+      std::string why = "results/run_conditions.csv: " + row.run + " on " + row.host + " gives " +
+                        count_of(row.files, "file") + ", and " + count_of(count, "results file") +
+                        " of " + row.host + " started in its span";
+      if (replaced > 0) {
+        why += " (" + std::to_string(replaced) + " of them in replaced/)";
+      }
+      return std::unexpected(why);
     }
   }
   return {};
@@ -2339,6 +2350,22 @@ std::string measured_runs_section(const HeadlineSpec& spec, const Runs& runs, co
   return out;
 }
 
+// The first and last start of the host's files in the run's span, those in replaced/ among them.
+std::pair<std::string, std::string> span_starts(const HostFiles& host, const RunConditions& run) {
+  std::string first;
+  std::string last;
+  for (const auto* group : {&host.results, &host.replaced}) {
+    for (const ResultsEntry& e : *group) {
+      if (in_span(e, run)) {
+        const std::string started(e.file.required("run_started_at"));
+        first = first.empty() || started < first ? started : first;
+        last = std::max(last, started);
+      }
+    }
+  }
+  return {first, last};
+}
+
 // The host's runs from results/run_conditions.csv, each with the times its files started and its
 // conditions, and a line for files that no row covers.
 std::string runs_table(std::string_view label, const HostFiles& host,
@@ -2348,17 +2375,13 @@ std::string runs_table(std::string_view label, const HostFiles& host,
     if (run.host != label) {
       continue;
     }
-    std::string first;
-    std::string last;
-    for (const ResultsEntry& e : host.results) {
-      if (in_span(e, run)) {
-        const std::string started(e.file.required("run_started_at"));
-        first = first.empty() || started < first ? started : first;
-        last = std::max(last, started);
-      }
+    const auto [first, last] = span_starts(host, run);
+    const std::size_t replaced = count_in_span(host.replaced, run);
+    std::string files = std::to_string(run.files);
+    if (replaced > 0) {
+      files += " (" + std::to_string(replaced) + " replaced)";
     }
-    for (const std::string& part :
-         {cell(run.run), std::to_string(run.files), first, last, cell(run.conditions)}) {
+    for (const std::string& part : {cell(run.run), files, first, last, cell(run.conditions)}) {
       rows += "| ";
       rows += part;
       rows += ' ';
@@ -3415,8 +3438,10 @@ std::string replaced_words(std::string_view label, const HostFiles& host, const 
   out += folder;
   out += "`](";
   out += folder;
-  out += host.replaced.size() == 1 ? "); no table, figure or verdict on these pages reads it.\n"
-                                   : "); no table, figure or verdict on these pages reads them.\n";
+  out += host.replaced.size() == 1 ? "); no figure or verdict on these pages reads it, and the "
+                                     "table of runs counts it in its run as replaced.\n"
+                                   : "); no figure or verdict on these pages reads them, and the "
+                                     "table of runs counts them in their runs as replaced.\n";
   return out;
 }
 
@@ -5489,7 +5514,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "verdict row against BENCHMARKS.md's \"Measured\" lines, by target, host and the words it "
       "quotes in `results/stated.csv`, and against the headline row it names; that each file, "
       "test and curated file a row names exists; that each run of `results/run_conditions.csv` "
-      "spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. "
+      "spans the files it counts, those moved to a host's `replaced/` folder among them; and "
+      "each results file's stamp, re-read as the stamp wrote it. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "
       "a mark on every printed row of that binary's results files at the commit that "
       "`scripts/measured_sources.csv` gives its source and on every verdict row that cites one, "
