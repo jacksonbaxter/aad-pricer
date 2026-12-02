@@ -168,4 +168,19 @@ if(AADP_BUILD_TESTS AND TARGET aadp_report_cell)
     COMMAND "${Python3_EXECUTABLE}" -I scripts/simd_call_verdict.py --check
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(aadp_simd_call_summary_current PROPERTIES LABELS "unit")
+
+  # Registration 5's summary script, written before its run: on hand-worked files of both hosts,
+  # and each host's committed summary recomputed from that host's files, which passes, saying so,
+  # while the host has no file of the run.
+  add_test(NAME aadp_simd_rerun_verdict_script
+    COMMAND "${Python3_EXECUTABLE}" -I tests/simd/simd_rerun_verdict_test.py
+      "${PROJECT_BINARY_DIR}/simd-rerun-verdict-test" "$<TARGET_FILE:aadp_report_cell>"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_rerun_verdict_script PROPERTIES LABELS "unit")
+  foreach(host IN ITEMS linux-zen1 mac-m4max)
+    add_test(NAME aadp_simd_rerun_summary_current_${host}
+      COMMAND "${Python3_EXECUTABLE}" -I scripts/simd_rerun_verdict.py --host ${host} --check
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(aadp_simd_rerun_summary_current_${host} PROPERTIES LABELS "unit")
+  endforeach()
 endif()

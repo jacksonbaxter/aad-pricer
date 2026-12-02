@@ -1,7 +1,7 @@
-"""Shared by scripts/simd_call_verdict.py and scripts/branch_counts.py: reading stamped results
-files, the branch counters a wrapped run carries, and writing a summary in the results-file
-syntax of src/results/report.hpp, so that a reader of that syntax can take a cell by section,
-row and column.
+"""Shared by scripts/simd_call_verdict.py, scripts/branch_counts.py and
+scripts/simd_rerun_verdict.py: reading stamped results files, the branch counters a wrapped run
+carries, and writing a summary in the results-file syntax of src/results/report.hpp, so that a
+reader of that syntax can take a cell by section, row and column.
 
 A summary is a results file of report sections only, with a short header that has none of a
 stamped run's keys: a stamped-file reader refuses it as a run, and the report reader reads it.

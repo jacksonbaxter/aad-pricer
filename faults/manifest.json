@@ -12571,6 +12571,86 @@
       "mutated_exit": 1
     },
     {
+      "id": "simd-rerun-verdict-band-no-cv",
+      "kind": "check",
+      "covers": "registration 5's band of an unchanged row is max(3%, 2 x the published cv) for a cv of 1% to 5%",
+      "bug": "The band drops the 2 x cv term, so a published row with a 3% cv is held to 3% and a reproduction 4% away reads as outside.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    return BAND_FLOOR if cv < BAND_QUIET else max(BAND_FLOOR, 2.0 * cv)",
+          "replace": "    return BAND_FLOOR"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: inverse-normal-lanes-4: cv 3% gives a band of 6%",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unsteady-ten",
+      "kind": "check",
+      "covers": "registration 5 names a row unsteady at a cv of 5% or more",
+      "bug": "The unsteady line is 10%, so a row whose repetitions spread by 7% is published with no mark.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "UNSTEADY = 0.05",
+          "replace": "UNSTEADY = 0.10"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: normal-cdf-lanes-1 cv 7% is unsteady",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-any-binary",
+      "kind": "check",
+      "covers": "registration 5 uses only the vectorisation record whose binary sha256 is the step record's",
+      "bug": "Any record in the folder is taken, so the record of another build can vouch for the measured binary's loops.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if RECORD_FILE.match(path.name) and header_of(path)[0].get(\"binary_sha256\") == sha256:",
+          "replace": "            if RECORD_FILE.match(path.name):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: a record of another binary is not used",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-straddle",
+      "kind": "check",
+      "covers": "registration 5's RNG-4 and RNG-1 verdicts are novec's when novec and plain fall on both sides of the target",
+      "bug": "The verdict is taken from plain, so a vectorised or faster plain loop decides a target that names scalar code.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            verdict = sides[0]",
+          "replace": "            verdict = sides[1]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: RNG-4: novec 48 and plain 46 straddle 47",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "report-summary-real-spelling",
       "kind": "check",
       "covers": "a summary's real cells take the one spelling of src/results/report.hpp",
