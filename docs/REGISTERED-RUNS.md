@@ -623,8 +623,9 @@ before this entry, so that the rows published until now can be read with what th
 with each of their loops.
 
 The run, on each host, in this order, from the export's root, through its `scripts/run_bench.sh`
-(on linux-zen1 measure.sh pinned to cpu4, cpu5 meant idle; on mac-m4max measure.sh under the hold
-and the rule below), reportable, with the batches and repetitions of the published files:
+(on linux-zen1 measure.sh pinned to cpu4, cpu5 meant idle; on mac-m4max measure.sh under the hold,
+with the system's media-analysis daemons held stopped and the project sessions frozen, and the
+rule below), reportable, with the batches and repetitions of the published files:
 
 ```sh
 S=build/<preset>/bin/aadp_bench_simd
@@ -892,7 +893,9 @@ when it exits other than 0; when it writes no results file, or one whose stamp f
 step's start and end; when its file does not say `reportable: yes`, or does not name the run's
 commit, the host's label or the `cxx_flags` of the build it ran from; when the rule for the
 night, the host's rule in `BENCHMARKS.md`, withdraws it; when it ends after the end of the
-night's hold; when it is cut off; and when its bench binary's sha256 differs from that binary's
+night's hold; when, between its start and its end, a daemon held stopped for the night was
+resumed or a frozen session thawed, which is read after the night from the hold's logs and not by
+the runner; when it is cut off; and when its bench binary's sha256 differs from that binary's
 before its first step, and then every step of that binary is withdrawn and its later steps are
 not run. The first build's steps are withdrawn and not run when that build fails; the second
 build's, when it fails or fails its checks (its `cxx_flags` not the first build's followed by the
