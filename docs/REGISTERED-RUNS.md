@@ -492,13 +492,13 @@ table judges it:
 - R between 30 and 90 cycles a path step: 59.40. Held, as registered; two of its terms, I (55.66)
   and E (44.74), are the published rows timed through the per-value pointer call, so R rests on
   that call as those rows include it (with c_I 5.52 and c_E 2.33, entry 1's measure of it; P
-  170.20). Its term G, 18.25, is the figure of the published `simd-math.philox-scalar` row over
-  its five repetitions together, whose cv is 93.1% and which `RESULTS.md` says is not a scalar row
-  (the compiler vectorised its loop 4 values wide); with G at that row's fastest repetition, 6.58,
-  R is 71.07, and at its slowest, 47.64, R is 30.003, so the registered range of 30 to 90 holds
-  across them, at the slowest by 0.003 cycles. The file's `perf_cycles` counts the whole run and
-  has no value for one repetition: G at a repetition is G scaled by that repetition's manual time
-  over the mean of the five.
+  170.20). Its term G, 18.2462 (18.25 to two places), is the figure of the published
+  `simd-math.philox-scalar` row over its five repetitions together, whose cv is 93.1% and which
+  `RESULTS.md` says is not a scalar row (the compiler vectorised its loop 4 values wide); with G at
+  that row's fastest repetition, 6.5778, R is 71.068, and at its slowest, 47.6428, R is 30.003, so
+  the registered range of 30 to 90 holds across them, at the slowest by 0.003 cycles. The file's
+  `perf_cycles` counts the whole run and has no value for one repetition: G at a repetition is G
+  scaled by that repetition's manual time over the mean of the five.
 
 The summary's table: 43 rows, 39 held, 4 missed. The four missed: the scalar inverse normal's
 misses, 0.164 a value (0.25 to 0.40); the aad1-barrier sweep, -0.0591 a path step (0.01 to 0.06);
