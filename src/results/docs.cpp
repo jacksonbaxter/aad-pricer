@@ -3617,6 +3617,7 @@ struct HostBuilds {
   std::map<std::string, Build, std::less<>> builds;  // file name -> its build
   std::set<std::string, std::less<>> unpublished;    // second-build files whose rows are absent
   std::string paragraph;                             // under the host's benchmark table
+  std::string row_line;  // on each published second-build row: the unit record and its finding
 };
 
 using Builds = std::map<std::string, HostBuilds, std::less<>>;
@@ -3640,11 +3641,8 @@ std::expected<std::map<std::string, Build, std::less<>>, std::string> host_build
     if (!is_corrected_simd(e.file) || has_vectoriser_flag(flags)) {
       continue;
     }
-    const auto [at, added] =
-        first.try_emplace(std::string(e.file.required("simd_cmake_target")), flags);
-    if (!added && at->second != flags) {
-      return std::unexpected(build_refusal(label, e, at->second));
-    }
+    // The first such file's flags are the first build's; any other is refused below, once.
+    first.try_emplace(std::string(e.file.required("simd_cmake_target")), flags);
   }
   std::map<std::string, Build, std::less<>> out;
   for (const ResultsEntry& e : host.results) {
@@ -3780,7 +3778,7 @@ std::string named_rows(const std::vector<std::string>& workloads, std::string_vi
 std::expected<HostBuilds, std::string> second_build(
     const DocsInputs& inputs, std::string_view label, const HostFiles& host,
     std::map<std::string, Build, std::less<>> builds) {
-  HostBuilds out{.builds = std::move(builds), .unpublished = {}, .paragraph = {}};
+  HostBuilds out{.builds = std::move(builds), .unpublished = {}, .paragraph = {}, .row_line = {}};
   std::set<std::string, std::less<>> commits;
   std::vector<std::string> workloads;
   for (const ResultsEntry& e : host.results) {
@@ -3824,6 +3822,8 @@ std::expected<HostBuilds, std::string> second_build(
     return out;
   }
   out.unpublished.clear();
+  out.row_line =
+      "; " + link + ": no vectorised loop and no straight-line packing in the pricer's unit";
   out.paragraph += "Rows named " + off +
                    " are of a second build of the same commit and preset with the compiler's two "
                    "vectorisers switched off: their file's `cxx_flags` is the first build's "
@@ -3917,12 +3917,41 @@ RowMarks build_words(const HostFiles& host, const HostBuilds& builds) {
     std::map<std::string, std::string, std::less<>> words;
     for (const std::string& name : e.benchmarks) {
       if (is_pricing_scalar(name)) {
-        words[name] = b->second == Build::kFirst ? "as built" : "vectorisers off";
+        words[name] = b->second == Build::kFirst ? std::string("as built")
+                                                 : std::string(kOffWords) + builds.row_line;
       }
     }
     out.emplace_back(e.file, std::move(words));
   }
   return out;
+}
+
+// Every published row of the second build in the host's table carries the unit record's line
+// (P2: "each with that record's line"); a row of it without the line is refused.
+std::expected<void, std::string> check_second_rows(std::string_view label, std::string_view table,
+                                                   const HostFiles& host,
+                                                   const HostBuilds& builds) {
+  std::size_t rows = 0;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = builds.builds.find(e.name);
+    if (b == builds.builds.end() || b->second != Build::kSecond ||
+        builds.unpublished.contains(e.name)) {
+      continue;
+    }
+    rows += static_cast<std::size_t>(std::ranges::count_if(e.benchmarks, is_pricing_scalar));
+  }
+  std::size_t lined = 0;
+  for (std::size_t at = builds.row_line.empty() ? std::string_view::npos
+                                                : table.find(builds.row_line);
+       at != std::string_view::npos; at = table.find(builds.row_line, at + 1)) {
+    ++lined;
+  }
+  if (lined != rows) {
+    return std::unexpected("the benchmarks of " + std::string(label) + ": " + std::to_string(rows) +
+                           " rows of the second build, and " + std::to_string(lined) +
+                           " carry the line of its unit record");
+  }
+  return {};
 }
 
 std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
@@ -3969,6 +3998,9 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
             check_marks("the benchmarks of " + std::string(label), *table, marked, note.texts);
         !checked) {
       return std::unexpected(checked.error());
+    }
+    if (auto lined = check_second_rows(label, *table, host, builds); !lined) {
+      return std::unexpected(lined.error());
     }
     out +=
         "\n### Benchmarks\n\nA row's build is its file's `simd_cmake_target` and instruction set "

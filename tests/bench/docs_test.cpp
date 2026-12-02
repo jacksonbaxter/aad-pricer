@@ -2998,7 +2998,11 @@ TEST(TwoBuilds, EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsReco
   ASSERT_TRUE(docs.has_value()) << docs.error();
   const std::string& page = docs->results_md;
   EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
-  EXPECT_TRUE(has(page, "| simd-european.scalar, vectorisers off | ")) << page;
+  EXPECT_TRUE(has(page,
+                  "| simd-european.scalar, vectorisers off; [unit-vectorisation-pricer-1.txt]"
+                  "(results/linux-zen1/records/unit-vectorisation-pricer-1.txt): no vectorised "
+                  "loop and no straight-line packing in the pricer's unit | "))
+      << page;
   EXPECT_TRUE(has(page, "| simd-european.lanes-1 | ")) << page;
   EXPECT_FALSE(has(page, "| simd-european.scalar | ")) << page;
   EXPECT_TRUE(has(page,
@@ -3031,7 +3035,7 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
     const auto docs = render_docs(in);
     ASSERT_TRUE(docs.has_value()) << docs.error();
     const std::string& page = docs->results_md;
-    EXPECT_FALSE(has(page, "| simd-european.scalar, vectorisers off | ")) << page;
+    EXPECT_FALSE(has(page, "| simd-european.scalar, vectorisers off")) << page;
     EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
     EXPECT_TRUE(has(page,
                     "The second build's rows, `simd-european.scalar, vectorisers off`, are not "

@@ -689,15 +689,16 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
   std::ofstream(host / "records" / "other.txt") << "not read\n";
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
   const std::string page = slurp(repo / "RESULTS.md");
-  EXPECT_NE(page.find("| simd-european.scalar, vectorisers off | "), std::string::npos) << page;
+  EXPECT_NE(page.find("| simd-european.scalar, vectorisers off; [unit-vectorisation-pricer-1.txt]"),
+            std::string::npos)
+      << page;
   EXPECT_NE(page.find("unit-vectorisation-pricer-1.txt)) shows no vectorised loop"),
             std::string::npos)
       << page;
   fs::remove(host / "records" / "simd-rerun-steps-1.txt");
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
   const std::string without = slurp(repo / "RESULTS.md");
-  EXPECT_EQ(without.find("| simd-european.scalar, vectorisers off | "), std::string::npos)
-      << without;
+  EXPECT_EQ(without.find("| simd-european.scalar, vectorisers off"), std::string::npos) << without;
   EXPECT_NE(without.find("are not published: no step record of its run at `0123456`"),
             std::string::npos)
       << without;

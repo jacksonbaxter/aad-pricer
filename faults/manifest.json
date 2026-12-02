@@ -16679,8 +16679,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        words[name] = b->second == Build::kFirst ? \"as built\" : \"vectorisers off\";",
-          "replace": "        words[name] = b->second == Build::kFirst ? \"as built\" : \"as built\";"
+          "find": "                                                 : std::string(kOffWords) + builds.row_line;",
+          "replace": "                                                 : std::string(\"as built\");"
         }
       ],
       "preset": "release",
@@ -16696,11 +16696,6 @@
       "covers": "a corrected-bench file without the vectorisers-off flags whose cxx_flags is not the first build's is refused",
       "bug": "A third set of cxx_flags is taken for a build of its own, and its rows are published beside the first build's.",
       "edits": [
-        {
-          "file": "src/results/docs.cpp",
-          "find": "    if (!added && at->second != flags) {",
-          "replace": "    if (!added && at->second != flags && flags.empty()) {"
-        },
         {
           "file": "src/results/docs.cpp",
           "find": "    if (flags == f->second) {",
@@ -17245,6 +17240,25 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-row-line-dropped",
+      "kind": "check",
+      "covers": "each published row of the second build carries its unit record's link and finding on its row, and the check refuses a row without them",
+      "bug": "The second build's rows carry the words vectorisers off alone, with no record's line on the row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                                                 : std::string(kOffWords) + builds.row_line;",
+          "replace": "                                                 : std::string(kOffWords);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
