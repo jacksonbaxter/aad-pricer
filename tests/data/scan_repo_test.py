@@ -78,8 +78,51 @@ def user_cases():
     ), 1
 
 
+HOST = "deb" + "ian"  # split, so that this file does not match the scan's forbidden name
+
+
+def name_findings(text=None, path=None, file="docs/NOTES.md", kind="forbidden-name"):
+    scan = scan_repo.Scan(None, None, None)
+    if path is not None:
+        scan.scan_path(path)
+    else:
+        scan.scan_file(file, text.encode())
+    return [found for _, _, found in scan.findings].count(kind)
+
+
+# Measured files that once held the name in a comment: the rule reads them as it reads any file.
+ONCE_NAMED = (
+    "bench/harness_selftest.cpp",
+    "src/platform/cpu_info.hpp",
+    "src/results/provenance.hpp",
+)
+
+
+NAME_CASES = [
+    (f"on {HOST} the test failed", 1),
+    (f"`{HOST}` runs the bench", 1),
+    (f"{HOST.capitalize()}, `linux-zen1`.", 1),
+    (f"an AMD machine running {HOST.capitalize()})", 1),
+    (f"{HOST.upper()} AT NIGHT", 1),
+    (f"an export from {HOST}_sync has no .git", 1),
+    (f"the x{HOST}_sync tool", 1),
+    (f"`linux-zen1` runs {HOST.capitalize()} 13 on an AMD Ryzen", 0),
+    (f"{HOST}\t12 and {HOST}13", 0),
+    (f"a {HOST}ish name", 0),
+]
+
+
 def cases():
     yield from user_cases()
+    for text, expected in NAME_CASES:
+        yield f"forbidden name in {text!r}", name_findings(text), expected
+    yield "a path naming the host is a finding", name_findings(path=f"docs/{HOST}.md"), 1
+    text = f"// on {HOST} the test failed"
+    yield (
+        "the name in a comment of each once-named measured file is a finding",
+        sum(name_findings(text, file=path) for path in ONCE_NAMED),
+        len(ONCE_NAMED),
+    )
     for path in NOTE_PATHS:
         yield f"tracked {path} is a finding", note_findings(path), 1
     for path in PLAIN_PATHS:

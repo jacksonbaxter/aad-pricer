@@ -17143,6 +17143,26 @@
       "reason": "^FAILED a target off the list is refused: 0, expected 1$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-repo-scan-forbidden-name",
+      "kind": "check",
+      "covers": "scan_repo.py: the Linux host's name and its sync tool's name",
+      "bug": "The scan searches only the current host's name, and the Linux host's name is on its generic list, so the name passes everywhere.",
+      "edits": [
+        {
+          "file": "scripts/scan_repo.py",
+          "find": "        for match in FORBIDDEN_NAME.finditer(content):\n            self.hit(\"forbidden-name\", path, line_for(match.start()))\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/scan_repo_test.py", "{build}/scan-repo-selftest"],
+      "detect": "test",
+      "reason": "^FAILED forbidden name in 'on deb[i]an the test failed': 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
