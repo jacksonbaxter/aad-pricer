@@ -955,6 +955,22 @@ this entry was committed:
   showed its other vectoriser at work in the normal CDF on both hosts and, on linux-zen1, in
   Philox's rounds in the path loop (`philox.hpp` line 52); with them, it held no remark of either
   vectoriser but that vectorising was not forced.
+- after this entry's first commit and before the entry was published, five lines of the changed file
+  were altered for the project's lint step, none of them in a timed loop or in a function that a
+  timed loop calls: the function that words the scalar forms' line returns a view of its text, its
+  two callers make a string of it, and one character is appended as a character. The binary's
+  `bench_instruction_set` and `simd_scalar_forms` header lines and its section's `novec:` line were
+  the same byte for byte before and after, from a run at the suite's size of which every other line
+  was discarded. With the file as the bench commit has it, what this list names was made again on
+  2026-12-02, before the entry was published: the suite on mac-m4max, of which only the check lines
+  were read; on both hosts the compile with the record's arguments, each object the same byte for
+  byte with and without them, and the record, made with the script as committed, which reads line
+  for line as the record made before this entry, made again with the script that reads both
+  vectorisers, but for the four lines that identify the commit, the source, the object and the
+  binary; and on linux-zen1 GCC 14.2's build, without a warning, whose report reads as before for
+  every loop of the file. The pricer's objects are byte for byte the same with and without the bench
+  change on mac-m4max, as is the pricer's unit's on linux-zen1, so nothing of the second build was
+  made again.
 No timing figure of the changed binary was read before this entry was committed, and the second
 build has not been built or run.
 
