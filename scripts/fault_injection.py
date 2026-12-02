@@ -8,7 +8,7 @@
         [--source <dir>] [--manifest <file>]
 
 Run it with the toolchain in the environment (CC, CXX, SDKROOT, PATH). Standard library only.
-Exit codes: 0 every selected fault was caught, 1 otherwise, 2 could not run.
+Exit codes: 0 every selected fault was caught but those other-system, 1 otherwise, 2 could not run.
 
 --static builds and runs nothing, in well under a second. It checks that every selected fault
 still applies: each edit's file is in the tree and each find text matches exactly once, by the
@@ -30,7 +30,17 @@ is built and run, and the edited files go back to their pristine bytes. Verdicts
   not-applied      an edit could not be applied, so nothing was tested
   baseline-failed  the unmutated copy failed, or the reason regex already matches its output,
                    so the fault proves nothing
-A verdict other than caught is a failure. Raw output: <build root>/logs/<id>-<stage>.txt.
+  other-system     the fault is marked for another system (its system field), and the build
+                   configured here lacks a target it names, so it was neither built nor run
+  false-system-mark  the fault is marked for another system, but the build configured here has
+                   every target it names, so the mark cannot be the reason it does not run here
+A verdict other than caught and other-system is a failure. other-system is not a catch either: the
+summary counts it apart, the scope line says how many faults were marked for another system, and
+the run passes when every other fault is caught. The mark is checked, not trusted: for each
+preset such a fault names, the build directory gets a CMake file API query before it is
+configured, and the codemodel the configure writes is what says which targets exist. A fault with
+no mark whose baseline cannot build is baseline-failed, whatever the reason. --static judges every
+fault's edits, whatever its system. Raw output: <build root>/logs/<id>-<stage>.txt.
 
 Where things live. The working tree is never touched. <build root> defaults to build/fault:
   pristine/   a fresh export of the code under test, rebuilt on every run
@@ -107,13 +117,20 @@ And these, all optional:
              baseline-failed, so a check cannot pass by having nothing to read
   output_files   list of globs relative to the copy. Files a check writes rather than prints, such
              as check.sh's step logs. Deleted before each run and searched with its output
+  system     "Linux" or "Darwin", the name platform.system() gives: the one system the fault can
+             run on, for a fault whose target that system alone builds. Any other value is
+             refused. On that system the fault runs as any other; on another it is judged as
+             above, other-system or false-system-mark, and never run. The ids that carry it are
+             pinned by a test in faults/test_fault_injection.py, so that marking one more fails
 
-To add a fault: add an entry, commit it, and run --only <id>. No other file changes.
+To add a fault: add an entry, commit it, and run --only <id>. No other file changes, unless it
+carries system.
 
 The output has no absolute paths into a home directory, host names or user names, because it gets
 committed. Anything that would leak after scrubbing makes the run refuse to write it. Its scope
-line says how much of the manifest the run covered, names whatever it left out, and carries
---scope-note, the reason, so a subset cannot read as the full set.
+line says how much of the manifest the run covered, names whatever it left out, says how many of
+the faults it covers are marked for another system and so not run here, and carries --scope-note,
+the reason, so a subset cannot read as the full set.
 """
 
 import argparse
@@ -141,13 +158,19 @@ BUILD_TIMEOUT_S = 1800
 REASON_CHARS = 200
 KINDS = ("oracle", "check", "fuzz")
 DETECTS = ("test", "build")
-VERDICTS = ("caught", "not-caught", "not-applied", "baseline-failed")
+VERDICTS = (
+    "caught", "not-caught", "not-applied", "baseline-failed", "false-system-mark", "other-system",
+)  # fmt: skip
+SYSTEMS = ("Linux", "Darwin")  # The names platform.system() gives, the values of system.
 COLUMNS = "id | covers | baseline | mutated_exit | reason | verdict"
 FAULT_KEYS = {
     "id", "kind", "covers", "bug", "edits", "preset", "targets", "command", "detect", "reason",
     "timeout_s",
 }  # fmt: skip
-OPTIONAL_KEYS = {"baseline_exit", "mutated_exit", "configure", "git", "data", "output_files"}
+OPTIONAL_KEYS = {
+    "baseline_exit", "mutated_exit", "configure", "git", "data", "output_files", "system",
+}  # fmt: skip
+FILE_API = Path(".cmake", "api", "v1")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
 URL_HASH = re.compile(r"URL_HASH\s+SHA256=([0-9a-fA-F]{64})")
 LEAK = re.compile(
@@ -221,6 +244,11 @@ def validate_optional(fault_id, fault):
     )
     for key in ("git", "data"):
         require(isinstance(fault.get(key, False), bool), f"{fault_id}: bad {key}")
+    system = fault.get("system", SYSTEMS[0])
+    require(
+        isinstance(system, str) and system in SYSTEMS,
+        f"{fault_id}: system must be one of {', '.join(SYSTEMS)}",
+    )
     for key in ("configure", "output_files"):
         value = fault.get(key, [])
         require(
@@ -599,15 +627,50 @@ def deps_arguments(layout):
     return arguments
 
 
-def configure(layout, preset):
-    """Once per preset per run. Failing here means no fault could be judged."""
+def configure(layout, preset, ask_targets=False):
+    """Once per preset per run. Failing here means no fault could be judged. With ask_targets,
+    the configure answers a CMake file API query for the codemodel, which built_targets reads."""
     build_dir = layout.build_dir(preset)
     seed_deps(layout)
+    if ask_targets:
+        clear_dir(build_dir / FILE_API / "reply")  # So that no earlier configure's answer is read.
+        query = build_dir / FILE_API / "query" / "codemodel-v2"
+        query.parent.mkdir(parents=True, exist_ok=True)
+        query.touch()
     log = layout.logs / f"configure-{preset}.txt"
     command = ["cmake", "--preset", preset, "-B", str(build_dir), *deps_arguments(layout)]
     code, _ = run_logged(command, layout.copy, log, BUILD_TIMEOUT_S)
     require(code == 0, f"cmake --preset {preset} failed: see {log}")
     harvest_deps(layout, build_dir)
+
+
+def built_targets(build_dir):
+    """The names of the targets the configured build has, from the codemodel CMake wrote in answer
+    to configure's query: the build says what it builds, whatever any fault says. The codemodel
+    leaves out all, which every build has."""
+    reply = build_dir / FILE_API / "reply"
+    try:
+        index = json.loads(sorted(reply.glob("index-*.json"))[-1].read_text())
+        codemodel = next(o for o in index["objects"] if o["kind"] == "codemodel")
+        model = json.loads((reply / codemodel["jsonFile"]).read_text())
+        return {"all"} | {
+            target["name"]
+            for configuration in model["configurations"]
+            for target in configuration["targets"]
+        }
+    except (IndexError, KeyError, StopIteration, TypeError, ValueError, OSError) as error:
+        raise CannotRun(f"no codemodel of build/{build_dir.name}: {error!r}") from error
+
+
+def other_system_verdict(fault, system, targets):
+    """For a fault marked for a system other than this one, given the targets of its preset's
+    build here. Returns (baseline, mutated exit, reason text, verdict): nothing is built or run."""
+    absent = [target for target in fault["targets"] if target not in targets]
+    if absent:
+        reason = f"needs {fault['system']}: {', '.join(absent)} not built on {system}"
+        return "-", "-", reason, "other-system"
+    reason = f"marked for {fault['system']}, but no target of it is missing on {system}"
+    return "-", "-", reason, "false-system-mark"
 
 
 def build(layout, fault, stage, jobs):
@@ -943,17 +1006,28 @@ def host_label():
     return "other"
 
 
-def scope_line(faults, selected, note):
+def elsewhere(fault, system):
+    """Whether the fault is marked for a system other than this one."""
+    return fault.get("system", system) != system
+
+
+def scope_line(faults, selected, note, system):
     if len(selected) == len(faults):
         scope = f"all {len(faults)} faults"
     else:
         chosen = {fault["id"] for fault in selected}
         left_out = ", ".join(fault["id"] for fault in faults if fault["id"] not in chosen)
         scope = f"subset, {len(selected)} of {len(faults)} faults, leaving out {left_out}"
+    marks = {}
+    for fault in selected:
+        if elsewhere(fault, system):
+            marks[fault["system"]] = marks.get(fault["system"], 0) + 1
+    for other, count in sorted(marks.items()):
+        scope += f"; {count} marked for {other}, not run on {system}"
     return f"scope: {scope}" + (f". {field(note)}" if note else "")
 
 
-def header_lines(commit, faults, selected, args):
+def header_lines(commit, faults, selected, args, system):
     return [
         "aadp-fault-injection 1",
         "claim: none",
@@ -963,7 +1037,7 @@ def header_lines(commit, faults, selected, args):
         f"utc_time: {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}",
         f"jobs: {args.jobs}",
         f"selected: {len(selected)}",
-        scope_line(faults, selected, args.scope_note),
+        scope_line(faults, selected, args.scope_note, system),
         f"columns: {COLUMNS}",
     ]
 
@@ -986,20 +1060,26 @@ def default_build_root(args):
     return (args.source.parent if args.source else REPO) / "build" / "fault"
 
 
-def run_all(faults, selected, layout, commit, args):
+def run_all(faults, selected, layout, commit, args, system):
     scrub = Scrubber(layout)
     layout.scrub = scrub
-    lines = [scrub(line) for line in header_lines(commit, faults, selected, args)]
+    lines = [scrub(line) for line in header_lines(commit, faults, selected, args, system)]
     print("\n".join(lines), flush=True)
     export_pristine(args, commit, layout)
     sync_copy(layout)
     counts = dict.fromkeys(VERDICTS, 0)
     presets = {fault["preset"] for fault in selected if fault["targets"]}
     presets.update(preset for fault in selected for preset in fault.get("configure", []))
+    asked = {fault["preset"] for fault in selected if elsewhere(fault, system) and fault["targets"]}
     for preset in sorted(presets):
-        configure(layout, preset)
+        configure(layout, preset, preset in asked)
+    targets = {preset: built_targets(layout.build_dir(preset)) for preset in sorted(asked)}
     for fault in selected:
-        baseline, mutated, reason, verdict = run_fault(layout, fault, args.jobs)
+        if elsewhere(fault, system):
+            built = targets.get(fault["preset"], set())
+            baseline, mutated, reason, verdict = other_system_verdict(fault, system, built)
+        else:
+            baseline, mutated, reason, verdict = run_fault(layout, fault, args.jobs)
         counts[verdict] += 1
         # The reason is scrubbed before the row cuts it short, since half a path matches
         # nothing, and the whole row again after, since every field reaches the file.
@@ -1014,10 +1094,11 @@ def run_all(faults, selected, layout, commit, args):
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text("\n".join(lines) + "\n")
-    return 0 if counts["caught"] == len(selected) else 1
+    # A fault for another system is neither caught nor failed: every other one must be caught.
+    return 0 if counts["caught"] == len(selected) - counts["other-system"] else 1
 
 
-def parse_arguments():
+def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--only", action="append", default=[], help="fault ids, comma-separated")
     parser.add_argument("--kind", choices=KINDS)
@@ -1031,7 +1112,7 @@ def parse_arguments():
     parser.add_argument(
         "--static", action="store_true", help="check, with no build, that every edit still applies"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.static and (args.output or args.build_root or args.scope_note or args.list):
         parser.error("--static takes no --output, --build-root, --scope-note or --list")
     if not 1 <= args.jobs <= MAX_JOBS:
@@ -1046,11 +1127,14 @@ def parse_arguments():
     return args
 
 
-def main():
+def main(argv=None, system=None):
+    """system is the system a fault's mark is judged against, platform.system() unless the
+    runner's own tests pass a stand-in."""
     # So that git acts on REPO and on each copy's own tree, and so do the commands, even when
     # this is started from a hook or rebase --exec.
     git_environment.clear()
-    args = parse_arguments()
+    args = parse_arguments(argv)
+    system = system or platform.system()
     os.environ["AADP_JOBS"] = str(args.jobs)
     try:
         if args.static:
@@ -1075,7 +1159,7 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as error:
                 raise CannotRun(f"another run holds {layout.root}") from error
-            return run_all(faults, selected, layout, commit, args)
+            return run_all(faults, selected, layout, commit, args, system)
     except Exception as error:  # A crash here must not read as exit 1, a fault that got through.
         print(f"fault_injection: could not run: {error!r}", file=sys.stderr)
         return 2

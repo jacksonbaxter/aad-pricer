@@ -15,7 +15,10 @@
 #
 # The last step, fault-injection, runs every fault in faults/manifest.json against the committed
 # HEAD, in a copy under build/fault, so uncommitted edits have no effect on it. Faults that test
-# this script run it in that copy with --only, so the step never runs itself.
+# this script run it in that copy with --only, so the step never runs itself. A fault marked for
+# another system (its system field) whose target the build here lacks is not run: the runner
+# reports it as other-system, never as caught, and the step's PASS or FAIL line ends with the
+# runner's summary, so the faults caught here and those for another system are two numbers.
 #
 # A required step that could not run, because a tool or file is missing, is a FAIL. So is any
 # test that ctest did not run. Two named flags relax that, and whatever they allow is printed
@@ -279,6 +282,11 @@ for step in $ALL_STEPS; do
     step_skips=${counts##* skipped=}
     step_skips=${step_skips%% *}
     skipped_tests=$((skipped_tests + step_skips))
+  fi
+  # The fault runner's counts, caught apart from other-system.
+  faults=$(grep -E '^summary: caught=[0-9]+ ' -- "$log" | tail -n 1)
+  if [[ $step == fault-injection && -n $faults ]]; then
+    note="$note  ${faults#summary: }"
   fi
 
   if ((code == 0)); then
