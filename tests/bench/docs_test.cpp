@@ -2889,6 +2889,28 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
   refused(named, "a replaced row names \"*\" and reads nothing");
 }
 
+// On a host that does not wait, every file of the binary among its results is of the pin, while
+// the source waits and once it is timed again: a file of a third commit is refused.
+TEST(Remeasure, EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin) {
+  DocsInputs third = placed_inputs();
+  third.files.push_back(
+      simd_file("t.txt", {"simd-math.log-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", std::string(40, 'b')); }));
+  const std::string why =
+      "results/linux-zen1/t.txt is a file of bench/simd_bench.cpp at bbbbbbb, and linux-zen1 does "
+      "not wait: every file of that binary among its results is of the pin 5e5e5e5";
+  const auto pending = render_docs(third);
+  ASSERT_FALSE(pending.has_value());
+  EXPECT_TRUE(has(pending.error(), why)) << pending.error();
+  third.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  const auto timed = render_docs(third);
+  ASSERT_FALSE(timed.has_value());
+  EXPECT_TRUE(has(timed.error(), why)) << timed.error();
+}
+
 // A host that does not wait with no file of the pinned commit is refused with the commit its run's
 // files carry, when they all carry one.
 // A file moved to replaced/ is counted in the run whose span it started in, and the table of runs
@@ -3039,10 +3061,33 @@ std::string record_table(std::string_view name, std::string_view columns, std::s
          std::string(columns) + std::string(rows);
 }
 
+constexpr std::string_view kRunBinary =
+    "ab00000000000000000000000000000000000000000000000000000000000000";
+constexpr std::string_view kSummary = "results/linux-zen1/records/simd-rerun-summary.txt";
+
 std::string step_record_text(std::string_view second = kSecondBinary) {
   return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
-         std::string(testing::kCommit) + "\nsecond_binary_sha256_before: " + std::string(second) +
-         "\n\n" + record_table("simd_rerun_steps", "column status text none\n", "row s ran\n");
+         std::string(testing::kCommit) + "\nbinary_sha256_before: " + std::string(kRunBinary) +
+         "\nsecond_binary_sha256_before: " + std::string(second) + "\n\n" +
+         record_table("simd_rerun_steps", "column status text none\n", "row s ran\n");
+}
+
+constexpr std::string_view kWaitingRng4 = "RNG-4,linux-zen1,47 scalar,waiting,pending,,,,,\n";
+
+// linux-zen1's summary of its run beside step_record_text(), which does not judge RNG-4 (its novec
+// step withdrawn), with RNG-4's waiting row: a host with files of the corrected bench that does
+// not wait has its summary.
+void add_summary(DocsInputs& in) {
+  in.benchmarks +=
+      "\n### RNG-4: inverse normal\n\n- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
+  in.verdicts += kWaitingRng4;
+  in.run_records[std::string(kSummary)] =
+      "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
+      std::string(testing::kCommit) + "\nbinary_sha256: " + std::string(kRunBinary) + "\n\n" +
+      record_table("rerun_verdicts",
+                   "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+                   "column plain_vectorised text none\ncolumn verdict text none\n",
+                   "row RNG-4 cycles 52.1 48.3 yes not-judged-withdrawn\n");
 }
 
 // The record of the second build's pricer unit: rows of loops "row loop-1 f draws.hpp:39 4\n" and
@@ -3081,6 +3126,7 @@ DocsInputs two_build_inputs() {
   in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
   in.run_records[std::string(kStepRecord)] = step_record_text();
   in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
   return in;
 }
 
@@ -3143,7 +3189,7 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
   // No verdict row cites a file whose rows are not published.
   const auto uncited = [] {
     DocsInputs in = two_build_inputs();
-    in.verdicts = citing({}).verdicts;
+    in.verdicts = citing({}).verdicts + std::string(kWaitingRng4);
     return in;
   };
   DocsInputs in = uncited();
@@ -3164,7 +3210,10 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
   absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
   in = uncited();
   in.run_records.erase(std::string(kStepRecord));
-  absent(in, "no step record of its run at `0123456` is in the tree");
+  in.run_records.erase(std::string(kSummary));
+  const auto unrecorded = render_docs(in);
+  ASSERT_FALSE(unrecorded.has_value());
+  EXPECT_TRUE(has(unrecorded.error(), std::string(kSummary) + " is missing")) << unrecorded.error();
   in = uncited();
   in.files.pop_back();
   absent(in, "no file of it is in the tree");
@@ -3185,6 +3234,7 @@ TEST(TwoBuilds, ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse) 
   in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
   in.run_records[std::string(kStepRecord)] = step_record_text();
   in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
   const auto later_second = render_docs(in);
   EXPECT_TRUE(later_second.has_value()) << later_second.error();
   // A first-build file, later, holds every name of an earlier second-build file cited.
@@ -3194,6 +3244,7 @@ TEST(TwoBuilds, ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse) 
   in.files.push_back(corrected_file("p2.txt", kOld, {"simd-european.scalar"}, kSecondFlags));
   in.run_records[std::string(kStepRecord)] = step_record_text();
   in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
   const auto later_first = render_docs(in);
   EXPECT_TRUE(later_first.has_value()) << later_first.error();
   // Of one build, the later file replaces the earlier as before.
@@ -3293,9 +3344,6 @@ TEST(TwoBuilds, ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords) {
 
 // --- registered run 5's step records and summary ---
 
-constexpr std::string_view kRunBinary =
-    "ab00000000000000000000000000000000000000000000000000000000000000";
-constexpr std::string_view kSummary = "results/linux-zen1/records/simd-rerun-summary.txt";
 constexpr std::string_view kNovec = "simd-math-inverse-normal-novec-20260102T030407Z.txt";
 constexpr std::string_view kPlain = "simd-math-inverse-normal-plain-20260102T030408Z.txt";
 constexpr std::string_view kLanes = "simd-math-inverse-normal-lanes-4-20260102T030409Z.txt";
@@ -3637,6 +3685,66 @@ TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
   expect_refused(unrecorded, std::string(kSummary) +
                                  ": the step record of its run (commit 0123456, its "
                                  "binary_sha256) is not in results/linux-zen1/records/");
+}
+
+// A step record is of its host and of the commit of the host's files of the run, and names its
+// binary; a summary names its binary.
+TEST(RunSummary, AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string steps = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+  const auto with_record = [&both, &steps](std::string_view from, std::string_view to) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.run_records[steps] = swapped(in.run_records[steps], from, to);
+    return in;
+  };
+  expect_refused(with_record("host_label: linux-zen1", "host_label: mac-m4max"),
+                 steps + " is a step record of mac-m4max, not of linux-zen1");
+  expect_refused(
+      with_record("commit: " + std::string(testing::kCommit), "commit: " + std::string(40, 'f')),
+      steps +
+          ": its commit fffffff is not the commit of linux-zen1's files of the "
+          "corrected SIMD bench (0123456)");
+  expect_refused(with_record("binary_sha256_before: " + std::string(kRunBinary) + "\n", ""),
+                 steps + " has no binary_sha256_before: a step record names its binary");
+  DocsInputs unnamed = summary_inputs("missed", both);
+  unnamed.run_records[std::string(kSummary)] =
+      swapped(summary_text("missed"), "binary_sha256: " + std::string(kRunBinary) + "\n", "");
+  expect_refused(unnamed,
+                 std::string(kSummary) + " has no binary_sha256: a summary names its binary");
+  // Where the sources give the SIMD bench a row, the step record is of the commit it pins.
+  DocsInputs pinned = placed_inputs();
+  pinned.run_records[steps] = run_step_record("row simd-math-exp-novec ran none\n");
+  expect_refused(pinned, steps +
+                             ": its commit 0123456 is not the pin of bench/simd_bench.cpp "
+                             "(5e5e5e5)");
+  pinned.run_records[steps] = swapped(pinned.run_records[steps], testing::kCommit, kRunCommit);
+  const auto of_pin = render_docs(pinned);
+  EXPECT_TRUE(of_pin.has_value()) << of_pin.error();
+}
+
+// A host that waits may hold files of the corrected bench with no summary beside them; a host
+// that does not wait may not.
+TEST(RunSummary, AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits) {
+  const DocsFile run_file =
+      simd_file("c.txt", {"simd-math.log-novec"}, 3, "linux-zen1", [](ResultsFile& raw) {
+        testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
+        testing::set_field(raw, "cxx_flags", kFirstFlags);
+        testing::set_field(raw, "run_started_at", kOld);
+        testing::set_field(raw, "commit", kRunCommit);
+      });
+  DocsInputs waits = remeasured_inputs();
+  waits.measured_sources = placed_sources(kRunCommit, "linux-zen1");
+  waits.files.push_back(run_file);
+  const auto docs = render_docs(waits);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+  DocsInputs placed = placed_inputs();
+  placed.files.push_back(run_file);
+  expect_refused(placed, std::string(kSummary) +
+                             " is missing, and linux-zen1 has files of the corrected SIMD bench "
+                             "and does not wait");
+  DocsInputs summary = summary_inputs("missed", run_files({kNovec, kPlain}));
+  summary.run_records.erase(std::string(kSummary));
+  expect_refused(summary, std::string(kSummary) + " is missing");
 }
 
 }  // namespace

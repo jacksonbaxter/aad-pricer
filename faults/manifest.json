@@ -17616,8 +17616,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  if (commits.size() != 1 || *commits.begin() != commit) {",
-          "replace": "  if (commits.size() != 1) {"
+          "find": "  if (const auto run = run_commit_of(host); !run || *run != commit) {",
+          "replace": "  if (const auto run = run_commit_of(host); !run) {"
         }
       ],
       "preset": "release",
@@ -17910,6 +17910,196 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "placed-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "on a host that does not wait, every file of the binary among its results is of the pin",
+      "bug": "A placed host keeps a file of the binary at a third commit among its results.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    }\n    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.pinned) {",
+          "replace": "    }\n    if (is_simd_bench(e.file) && e.file.required(\"commit\") == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "timed-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "once the source is timed again, every file of the binary on a host with its replaced row is of the pin",
+      "bug": "Once the row is timed, a file of the binary at a third commit stands among the results.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return check_timed_binary(sources, rules, hosts);",
+          "replace": "  return sources.empty() ? check_timed_binary(sources, rules, hosts)\n                         : std::expected<void, std::string>{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-host-unchecked",
+      "kind": "check",
+      "covers": "a step record of another host is refused",
+      "bug": "A host's withdrawn steps are read from another host's step record.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (file.value(\"host_label\") != label) {",
+          "replace": "  if (file.value(\"host_label\") != label && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-commit-unchecked",
+      "kind": "check",
+      "covers": "a step record whose commit is not that of the host's files of the run is refused",
+      "bug": "A step record of another run names the host's steps.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const auto run = run_commit_of(host); run && *run != commit) {",
+          "replace": "  if (const auto run = run_commit_of(host); run && *run == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-pin-unchecked",
+      "kind": "check",
+      "covers": "a step record whose commit is not the pin of bench/simd_bench.cpp is refused",
+      "bug": "A step record of another run names a placed host's steps.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (pin && *pin != commit) {",
+          "replace": "  if (pin && pin->empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-binary-unchecked",
+      "kind": "check",
+      "covers": "a step record with no binary_sha256_before is refused",
+      "bug": "A step record that names no binary stands.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file.value(\"binary_sha256_before\")) {",
+          "replace": "  if (!file.value(\"binary_sha256_before\") && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-binary-unchecked",
+      "kind": "check",
+      "covers": "a summary with no binary_sha256 is refused",
+      "bug": "A summary that names no binary stands.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file->value(\"binary_sha256\")) {",
+          "replace": "  if (!file->value(\"binary_sha256\") && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-missing-accepted",
+      "kind": "check",
+      "covers": "a host with files of the corrected bench that does not wait has its summary",
+      "bug": "A placed host's files of the run stand with no summary beside them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (corrected && !host_waits(inputs, label)) {",
+          "replace": "    if (corrected && host_waits(inputs, label)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-missing-wait-ignored",
+      "kind": "check",
+      "covers": "a host that waits may hold files of the corrected bench with no summary",
+      "bug": "A host whose files of the run are in before its summary is refused while it waits.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (corrected && !host_waits(inputs, label)) {",
+          "replace": "    if (corrected && (!host_waits(inputs, label) || !label.empty())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "host-waits-any-row",
+      "kind": "check",
+      "covers": "a host waits when a pending source names it",
+      "bug": "Any pending source counts the host as waiting, whatever hosts it names.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "           return r.kind == kPending && std::ranges::find(r.waits, label) != r.waits.end();",
+          "replace": "           return r.kind == kPending && !label.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryUnlessItWaits(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

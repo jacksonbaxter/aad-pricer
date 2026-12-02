@@ -3372,6 +3372,34 @@ std::expected<void, std::string> check_waiting_host(std::string_view label, cons
 
 // A host that does not wait: it has a file of the new commit, no file of the binary at the
 // measured commit among its results, and its replaced row.
+// A file of the binary on a host that does not wait, at a commit other than the pin.
+std::string off_pin(std::string_view label, const ResultsEntry& e, const SourceRow& row) {
+  return "results/" + std::string(label) + "/" + e.name + " is a file of " + row.path + " at " +
+         short_commit(e.file.required("commit")) + ", and " + std::string(label) +
+         " does not wait: every file of that binary among its results is of the pin " +
+         short_commit(row.pinned);
+}
+
+// The same once a source measured again is timed: on each host with its replaced row, every file
+// of the binary is of the pin.
+std::expected<void, std::string> check_timed_binary(const std::vector<SourceRow>& sources,
+                                                    const std::vector<NoteRule>& rules,
+                                                    const Hosts& hosts) {
+  for (const SourceRow& row : sources) {
+    for (const auto& [label, host] : hosts) {
+      if (row.kind == kPending || replaced_rule(rules, label, row.path) == nullptr) {
+        continue;
+      }
+      for (const ResultsEntry& e : host.results) {
+        if (is_simd_bench(e.file) && e.file.required("commit") != row.pinned) {
+          return std::unexpected(off_pin(label, e, row));
+        }
+      }
+    }
+  }
+  return {};
+}
+
 std::expected<void, std::string> check_placed_host(std::string_view label, const HostFiles& host,
                                                    const SourceRow& row,
                                                    const std::vector<NoteRule>& rules,
@@ -3390,6 +3418,9 @@ std::expected<void, std::string> check_placed_host(std::string_view label, const
                              ", whose rows registered run " + row.run + " measured again on " +
                              std::string(label) + ", which does not wait: it belongs in results/" +
                              std::string(label) + "/replaced/");
+    }
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.pinned) {
+      return std::unexpected(off_pin(label, e, row));
     }
   }
   if (replaced_rule(rules, label, row.path) == nullptr) {
@@ -3504,7 +3535,8 @@ std::string replaced_words(std::string_view label, const HostFiles& host, const 
 }
 
 // Each replaced row's sentence on its host's page, from the files of its host's replaced/ folder;
-// a replaced/ folder with no replaced row of its host is refused.
+// a replaced/ folder with no replaced row of its host is refused; then the pin of a timed source
+// on each host with its replaced row.
 std::expected<void, std::string> replaced_notes(const std::vector<NoteRule>& rules,
                                                 const std::vector<SourceRow>& sources,
                                                 const Hosts& hosts, Remeasure& out) {
@@ -3531,7 +3563,7 @@ std::expected<void, std::string> replaced_notes(const std::vector<NoteRule>& rul
     out.hosts[rule.host].replaced =
         replaced_words(rule.host, host->second, rule, *earlier, row->pinned);
   }
-  return {};
+  return check_timed_binary(sources, rules, hosts);
 }
 
 std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, const Hosts& hosts,
@@ -4019,10 +4051,60 @@ std::expected<std::vector<ReportTable>, std::string> record_tables(std::string_v
   return *tables;
 }
 
+// The one commit of the host's files of the corrected SIMD bench (registered run 5's), if they
+// have one.
+std::optional<std::string> run_commit_of(const HostFiles& host) {
+  std::set<std::string, std::less<>> commits;
+  for (const ResultsEntry& e : host.results) {
+    if (is_corrected_simd(e.file)) {
+      commits.emplace(e.file.required("commit"));
+    }
+  }
+  return commits.size() == 1 ? std::optional<std::string>(*commits.begin()) : std::nullopt;
+}
+
+// The commit scripts/measured_sources.csv pins bench/simd_bench.cpp to, if it gives it a row.
+std::optional<std::string> simd_pin(const DocsInputs& inputs) {
+  const auto sources = parse_sources(inputs.measured_sources);
+  if (!sources) {
+    return std::nullopt;
+  }
+  const auto row = std::ranges::find(*sources, kSimdBenchSource, &SourceRow::path);
+  return row == sources->end() ? std::nullopt : std::optional<std::string>(row->pinned);
+}
+
+// A step record is of its host, of the pin and of the commit of the host's run files, and names
+// its binary.
+std::expected<void, std::string> check_step_record(std::string_view label, const HostFiles& host,
+                                                   const std::optional<std::string>& pin,
+                                                   const std::string& path,
+                                                   const ResultsFile& file) {
+  if (file.value("host_label") != label) {
+    return std::unexpected(path + " is a step record of " +
+                           std::string(file.value("host_label").value_or("no host")) + ", not of " +
+                           std::string(label));
+  }
+  const std::string commit(file.required("commit"));
+  if (pin && *pin != commit) {
+    return std::unexpected(path + ": its commit " + short_commit(commit) + " is not the pin of " +
+                           std::string(kSimdBenchSource) + " (" + short_commit(*pin) + ")");
+  }
+  if (const auto run = run_commit_of(host); run && *run != commit) {
+    return std::unexpected(path + ": its commit " + short_commit(commit) +
+                           " is not the commit of " + std::string(label) +
+                           "'s files of the corrected SIMD bench (" + short_commit(*run) + ")");
+  }
+  if (!file.value("binary_sha256_before")) {
+    return std::unexpected(path + " has no binary_sha256_before: a step record names its binary");
+  }
+  return {};
+}
+
 // One step record's sentence: how many steps it names and each withdrawn one with the record's
 // reason. A results file of a withdrawn step, of the record's commit, is refused.
 std::expected<std::string, std::string> steps_sentence(std::string_view label,
                                                        const HostFiles& host,
+                                                       const std::optional<std::string>& pin,
                                                        const std::string& path,
                                                        const std::string& text) {
   const auto file = parse_results_file(text);
@@ -4035,6 +4117,9 @@ std::expected<std::string, std::string> steps_sentence(std::string_view label,
     return std::unexpected(path + " has no table simd_rerun_steps");
   }
   const std::string commit(file->required("commit"));
+  if (auto held = check_step_record(label, host, pin, path, *file); !held) {
+    return std::unexpected(held.error());
+  }
   std::vector<std::string> withdrawn;
   for (const ReportRow& row : table->rows) {
     const auto status = cell_of(*tables, "simd_rerun_steps", row.key, "status");
@@ -4069,6 +4154,14 @@ std::expected<std::string, std::string> steps_sentence(std::string_view label,
          "the earlier commit stands in their place.\n";
 }
 
+// Whether a pending source names the host as waiting for its run.
+bool host_waits(const DocsInputs& inputs, std::string_view label) {
+  const auto sources = parse_sources(inputs.measured_sources);
+  return sources && std::ranges::any_of(*sources, [label](const SourceRow& r) {
+           return r.kind == kPending && std::ranges::find(r.waits, label) != r.waits.end();
+         });
+}
+
 // The host's summary, checked against the host's files and step records: its host, its run
 // commit that of every corrected-bench file among the host's results, and its step record there.
 std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsInputs& inputs,
@@ -4077,6 +4170,13 @@ std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsIn
   const std::string path = "results/" + std::string(label) + std::string(kSummaryPath);
   const auto text = inputs.run_records.find(path);
   if (text == inputs.run_records.end()) {
+    const bool corrected = std::ranges::any_of(
+        host.results, [](const ResultsEntry& e) { return is_corrected_simd(e.file); });
+    if (corrected && !host_waits(inputs, label)) {
+      return std::unexpected(path + " is missing, and " + std::string(label) +
+                             " has files of the corrected SIMD bench and does not wait: "
+                             "registered run 5's summary is committed with them");
+    }
     return std::nullopt;
   }
   auto file = parse_results_file(text->second);
@@ -4088,14 +4188,11 @@ std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsIn
                            std::string(file->required("host_label")) + ", not of " +
                            std::string(label));
   }
-  const std::string commit(file->required("run_commit"));
-  std::set<std::string, std::less<>> commits;
-  for (const ResultsEntry& e : host.results) {
-    if (is_corrected_simd(e.file)) {
-      commits.emplace(e.file.required("commit"));
-    }
+  if (!file->value("binary_sha256")) {
+    return std::unexpected(path + " has no binary_sha256: a summary names its binary");
   }
-  if (commits.size() != 1 || *commits.begin() != commit) {
+  const std::string commit(file->required("run_commit"));
+  if (const auto run = run_commit_of(host); !run || *run != commit) {
     return std::unexpected(path + ": its run commit " + short_commit(commit) +
                            " is not the commit of " + std::string(label) +
                            "'s files of the corrected SIMD bench");
@@ -4442,11 +4539,12 @@ std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std:
                                             const HostFiles& host, RunRecords& runs) {
   const std::string steps =
       "results/" + label + std::string(kRecordsDir) + std::string(kStepRecordPrefix);
+  const auto pin = simd_pin(inputs);
   for (const auto& [path, text] : inputs.run_records) {
     if (!path.starts_with(steps)) {
       continue;
     }
-    auto sentence = steps_sentence(label, host, path, text);
+    auto sentence = steps_sentence(label, host, pin, path, text);
     if (!sentence) {
       return std::unexpected(sentence.error());
     }
@@ -6198,17 +6296,24 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "committed summary or compiler record the note's row names; the counts' line of the "
       "targets being measured again; and, for a source measured again, a note for it, a mark on "
       "every row of that binary on each host that waits, and, on each host that does not, a file "
-      "of the new commit, no file of the binary at the earlier commit among its results, and "
-      "those files in its `replaced/` folder, which holds nothing else, with the sentence that "
-      "says so, from that host's replaced row. A file is that binary's when its header has the "
+      "of the new commit, every file of the binary among its results of that commit, and "
+      "those of the earlier commit in its `replaced/` folder, which holds nothing else, with the "
+      "sentence that says so, from that host's replaced row; once the source is timed again, "
+      "every file of the binary among the results of a host with its replaced row is of the "
+      "commit the source is pinned to. A file is that binary's when its header has the "
       "three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
       "Each folder of a host is counted, and its sentence names each file of it that the pages "
       "read, with what reads it, generated from what the tool reads to make them. "
-      "It holds a host's summary of registered run 5 (`records/simd-rerun-summary.txt`), once "
-      "placed: that it is of that host and of the commit of the host's files of the corrected "
-      "SIMD bench, with its step record beside it; each step record's withdrawn steps, printed "
+      "It holds a host's summary of registered run 5 (`records/simd-rerun-summary.txt`), "
+      "required once the host has files of the corrected SIMD bench and waits for no source: "
+      "that it is of that host, names its binary's hash and is of the commit of the host's files "
+      "of the corrected SIMD bench, with its step record of that binary beside it; that each "
+      "step record is of its host, of that commit and of the commit "
+      "`scripts/measured_sources.csv` pins `bench/simd_bench.cpp` to, and names its binary's "
+      "hash; each step "
+      "record's withdrawn steps, printed "
       "with the record's reasons, and no file of a withdrawn step; and, for each target the "
       "summary judges on that host, the one row of the condition it judges (RNG-4's \"47 "
       "scalar\", RNG-1's row with no condition), with the summary's word, citing the run's "
