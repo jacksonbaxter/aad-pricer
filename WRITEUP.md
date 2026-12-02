@@ -151,7 +151,7 @@ So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for 
 
 The surface is fitted to one trade date, 2024-11-15, of TAIFEX TXO settlement prices, European index options. These are exchange settlement prices, not tradable quotes: when an option has not traded in the last 15 minutes, TAIFEX sets its settlement. The expiries anchored by trading are 5, 12 and 33 days out, so the surface reaches 33 days ([README.md](README.md), "Data").
 
-Doubts remain ([docs/NOTES.md](docs/NOTES.md), "Option chain"): the licence is a reading of a chain and of ambiguous terms, not an express grant, and covers the open file only; the web archive's terms of use could not be read; the file has one capture and no fallback; and one date only.
+Doubts remain ([docs/NOTES.md](docs/NOTES.md), "Option chain"): the licence chain is reasonable, not express, and TAIFEX's own terms are ambiguous; the licence covers the open file only; the web archive's terms of use could not be read; the file has one capture and no fallback; and there is one date only.
 
 The fit is De Marco and Martini's quasi-explicit raw SVI over a 9 × 9 grid, then Nelder-Mead from the 5 best points, against Corbetta's 4 bp, an eSSVI fit to SPX option mids; Zhang, Lin and Lu's 0.73, a mean over a CSI 300 contract's life; and Le and others' 15 ms for a quasi-explicit fit of 100 steps on an unnamed computer; the bars are the column [RESULTS.md](RESULTS.md#reports) does not have:
 
