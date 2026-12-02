@@ -3,4 +3,4 @@ speed-elsewhere,Speed bars set on other machines,"Each bar was timed on another 
 design-cost,Costs of my design choices,"Each target here meets a choice I made and kept: one statement per operation, one tape per worker, my own exp, lanes that evaluate every inverse-normal region, and the fit's budget. Where no run shows the cause, the reason says what I expect."
 accuracy-elsewhere,Accuracy bars set on other data,"The bar comes from fits to another market's prices over many days, so it is a level to read beside, not one this data must reach."
 measure,"The measure, not the code","The figure counts something besides the code under test: a scalar tape over a lane pricing, a whole process's memory, or an error outside the range the source tested."
-open,Open,"No published run settles this row; the reason gives what I expect and the run that would test it."
+open,Open,"No published run settles this row; the reason gives the diagnosis BENCHMARKS.md states from iteration runs."
