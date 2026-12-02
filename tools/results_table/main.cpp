@@ -409,10 +409,11 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return 0;
   }
   const fs::path readme_path = root / "README.md";
-  const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline)
-                          .and_then([&](const std::string& text) {
-                            return aadp::results::splice_fault_count(text, docs->fault_count);
-                          });
+  const std::string current_readme = slurp(readme_path);
+  const auto headline_only = aadp::results::splice_headline(current_readme, docs->headline);
+  const auto readme = headline_only.and_then([&](const std::string& text) {
+    return aadp::results::splice_fault_count(text, docs->fault_count);
+  });
   if (!readme) {
     std::cerr << "results_table: " << readme.error() << "\n";
     return kExitRefused;
@@ -426,7 +427,11 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     std::cerr << "results_table: " << writeup.error() << "\n";
     return kExitRefused;
   }
-  const bool readme_ok = settle(readme_path, "README.md headline", *readme, write);
+  // The passage that differs is named: the count of faults when the fresh headline alone leaves
+  // the README as it is.
+  const bool count_alone = *headline_only == current_readme;
+  const bool readme_ok = settle(
+      readme_path, count_alone ? "README.md fault count" : "README.md headline", *readme, write);
   const bool results_ok = settle(root / "RESULTS.md", "RESULTS.md", docs->results_md, write);
   const bool writeup_ok =
       !*writeup || settle(root / "WRITEUP.md", "WRITEUP.md", (*writeup)->page, write);

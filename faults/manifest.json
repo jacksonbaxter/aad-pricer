@@ -16531,7 +16531,7 @@
       "targets": [],
       "command": ["scripts/check.sh", "--only", "results-docs"],
       "detect": "test",
-      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: README\\.md headline differs from a fresh generation, first at line \\d+",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: README\\.md fault count differs from a fresh generation, first at line \\d+",
       "timeout_s": 900,
       "baseline_exit": 3,
       "mutated_exit": 1,
@@ -17259,6 +17259,25 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-fault-count-named-as-headline",
+      "kind": "check",
+      "covers": "when only the README's count of faults differs from a fresh generation, --check names the count of faults, not the headline",
+      "bug": "Every difference in the README is reported as the headline's, so a stale count of faults sends the reader to the wrong passage.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  const bool count_alone = *headline_only == current_readme;",
+          "replace": "  const bool count_alone = headline_only->empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

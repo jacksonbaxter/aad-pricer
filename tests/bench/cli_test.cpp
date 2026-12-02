@@ -501,10 +501,13 @@ TEST(Table, DocsWritesTheFaultCountAndHoldsIt) {
       << readme;
   ASSERT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
 
+  // Only the count differs: the message names the count, not the headline.
   readme.replace(readme.find("There are 2 faults"), 18, "There are 3 faults");
   std::ofstream(repo / "README.md") << readme;
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
-  expect_reason(dir, "README.md headline differs from a fresh generation");
+  expect_reason(dir, "README.md fault count differs from a fresh generation");
+  EXPECT_EQ(slurp(dir / "err.txt").find("README.md headline"), std::string::npos)
+      << slurp(dir / "err.txt");
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
 
   std::ofstream(repo / "faults" / "manifest.json")
