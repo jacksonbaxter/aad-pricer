@@ -8,12 +8,16 @@
 // Workloads. The pricing ones run pricer::Price (variant scalar) and simd::PriceLanes at 1, 2, 4
 // and 8 lanes up to the build's widest (variants lanes-1 ... lanes-N), one thread, the same seed
 // and paths. The math one runs each lane kernel over an array (src/simd/simd_pricer.hpp) against
-// the scalar kernel over the same array.
+// the scalar kernel over the same array, in three forms (header key simd_scalar_forms): novec,
+// an array loop calling the kernel directly with vectorising, interleaving and unrolling off;
+// plain, the same loop with no pragma, as the compiler makes it; indirect, the kernel called
+// through a function pointer once a value. No verdict rests on indirect. The Philox generator's
+// scalar side has the novec and plain forms too, the plain one being PhiloxScalar itself.
 //
 // Checked before timing, and recorded: every SIMD estimate (mean, SE, batch means) is Price()'s,
-// bit for bit, and every lane kernel's output array is the scalar's. The instruction set and lane
-// count are in the header (bench_instruction_set, simd_lane_ceiling), so every speedup taken from
-// the file has its ceiling beside it.
+// bit for bit, and the output arrays of every lane kernel and of both array loops are the scalar
+// kernel's. The instruction set and lane count are in the header (bench_instruction_set,
+// simd_lane_ceiling), so every speedup taken from the file has its ceiling beside it.
 //
 // --aadp-scale=<d> runs 1 / d of each workload's size: an iteration run, marked as such, and never
 // --reportable. --aadp-require-valid exits 9 after writing the file if a check failed.
@@ -47,6 +51,26 @@
 #include "rng/philox.hpp"
 #include "rng/xoshiro256pp.hpp"
 #include "simd/simd_pricer.hpp"
+
+// The pragmas that keep a loop one value at a time.
+#ifdef __clang__
+#define AADP_ONE_VALUE_AT_A_TIME \
+  _Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#elifdef __GNUC__
+#define AADP_ONE_VALUE_AT_A_TIME _Pragma("GCC novector") _Pragma("GCC unroll 1")
+#else
+#define AADP_ONE_VALUE_AT_A_TIME
+#endif
+
+// Clang's statement attribute that inlines the calls of the statement it marks. PhiloxNovec's
+// call of the generator carries it: left alone, Clang inlines the generator into PhiloxScalar's
+// loop and not into PhiloxNovec's, and the two loops must differ in vectorising alone. GCC has
+// no such attribute; there the statement is as written.
+#ifdef __clang__
+#define AADP_INLINE_CALLS [[clang::always_inline]]
+#else
+#define AADP_INLINE_CALLS
+#endif
 
 namespace {
 
@@ -279,11 +303,14 @@ std::optional<int> PreparePricing(const Options& options, const Workload& w, Pre
 }
 
 using ArrayFn = bool (*)(std::span<const double>, std::span<double>, std::size_t);
+using LoopFn = void (*)(std::span<const double>, std::span<double>);
 
 struct MathKernel {
   const char* name;
   double (*scalar)(double);
   ArrayFn lanes;
+  LoopFn novec;
+  LoopFn plain;
   double lo;
   double hi;
 };
@@ -292,6 +319,38 @@ double ScalarExp(double x) { return aadp::math::exp(x); }
 double ScalarLog(double x) { return aadp::math::log(x); }
 double ScalarInverseNormal(double p) { return aadp::math::inverse_normal(p); }
 double ScalarNormalCdf(double x) { return aadp::pricer::NormalCdf(x); }
+
+// The kernels themselves, inline, for the two array loops to call directly.
+inline double InlineExp(double x) { return aadp::math::exp(x); }
+inline double InlineLog(double x) { return aadp::math::log(x); }
+inline double InlineInverseNormal(double p) { return aadp::math::inverse_normal(p); }
+inline double InlineNormalCdf(double x) { return aadp::pricer::NormalCdf(x); }
+
+// The scalar kernel over the array one value at a time: no vectorising, interleaving or
+// unrolling. Out of line, so the compiler's record names it and a call times the loop alone.
+template <double (*F)(double)>
+[[gnu::noinline]] void Novec(std::span<const double> in, std::span<double> out) {
+  const std::size_t n = in.size();  // GCC ignores loop pragmas when the bound is a call
+  AADP_ONE_VALUE_AT_A_TIME
+  for (std::size_t i = 0; i < n; ++i) out[i] = F(in[i]);
+}
+
+// The same loop as the compiler makes it, vectorised or not.
+template <double (*F)(double)>
+[[gnu::noinline]] void Plain(std::span<const double> in, std::span<double> out) {
+  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]);
+}
+
+// What the three scalar forms of each math kernel are, for the header and the section.
+std::string_view ScalarFormsText() {
+  return "novec: the scalar kernel called directly in an array loop with vectorising, "
+         "interleaving and unrolling off by loop pragmas; plain: the same loop with no pragma, "
+         "as the compiler makes it, vectorised or not; indirect: the scalar kernel called "
+         "through a function pointer, one call a value, and no verdict rests on it. Philox has "
+         "novec and plain, one block at a time and as the compiler makes the loop. Whether a "
+         "loop was vectorised, and whether its kernel was inlined, is the compiler's record of "
+         "the build, not this file's";
+}
 
 // Inputs spread evenly over [lo, hi] in a scrambled order, so neighbouring lanes take different
 // regions of a select-form kernel. For the inverse normal, Philox-grid uniforms as the pricer
@@ -326,8 +385,27 @@ void PhiloxScalar(std::uint64_t seed, std::uint64_t first, std::span<std::uint32
   }
 }
 
+// The same blocks one at a time: PhiloxScalar's loop with vectorising, interleaving and
+// unrolling switched off, so that `philox-novec` is the scalar generator whatever the compiler
+// does with `philox-plain` (which times PhiloxScalar itself). Not inlined, like Novec<F>.
+[[gnu::noinline]] void PhiloxNovec(std::uint64_t seed, std::uint64_t first,
+                                   std::span<std::uint32_t> out) {
+  const aadp::Philox4x32Key key = {static_cast<std::uint32_t>(seed),
+                                   static_cast<std::uint32_t>(seed >> 32)};
+  const std::size_t blocks = out.size() / 4;  // GCC ignores loop pragmas when the bound is a call
+  AADP_ONE_VALUE_AT_A_TIME
+  for (std::size_t b = 0; b < blocks; ++b) {
+    const std::uint64_t c = first + b;
+    aadp::Philox4x32Output words{};
+    AADP_INLINE_CALLS words = aadp::Philox4x32_10(
+        {static_cast<std::uint32_t>(c), static_cast<std::uint32_t>(c >> 32), 0U, 0U}, key);
+    std::ranges::copy(words, out.begin() + static_cast<std::ptrdiff_t>(4 * b));
+  }
+}
+
 // RNG-1: the generator alone over the same number of 32-bit words as the math kernels have
-// values, scalar and on lanes at 1 and the ceiling, the lane words checked against the scalar.
+// values: the scalar generator one block at a time (novec) and as the compiler makes its loop
+// (plain), and on lanes at 1 and the ceiling; the novec and lane words checked against plain's.
 void AddPhilox(const Workload& w, std::size_t n, Prepared& out, std::string& body) {
   const std::size_t blocks = n / 4;
   const std::size_t words = 4 * blocks;
@@ -337,7 +415,21 @@ void AddPhilox(const Workload& w, std::size_t n, Prepared& out, std::string& bod
   const auto out_scalar = std::make_shared<std::vector<std::uint32_t>>(words);
   PhiloxScalar(kSeed, 0, *out_scalar);
   const std::string name = std::string(w.id) + ".philox";
-  out.timed.push_back({.name = name + "-scalar",
+  const auto out_novec = std::make_shared<std::vector<std::uint32_t>>(words);
+  PhiloxNovec(kSeed, 0, *out_novec);
+  Record(out, body, w.id, "philox-novec-bits", *out_novec == *out_scalar,
+         std::to_string(words) + " words, the novec loop against the scalar generator");
+  out.timed.push_back({.name = name + "-novec",
+                       .run =
+                           [out_novec](std::uint64_t units) {
+                             for (std::uint64_t u = 0; u < units; ++u) {
+                               PhiloxNovec(kSeed, 0, *out_novec);
+                               benchmark::DoNotOptimize(out_novec->data());
+                               benchmark::ClobberMemory();
+                             }
+                           },
+                       .units = 1});
+  out.timed.push_back({.name = name + "-plain",
                        .run =
                            [out_scalar](std::uint64_t units) {
                              for (std::uint64_t u = 0; u < units; ++u) {
@@ -408,28 +500,67 @@ std::optional<int> PrepareMath(const Options& options, const Workload& w, Prepar
   const std::size_t n = kMathValues / options.scale;
   if (n == 0) return aadp::bench::kExitUsage;
   static const std::array<MathKernel, 4> kKernels = {{
-      {.name = "exp", .scalar = ScalarExp, .lanes = aadp::simd::ExpArray, .lo = -5.0, .hi = 5.0},
-      {.name = "log", .scalar = ScalarLog, .lanes = aadp::simd::LogArray, .lo = 0.0, .hi = 4.0},
+      {.name = "exp",
+       .scalar = ScalarExp,
+       .lanes = aadp::simd::ExpArray,
+       .novec = Novec<InlineExp>,
+       .plain = Plain<InlineExp>,
+       .lo = -5.0,
+       .hi = 5.0},
+      {.name = "log",
+       .scalar = ScalarLog,
+       .lanes = aadp::simd::LogArray,
+       .novec = Novec<InlineLog>,
+       .plain = Plain<InlineLog>,
+       .lo = 0.0,
+       .hi = 4.0},
       {.name = "inverse-normal",
        .scalar = ScalarInverseNormal,
        .lanes = aadp::simd::InverseNormalArray,
+       .novec = Novec<InlineInverseNormal>,
+       .plain = Plain<InlineInverseNormal>,
        .lo = 0.0,
        .hi = 1.0},
       {.name = "normal-cdf",
        .scalar = ScalarNormalCdf,
        .lanes = aadp::simd::NormalCdfArray,
+       .novec = Novec<InlineNormalCdf>,
+       .plain = Plain<InlineNormalCdf>,
        .lo = -6.0,
        .hi = 6.0},
   }};
   std::string body = std::string(w.description) + "\ntargets: " + std::string(w.targets) +
                      "\nvalues per call: " + std::to_string(n) + "; time per call, so ns per " +
-                     "value is the time over " + std::to_string(n) + "\n";
+                     "value is the time over " + std::to_string(n) + "\n" +
+                     std::string(ScalarFormsText()) + "\n";
   for (const MathKernel& k : kKernels) {
     const auto in = std::make_shared<std::vector<double>>(MathInputs(k, n));
     const auto out_scalar = std::make_shared<std::vector<double>>(n);
     for (std::size_t i = 0; i < n; ++i) (*out_scalar)[i] = k.scalar((*in)[i]);
     const std::string name = std::string(w.id) + "." + k.name;
-    out.timed.push_back({.name = name + "-scalar",
+    const std::array<std::pair<const char*, LoopFn>, 2> loops = {
+        {{"novec", k.novec}, {"plain", k.plain}}};
+    for (const auto& [form, loop] : loops) {
+      const auto out_loop = std::make_shared<std::vector<double>>(n);
+      loop(*in, *out_loop);
+      std::string check = std::string(k.name);
+      check += '-';
+      check += form;
+      check += "-bits";
+      Record(out, body, w.id, check, std::ranges::equal(*out_scalar, *out_loop, SameBits),
+             std::to_string(n) + " values, the " + form + " loop against the scalar kernel");
+      out.timed.push_back({.name = name + "-" + form,
+                           .run =
+                               [in, out_loop, loop](std::uint64_t units) {
+                                 for (std::uint64_t u = 0; u < units; ++u) {
+                                   loop(*in, *out_loop);
+                                   benchmark::DoNotOptimize(out_loop->data());
+                                   benchmark::ClobberMemory();
+                                 }
+                               },
+                           .units = 1});
+    }
+    out.timed.push_back({.name = name + "-indirect",
                          .run =
                              [in, out_scalar, f = k.scalar](std::uint64_t units) {
                                for (std::uint64_t u = 0; u < units; ++u) {
@@ -531,8 +662,10 @@ int main(int argc, char** argv) try {
   add("bench_instruction_set",
       aadp::simd::TargetName() +
           " (AADP_SIMD_TARGET=" + std::string(aadp::build_info::simd_target) +
-          ", Highway static dispatch); scalar variants are the scalar pricer and kernels of the "
-          "same binary");
+          ", Highway static dispatch); the pricing workloads' scalar variant is the scalar "
+          "pricer, and the math kernels' scalar forms (simd_scalar_forms) are the scalar kernels, "
+          "of the same binary");
+  add("simd_scalar_forms", std::string(ScalarFormsText()));
   add("simd_lane_widths_timed", widths);
   add("simd_lane_ceiling", LaneCeiling());
   add("simd_check", prepared.failed == 0 ? "pass"

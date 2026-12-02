@@ -262,15 +262,22 @@ def costs(pairs, twins):
 
 
 def published_per_value(directory, stem, values_pattern):
-    found = sorted(directory.glob(f"simd-math-{stem}-scalar-*.txt"))
+    """Cycles a unit of the published per-kernel file of the reported run at 8bb2116: the one
+    the counted runs are of, whatever later runs of the same step sit beside it."""
+    found = []
+    for path in sorted(directory.glob(f"simd-math-{stem}-scalar-*.txt")):
+        header, bodies = rs.sections(path.read_text(encoding="utf-8"), path.name)
+        if header.get("commit") == COMMIT:
+            found.append((path, header, bodies))
     if len(found) != 1:
-        raise Refused(f"{len(found)} published simd-math-{stem}-scalar files, not 1")
-    header, bodies = rs.sections(found[0].read_text(encoding="utf-8"), found[0].name)
+        raise Refused(f"{len(found)} published simd-math-{stem}-scalar files of 8bb2116, not 1")
+    path, header, bodies = found[0]
+    where = path.name
     match = re.search(values_pattern, bodies.get("simd_simd-math", ""), re.MULTILINE)
     if header.get("reportable") != "yes" or match is None:
-        raise Refused(f"{found[0].name}: not reportable, or no count a call")
-    calls = rs.whole(header, "repetitions", found[0].name) * rs.whole(header, "batches_per_repetition", found[0].name)
-    return rs.whole(header, "perf_cycles", found[0].name) / (calls * int(match[1])), found[0].name
+        raise Refused(f"{where}: not reportable, or no count a call")
+    calls = rs.whole(header, "repetitions", where) * rs.whole(header, "batches_per_repetition", where)
+    return rs.whole(header, "perf_cycles", where) / (calls * int(match[1])), where
 
 
 def remainder(cost, iteration, published):

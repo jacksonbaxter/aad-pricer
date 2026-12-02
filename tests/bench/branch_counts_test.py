@@ -121,7 +121,7 @@ def fixture(root, changes=None, registration_1="valid"):
         (counters / name(*key)).write_text(results_file(*key, **change), encoding="utf-8")
     for stem, per, line in (("philox", 18, "philox: 1024 Philox4x32-10 blocks a call"),
                             ("inverse-normal", 56, "values per call: 1024"), ("exp", 45, "values per call: 1024")):
-        text = (f"aadp-results 1\nreportable: yes\nrepetitions: 5\nbatches_per_repetition: 50\n"
+        text = (f"aadp-results 1\nreportable: yes\ncommit: {bc.COMMIT}\nrepetitions: 5\nbatches_per_repetition: 50\n"
                 f"perf_cycles: {per * 250 * 1024}\n\n@section simd_simd-math\n{line}\n")  # fmt: skip
         (published / f"simd-math-{stem}-scalar-20261117T100000Z.txt").write_text(text, encoding="utf-8")
     if registration_1:
@@ -203,6 +203,18 @@ def remainder_status(scratch):
     code, out, _ = run(fixture(scratch / "invalid-r1", registration_1="invalid"))
     check("an invalid registration 1 summary: not computed",
           table(out, "branch_counts_remainder_status")["remainder"]["reason"] == "registration-1-summary-not-valid")
+    dirs = fixture(scratch / "later-run")
+    first = dirs[1] / "simd-math-philox-scalar-20261117T100000Z.txt"
+    later = first.read_text(encoding="utf-8").replace(bc.COMMIT, "c" * 40).replace("perf_cycles: ", "perf_cycles: 9")
+    (dirs[1] / "simd-math-philox-scalar-20261202T000000Z.txt").write_text(later, encoding="utf-8")
+    code, out, _ = run(dirs)
+    check("a later run of a published step beside it: the remainder still reads the 8bb2116 file",
+          code == 0 and table(out, "branch_counts_remainder").get("aad4-asian12-avx2.price", {}).get("remainder") == "56")
+    (dirs[1] / "simd-math-philox-scalar-20261203T000000Z.txt").write_text(first.read_text(encoding="utf-8"),
+                                                                          encoding="utf-8")  # fmt: skip
+    code, _, err = run(dirs)
+    check("refused: two published files of 8bb2116 for one step",
+          code == 2 and "2 published simd-math-philox-scalar files of 8bb2116, not 1" in err)
 
 
 def refusals(scratch):

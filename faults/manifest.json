@@ -16402,6 +16402,99 @@
       "reason": "^FAIL: test_the_fault_steps_line_gives_the_faults_for_another_system_apart \\(",
       "timeout_s": 600,
       "mutated_exit": 1
+    },
+    {
+      "id": "simd-bench-novec-tail",
+      "kind": "check",
+      "covers": "in-run check of the novec loops against the scalar kernels, RNG-4, SIMD-1",
+      "bug": "The novec loop stops one value short of the end, so its last output is never written.",
+      "edits": [
+        {
+          "file": "bench/simd_bench.cpp",
+          "find": "  for (std::size_t i = 0; i < n; ++i) out[i] = F(in[i]);",
+          "replace": "  for (std::size_t i = 0; i + 1 < n; ++i) out[i] = F(in[i]);"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_bench_simd"
+      ],
+      "command": [
+        "{build}/bin/aadp_bench_simd",
+        "--aadp-scale=500",
+        "--aadp-workload=simd-math",
+        "--aadp-require-valid",
+        "--batches=1",
+        "--repetitions=1",
+        "--warmup-ms=0",
+        "--gb-warmup-s=0.001"
+      ],
+      "detect": "test",
+      "reason": "simd-math: check exp-novec-bits FAILED",
+      "timeout_s": 300,
+      "mutated_exit": 9
+    },
+    {
+      "id": "simd-bench-plain-tail",
+      "kind": "check",
+      "covers": "in-run check of the plain loops against the scalar kernels, RNG-4, SIMD-1",
+      "bug": "The plain loop stops one value short of the end, so its last output is never written.",
+      "edits": [
+        {
+          "file": "bench/simd_bench.cpp",
+          "find": "  for (std::size_t i = 0; i < in.size(); ++i) out[i] = F(in[i]);",
+          "replace": "  for (std::size_t i = 0; i + 1 < in.size(); ++i) out[i] = F(in[i]);"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_bench_simd"
+      ],
+      "command": [
+        "{build}/bin/aadp_bench_simd",
+        "--aadp-scale=500",
+        "--aadp-workload=simd-math",
+        "--aadp-require-valid",
+        "--batches=1",
+        "--repetitions=1",
+        "--warmup-ms=0",
+        "--gb-warmup-s=0.001"
+      ],
+      "detect": "test",
+      "reason": "simd-math: check exp-plain-bits FAILED",
+      "timeout_s": 300,
+      "mutated_exit": 9
+    },
+    {
+      "id": "simd-bench-philox-novec-tail",
+      "kind": "check",
+      "covers": "in-run check of the philox novec loop against PhiloxScalar, RNG-1",
+      "bug": "The philox novec loop stops one block short of the end, so its last four words are never written.",
+      "edits": [
+        {
+          "file": "bench/simd_bench.cpp",
+          "find": "  for (std::size_t b = 0; b < blocks; ++b) {",
+          "replace": "  for (std::size_t b = 0; b + 1 < blocks; ++b) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_bench_simd"
+      ],
+      "command": [
+        "{build}/bin/aadp_bench_simd",
+        "--aadp-scale=500",
+        "--aadp-workload=simd-math",
+        "--aadp-require-valid",
+        "--batches=1",
+        "--repetitions=1",
+        "--warmup-ms=0",
+        "--gb-warmup-s=0.001"
+      ],
+      "detect": "test",
+      "reason": "simd-math: check philox-novec-bits FAILED",
+      "timeout_s": 300,
+      "mutated_exit": 9
     }
   ]
 }
