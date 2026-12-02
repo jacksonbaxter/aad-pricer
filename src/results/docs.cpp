@@ -4135,21 +4135,96 @@ std::set<std::string, std::less<>> run_steps_cited(const VerdictRow& row, const 
   return out;
 }
 
-bool lanes_only(const std::set<std::string, std::less<>>& steps, std::string_view kernel) {
+// The step of the widest lane count of a kernel among the host's files of the run
+// ("simd-math-<kernel>-lanes-<N>", the largest N), or empty.
+std::string widest_step(const HostFiles& host, std::string_view commit, std::string_view kernel) {
   const std::string lanes = "simd-math-" + std::string(kernel) + "-lanes-";
-  return !steps.empty() && std::ranges::all_of(steps, [&lanes](const std::string& s) {
-    return s.starts_with(lanes) && s.size() > lanes.size() &&
-           std::ranges::all_of(s.substr(lanes.size()), is_digit);
-  });
+  std::string widest;
+  std::size_t most = 0;
+  for (const ResultsEntry& e : host.results) {
+    const std::string step = step_of(e.name);
+    const std::string_view n = std::string_view(step).substr(std::min(lanes.size(), step.size()));
+    if (!step.starts_with(lanes) || n.empty() || !std::ranges::all_of(n, is_digit) ||
+        e.file.required("commit") != commit) {
+      continue;
+    }
+    std::size_t count = 0;
+    std::from_chars(n.data(), n.data() + n.size(), count);
+    if (count > most) {
+      most = count;
+      widest = step;
+    }
+  }
+  return widest;
 }
 
 bool judged_word(const VerdictRow& row) { return row.verdict == "met" || row.verdict == "missed"; }
 
-// The summary's verdict of one target held against the host's verdict rows: a met or missed row of
-// the target whose files of the run are lane files only is judged as before; every other met or
-// missed row is the summary's. Met or missed: exactly one such row, with the summary's word,
-// citing the run's novec file and its plain file when that step ran. Not judged: no such row, and
-// a row of the target with neither word, beside which the pages say why.
+// The condition, as results/verdicts.csv words it, of the row of a target that the summary
+// judges: RNG-4's scalar bar of 47 cycles, and RNG-1's one bar, which has no condition.
+std::string_view judged_condition(std::string_view target) {
+  return target == "RNG-4" ? "47 scalar" : "";
+}
+
+// The rows of a target the summary judges, on its host: the row of the condition it judges.
+struct SummaryRows {
+  std::vector<const VerdictRow*> judged;
+};
+
+// Every row of the target on the host: a split or marked row is refused; a row of the condition
+// the summary judges is its row; a row with neither met nor missed is a context row, which the
+// summary does not judge; RNG-4's stretch, a met or missed row whose condition begins "stretch"
+// and whose files of the run are the widest lanes' file of the kernel alone, is judged as
+// before, at most one; any other met or missed row is refused.
+std::expected<SummaryRows, std::string> summary_rows(std::string_view label, const HostFiles& host,
+                                                     const std::vector<VerdictRow>& verdicts,
+                                                     std::string_view commit,
+                                                     std::string_view target,
+                                                     std::string_view kernel) {
+  const std::string at = summary_where(label, target);
+  const std::string widest = widest_step(host, commit, kernel);
+  SummaryRows out;
+  std::size_t stretches = 0;
+  for (const VerdictRow& row : verdicts) {
+    if (row.target != target || row.host != label) {
+      continue;
+    }
+    const std::string named = "the row (" + (row.condition.empty() ? "-" : row.condition) + ")";
+    if (row.verdict == "split" || row.verdict == "marked") {
+      return std::unexpected(at + named + " is " + row.verdict +
+                             ", whose runs print met or missed: under registered run 5's summary a "
+                             "row of the target is the summary's, the stretch's or a context row "
+                             "with neither word");
+    }
+    if (row.condition == judged_condition(target)) {
+      out.judged.push_back(&row);
+      continue;
+    }
+    if (!judged_word(row)) {
+      continue;  // a context row: the summary does not judge it
+    }
+    const auto cited = run_steps_cited(row, host, commit);
+    const bool stretch = target == "RNG-4" && row.condition.starts_with("stretch") &&
+                         !widest.empty() && cited.size() == 1 && cited.contains(widest);
+    if (!stretch) {
+      return std::unexpected(at + named + " says " + row.verdict +
+                             ": a met or missed row of a target the summary judges is the row of "
+                             "the condition it judges, or RNG-4's stretch on the widest lanes' "
+                             "file alone" +
+                             (widest.empty() ? std::string() : " (" + widest + ")"));
+    }
+    if (++stretches > 1) {
+      return std::unexpected(
+          std::string(at).append("two stretch rows on the widest lanes' file ").append(widest));
+    }
+  }
+  return out;
+}
+
+// The summary's verdict of one target held against the host's verdict rows (summary_rows): the
+// row of the condition it judges, exactly one. Met or missed: that row has the summary's word and
+// cites the run's novec file and its plain file when that step ran. Not judged: that row has
+// neither word, and the pages say why beside it alone.
 std::expected<void, std::string> hold_summary_verdict(
     std::string_view label, const HostFiles& host, const std::vector<VerdictRow>& verdicts,
     std::string_view commit, std::string_view target, std::string_view verdict,
@@ -4159,52 +4234,30 @@ std::expected<void, std::string> hold_summary_verdict(
     return std::unexpected("the summary of " + std::string(label) + " judges " +
                            std::string(target) + ", whose kernel the tool does not know");
   }
+  const auto rows = summary_rows(label, host, verdicts, commit, target, *kernel);
+  if (!rows) {
+    return std::unexpected(rows.error());
+  }
   const std::string at = summary_where(label, target);
+  const std::string condition = "\"" + std::string(judged_condition(target)) + "\"";
+  if (rows->judged.empty()) {
+    return std::unexpected(at + "no row of the condition " + condition +
+                           ", which the summary judges");
+  }
+  const VerdictRow& row = *rows->judged.front();
   const std::string novec = "simd-math-" + std::string(*kernel) + "-novec";
   const std::string plain = "simd-math-" + std::string(*kernel) + "-plain";
-  std::vector<const VerdictRow*> held;
-  std::vector<const VerdictRow*> unjudged;
-  for (const VerdictRow& row : verdicts) {
-    if (row.target != target || row.host != label) {
-      continue;
-    }
-    if (!judged_word(row)) {
-      unjudged.push_back(&row);
-    } else if (!lanes_only(run_steps_cited(row, host, commit), *kernel)) {
-      held.push_back(&row);
-    }
-  }
   if (verdict.starts_with(kNotJudged)) {
-    if (!held.empty()) {
+    if (judged_word(row)) {
       return std::unexpected(at + "the summary does not judge it (" + std::string(verdict) +
-                             "), and a row other than the widest lanes' says " + held[0]->verdict);
-    }
-    if (unjudged.empty()) {
-      return std::unexpected(at + "the summary does not judge it (" + std::string(verdict) +
-                             "), and no row of it says so with neither met nor missed");
+                             "), and its row says " + row.verdict);
     }
     const std::string why = verdict == "not-judged-withdrawn"
                                 ? "the step `" + novec + "` was withdrawn"
                                 : "the host has no vectorisation record of its measured build";
-    for (const VerdictRow* row : unjudged) {
-      out.why[row] = std::string("not judged by registered run 5's summary (")
-                         .append(link)
-                         .append("): ")
-                         .append(why);
-    }
+    out.why[&row] = "not judged by registered run 5's summary (" + link + "): " + why;
     return {};
   }
-  if (held.empty()) {
-    return std::unexpected(at +
-                           "0 rows other than the widest lanes' carry met or missed, and the "
-                           "summary's verdict is one row's");
-  }
-  if (held.size() > 1) {
-    return std::unexpected(at + std::to_string(held.size()) +
-                           " rows other than the widest lanes' carry met or missed, and the "
-                           "summary's verdict is one row's");
-  }
-  const VerdictRow& row = *held.front();
   if (row.verdict != verdict) {
     return std::unexpected(at + "the row says " + row.verdict + ", and the summary (" + link +
                            ") says " + std::string(verdict));
@@ -6157,10 +6210,13 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "placed: that it is of that host and of the commit of the host's files of the corrected "
       "SIMD bench, with its step record beside it; each step record's withdrawn steps, printed "
       "with the record's reasons, and no file of a withdrawn step; and, for each target the "
-      "summary judges on that host, the one verdict row it judges (any met or missed row but one "
-      "citing only the widest lanes' files), with the summary's word, citing the run's `-novec` "
-      "file and, when that step ran, its `-plain` file, or, where the summary does not judge, no "
-      "such row and a row with neither met nor missed, beside which the page says why. "
+      "summary judges on that host, the one row of the condition it judges (RNG-4's \"47 "
+      "scalar\", RNG-1's row with no condition), with the summary's word, citing the run's "
+      "`-novec` file and, when that step ran, its `-plain` file, or, where the summary does not "
+      "judge, with neither met nor missed and the page's why beside it alone; no split or marked "
+      "row of the target there, and no other met or missed row but RNG-4's stretch, whose "
+      "condition begins \"stretch\" and whose files of the run are the widest lanes' file of "
+      "the inverse normal alone, judged as before. "
       "A verdict row citing a file of registered run 5 holds no number in its note; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
       "each ratio it does not judge with its mark and reason. "

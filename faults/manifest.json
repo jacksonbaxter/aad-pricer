@@ -17388,15 +17388,15 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  if (held.empty()) {",
-          "replace": "  if (held.empty()) {\n    return {};\n  }\n  if (held.empty()) {"
+          "find": "  if (rows->judged.empty()) {",
+          "replace": "  if (rows->judged.empty()) {\n    return {};\n  }\n  if (rows->judged.empty()) {"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -17407,15 +17407,15 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  if (held.size() > 1) {",
-          "replace": "  if (held.size() > 2) {"
+          "find": "          (other.condition == row->condition || other.condition.empty() ||",
+          "replace": "          ((other.condition == row->condition && other.target == \"?\") || other.condition.empty() ||"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -17464,8 +17464,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    } else if (!lanes_only(run_steps_cited(row, host, commit), *kernel)) {",
-          "replace": "    } else if (!lanes_only(run_steps_cited(row, host, commit), \"?\")) {"
+          "find": "    if (!stretch) {",
+          "replace": "    if (!stretch || stretches == 0) {"
         }
       ],
       "preset": "release",
@@ -17478,20 +17478,20 @@
     {
       "id": "run-summary-novec-row-exempt",
       "kind": "check",
-      "covers": "a row that cites the run's novec file beside a lanes file is held to the summary",
+      "covers": "only RNG-4's stretch on the widest lanes' file of the run alone is judged as before",
       "bug": "A row citing a lanes file and the novec file passes as the widest lanes' row.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  return !steps.empty() && std::ranges::all_of(steps, [&lanes](const std::string& s) {",
-          "replace": "  return !steps.empty() && std::ranges::any_of(steps, [&lanes](const std::string& s) {"
+          "find": "                         !widest.empty() && cited.size() == 1 && cited.contains(widest);",
+          "replace": "                         !widest.empty() && !cited.empty();"
         }
       ],
       "preset": "release",
       "targets": ["aadp_results_unit"],
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -17502,8 +17502,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (!held.empty()) {",
-          "replace": "    if (!held.empty() && verdict.empty()) {"
+          "find": "    if (judged_word(row)) {",
+          "replace": "    if (judged_word(row) && verdict.empty()) {"
         }
       ],
       "preset": "release",
@@ -17516,13 +17516,13 @@
     {
       "id": "run-summary-unjudged-row-missing",
       "kind": "check",
-      "covers": "under a summary that does not judge a target, a row of it says so with neither word",
+      "covers": "a context row of a target the summary judges (neither word, another condition) is not its judged row",
       "bug": "The target the summary does not judge vanishes from the verdicts, with no row saying why.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (unjudged.empty()) {",
-          "replace": "    if (unjudged.empty() && verdict.empty()) {"
+          "find": "    if (row.condition == judged_condition(target)) {",
+          "replace": "    if (row.condition == judged_condition(target) || !judged_word(row)) {"
         }
       ],
       "preset": "release",
@@ -17540,8 +17540,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      out.why[row] = std::string(\"not judged by registered run 5's summary (\")\n                         .append(link)\n                         .append(\"): \")\n                         .append(why);",
-          "replace": "      out.why[row] = std::string(why.substr(0, 0));"
+          "find": "    out.why[&row] = \"not judged by registered run 5's summary (\" + link + \"): \" + why;",
+          "replace": "    out.why[&row] = why.substr(0, 0);"
         }
       ],
       "preset": "release",
@@ -17796,6 +17796,120 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-split-marked-accepted",
+      "kind": "check",
+      "covers": "a split or marked row of a target registered run 5's summary judges is refused",
+      "bug": "A marked row prints met in its runs beside the summary's verdict, or beside its not judged.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.verdict == \"split\" || row.verdict == \"marked\") {",
+          "replace": "    if (row.verdict == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ASplitOrMarkedRowOfATargetTheSummaryJudgesIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-philox-unknown",
+      "kind": "check",
+      "covers": "RNG-1 is held to the summary on the philox kernel's files",
+      "bug": "RNG-1's row is held to files of another kernel, so its own novec file is never asked for.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return \"philox\";",
+          "replace": "    return \"philox-?\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOneIsHeldToTheSummaryAsRngFourIs(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-stretch-word-unchecked",
+      "kind": "check",
+      "covers": "the exempt row's condition begins \"stretch\"",
+      "bug": "Any row on the widest lanes' file alone is judged as before, whatever its condition.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool stretch = target == \"RNG-4\" && row.condition.starts_with(\"stretch\") &&",
+          "replace": "    const bool stretch = target == \"RNG-4\" &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-two-stretches-accepted",
+      "kind": "check",
+      "covers": "at most one stretch row on the widest lanes' file per target and host",
+      "bug": "Two rows on the widest lanes' file stand beside the summary's row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (++stretches > 1) {",
+          "replace": "    if (++stretches > 2) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-widest-not-largest",
+      "kind": "check",
+      "covers": "the widest lanes' file is the run's largest lane count of the kernel",
+      "bug": "The narrowest lane count is taken for the widest, so a one-lane row passes as the stretch.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (count > most) {",
+          "replace": "    if (most == 0 || count < most) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-other-row-accepted",
+      "kind": "check",
+      "covers": "a met or missed row of a summary target other than the judged row and the stretch is refused",
+      "bug": "A met row at one lane stands beside the summary's missed row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!stretch) {",
+          "replace": "    if (!stretch && row.verdict == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

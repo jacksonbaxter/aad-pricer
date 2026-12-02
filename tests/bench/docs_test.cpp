@@ -244,7 +244,7 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "16 held: the generator's own text (headings, sentences, links, this section)\n";
+    "17 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -3299,6 +3299,9 @@ constexpr std::string_view kSummary = "results/linux-zen1/records/simd-rerun-sum
 constexpr std::string_view kNovec = "simd-math-inverse-normal-novec-20260102T030407Z.txt";
 constexpr std::string_view kPlain = "simd-math-inverse-normal-plain-20260102T030408Z.txt";
 constexpr std::string_view kLanes = "simd-math-inverse-normal-lanes-4-20260102T030409Z.txt";
+constexpr std::string_view kLanes1 = "simd-math-inverse-normal-lanes-1-20260102T030410Z.txt";
+constexpr std::string_view kPhiloxNovec = "simd-math-philox-novec-20260102T030411Z.txt";
+constexpr std::string_view kPhiloxPlain = "simd-math-philox-plain-20260102T030412Z.txt";
 
 std::string run_step_record(std::string_view rows) {
   return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
@@ -3309,14 +3312,18 @@ std::string run_step_record(std::string_view rows) {
 }
 
 std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
-                         std::string_view commit = testing::kCommit, std::string_view more = "") {
+                         std::string_view commit = testing::kCommit, std::string_view more = "",
+                         std::string_view rng1 = "") {
   return "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: " + std::string(label) +
          "\nrun_commit: " + std::string(commit) + "\nbinary_sha256: " + std::string(kRunBinary) +
          "\n\n" +
-         record_table("rerun_verdicts",
-                      "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
-                      "column plain_vectorised text none\ncolumn verdict text none\n",
-                      "row RNG-4 cycles 52.1 48.3 yes " + std::string(verdict) + "\n") +
+         record_table(
+             "rerun_verdicts",
+             "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+             "column plain_vectorised text none\ncolumn verdict text none\n",
+             "row RNG-4 cycles 52.1 48.3 yes " + std::string(verdict) + "\n" +
+                 (rng1.empty() ? std::string()
+                               : "row RNG-1 cycles/byte 3.1 1.2 yes " + std::string(rng1) + "\n")) +
          std::string(more);
 }
 
@@ -3401,11 +3408,14 @@ TEST(RunSummary, TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBe
                  at + "the row says missed, and the summary ([simd-rerun-summary.txt](" +
                      std::string(kSummary) + ")) says met");
   expect_refused(summary_inputs("missed", run_files({kLanes})),
-                 at + "0 rows other than the widest lanes' carry met or missed");
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-novec");
   DocsInputs two = summary_inputs("missed", both);
   two.verdicts = swapped(two.verdicts, "stretch,missed,files,results/linux-zen1/",
                          "stretch,missed,files," + run_files({kNovec}) + " results/linux-zen1/");
-  expect_refused(two, at + "2 rows other than the widest lanes' carry met or missed");
+  expect_refused(two, at + "the row (stretch) says missed: a met or missed row of a target the "
+                           "summary judges is the row of the condition it judges, or RNG-4's "
+                           "stretch on the widest lanes' file alone "
+                           "(simd-math-inverse-normal-lanes-4)");
   expect_refused(summary_inputs("missed", run_files({kPlain})),
                  at + "the row does not cite the run's file of simd-math-inverse-normal-novec");
   expect_refused(summary_inputs("missed", run_files({kNovec})),
@@ -3441,16 +3451,127 @@ TEST(RunSummary, ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy) {
 
   const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
   expect_refused(withdrawn(plain, "missed"),
-                 at + "the summary does not judge it (not-judged-withdrawn), and a row other "
-                      "than the widest lanes' says missed");
-  expect_refused(withdrawn(run_files({kLanes}), "missed"),
-                 at + "the summary does not judge it (not-judged-withdrawn), and no row of it "
-                      "says so with neither met nor missed");
+                 at + "the summary does not judge it (not-judged-withdrawn), and its row says "
+                      "missed");
+  // A context row, as RNG-4's on mac-m4max: no why beside it, and it is not the judged row.
+  DocsInputs context = withdrawn(plain, "waiting");
+  context.verdicts += "RNG-4,linux-zen1,context: one lane,waiting,pending,,,,,\n";
+  const auto with_context = render_docs(context);
+  ASSERT_TRUE(with_context.has_value()) << with_context.error();
+  const std::string& page = with_context->results_md;
+  const std::string why = "not judged by registered run 5's summary";
+  EXPECT_EQ(page.find(why), page.rfind(why)) << page;
+  const std::size_t row_at = page.find("| context: one lane |");
+  ASSERT_NE(row_at, std::string::npos) << page;
+  EXPECT_FALSE(page.substr(row_at, page.find('\n', row_at) - row_at).contains(why)) << page;
+  DocsInputs twice = withdrawn(plain, "waiting");
+  twice.verdicts += "RNG-4,linux-zen1,47 scalar,waiting,pending,,,,,\n";
+  expect_refused(twice, "RNG-4 on linux-zen1 has two rows of one condition");
+  context.verdicts = swapped(context.verdicts, "47 scalar,waiting", "47 scalar bar,waiting");
+  expect_refused(context, at + "no row of the condition \"47 scalar\", which the summary judges");
   DocsInputs filed = withdrawn(plain, "waiting");
   filed.files.push_back(corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}));
   expect_refused(filed, "results/linux-zen1/" + std::string(kNovec) +
                             " is a file of step simd-math-inverse-normal-novec, which "
                             "results/linux-zen1/records/simd-rerun-steps-1.txt says was withdrawn");
+}
+
+// Only RNG-4's stretch, on the widest lanes' file of the run alone, is judged as before; any other
+// met or missed row of a target the summary judges is refused.
+TEST(RunSummary, OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  const std::string rule =
+      " a met or missed row of a target the summary judges is the row of the condition it "
+      "judges, or RNG-4's stretch on the widest lanes' file alone "
+      "(simd-math-inverse-normal-lanes-4)";
+  const auto with_one_lane = [&both] {
+    DocsInputs in = summary_inputs("missed", both);
+    in.files.push_back(corrected_file(kLanes1, kOld, {"simd-math.inverse-normal-lanes-1"}));
+    return in;
+  };
+  // A met row at one lane beside the summary's missed row.
+  DocsInputs one = with_one_lane();
+  one.benchmarks =
+      swapped(one.benchmarks, "the stretch, missed.", "the stretch, missed; 47 at one lane, met.");
+  one.verdicts += "RNG-4,linux-zen1,47 at one lane,met,files," + run_files({kLanes1}) + ",,,,\n";
+  quote(one, "RNG-4,linux-zen1,47 at one lane", "47 at one lane, met");
+  expect_refused(one, at + "the row (47 at one lane) says met:" + rule);
+  // The stretch on a narrower lane count than the run's widest.
+  DocsInputs narrow = with_one_lane();
+  narrow.verdicts = swapped(narrow.verdicts, "stretch,missed,files," + run_files({kLanes}),
+                            "stretch,missed,files," + run_files({kLanes1}));
+  expect_refused(narrow, at + "the row (stretch) says missed:" + rule);
+  // The widest lanes' file under a condition that is not the stretch's.
+  DocsInputs named = summary_inputs("missed", both);
+  named.verdicts =
+      swapped(named.verdicts, "RNG-4,linux-zen1,stretch,", "RNG-4,linux-zen1,the stretch,");
+  quote(named, "RNG-4,linux-zen1,stretch", "");
+  quote(named, "RNG-4,linux-zen1,the stretch", "the stretch, missed");
+  expect_refused(named, at + "the row (the stretch) says missed:" + rule);
+  // Two stretch rows.
+  DocsInputs two = summary_inputs("missed", both);
+  two.verdicts += "RNG-4,linux-zen1,stretch missed,missed,files," + run_files({kLanes}) + ",,,,\n";
+  quote(two, "RNG-4,linux-zen1,stretch missed", "the stretch, missed");
+  expect_refused(
+      two, at + "two stretch rows on the widest lanes' file simd-math-inverse-normal-lanes-4");
+}
+
+// A split or marked row of a target the summary judges prints met or missed in its runs: refused.
+TEST(RunSummary, ASplitOrMarkedRowOfATargetTheSummaryJudgesIsRefused) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  state(in.benchmarks, "RNG-4", "on `linux-zen1`: 40.0 cycles, met, marked; not counted.");
+  in.verdicts +=
+      "RNG-4,linux-zen1,plain,marked,files," + run_files({kPlain}) + ",,,met 40.0,twice\n";
+  expect_refused(in,
+                 "results/verdicts.csv: RNG-4 on linux-zen1: the row (plain) is marked, whose "
+                 "runs print met or missed");
+}
+
+// RNG-1 (the philox kernel, no condition) is held as RNG-4 is: each summary state.
+DocsInputs rng1_inputs(std::string_view summary, std::string_view word) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### RNG-1: philox\n";
+  if (word != "waiting") {
+    state(in.benchmarks, "RNG-1", "on `linux-zen1`: " + std::string(word) + ".");
+  }
+  in.files.push_back(corrected_file(kPhiloxNovec, kOld, {"simd-math.philox-novec"}));
+  in.files.push_back(corrected_file(kPhiloxPlain, kOld, {"simd-math.philox-plain"}));
+  if (word == "waiting") {
+    in.benchmarks += "- Waiting on `linux-zen1` for RNG-1.\n";
+    in.verdicts += "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
+  } else {
+    in.verdicts += "RNG-1,linux-zen1,," + std::string(word) + ",files," +
+                   run_files({kPhiloxNovec, kPhiloxPlain}) + ",,,,\n";
+    quote(in, "RNG-1,linux-zen1,", word);
+  }
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, "", summary);
+  return in;
+}
+
+TEST(RunSummary, RngOneIsHeldToTheSummaryAsRngFourIs) {
+  for (const std::string_view word : {"met", "missed"}) {
+    const auto docs = render_docs(rng1_inputs(word, word));
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    EXPECT_TRUE(has(docs->results_md, "novec 3.1 cycles/byte, plain 1.2 cycles/byte"))
+        << docs->results_md;
+  }
+  const std::string at = "results/verdicts.csv: RNG-1 on linux-zen1: ";
+  expect_refused(rng1_inputs("missed", "met"), at + "the row says met, and the summary");
+  const std::string why = "not judged by registered run 5's summary ([simd-rerun-summary.txt](" +
+                          std::string(kSummary) + ")): ";
+  const auto withdrawn = render_docs(rng1_inputs("not-judged-withdrawn", "waiting"));
+  ASSERT_TRUE(withdrawn.has_value()) << withdrawn.error();
+  EXPECT_TRUE(has(withdrawn->results_md, why + "the step `simd-math-philox-novec` was withdrawn"))
+      << withdrawn->results_md;
+  const auto unrecorded = render_docs(rng1_inputs("not-judged-no-record", "waiting"));
+  ASSERT_TRUE(unrecorded.has_value()) << unrecorded.error();
+  EXPECT_TRUE(has(unrecorded->results_md,
+                  why + "the host has no vectorisation record of its measured build"))
+      << unrecorded->results_md;
+  expect_refused(rng1_inputs("not-judged-no-record", "met"),
+                 at + "the summary does not judge it (not-judged-no-record), and its row says met");
 }
 
 // A row citing a file of the run holds words only in its note; the figures beside it are the
