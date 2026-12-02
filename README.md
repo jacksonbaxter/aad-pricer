@@ -63,6 +63,10 @@ ctest --preset release
 | `release-avx2` | Optimised, AVX2 with FMA, x86-64 only |
 | `release-avx512` | Optimised, AVX-512, x86-64 only. Build only: it has no test preset |
 
+After the `release` build, `build/release/bin/aadp_example_price_asian` runs the usage example, [`examples/price_asian.cpp`](examples/price_asian.cpp): it prints a geometric Asian call's Monte Carlo price and its Greeks from the tape, each with its standard error, and the ctest `aadp_example_price_asian` judges the price and delta against their closed-form values by the tolerance rule.
+
+The benchmark binaries, `aadp_bench_aad`, `aadp_bench_simd` and `aadp_bench_implied_vol`, are built into the same `build/release/bin/`; `BENCHMARKS.md`, "How Phase 3 numbers are produced", gives the commands of the published runs.
+
 Fetch the data before running the real-file tests. Without it they skip, and `scripts/check.sh` counts a skipped test as a failure.
 
 ```sh
