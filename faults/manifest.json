@@ -17317,6 +17317,49 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowOfAHostThatDoesNotWaitIsRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-read-file-uncounted",
+      "kind": "check",
+      "covers": "a host folder's sentence names each file of it that the pages read, with what reads it",
+      "bug": "The note's file is read and its figures printed, and the folder's sentence still says that nothing on the pages reads its files.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (rule->reads != \"-\") {",
+          "replace": "      if (rule->reads == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-unread-file-counted",
+      "kind": "check",
+      "covers": "a host folder's sentence names only the files the pages take words or figures from, not every file the tool has",
+      "bug": "Every file a note row names is counted as read by the pages, even when no row is marked and no word of it is printed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (rule->reads != \"-\") {",
+          "replace": "      if (rule->reads == \"?\") {"
+        },
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (auto marked =",
+          "replace": "    for (const NoteRule& r : *rules) {\n      if (r.host == rule.host && r.reads != \"-\") {\n        out.hosts[rule.host].reads[r.reads] = \"the note\";\n      }\n    }\n    if (auto marked ="
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

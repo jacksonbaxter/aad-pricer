@@ -2927,6 +2927,50 @@ TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
       << docs.error();
 }
 
+// A host folder's sentence names each file of it that the pages read, with what reads it, and
+// says that nothing reads the others; a file the tool has but takes nothing from is not named.
+TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
+  const auto with = [](std::size_t files) {
+    DocsInputs in = remeasured_inputs();
+    in.remeasure_notes =
+        swapped(in.remeasure_notes, "results/r.txt", "results/linux-zen1/records/r.txt");
+    in.note_files["results/linux-zen1/records/r.txt"] = in.note_files.at("results/r.txt");
+    in.note_files.erase("results/r.txt");
+    in.folders_table = "folder,what,explained\nrecords,the compiler's records,docs/R.md\n";
+    in.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = files});
+    return in;
+  };
+  const auto docs = render_docs(with(2));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md,
+          "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. The pages "
+          "read 1 of them: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
+          "No table, figure or verdict reads the other 1, and no time in it is a published "
+          "timing; [docs/R.md](docs/R.md) explains them.\n"))
+      << docs->results_md;
+  const auto one = render_docs(with(1));
+  ASSERT_TRUE(one.has_value()) << one.error();
+  EXPECT_TRUE(has(one->results_md,
+                  "\n`results/linux-zen1/records/` holds 1 file: the compiler's records. The pages "
+                  "read it: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
+                  "[docs/R.md](docs/R.md) explains them.\n"))
+      << one->results_md;
+
+  // The source's published rows are of another commit: no row is marked, and the note takes
+  // nothing from the record, which the tool has all the same.
+  DocsInputs unread = with(2);
+  unread.measured_sources = swapped(unread.measured_sources, testing::kCommit, "abc");
+  const auto none = render_docs(unread);
+  ASSERT_TRUE(none.has_value()) << none.error();
+  EXPECT_TRUE(
+      has(none->results_md,
+          "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. No table, "
+          "figure or verdict on these pages reads them, and no time in them is a published "
+          "timing; [docs/R.md](docs/R.md) explains them.\n"))
+      << none->results_md;
+}
+
 // A note row (call, other or vectorised) stands only while its host waits: one of a placed host,
 // or of a source no longer measured again, is refused; one of a host that still waits stands.
 TEST(Remeasure, ANoteRowOfAHostThatDoesNotWaitIsRefused) {

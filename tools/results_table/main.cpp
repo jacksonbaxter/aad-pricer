@@ -158,7 +158,8 @@ bool read_host_directory(const fs::path& path, const std::string& name,
       return false;
     }
     if (entry.is_directory()) {
-      // A folder of a host is counted and described, and none of its files is read.
+      // A folder of a host is counted and described; of its files only the records above, and
+      // those the note's rows name, are read.
       std::size_t count = 0;
       for (const auto& inner : fs::recursive_directory_iterator(entry.path())) {
         count += inner.is_regular_file() ? 1U : 0U;

@@ -301,7 +301,8 @@ struct DocsFile {
   std::string text;
 };
 
-// A folder under results/<host>/: the pages read none of its files, and say what it holds.
+// A folder under results/<host>/: the pages say what it holds, and name each of its files they
+// read (run_records, note_files) with what reads it.
 struct DocsFolder {
   std::string host_dir;
   std::string name;

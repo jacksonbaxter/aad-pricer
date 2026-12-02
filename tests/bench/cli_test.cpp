@@ -698,11 +698,27 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
   EXPECT_NE(page.find("unit-vectorisation-pricer-1.txt)) shows no vectorised loop"),
             std::string::npos)
       << page;
+  // The folder's sentence names the two records the pages read, and not the third file.
+  EXPECT_NE(page.find("\n`results/linux-zen1/records/` holds 3 files: the run's records. The "
+                      "pages read 2 of them: [simd-rerun-steps-1.txt](results/linux-zen1/records/"
+                      "simd-rerun-steps-1.txt), for which record is the second build's; "
+                      "[unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
+                      "unit-vectorisation-pricer-1.txt), for the paragraph on the second build, "
+                      "and the line on each of its rows. No table, figure or verdict reads the "
+                      "other 1, and no time in it is a published timing; "
+                      "[docs/RUNS.md](docs/RUNS.md) explains them.\n"),
+            std::string::npos)
+      << page;
   fs::remove(host / "records" / "simd-rerun-steps-1.txt");
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
   const std::string without = slurp(repo / "RESULTS.md");
   EXPECT_EQ(without.find("| simd-european.scalar, vectorisers off"), std::string::npos) << without;
   EXPECT_NE(without.find("are not published: no step record of its run at `0123456`"),
+            std::string::npos)
+      << without;
+  // With no step record, the unit record is not read: the sentence names no file.
+  EXPECT_NE(without.find("\n`results/linux-zen1/records/` holds 2 files: the run's records. No "
+                         "table, figure or verdict on these pages reads them"),
             std::string::npos)
       << without;
 }

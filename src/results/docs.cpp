@@ -1563,6 +1563,10 @@ struct FaultEntry {
   FaultReport report;
 };
 
+// The committed files under a host's folders that the pages take words or figures from, by path
+// from the root -> what on the pages reads each.
+using FileReads = std::map<std::string, std::string, std::less<>>;
+
 struct FolderNote {
   std::string name;
   std::size_t files = 0;
@@ -2544,17 +2548,44 @@ std::map<std::string, std::string, std::less<>> host_workload_notes(
   return notes;
 }
 
-// One line per folder of a host: what it holds, that nothing here reads it, and where it is
-// explained.
-std::string folders_note(std::string_view label, const HostFiles& host) {
+// What a folder's line says of the files the pages read: each with its link and what reads it
+// (`read`), and of the `others` that nothing reads, that no time in them is a published timing.
+std::string read_clause(const std::vector<std::string>& read, std::size_t others) {
+  if (read.empty()) {
+    return " No table, figure or verdict on these pages reads them, and no time in them is a "
+           "published timing; ";
+  }
+  std::string out = " The pages read " +
+                    (others == 0 ? std::string(read.size() == 1 ? "it" : "every one of them")
+                                 : std::to_string(read.size()) + " of them") +
+                    ": ";
+  for (std::size_t i = 0; i < read.size(); ++i) {
+    out += (i == 0 ? "" : "; ") + read[i];
+  }
+  out += '.';
+  if (others == 0) {
+    return out + " ";
+  }
+  return out + " No table, figure or verdict reads the other " + std::to_string(others) +
+         (others == 1 ? ", and no time in it is a published timing; "
+                      : ", and no time in them is a published timing; ");
+}
+
+// One line per folder of a host: what it holds; each of its files the pages read, with what reads
+// it (`reads`: every file the pages take words or figures from, by path); that nothing here
+// reads the others; and where it is explained.
+std::string folders_note(std::string_view label, const HostFiles& host, const FileReads& reads) {
   std::string out;
   for (const FolderNote& folder : host.folders) {
-    out += "\n`results/" + std::string(label) + "/" + folder.name + "/` holds " +
-           std::to_string(folder.files) + (folder.files == 1 ? " file: " : " files: ") +
-           folder.what +
-           ". No table, figure or verdict on these pages reads them, and no time in them is a "
-           "published timing; " +
-           link(folder.explained) + " explains them.\n";
+    const std::string at = "results/" + std::string(label) + "/" + folder.name + "/";
+    std::vector<std::string> read;
+    for (auto r = reads.lower_bound(at); r != reads.end() && r->first.starts_with(at); ++r) {
+      read.push_back("[" + r->first.substr(at.size()) + "](" + r->first + "), for " + r->second);
+    }
+    const std::size_t others = folder.files > read.size() ? folder.files - read.size() : 0;
+    out += "\n`" + at + "` holds " + std::to_string(folder.files) +
+           (folder.files == 1 ? " file: " : " files: ") + folder.what + "." +
+           read_clause(read, others) + link(folder.explained) + " explains them.\n";
   }
   return out;
 }
@@ -2960,6 +2991,9 @@ struct HostNote {
   std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> marks;
   std::map<std::string, std::string, std::less<>> texts;  // mark -> its words, once a host
   std::string replaced;  // the sentence of the host's replaced row, or nothing
+  // Each committed file whose words or figures the note takes, by path -> what on the pages
+  // reads it; only a file a printed mark's words come from.
+  std::map<std::string, std::string, std::less<>> reads;
 };
 
 struct Remeasure {
@@ -3258,6 +3292,9 @@ std::expected<void, std::string> mark_host(const DocsInputs& inputs, std::string
         return std::unexpected(words.error());
       }
       note.texts[mark] = *words;
+      if (rule->reads != "-") {
+        note.reads[rule->reads] = "the note (" + mark + ")";
+      }
     }
   }
   return {};
@@ -3641,6 +3678,8 @@ struct HostBuilds {
   std::set<std::string, std::less<>> unpublished;    // second-build files whose rows are absent
   std::string paragraph;                             // under the host's benchmark table
   std::string row_line;  // on each published second-build row: the unit record and its finding
+  // The run's records the pages take words from, by path -> what on the pages reads it.
+  std::map<std::string, std::string, std::less<>> reads;
 };
 
 using Builds = std::map<std::string, HostBuilds, std::less<>>;
@@ -3738,11 +3777,10 @@ std::vector<std::string> record_rows(const std::vector<ReportTable>& tables, std
 
 // Why the second build's rows are not published, or empty when its pricer unit's record, the one
 // of its commit whose binary is the step record's second binary, shows no vectorised loop and no
-// straight-line packing; `link` is that record's link.
-std::expected<std::string, std::string> second_build_refusal(const DocsInputs& inputs,
-                                                             std::string_view label,
-                                                             std::string_view commit,
-                                                             std::string& link) {
+// straight-line packing; `link` is that record's link. The records it reads go to `reads`.
+std::expected<std::string, std::string> second_build_refusal(
+    const DocsInputs& inputs, std::string_view label, std::string_view commit, std::string& link,
+    std::map<std::string, std::string, std::less<>>& reads) {
   const auto steps =
       one_record(inputs, label, kStepRecordPrefix,
                  {{"commit", std::string(commit)}, {"host_label", std::string(label)}});
@@ -3752,6 +3790,7 @@ std::expected<std::string, std::string> second_build_refusal(const DocsInputs& i
   if (!*steps) {
     return "no step record of its run at `" + short_commit(commit) + "` is in the tree";
   }
+  reads[steps.value()->first] = "which record is the second build's";
   const std::string binary(steps.value()->second.required("second_binary_sha256_before"));
   const auto unit = one_record(inputs, label, kUnitRecordPrefix,
                                {{"summary", "unit_vectorisation 1"},
@@ -3765,6 +3804,7 @@ std::expected<std::string, std::string> second_build_refusal(const DocsInputs& i
     return "no record of its pricer unit, of its binary in the step record, is in the tree";
   }
   const std::string& path = unit.value()->first;
+  reads[path] = "the paragraph on the second build";
   link = "[" + path.substr(path.rfind('/') + 1) + "](" + path + ")";
   const auto tables = read_report(unit.value()->second);
   if (!tables) {
@@ -3801,7 +3841,8 @@ std::string named_rows(const std::vector<std::string>& workloads, std::string_vi
 std::expected<HostBuilds, std::string> second_build(
     const DocsInputs& inputs, std::string_view label, const HostFiles& host,
     std::map<std::string, Build, std::less<>> builds) {
-  HostBuilds out{.builds = std::move(builds), .unpublished = {}, .paragraph = {}, .row_line = {}};
+  HostBuilds out{
+      .builds = std::move(builds), .unpublished = {}, .paragraph = {}, .row_line = {}, .reads = {}};
   std::set<std::string, std::less<>> commits;
   std::vector<std::string> workloads;
   for (const ResultsEntry& e : host.results) {
@@ -3830,7 +3871,7 @@ std::expected<HostBuilds, std::string> second_build(
   std::string link;
   std::string why = "no file of it is in the tree";
   if (!commits.empty()) {
-    auto refused = second_build_refusal(inputs, label, *commits.begin(), link);
+    auto refused = second_build_refusal(inputs, label, *commits.begin(), link, out.reads);
     if (!refused) {
       return std::unexpected(refused.error());
     }
@@ -3845,6 +3886,9 @@ std::expected<HostBuilds, std::string> second_build(
     return out;
   }
   out.unpublished.clear();
+  for (auto& [path, words] : out.reads) {
+    words += path.contains(kUnitRecordPrefix) ? ", and the line on each of its rows" : "";
+  }
   out.row_line =
       "; " + link + ": no vectorised loop and no straight-line packing in the pricer's unit";
   out.paragraph += "Rows named " + off +
@@ -3981,11 +4025,11 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
                                                      const Conditions& conditions,
                                                      const std::vector<VerdictRow>& verdicts,
                                                      const FileLinks& registrations,
-                                                     const HostNote& note,
-                                                     const HostBuilds& builds) {
+                                                     const HostNote& note, const HostBuilds& builds,
+                                                     const FileReads& reads) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
-                    files_table(label, host, conditions) + folders_note(label, host) +
+                    files_table(label, host, conditions) + folders_note(label, host, reads) +
                     note.replaced;
   if (host.results.empty()) {
     return out;
@@ -5584,6 +5628,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
+      "Each folder of a host is counted, and its sentence names each file of it that the pages "
+      "read, with what reads it, generated from what the tool reads to make them. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
       "by the system a fault is marked for, and each fault-injection report's counts, from its "
       "lines, the faults for another system counted apart from those run. "
@@ -5591,7 +5637,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "a fault is run and on the full runs and what they caught; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
-      "`results/run_conditions.csv`; the notes, "
+      "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
+      "holds; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
       "headings and the words the rows quote; what a test row's tests assert, or whether they "
       "pass, which ctest checks; a curated file's figures against the run they came from; and "
@@ -5759,12 +5806,26 @@ std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
 
 namespace {
 
+// Every committed file under a host's folders that the pages take words or figures from: the
+// note's files and the run's records, each with what reads it.
+FileReads files_read(const Remeasure& notes, const Builds& builds) {
+  FileReads out;
+  for (const auto& [label, note] : notes.hosts) {
+    out.insert(note.reads.begin(), note.reads.end());
+  }
+  for (const auto& [label, built] : builds) {
+    out.insert(built.reads.begin(), built.reads.end());
+  }
+  return out;
+}
+
 // Each host's section of RESULTS.md, with its registered files' links and its rows' marks; a
 // section that speaks of prediction is refused.
 std::expected<std::vector<std::string>, std::string> host_sections(
     const Hosts& hosts, const Conditions& conditions, const std::vector<VerdictRow>& verdicts,
     const RegisteredFiles& registered, const Remeasure& notes, const Builds& builds) {
   std::vector<std::string> out;
+  const FileReads reads = files_read(notes, builds);
   for (const auto& [label, host] : hosts) {
     const auto files = registered.find(label);
     const auto marks = notes.hosts.find(label);
@@ -5772,7 +5833,7 @@ std::expected<std::vector<std::string>, std::string> host_sections(
     auto section = host_section(label, host, conditions, verdicts,
                                 files == registered.end() ? FileLinks{} : files->second,
                                 marks == notes.hosts.end() ? HostNote{} : marks->second,
-                                built == builds.end() ? HostBuilds{} : built->second);
+                                built == builds.end() ? HostBuilds{} : built->second, reads);
     if (!section) {
       return std::unexpected(section.error());
     }
