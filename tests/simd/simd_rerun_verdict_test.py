@@ -222,6 +222,13 @@ def step_stamp(i, second):
     return f"20261202T10{i:02d}{second:02d}Z"
 
 
+# Withdrawal reasons as the runner writes them in the step record. A step never run to its end has none
+# in its file, end, exit and CPU cells (and in its start, unless it was cut off once started); a
+# step withdrawn after it wrote its file names that file.
+UNFINISHED = ("not-run", "cut-off")
+NAMED_FILE = ("cpu5-busy", "header-", "stamp-outside-step", "move-changed", "proc-stat-unreadable")
+
+
 def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, start_second=0,
                 commit=RUN_COMMIT, name="simd-rerun-steps-20261202T100000Z.txt", second_after=SECOND_BINARY):  # fmt: skip
     lines = ["aadp-results 1", "record: simd-rerun-steps 1", f"host_label: {host}", f"commit: {commit}",
@@ -241,10 +248,18 @@ def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, 
     rows = []
     for i, stem in enumerate(stems(host)):
         reason = withdrawn.get(stem) if isinstance(withdrawn, dict) else None
+        if reason in UNFINISHED:  # as the runner writes a step never run to its end: none where nothing was read
+            cells = ["none", step_stamp(i, start_second) if reason == "cut-off" else "none", "none", "none",
+                     "withdrawn", reason] + (["none"] * 8 if linux else [])  # fmt: skip
+            rows.append((stem, cells))
+            continue
         status, code = ("withdrawn", "9" if reason == "exit-9" else "0") if reason else ("ran", "0")
-        file = "none" if reason else f"{stem}-{step_stamp(i, 1)}.txt"
+        # The runner names a withdrawn step's file when it wrote one (it is kept apart, not in the run's folder).
+        file = f"{stem}-{step_stamp(i, 1)}.txt" if not reason or reason.startswith(NAMED_FILE) else "none"
         cells = [file, step_stamp(i, start_second), step_stamp(i, 50), code, status, reason or "none"]
-        if linux:
+        if linux and reason == "proc-stat-unreadable":
+            cells += ["none"] * 8
+        elif linux:
             sibling = 0.031 if reason and reason.startswith("cpu5") else (ran_busy or {}).get(stem, 0.001)
             cells += [rs.real_cell(1.0 if c == 4 else sibling if c == 5 else 0.003) for c in range(8)]
         rows.append((stem, cells))
@@ -599,6 +614,40 @@ def variants(scratch):
           and cells(out, "rerun_verdicts").get("RNG-4", {}).get("verdict") == "not-judged-no-record")  # fmt: skip
 
 
+def runner_form(scratch):
+    """Step records as the linux-zen1 runner writes them: a step withdrawn after it wrote its file
+    names that file (kept apart, not among the run's); a step never run to its end has none in its
+    file, end, exit and CPU cells; a run stopped part-way records every later step not-run. The
+    same unfinished rows, with no CPU cells, on mac-m4max."""
+    reasons = {"simd-math-exp-plain": "cpu5-busy-0.0201", "simd-math-log-plain": "exit-9",
+               "simd-math-philox-novec": "header-reportable", "simd-math-philox-lanes-1": "header-commit",
+               "simd-math-xoshiro256pp-scalar": "header-cxx-flags", "simd-math-normal-cdf-lanes-1": "proc-stat-unreadable",
+               "simd-math-normal-cdf-plain": "stamp-outside-step", "simd-math-log-lanes-1": "move-changed"}  # fmt: skip
+    root = fixture(scratch / "runner-mixed", "linux-zen1", withdrawn=reasons)
+    code, out, err = run(root, "linux-zen1")
+    rows = cells(out, "rerun_rows")
+    check("the runner's withdrawal reasons: a summary, each step's row withdrawn with its reason",
+          code == 0 and all((rows.get(stem, {}).get("published"), rows.get(stem, {}).get("reason")) == ("withdrawn", why)
+                            for stem, why in reasons.items()))  # fmt: skip
+    if code != 0:
+        print(err)
+    for host in ("linux-zen1", "mac-m4max"):
+        order = stems(host)
+        cut = order.index("simd-math-philox-plain")
+        stopped = {order[cut]: "cut-off"} | {stem: "not-run" for stem in order[cut + 1 :]}
+        root = fixture(scratch / f"runner-stopped-{host}", host, withdrawn=stopped)
+        code, out, err = run(root, host)
+        rows = cells(out, "rerun_rows")
+        off = cells(out, "rerun_vectorisers_off").get("simd-asian252", {})
+        check(f"a run stopped part-way on {host}: a summary; the cut-off step and every later one withdrawn with "
+              "their reasons, the second build's rows not judged",
+              code == 0 and rows.get("simd-math-philox-plain", {}).get("reason") == "cut-off"
+              and all(rows.get(stem, {}).get("reason") == "not-run" for stem in order[cut + 1 :])
+              and off.get("result") == "not-judged-withdrawn")  # fmt: skip
+        if code != 0:
+            print(err)
+
+
 def refused(scratch, name, mutate, words, host="linux-zen1"):
     root = fixture(scratch / re.sub(r"[^a-z0-9]+", "-", name), host)
     mutate(root)
@@ -785,6 +834,7 @@ def main():
     linux(scratch, reader)
     mac(scratch)
     variants(scratch)
+    runner_form(scratch)
     refusals(scratch)
     ungrouped(scratch)
     check_mode(scratch)

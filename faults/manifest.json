@@ -13680,6 +13680,56 @@
       "reason": "FAILED: linux-zen1: the outcomes in two groups apart",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unfinished-step-refused",
+      "kind": "check",
+      "covers": "registration 5's summary reads a step record with steps never run to its end, as the runner writes them",
+      "bug": "A withdrawn step must carry a numeric exit, so a record with a cut-off or not-run step (exit none) is refused whole and no summary is made of the steps that ran.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        elif status != \"withdrawn\" or not reason or reason == \"none\":",
+          "replace": "        elif status != \"withdrawn\" or not reason or reason == \"none\" or not re.fullmatch(r\"-?\\d+\", row.get(\"exit\", \"\")):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a run stopped part-way on linux-zen1: ",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-withdrawn-file-named",
+      "kind": "check",
+      "covers": "registration 5's summary reads a withdrawn step that names the file it wrote, kept apart from the run's",
+      "bug": "A withdrawn step whose record names its file is refused as though that file were among the run's, so a header or sibling withdrawal stops the summary.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if step[\"status\"] == \"withdrawn\" and stem in found:",
+          "replace": "        if step[\"status\"] == \"withdrawn\" and (stem in found or step[\"file\"] != \"none\"):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the runner's withdrawal reasons: a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
