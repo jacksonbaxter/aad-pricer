@@ -1,7 +1,7 @@
 // Prints the markdown results table for the given files and directories, and with --docs writes
-// or checks RESULTS.md and the README's headline (results/docs.hpp). It is the only way the docs
-// get numbers. Each directory under results/ is named for its host, and a file filed under
-// another host's directory is refused.
+// or checks RESULTS.md, the README's headline and its count of faults (results/docs.hpp). It is
+// the only way the docs get numbers. Each directory under results/ is named for its host, and a
+// file filed under another host's directory is refused.
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
@@ -281,15 +281,21 @@ std::expected<std::optional<aadp::results::Writeup>, std::string> render_writeup
   return std::optional<aadp::results::Writeup>(std::move(*writeup));
 }
 
-// A table of results/ that the pages need: its text, or false, having said that it is missing.
-bool read_table(const fs::path& root, std::string_view name, std::string& text) {
-  const fs::path path = root / "results" / name;
+// A file of the tree that the pages need, by its path from the root: its text, or false, having
+// said that it is missing.
+bool read_input(const fs::path& root, std::string_view relative, std::string& text) {
+  const fs::path path = root / relative;
   if (!fs::is_regular_file(path)) {
-    std::cerr << "results_table: results/" << name << " is missing\n";
+    std::cerr << "results_table: " << relative << " is missing\n";
     return false;
   }
   text = slurp(path);
   return true;
+}
+
+// A table of results/ that the pages need, as read_input.
+bool read_table(const fs::path& root, std::string_view name, std::string& text) {
+  return read_input(root, "results/" + std::string(name), text);
 }
 
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
@@ -316,17 +322,14 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   inputs.folders_table = slurp(folders);
+  // The manifest is what the README's count of faults is read from.
   if (!read_table(root, kRetiredName, inputs.retired_names) ||
       !read_table(root, kRegistrationsName, inputs.registrations) ||
+      !read_input(root, "scripts/measured_sources.csv", inputs.measured_sources) ||
+      !read_input(root, "faults/manifest.json", inputs.faults_manifest) ||
       !read_table(root, kRemeasureName, inputs.remeasure_notes)) {
     return kExitRefused;
   }
-  const fs::path sources = root / "scripts" / "measured_sources.csv";
-  if (!fs::is_regular_file(sources)) {
-    std::cerr << "results_table: scripts/measured_sources.csv is missing\n";
-    return kExitRefused;
-  }
-  inputs.measured_sources = slurp(sources);
   // The files the note reads, each by the path its row names; render_docs refuses one missing.
   for (const std::string& path : aadp::results::remeasure_note_reads(inputs.remeasure_notes)) {
     if (fs::is_regular_file(root / path)) {
@@ -360,7 +363,10 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return 0;
   }
   const fs::path readme_path = root / "README.md";
-  const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline);
+  const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline)
+                          .and_then([&](const std::string& text) {
+                            return aadp::results::splice_fault_count(text, docs->fault_count);
+                          });
   if (!readme) {
     std::cerr << "results_table: " << readme.error() << "\n";
     return kExitRefused;

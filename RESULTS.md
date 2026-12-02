@@ -448,11 +448,11 @@ No row of `results/run_conditions.csv` covers a file of this host whose run is `
 
 ### Fault-injection reports
 
-Each plants one bug at a time and records whether its check caught it. The manifest has grown since; `docs/NOTES.md` has the later runs.
+Each plants one bug at a time and records whether its check caught it. A fault marked for another system is not run on this one, and is counted apart from the faults run. The manifest has grown since; `docs/NOTES.md` has the later runs.
 
-| file | commit | time (UTC) | faults run | scope | summary |
-|---|---|---|---|---|---|
-| [fault-injection-20261103T165305Z.txt](results/linux-zen1/fault-injection-20261103T165305Z.txt) | `dba8dc5` | 2026-11-03T16:53:05Z | 29 | subset, 29 of 41 faults, leaving out check-asan, check-ubsan, check-tsan, fuzz-smoke, fuzz-cp950, fuzz-taifex-options, fuzz-taifex-futures, fuzz-plan, fuzz-references, fuzz-measure-line, fuzz-results-file, fuzz-results-json. Linux host run: the 9 fuzz faults and the check-asan, check-ubsan and check-tsan sanitizer faults run only on the Mac by rule, so they are left out here | caught=29 not-caught=0 not-applied=0 baseline-failed=0 |
+| file | commit | time (UTC) | faults run | for another system, not run | scope | summary |
+|---|---|---|---|---|---|---|
+| [fault-injection-20261103T165305Z.txt](results/linux-zen1/fault-injection-20261103T165305Z.txt) | `dba8dc5` | 2026-11-03T16:53:05Z | 29 | 0 | subset, 29 of 41 faults, leaving out check-asan, check-ubsan, check-tsan, fuzz-smoke, fuzz-cp950, fuzz-taifex-options, fuzz-taifex-futures, fuzz-plan, fuzz-references, fuzz-measure-line, fuzz-results-file, fuzz-results-json. Linux host run: the 9 fuzz faults and the check-asan, check-ubsan and check-tsan sanitizer faults run only on the Mac by rule, so they are left out here | caught=29 not-caught=0 not-applied=0 baseline-failed=0 |
 
 `results/linux-zen1/counters/` holds 42 files: the runs under a hardware-counter wrapper and the plain runs beside them with their summary. No table, figure or verdict on these pages reads them, and no time in them is a published timing; [docs/REGISTERED-RUNS.md](docs/REGISTERED-RUNS.md) explains them.
 
@@ -2297,11 +2297,11 @@ No row of `results/run_conditions.csv` covers a file of this host whose run is `
 
 ### Fault-injection reports
 
-Each plants one bug at a time and records whether its check caught it. The manifest has grown since; `docs/NOTES.md` has the later runs.
+Each plants one bug at a time and records whether its check caught it. A fault marked for another system is not run on this one, and is counted apart from the faults run. The manifest has grown since; `docs/NOTES.md` has the later runs.
 
-| file | commit | time (UTC) | faults run | scope | summary |
-|---|---|---|---|---|---|
-| [fault-injection-20261103T162544Z.txt](results/mac-m4max/fault-injection-20261103T162544Z.txt) | `4928e8f` | 2026-11-03T16:25:44Z | 41 | all 41 faults | caught=41 not-caught=0 not-applied=0 baseline-failed=0 |
+| file | commit | time (UTC) | faults run | for another system, not run | scope | summary |
+|---|---|---|---|---|---|---|
+| [fault-injection-20261103T162544Z.txt](results/mac-m4max/fault-injection-20261103T162544Z.txt) | `4928e8f` | 2026-11-03T16:25:44Z | 41 | 0 | all 41 faults | caught=41 not-caught=0 not-applied=0 baseline-failed=0 |
 
 `results/mac-m4max/records/` holds 1 file: the compiler's records of what it vectorised in each timed scalar loop of a measured build and in the scalar pricer's unit. No table, figure or verdict on these pages reads them, and no time in them is a published timing; [docs/REGISTERED-RUNS.md](docs/REGISTERED-RUNS.md) explains them.
 
@@ -3732,19 +3732,20 @@ The tables derived from the option chain keep its terms. The attribution their f
 
 ## What the check holds
 
-`aadp_results_table --docs . --check` regenerates the README's headline block and this page from the committed files and fails on any difference. It holds: every figure of the headline and of each host's tables, computed from its results file; each headline verdict, from that figure and the bar its row states, the bar checked against the target's heading in BENCHMARKS.md; the oracle runs' counts, from their files; each verdict row against BENCHMARKS.md's "Measured" lines, by target, host and the words it quotes in `results/stated.csv`, and against the headline row it names; that each file, test and curated file a row names exists; that each run of `results/run_conditions.csv` spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): a mark on every printed row of that binary's results files at the commit that `scripts/measured_sources.csv` gives its source and on every verdict row that cites one, and on no other row; each mark's words once under its table, their figures read from the committed summary or compiler record the note's row names; the counts' line of the targets being measured again; and, for a source measured again, a note for it, a mark on every row of that binary on each host that waits, and a file of the new commit on each host that does not. A file is that binary's when its header has the three keys `simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which `bench/simd_bench.cpp` writes; no check holds that no other program writes them. It does not read: the copies by hand of the note's figures in BENCHMARKS.md, `docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of `results/run_conditions.csv`; the notes, and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its headings and the words the rows quote; what a test row's tests assert, or whether they pass, which ctest checks; a curated file's figures against the run they came from; and whether an exported tree's contents are those of the commit it names. Of the 86 reportable results files, 85 were run from an exported tree (`tree_state: exported`), whose commit the stamp takes from the tree's `COMMIT` file.
+`aadp_results_table --docs . --check` regenerates the README's headline block and this page from the committed files and fails on any difference. It holds: every figure of the headline and of each host's tables, computed from its results file; each headline verdict, from that figure and the bar its row states, the bar checked against the target's heading in BENCHMARKS.md; the oracle runs' counts, from their files; each verdict row against BENCHMARKS.md's "Measured" lines, by target, host and the words it quotes in `results/stated.csv`, and against the headline row it names; that each file, test and curated file a row names exists; that each run of `results/run_conditions.csv` spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): a mark on every printed row of that binary's results files at the commit that `scripts/measured_sources.csv` gives its source and on every verdict row that cites one, and on no other row; each mark's words once under its table, their figures read from the committed summary or compiler record the note's row names; the counts' line of the targets being measured again; and, for a source measured again, a note for it, a mark on every row of that binary on each host that waits, and a file of the new commit on each host that does not. A file is that binary's when its header has the three keys `simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which `bench/simd_bench.cpp` writes; no check holds that no other program writes them. It holds the README's count of the faults, read from `faults/manifest.json` by kind and by the system a fault is marked for, and each fault-injection report's counts, from its lines, the faults for another system counted apart from those run. It does not read: the README's sentences by hand on the faults after their count, on how a fault is run and on the full runs and what they caught; the copies by hand of the note's figures in BENCHMARKS.md, `docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of `results/run_conditions.csv`; the notes, and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its headings and the words the rows quote; what a test row's tests assert, or whether they pass, which ctest checks; a curated file's figures against the run they came from; and whether an exported tree's contents are those of the commit it names. Of the 86 reportable results files, 85 were run from an exported tree (`tree_state: exported`), whose commit the stamp takes from the tree's `COMMIT` file.
 
 Every number on the two generated pages, by kind (`aadp_results_table --docs . --inventory` prints the same):
 
 | numbers | kind | held by a check | how |
 |---|---|---|---|
-| 14116 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
+| 14118 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
 | 58 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
 | 4 | other rows' conditions | no | copied from results/verdicts.csv |
 | 10 | withdrawn and rerun figures | no | copied from results/verdicts.csv; no committed file holds a withdrawn run |
 | 533 | verdict rows' notes | no | copied from results/verdicts.csv |
 | 503 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
-| 390 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
+| 4 | the README's count of faults | yes | counted from faults/manifest.json by kind and by system |
+| 391 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14602; held by none: 1050.
+Held by a check: 14609; held by none: 1050.

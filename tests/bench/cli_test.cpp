@@ -429,9 +429,15 @@ void docs_tree(const fs::path& root) {
       << "path,class,measured,pinned,rule,lines,sha256,why\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
-  std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
-                                       "--docs . --write; do not edit -->\n<!-- END GENERATED "
-                                       "HEADLINE -->\n\nrest\n";
+  fs::create_directories(root / "faults");
+  std::ofstream(root / "faults" / "manifest.json")
+      << "{\"schema\": 1, \"faults\": [{\"id\": \"a\", \"kind\": \"oracle\"}, {\"id\": \"b\", "
+         "\"kind\": \"fuzz\", \"system\": \"Linux\"}]}\n";
+  std::ofstream(root / "README.md")
+      << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
+         "--docs . --write; do not edit -->\n<!-- END GENERATED "
+         "HEADLINE -->\n\nFaults. <!-- GENERATED FAULT COUNT, from faults/manifest.json by "
+         "aadp_results_table; do not edit --><!-- END GENERATED FAULT COUNT --> Each.\n\nrest\n";
 }
 
 std::string docs_command(const fs::path& root, std::string_view mode, const fs::path& dir) {
@@ -454,7 +460,9 @@ TEST(Table, DocsWritesBothFilesAndThenFindsThemCurrent) {
           "run | [1 of 2 pass](references/r.csv) | 1 failed: B |"),
       std::string::npos)
       << readme;
-  EXPECT_TRUE(readme.ends_with("<!-- END GENERATED HEADLINE -->\n\nrest\n")) << readme;
+  EXPECT_NE(readme.find("<!-- END GENERATED HEADLINE -->\n\nFaults. "), std::string::npos)
+      << readme;
+  EXPECT_TRUE(readme.ends_with("<!-- END GENERATED FAULT COUNT --> Each.\n\nrest\n")) << readme;
 }
 
 TEST(Table, DocsCheckFailsOnAHandEditToEitherFile) {
@@ -473,6 +481,39 @@ TEST(Table, DocsCheckFailsOnAHandEditToEitherFile) {
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "RESULTS.md differs from a fresh generation");
   EXPECT_EQ(slurp(dir / "err.txt").find("README.md headline differs"), std::string::npos);
+}
+
+// The README's count of faults is written from faults/manifest.json and held by --check; a
+// manifest missing, or with a system the tool does not know, is refused.
+TEST(Table, DocsWritesTheFaultCountAndHoldsIt) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string sentence =
+      "There are 2 faults: 1 against the oracles, 0 against the checks and 1 against the fuzz "
+      "targets. 1 of them is marked for Linux and is not run on another system.";
+  std::string readme = slurp(repo / "README.md");
+  EXPECT_NE(readme.find("Faults. <!-- GENERATED FAULT COUNT, from faults/manifest.json by "
+                        "aadp_results_table; do not edit -->" +
+                        sentence + "<!-- END GENERATED FAULT COUNT --> Each.\n\nrest\n"),
+            std::string::npos)
+      << readme;
+  ASSERT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
+
+  readme.replace(readme.find("There are 2 faults"), 18, "There are 3 faults");
+  std::ofstream(repo / "README.md") << readme;
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "README.md headline differs from a fresh generation");
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+
+  std::ofstream(repo / "faults" / "manifest.json")
+      << "{\"faults\": [{\"id\": \"a\", \"kind\": \"oracle\", \"system\": \"Windows\"}]}\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "fault 1's system \"Windows\" is not one the tool knows");
+  fs::remove(repo / "faults" / "manifest.json");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results_table: faults/manifest.json is missing");
 }
 
 TEST(Table, DocsCountsTheVerdictsAndNeedsThem) {
