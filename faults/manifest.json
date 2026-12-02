@@ -17123,6 +17123,26 @@
       "detect": "test",
       "reason": "aadp_tape_knobs_refuse_out_of_range \\.+\\*\\*\\*Failed +Required regular expression not found",
       "timeout_s": 120
+    },
+    {
+      "id": "check-ci-simd-lane-list",
+      "kind": "check",
+      "covers": "tests/data/ci_workflow_test.py simd: every simd-labelled test's target is on the lane jobs' list",
+      "bug": "The check no longer compares a test's target with the lane jobs' list, so a simd test whose target the native lane jobs never build passes every local gate.",
+      "edits": [
+        {
+          "file": "tests/data/ci_workflow_test.py",
+          "find": "        elif program.name not in targets:\n",
+          "replace": "        elif False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["all"],
+      "command": ["python3", "-I", "tests/data/ci_workflow_test.py", "simd", "ctest", "{build}"],
+      "detect": "test",
+      "reason": "^FAILED a target off the list is refused: 0, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

@@ -92,6 +92,13 @@ if(AADP_BUILD_TESTS)
     COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/ci_workflow_test.py"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(data_ci_workflow_script PROPERTIES LABELS "unit;fast")
+  # Every test labelled simd in this build can run in the lane jobs: its command is a target the
+  # build makes, on the workflow's list. Run on a built tree, where gtest's tests are listed.
+  add_test(NAME data_ci_simd_lanes_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/data/ci_workflow_test.py"
+            simd "${CMAKE_CTEST_COMMAND}" "${PROJECT_BINARY_DIR}"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(data_ci_simd_lanes_script PROPERTIES LABELS "unit")
 
   # check_fault_counts.py on made-up trees: README.md's fault counts against the manifest's.
   add_test(NAME data_fault_counts_script
