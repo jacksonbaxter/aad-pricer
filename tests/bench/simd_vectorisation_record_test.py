@@ -99,14 +99,22 @@ def bench_record(new=True, novec_vectorised=False, drop=None):
                           [("Callee", "_ZN4aadp6pricer9NormalCdfEd"), ("Caller", mangled(form, "InlineNormalCdf"))]))
     out.append(remark("Analysis", "loop-vectorize", "AllDisabled", "_ZN12_GLOBAL__N_111PhiloxNovecEmmNSt3__14spanIjLm1EEE",
                       PHILOX_NOVEC))  # fmt: skip
+    # The straight-line vectoriser: in the out-of-line normal CDF, and in exp's plain loop.
+    out.append(straight_line("_ZN4aadp6pricer9NormalCdfEd", 99, "src/math/exp.hpp"))
+    out.append(straight_line(mangled("Plain", "InlineExp"), PLAIN))
     return "".join(out)
+
+
+def straight_line(function, line, file="bench/simd_bench.cpp"):
+    return remark("Passed", "slp-vectorizer", "VectorizedList", function, line, [("Cost", "-4"), ("TreeSize", "6")], file)
 
 
 def pricer_record(loops=True):
     if not loops:
         return missed("_ZN4aadp6pricer5PriceEv", 40)
-    return vectorised("_ZN4aadp6pricer6detail10AccumulateEv", 77, "2", "src/pricer/estimate.hpp") + missed(
-        "_ZN4aadp6pricer5PriceEv", 40)
+    return (vectorised("_ZN4aadp6pricer6detail10AccumulateEv", 77, "2", "src/pricer/estimate.hpp")
+            + missed("_ZN4aadp6pricer5PriceEv", 40)
+            + straight_line("_ZN4aadp6pricer9NormalCdfEd", 76, "src/pricer/normal_cdf.hpp"))  # fmt: skip
 
 
 # The stand-in compiler: the object is a digest of the source; with the record arguments it also
@@ -193,6 +201,14 @@ def read_cases(scratch):
           rows.get("normal-cdf-novec") == ["no", "1", "no", "aadp::pricer::NormalCdf"])  # fmt: skip
     check("philox-novec and philox-plain are read",
           rows.get("philox-novec") == ["no", "1", "yes", "none"] and rows.get("philox-plain") == ["yes", "4", "yes", "none"])
+    slp = rows_of(out, "simd_slp")
+    check("the normal CDF's out-of-line call's straight-line sites are listed",
+          slp.get("normal-cdf-novec.1") == ["aadp::pricer::NormalCdf", "exp.hpp:99"]
+          and slp.get("normal-cdf-plain.1") == ["aadp::pricer::NormalCdf", "exp.hpp:99"])  # fmt: skip
+    check("a loop's own function's straight-line site is listed with its line",
+          slp.get("exp-plain.1", [None, None])[1] == f"simd_bench.cpp:{PLAIN}" and "exp-plain.2" not in slp)
+    check("a loop with no straight-line site has the one row none",
+          slp.get("exp-novec.0") == ["none", "none"] and slp.get("xoshiro256pp-scalar.0") == ["none", "none"])
 
     root, _, _ = tree(scratch, "read-novec", NEW, bench_record(novec_vectorised=True), pricer_record())
     rc, out, err = read(root)
@@ -227,6 +243,9 @@ def make_cases(scratch):
     check("the bench table is written", rows_of(text).get("normal-cdf-plain") == ["no", "1", "no", "aadp::pricer::NormalCdf"])
     check("the pricer's vectorised loop is listed",
           rows_of(text, "pricer_vectorised_loops").get("loop-1") == ["aadp::pricer::detail::Accumulate", "estimate.hpp:77", "2"])
+    check("the pricer's straight-line sites are listed",
+          rows_of(text, "pricer_slp") == {"site.1": ["aadp::pricer::NormalCdf", "normal_cdf.hpp:76"]})
+    check("the bench's straight-line table is written", rows_of(text, "simd_slp").get("log-novec.0") == ["none", "none"])
     check("the work folder is removed", not (out.parent / (out.name + ".work")).exists())
 
     root2, build2, sha2 = tree(scratch, "make-none", NEW, bench_record(), pricer_record(loops=False))
@@ -234,7 +253,8 @@ def make_cases(scratch):
     rc, so, err = make(root2, build2, sha2, out2)
     text = out2.read_text(encoding="utf-8") if out2.is_file() else ""
     check("a pricer with no vectorised loop has the one row none",
-          rc == 0 and rows_of(text, "pricer_vectorised_loops") == {"none": ["none", "none", "0"]})  # fmt: skip
+          rc == 0 and rows_of(text, "pricer_vectorised_loops") == {"none": ["none", "none", "0"]}
+          and rows_of(text, "pricer_slp") == {"site.0": ["none", "none"]})  # fmt: skip
 
     rc, so, err = run("--build", str(build2), "--root", str(root2), "--binary-sha256", sha2, "--commit", COMMIT,
                       "--host", "host-b")  # fmt: skip
@@ -268,7 +288,17 @@ def make_cases(scratch):
     check("a unit of any build is recorded alone",
           rc == 0 and rows_of(text, "unit_vectorised_loops").get("loop-1")
           == ["aadp::pricer::detail::Accumulate", "estimate.hpp:77", "2"] and "unit: src/pricer/pricer.cpp" in text)
+    check("a unit's straight-line sites are listed",
+          rows_of(text, "unit_slp") == {"site.1": ["aadp::pricer::NormalCdf", "normal_cdf.hpp:76"]})
     out_unit.unlink(missing_ok=True)
+    for name, outside in (("--unit-object", str(build / "CMakeFiles" / "aadp_pricer.dir" / "src" / "pricer" / "pricer.cpp.o")),
+                          ("--unit", "../" + root.name + "/src/pricer/pricer.cpp")):  # fmt: skip
+        args = dict(zip(unit[::2], unit[1::2]))
+        args[name] = outside
+        rc, so, err = run(*[x for kv in args.items() for x in kv], "--build", str(build), "--root", str(root),
+                          "--commit", COMMIT, "--host", "host-a", "--out", str(out_unit))  # fmt: skip
+        check(f"a unit named by a path outside the tree ({name}) is refused",
+              rc == 2 and "not a path inside the root or the build" in err and not out_unit.exists())
     rc, so, err = run(*unit, "--build", str(build), "--root", str(root), "--commit", COMMIT, "--host", "host-a",
                       "--binary", "bin/aadp_bench_simd", "--binary-sha256", "0" * 64, "--out", str(out_unit))  # fmt: skip
     check("a unit whose binary is not the measured one is refused", rc == 2 and not out_unit.exists())

@@ -27,12 +27,15 @@ For each: vectorised or not (`in_part` if its copies differ), the widest vectori
 when not vectorised), whether the calls of the project's code in the loop's function were all
 inlined (`yes`, `no`, or `none` for a loop through a function pointer, of which the record says
 nothing) and which were not. A row with no remark, or a `novec` row whose loop is vectorised, is
-refused.
+refused. Beside it, the table simd_slp gives for each row every place where the compiler's other
+vectoriser, the straight-line (SLP) one, combined operations in the loop's functions or in a call
+of the project's code the loop leaves out of line, by function and source line, or `none`.
 
 It also compiles src/pricer/pricer.cpp, the unit of the scalar pricer that the pricing rows named
 scalar run, in the same way, refuses unless its object is the build's byte for byte, and lists
 every loop that unit's record reports vectorised, by function, source line and width, or the one
-row `none`; nothing else of that unit is read.
+row `none`, and (table pricer_slp) every place in that unit where the straight-line vectoriser
+combined operations, or `none`; nothing else of that unit is read.
 
 The file is report sections in the results-file syntax (scripts/report_summary.py), by default
 results/<host>/records/simd-vectorisation-<UTC stamp>.txt; its header names the commit, the host,
@@ -46,7 +49,9 @@ does the same for one unit of any measured build, for any bench binary: <source>
 root, <object> relative to the build (as in compile_commands.json's output). It refuses unless
 the second compile's object is that object byte for byte (and, with --binary, unless the binary
 has the given sha256), and writes the table unit_vectorised_loops: every loop the unit's record
-reports vectorised, by function, source line and width, or the one row none. By default
+reports vectorised, by function, source line and width, or the one row none, and unit_slp, the
+straight-line vectoriser's places in the unit. <source>, <object> and <path> must be relative,
+with no `..`, so that the record names no place outside the tree. By default
 results/<host>/records/unit-vectorisation-<stem>-<UTC stamp>.txt.
 
     python3 -I scripts/simd_vectorisation_record.py --read <record.yaml> [--source <cpp>]
@@ -82,6 +87,7 @@ INDIRECT = "for (std::size_t i = 0; i < in->size(); ++i) {"
 XOSHIRO = "for (std::uint64_t& word : out) word = generator.Next();"
 PHILOX_PLAIN = "void PhiloxScalar("
 PHILOX_NOVEC = "void PhiloxNovec("
+SLP_PASS = "slp-vectorizer"
 
 
 class Refused(Exception):
@@ -222,13 +228,31 @@ def short_name(mangled):
     return name[:64]
 
 
+def where(r):
+    """A remark's place as `<file basename>:<line>`, or `unknown`."""
+    return f"{os.path.basename(r['loc'][0])}:{r['loc'][1]}" if r["loc"] else "unknown"
+
+
+def cell_name(function):
+    """A function's short name as a text cell: characters a cell cannot hold become `_`."""
+    return re.sub(r"[^A-Za-z0-9._+:%=/-]", "_", short_name(function))[:64]
+
+
 def read_record(yaml_path, source_text, source_name="simd_bench.cpp"):
-    """The table's rows: (row, vectorised, width, inlined, out_of_line)."""
+    """The table's rows, (row, vectorised, width, inlined, out_of_line), and the straight-line
+    vectoriser's sites for each row, (row, function, source line): every place the record shows
+    the SLP vectoriser at work in the loop's functions or in a call of the project's code the loop
+    leaves out of line."""
     loops = loops_of(source_text)
     wanted = {line for _, line, _, _ in loops}
     at_line = {}  # line -> {function: {"vf": int, "vectorised": bool}}
     missed_calls = {}  # function -> set of callee short names
+    slp = {}  # function -> set of places
     for r in remarks(yaml_path):
+        if r.get("Pass") == SLP_PASS:
+            if r["kind"] == "Passed":
+                slp.setdefault(r.get("Function", ""), set()).add(where(r))
+            continue
         if r.get("Pass") == "inline" and r["kind"] == "Missed":
             args = dict(r["args"])
             callee, caller = args.get("Callee", ""), args.get("Caller", "")
@@ -244,7 +268,7 @@ def read_record(yaml_path, source_text, source_name="simd_bench.cpp"):
         if r["kind"] == "Passed" and r.get("Name") == "Vectorized":
             entry["vectorised"] = True
             entry["vf"] = max(entry["vf"], int(dict(r["args"]).get("VectorizationFactor", "1")))
-    rows = []
+    rows, slp_rows = [], []
     for key, line, mark, calls in loops:
         pick = (lambda f, mark=mark: mark in f) if mark else indirect_function
         functions = {f: e for f, e in at_line.get(line, {}).items() if pick(f)}
@@ -254,13 +278,38 @@ def read_record(yaml_path, source_text, source_name="simd_bench.cpp"):
         word = "yes" if all(flags) else "no" if not any(flags) else "in_part"
         if key.endswith("-novec") and word != "no":
             raise Refused(f"{key}: the record shows the loop vectorised ({word}); a novec loop must not be")
+        out = []
         if calls:
             out = sorted(set().union(*(missed_calls.get(f, set()) for f in functions)))
             inlined, out_text = ("no", "+".join(out)) if out else ("yes", "none")
         else:
             inlined, out_text = "none", "through_a_pointer"
         rows.append((key, word, max(e["vf"] for e in functions.values()), inlined, out_text))
-    return rows
+        sites = sorted({(cell_name(f), w) for f, places in slp.items() if f in functions or short_name(f) in out
+                        for w in places})  # fmt: skip
+        slp_rows += [(key, f, w) for f, w in sites] or [(key, "none", "none")]
+    return rows, slp_rows
+
+
+def slp_sites(yaml_path):
+    """Every place the record shows the straight-line vectoriser at work: (function, place)."""
+    return sorted({(cell_name(r.get("Function", "")), where(r)) for r in remarks(yaml_path)
+                   if r.get("Pass") == SLP_PASS and r["kind"] == "Passed"})  # fmt: skip
+
+
+def slp_table_text(rs, rows, name, unit):
+    """rows: (key, function, place) with keys `<loop>` (one table of the bench's loops) or None
+    (a unit's sites); each key's rows numbered from 1, or the one row `<key>.0 none none`."""
+    columns = [("function", "text", "-"), ("source_line", "text", "-")]
+    cells, count = [], {}
+    for key, f, w in rows:
+        if f == "none":
+            cells.append((f"{key}.0", [rs.text_cell("none"), rs.text_cell("none")]))
+            continue
+        count[key] = count.get(key, 0) + 1
+        cells.append((f"{key}.{count[key]}", [rs.text_cell(f), rs.text_cell(w[:64])]))
+    title = f"Where the straight-line vectoriser combined operations in {unit} (row .0: nowhere)"
+    return rs.table(name, title, columns, cells)
 
 
 def vectorised_loops(yaml_path):
@@ -293,12 +342,17 @@ def unit_loops(build, root, work, rel, object_rel):
     measured = build / object_rel
     if not measured.is_file() or obj.read_bytes() != measured.read_bytes():
         raise Refused(f"the second compile's object is not {object_rel} byte for byte; no record is made")
-    return vectorised_loops(record), compiler, sha256(measured)
+    return vectorised_loops(record), compiler, sha256(measured), slp_sites(record)
 
 
 def make_unit(args):
     """--unit mode: one unit of any measured build, for any bench binary."""
     rs = report_summary()
+    # The record names these paths: relative ones only, so that no record carries a place
+    # outside the tree.
+    for option, value in (("--unit", args.unit), ("--unit-object", args.unit_object), ("--binary", args.binary)):
+        if value and (Path(value).is_absolute() or ".." in Path(value).parts):
+            raise Refused(f"{option} {value}: not a path inside the root or the build")
     root = Path(args.root).resolve()
     build = Path(args.build).resolve()
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
@@ -322,12 +376,14 @@ def make_unit(args):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     try:
-        rows, compiler, object_sha = unit_loops(build, root, work, args.unit, args.unit_object)
+        rows, compiler, object_sha, sites = unit_loops(build, root, work, args.unit, args.unit_object)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     header += [("compiler", os.path.basename(compiler)), ("record_arguments", RECORD_ARGS.format(file="<file>")),
                ("object", args.unit_object), ("object_sha256", object_sha)]  # fmt: skip
-    out.write_text(rs.summary_file(header, [loops_table_text(rs, rows, "unit_vectorised_loops", args.unit)]),
+    tables = [loops_table_text(rs, rows, "unit_vectorised_loops", args.unit),
+              slp_table_text(rs, [("site", f, w) for f, w in sites] or [("site", "none", "none")], "unit_slp", args.unit)]
+    out.write_text(rs.summary_file(header, tables),
                    encoding="utf-8")  # fmt: skip
     print(f"simd_vectorisation_record: wrote {out.name}: {len(rows)} vectorised loops; object as measured")
 
@@ -394,8 +450,8 @@ def make(args):
         if not measured.is_file() or obj.read_bytes() != measured.read_bytes():
             raise Refused(f"the second compile's object is not {OBJECT} byte for byte; no record is made")
         source_text = (root / SOURCE).read_text(encoding="utf-8")
-        rows = read_record(record, source_text)
-        pricer_rows, _, pricer_sha = unit_loops(build, root, work, PRICER, PRICER_OBJECT)
+        rows, slp_rows = read_record(record, source_text)
+        pricer_rows, _, pricer_sha, pricer_sites = unit_loops(build, root, work, PRICER, PRICER_OBJECT)
         header = [("summary", "simd_vectorisation 1"), ("summary_tool", "scripts/simd_vectorisation_record.py"),
                   ("registration", "docs/REGISTERED-RUNS.md, 5"), ("commit", args.commit),
                   ("host_label", args.host), ("build_dir", build.name), ("compiler", os.path.basename(compiler)),
@@ -403,7 +459,10 @@ def make(args):
                   ("source_sha256", hashlib.sha256(source_text.encode()).hexdigest()),
                   ("object_sha256", sha256(measured)), ("binary_sha256", args.binary_sha256),
                   ("pricer_object_sha256", pricer_sha)]  # fmt: skip
-        tables = [table_text(rs, rows), loops_table_text(rs, pricer_rows, "pricer_vectorised_loops", PRICER)]
+        tables = [table_text(rs, rows), slp_table_text(rs, slp_rows, "simd_slp", "each timed loop's functions"),
+                  loops_table_text(rs, pricer_rows, "pricer_vectorised_loops", PRICER),
+                  slp_table_text(rs, [("site", f, w) for f, w in pricer_sites] or [("site", "none", "none")],
+                                 "pricer_slp", PRICER)]  # fmt: skip
         text = rs.summary_file(header, tables)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -428,7 +487,8 @@ def main(argv):
             rs = report_summary()
             source = Path(args.source or Path(args.root) / SOURCE)
             text = source.read_text(encoding="utf-8")
-            sys.stdout.write(table_text(rs, read_record(args.read, text, source.name)))
+            rows, slp_rows = read_record(args.read, text, source.name)
+            sys.stdout.write(table_text(rs, rows) + slp_table_text(rs, slp_rows, "simd_slp", "each timed loop's functions"))
             return 0
         if not (args.build and args.binary_sha256 and args.commit and args.host):
             p.error("--build, --binary-sha256, --commit and --host are needed, or --read")

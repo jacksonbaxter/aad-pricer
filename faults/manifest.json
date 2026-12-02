@@ -13525,6 +13525,56 @@
       "reason": "^FAILED: a pricer object the second compile does not give is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-slp-unread",
+      "kind": "check",
+      "covers": "the record reads the straight-line vectoriser's sites beside each loop, scripts/simd_vectorisation_record.py",
+      "bug": "The straight-line vectoriser's remarks are looked for under a misspelt pass name, so every loop's row says it did nothing.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if r.get(\"Pass\") == SLP_PASS:",
+          "replace": "        if r.get(\"Pass\") == \"slp-vectoriser\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the normal CDF's out-of-line call's straight-line sites are listed$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-unit-path-outside",
+      "kind": "check",
+      "covers": "a unit record refuses paths outside the tree, so no record names one, scripts/simd_vectorisation_record.py",
+      "bug": "An absolute or parent-relative unit path is written into the record as given, naming a place outside the tree.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if value and (Path(value).is_absolute() or \"..\" in Path(value).parts):",
+          "replace": "        if value and value.startswith(\"-\"):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a unit named by a path outside the tree \\(--unit-object\\) is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
