@@ -14,6 +14,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -863,6 +864,70 @@ std::expected<MeasuredRun, std::string> parse_measured_run(std::string_view text
   return run;
 }
 
+namespace {
+
+bool is_fault_verdict(std::string_view word) {
+  return std::ranges::find(kFaultVerdicts, word) != kFaultVerdicts.end();
+}
+
+// The fault lines counted by verdict, each line's verdict the text after its last " | ".
+std::expected<void, std::string> count_fault_verdicts(std::span<const std::string_view> rows,
+                                                      FaultReport& report) {
+  constexpr std::string_view kSeparator = " | ";
+  for (const std::string_view row : rows) {
+    const std::size_t at = row.rfind(kSeparator);
+    if (at == std::string_view::npos) {
+      return std::unexpected("a fault's line has no verdict: " + std::string(row));
+    }
+    const std::string_view verdict = row.substr(at + kSeparator.size());
+    if (!is_fault_verdict(verdict)) {
+      return std::unexpected("a fault's verdict is not one the tool knows: " +
+                             std::string(verdict));
+    }
+    ++report.verdicts[std::string(verdict)];
+  }
+  return {};
+}
+
+// The summary's `<verdict>=<count>` pairs against the lines: each count is its verdict's lines,
+// and every verdict some line has is named.
+std::expected<void, std::string> check_fault_summary(const FaultReport& report) {
+  std::set<std::string, std::less<>> named;
+  for (const std::string_view pair : split(report.summary, ' ')) {
+    const std::size_t equals = pair.find('=');
+    const std::string_view verdict = pair.substr(0, equals);
+    // No '=' leaves no count: parse_count refuses the empty text.
+    const auto count = parse_count(equals == std::string_view::npos ? std::string_view()
+                                                                    : pair.substr(equals + 1));
+    if (!count || !is_fault_verdict(verdict) || !named.emplace(verdict).second) {
+      return std::unexpected("the summary's \"" + std::string(pair) +
+                             "\" is not a verdict the tool knows, once, and its count");
+    }
+    const auto lines_of = report.verdicts.find(verdict);
+    const std::size_t found = lines_of == report.verdicts.end() ? 0 : lines_of->second;
+    if (*count != found) {
+      return std::unexpected("the summary says " + std::string(pair) + ", and " +
+                             std::to_string(found) + " of its lines are " + std::string(verdict));
+    }
+  }
+  for (const auto& [verdict, count] : report.verdicts) {
+    if (!named.contains(verdict)) {
+      return std::unexpected("the summary does not name " + verdict + ", the verdict of " +
+                             std::to_string(count) + " of its lines");
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
+std::size_t FaultReport::other_system() const {
+  const auto found = verdicts.find(kOtherSystem);
+  return found == verdicts.end() ? 0 : found->second;
+}
+
+std::size_t FaultReport::run() const { return faults - other_system(); }
+
 std::expected<FaultReport, std::string> parse_fault_report(std::string_view text) {
   const std::vector<std::string_view> all = lines(text);
   if (all.empty() || all.front() != kFaultReportMagic) {
@@ -884,6 +949,13 @@ std::expected<FaultReport, std::string> parse_fault_report(std::string_view text
   }
   report.faults = all.size() - at - 2;
   report.summary = std::string(all.back().substr(std::string_view("summary: ").size()));
+  if (auto counted = count_fault_verdicts(std::span(all).subspan(at + 1, report.faults), report);
+      !counted) {
+    return std::unexpected(counted.error());
+  }
+  if (auto summed = check_fault_summary(report); !summed) {
+    return std::unexpected(summed.error());
+  }
   for (const std::string_view key : {"claim", "commit", "host_label", "utc_time", "selected"}) {
     if (!report.header.contains(key)) {
       return std::unexpected("the header has no " + std::string(key));
@@ -1299,6 +1371,163 @@ std::expected<std::string, std::string> splice_headline(std::string_view readme,
   }
   return std::string(readme.substr(0, *begin_end)) + std::string(block) +
          std::string(readme.substr(*end_start));
+}
+
+std::expected<std::string, std::string> splice_fault_count(std::string_view readme,
+                                                           std::string_view sentence) {
+  const std::size_t begin = readme.find(kFaultCountBegin);
+  const std::size_t end = readme.find(kFaultCountEnd);
+  if (begin == std::string_view::npos || end == std::string_view::npos) {
+    return std::unexpected(std::string("README.md: the fault count's markers are missing"));
+  }
+  const std::size_t from = begin + kFaultCountBegin.size();
+  if (readme.find(kFaultCountBegin, from) != std::string_view::npos ||
+      readme.find(kFaultCountEnd, end + kFaultCountEnd.size()) != std::string_view::npos ||
+      end < from || readme.substr(from, end - from).contains('\n')) {
+    return std::unexpected(
+        std::string("README.md: the fault count's markers are repeated, out of order or not on "
+                    "one line"));
+  }
+  if (sentence.contains('\n')) {
+    return std::unexpected(std::string("the fault count holds a line break"));
+  }
+  return std::string(readme.substr(0, from)) + std::string(sentence) +
+         std::string(readme.substr(end));
+}
+
+namespace {
+
+// A fault's kind and the words the count gives it, in the count's order.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 3> kFaultKinds = {{
+    {"oracle", "against the oracles"},
+    {"check", "against the checks"},
+    {"fuzz", "against the fuzz targets"},
+}};
+// A system a fault may be marked for, as platform.system() names it, and its name in words.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 2> kFaultSystems = {{
+    {"Linux", "Linux"},
+    {"Darwin", "macOS"},
+}};
+
+// The value of a string member of a manifest's fault, or nothing if it has none; refused if it
+// is there and not a string.
+std::expected<std::optional<std::string>, std::string> fault_string(const JsonValue& fault,
+                                                                    std::string_view key,
+                                                                    std::string_view where) {
+  const JsonValue* value = find_member(fault, key);
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  if (value->kind != JsonValue::Kind::kString) {
+    return std::unexpected("faults/manifest.json: " + std::string(where) + "'s " +
+                           std::string(key) + " is not a string");
+  }
+  return value->text;
+}
+
+// The manifest's faults by kind, and by system for those marked for one, each list in the order
+// of kFaultKinds and kFaultSystems.
+struct FaultTally {
+  std::array<std::size_t, kFaultKinds.size()> kinds{};
+  std::map<std::string, std::size_t, std::less<>> systems;  // by the manifest's name of it
+};
+
+bool is_fault_system(std::string_view system) {
+  return std::ranges::find(kFaultSystems, system,
+                           &std::pair<std::string_view, std::string_view>::first) !=
+         kFaultSystems.end();
+}
+
+std::expected<void, std::string> tally_fault(const JsonValue& fault, std::string_view where,
+                                             FaultTally& tally) {
+  if (fault.kind != JsonValue::Kind::kObject) {
+    return std::unexpected("faults/manifest.json: " + std::string(where) + " is not an object");
+  }
+  const auto kind = fault_string(fault, "kind", where);
+  if (!kind) {
+    return std::unexpected(kind.error());
+  }
+  const auto* const known = std::ranges::find(
+      kFaultKinds, kind->value_or(""), &std::pair<std::string_view, std::string_view>::first);
+  if (known == kFaultKinds.end()) {
+    return std::unexpected("faults/manifest.json: " + std::string(where) + "'s kind \"" +
+                           kind->value_or("") + "\" is not one the tool knows");
+  }
+  ++tally.kinds[static_cast<std::size_t>(known - kFaultKinds.begin())];
+  const auto system = fault_string(fault, "system", where);
+  if (!system) {
+    return std::unexpected(system.error());
+  }
+  if (*system) {
+    if (!is_fault_system(**system)) {
+      return std::unexpected("faults/manifest.json: " + std::string(where) + "'s system \"" +
+                             **system + "\" is not one the tool knows");
+    }
+    ++tally.systems[**system];
+  }
+  return {};
+}
+
+// "5 of them are marked for Linux and are not run on another system.", or with both systems "5 of
+// them are marked for Linux and 2 for macOS, and none of them is run on a system other than its
+// own."; empty with none. It states the runner's rule, not that any run was made.
+std::string system_clause(const FaultTally& tally) {
+  std::vector<std::string> parts;
+  std::size_t first = 0;  // the faults of the first system named, which the verb agrees with
+  for (const auto& [system, words] : kFaultSystems) {
+    const auto found = tally.systems.find(system);
+    const std::size_t marked = found == tally.systems.end() ? 0 : found->second;
+    if (marked != 0) {
+      if (parts.empty()) {
+        first = marked;
+      }
+      parts.push_back(std::to_string(marked) + (parts.empty() ? " of them " : " ") + "for " +
+                      std::string(words));
+    }
+  }
+  if (parts.empty()) {
+    return {};
+  }
+  const bool one = first == 1;
+  std::string out = " " + parts.front();
+  out.insert(out.find(" for "), one ? " is marked" : " are marked");
+  if (parts.size() == 1) {
+    return out + (one ? " and is" : " and are") + " not run on another system.";
+  }
+  for (std::size_t i = 1; i < parts.size(); ++i) {
+    out += i + 1 == parts.size() ? " and " : ", ";
+    out += parts.at(i);
+  }
+  return out + ", and none of them is run on a system other than its own.";
+}
+
+}  // namespace
+
+std::expected<std::string, std::string> fault_count_sentence(std::string_view manifest) {
+  const auto json = parse_json(manifest);
+  if (!json) {
+    return std::unexpected("faults/manifest.json: " + json.error());
+  }
+  const JsonValue* faults =
+      json->kind == JsonValue::Kind::kObject ? find_member(*json, "faults") : nullptr;
+  if (faults == nullptr || faults->kind != JsonValue::Kind::kArray || faults->items.empty()) {
+    return std::unexpected(std::string("faults/manifest.json: no list of faults"));
+  }
+  FaultTally tally;
+  for (std::size_t i = 0; i < faults->items.size(); ++i) {
+    const std::string where = "fault " + std::to_string(i + 1);
+    if (auto added = tally_fault(faults->items.at(i), where, tally); !added) {
+      return std::unexpected(added.error());
+    }
+  }
+  std::string out = "There are " + std::to_string(faults->items.size()) + " faults: ";
+  for (std::size_t i = 0; i < kFaultKinds.size(); ++i) {
+    if (i != 0) {
+      out += i + 1 == kFaultKinds.size() ? " and " : ", ";
+    }
+    out += std::to_string(tally.kinds.at(i)) + " " + std::string(kFaultKinds.at(i).second);
+  }
+  return out + "." + system_clause(tally);
 }
 
 std::size_t first_difference_line(std::string_view a, std::string_view b) {
@@ -2156,13 +2385,17 @@ std::string files_table(std::string_view label, const HostFiles& host,
   }
   out +=
       "\n### Fault-injection reports\n\nEach plants one bug at a time and records whether its "
-      "check caught it. The manifest has grown since; `docs/NOTES.md` has the later runs.\n\n"
-      "| file | commit | time (UTC) | faults run | scope | summary |\n|---|---|---|---|---|---|\n";
+      "check caught it. A fault marked for another system is not run on this one, and is "
+      "counted apart from the faults run. The manifest has grown since; `docs/NOTES.md` has the "
+      "later runs.\n\n"
+      "| file | commit | time (UTC) | faults run | for another system, not run | scope | summary "
+      "|\n|---|---|---|---|---|---|---|\n";
   for (const FaultEntry& e : host.faults) {
     const auto& h = e.report.header;
     const auto scope = h.find("scope");
     out += "| " + file_link(label, e.name) + " | `" + short_commit(h.at("commit")) + "` | " +
-           cell(h.at("utc_time")) + " | " + std::to_string(e.report.faults) + " | " +
+           cell(h.at("utc_time")) + " | " + std::to_string(e.report.run()) + " | " +
+           std::to_string(e.report.other_system()) + " | " +
            (scope == h.end() ? std::string("absent") : cell(scope->second)) + " | " +
            cell(e.report.summary) + " |\n";
   }
@@ -4635,11 +4868,16 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
   out[4].numbers += repeated.runs;
   // And out[5] the notes, wherever they stand under a workload's heading.
   out[5].numbers += in_notes;
+  out.push_back({.kind = "the README's count of faults",
+                 .held = true,
+                 .by = "counted from faults/manifest.json by kind and by system",
+                 .numbers = count_numbers(docs.fault_count)});
   std::size_t counted = 0;
   for (const InventoryRow& row : out) {
     counted += row.numbers;
   }
-  const std::size_t all = count_numbers(docs.headline) + count_numbers(docs.results_md);
+  const std::size_t all = count_numbers(docs.headline) + count_numbers(docs.fault_count) +
+                          count_numbers(docs.results_md);
   out.push_back({.kind = "the generator's own text (headings, sentences, links, this section)",
                  .held = true,
                  .by = "written by the code, compared by --check",
@@ -4680,7 +4918,12 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "host that does not. A file is that binary's when its header has the three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
-      "It does not read: the copies by hand of the note's figures in BENCHMARKS.md, "
+      "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
+      "by the system a fault is marked for, and each fault-injection report's counts, from its "
+      "lines, the faults for another system counted apart from those run. "
+      "It does not read: the README's sentences by hand on the faults after their count, on how "
+      "a fault is run and on the full runs and what they caught; "
+      "the copies by hand of the note's figures in BENCHMARKS.md, "
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
       "`results/run_conditions.csv`; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
@@ -4939,7 +5182,12 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
       !marked) {
     return std::unexpected(marked.error());
   }
+  auto fault_count = fault_count_sentence(inputs.faults_manifest);
+  if (!fault_count) {
+    return std::unexpected(fault_count.error());
+  }
   Docs docs{.headline = readme_table + "\n" + readme_counts,
+            .fault_count = std::move(*fault_count),
             .results_md = std::string(kResultsIntro) + page_table + "\n" + note +
                           "\n## Verdicts\n\n" + page_counts + "\n" + table + table_notes + "\n" +
                           oracle_runs,

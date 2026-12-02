@@ -16495,6 +16495,143 @@
       "reason": "simd-math: check philox-novec-bits FAILED",
       "timeout_s": 300,
       "mutated_exit": 9
+    },
+    {
+      "id": "docs-fault-count-not-checked",
+      "kind": "check",
+      "covers": "the docs tool writes the README's count of faults and --check holds it",
+      "bug": "The tool generates the count from the manifest and never puts it in the README, so the hand-written count stays, stale or not, and --check passes.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "return aadp::results::splice_fault_count(text, docs->fault_count);",
+          "replace": "return std::expected<std::string, std::string>(text);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-results-docs-fault-count",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: README.md's generated count of faults",
+      "bug": "The README's count of faults is edited by hand, so it claims a number of faults the manifest does not hold.",
+      "edits": [
+        {
+          "file": "README.md",
+          "find": "do not edit -->There are ",
+          "replace": "do not edit -->There are 1"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: README\\.md headline differs from a fresh generation, first at line \\d+",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "fault-count-marked-clause-dropped",
+      "kind": "check",
+      "covers": "the README's count of faults says how many are marked for each system, apart from the kinds",
+      "bug": "A fault marked for a system is counted among its kind and never as marked, so the sentence drops the clause that says it runs on one system only.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    ++tally.systems[**system];",
+          "replace": "    tally.systems[**system] += 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FaultCount.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] FaultCount\\.CountsTheManifestByKindAndTheMarkedFaultsApart \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "fault-count-unknown-system-accepted",
+      "kind": "check",
+      "covers": "a manifest whose fault names a system the docs tool does not know is refused",
+      "bug": "A fault marked for a system other than Linux or Darwin is counted and left out of the sentence instead of refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_fault_system(**system)) {",
+          "replace": "    if (!is_fault_system(**system) && where.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FaultCount.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] FaultCount\\.RefusesAManifestItCannotRead \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "fault-report-other-system-run",
+      "kind": "check",
+      "covers": "a fault-injection report's line for another system is not counted as run",
+      "bug": "The faults run counts every line of a report, so a fault marked for another system and never run here reads as run.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::size_t FaultReport::run() const { return faults - other_system(); }",
+          "replace": "std::size_t FaultReport::run() const { return faults; }"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FaultReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] FaultReport\\.CountsALineForAnotherSystemApartFromTheFaultsRun \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "fault-report-unknown-verdict-accepted",
+      "kind": "check",
+      "covers": "a fault-injection report's line with a verdict the docs tool does not know is refused",
+      "bug": "A line's verdict is counted whatever it is, so a word the runner never writes passes as a verdict.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_fault_verdict(verdict)) {",
+          "replace": "    if (!is_fault_verdict(verdict) && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FaultReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] FaultReport\\.CountsALineForAnotherSystemApartFromTheFaultsRun \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "fault-report-summary-unchecked",
+      "kind": "check",
+      "covers": "a fault-injection report's summary counts agree with its lines",
+      "bug": "A summary count is checked only when no line has its verdict, so a summary that counts a fault for another system as caught is printed as it stands.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (*count != found) {",
+          "replace": "    if (*count != found && found == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FaultReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] FaultReport\\.CountsALineForAnotherSystemApartFromTheFaultsRun \\(",
+      "timeout_s": 300
     }
   ]
 }

@@ -1,7 +1,7 @@
 // The readers behind RESULTS.md and the README's headline (results/docs.hpp). Properties, beyond
 // not crashing: a measured run's counts agree with its rows, a verdicts row not counted names no
-// headline row, splicing the same block twice changes nothing, and two texts differ exactly when
-// a difference line is found.
+// headline row, a fault report's lines by verdict add up to its faults, splicing the same block or
+// fault count twice changes nothing, and two texts differ exactly when a difference line is found.
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -50,6 +50,15 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   }
   if (const auto report = r::parse_fault_report(text)) {
     FUZZ_ASSERT(report->header.contains("host_label"));
+    std::size_t lines = 0;
+    for (const auto& [verdict, count] : report->verdicts) {
+      lines += count;
+    }
+    FUZZ_ASSERT(lines == report->faults && report->run() + report->other_system() == lines);
+  }
+  // The input as faults/manifest.json: a count read from it is a sentence that says the total.
+  if (const auto count = r::fault_count_sentence(text)) {
+    FUZZ_ASSERT(count->starts_with("There are ") && !count->contains('\n'));
   }
   (void)r::target_heading(text, "AAD-1");
 
@@ -96,6 +105,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   }
   const auto self = r::splice_headline(text, text);
   FUZZ_ASSERT(!self || self->size() >= text.size());
+  constexpr std::string_view kSentence = "There are 2 faults.";
+  if (const auto once = r::splice_fault_count(text, kSentence)) {
+    const auto twice = r::splice_fault_count(*once, kSentence);
+    FUZZ_ASSERT(twice.has_value() && *twice == *once);
+  }
   const std::string copy = std::string(text) + "x";
   FUZZ_ASSERT(r::first_difference_line(text, text) == 0);
   FUZZ_ASSERT(r::first_difference_line(text, copy) != 0);
@@ -106,6 +120,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     inputs.spec = std::string(text);
     inputs.verdicts = std::string(text);
     inputs.benchmarks = std::string(text);
+    inputs.faults_manifest = R"({"faults": [{"kind": "oracle"}]})";
     for (const r::HeadlineRow& row : spec->measured_runs) {
       inputs.measured_runs[row.source] = std::string(text);
     }

@@ -20,13 +20,16 @@
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
 //                          reports
 //   references/measured_results*.csv   the measured oracle runs the spec names
+//   faults/manifest.json  the planted faults: the README's count of them by kind and by system
 //
 // The headline sits in README.md between kHeadlineBegin and kHeadlineEnd, with the count of
-// verdicts by host under it. `aadp_results_table --docs <root> --check` regenerates both files
-// and fails on any difference; scripts/check.sh runs it.
+// verdicts by host under it, and the count of faults between kFaultCountBegin and
+// kFaultCountEnd. `aadp_results_table --docs <root> --check` regenerates both files and fails on
+// any difference; scripts/check.sh runs it.
 #ifndef AADP_RESULTS_DOCS_HPP_
 #define AADP_RESULTS_DOCS_HPP_
 
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <functional>
@@ -41,6 +44,11 @@ namespace aadp::results {
 inline constexpr std::string_view kHeadlineBegin =
     "<!-- BEGIN GENERATED HEADLINE: aadp_results_table --docs . --write; do not edit -->";
 inline constexpr std::string_view kHeadlineEnd = "<!-- END GENERATED HEADLINE -->";
+// The README's count of faults stands inside a paragraph, between these two markers on one line:
+// comments with no "--" in them, which Markdown allows inside a line.
+inline constexpr std::string_view kFaultCountBegin =
+    "<!-- GENERATED FAULT COUNT, from faults/manifest.json by aadp_results_table; do not edit -->";
+inline constexpr std::string_view kFaultCountEnd = "<!-- END GENERATED FAULT COUNT -->";
 inline constexpr std::string_view kHeadlineSpecHeader =
     "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,"
     "bar_source,screen";
@@ -117,11 +125,23 @@ struct MeasuredRun {
 std::expected<MeasuredRun, std::string> parse_measured_run(std::string_view text);
 
 // scripts/fault_injection.py's report: the magic, `key: value` lines up to `columns:`, one line
-// per fault, and a `summary:` line.
+// per fault, and a `summary:` line. A fault's line ends in its verdict, one of kFaultVerdicts;
+// other-system is a fault marked for another system, neither run nor caught here. The summary
+// is `<verdict>=<count>` pairs, each the count of lines with that verdict, and names every
+// verdict some line has; anything else is refused.
+inline constexpr std::string_view kOtherSystem = "other-system";
+inline constexpr std::array<std::string_view, 6> kFaultVerdicts = {
+    "caught", "not-caught", "not-applied", "baseline-failed", "false-system-mark", kOtherSystem};
+
 struct FaultReport {
   std::map<std::string, std::string, std::less<>> header;
-  std::size_t faults = 0;
+  std::size_t faults = 0;  // its fault lines, those for another system among them
+  std::map<std::string, std::size_t, std::less<>> verdicts;  // lines by verdict, none at 0
   std::string summary;
+
+  // The faults it ran: its lines but those for another system.
+  [[nodiscard]] std::size_t run() const;
+  [[nodiscard]] std::size_t other_system() const;
 };
 
 std::expected<FaultReport, std::string> parse_fault_report(std::string_view text);
@@ -262,6 +282,18 @@ std::expected<std::vector<RunConditions>, std::string> parse_run_conditions(std:
 std::expected<std::string, std::string> splice_headline(std::string_view readme,
                                                         std::string_view block);
 
+// The README with the text between kFaultCountBegin and kFaultCountEnd replaced by `sentence`.
+// Refuses a README without exactly one of each marker, in order and on one line, and a sentence
+// with a line break.
+std::expected<std::string, std::string> splice_fault_count(std::string_view readme,
+                                                           std::string_view sentence);
+
+// The README's count of faults, from faults/manifest.json: the total and each kind (oracle,
+// check, fuzz); then, if any fault carries `system`, how many are marked for each system and so
+// not run on another, as numbers apart from the kinds, which count them too. Refuses text that is
+// not a manifest with faults, a kind it does not know and a system other than Linux or Darwin.
+std::expected<std::string, std::string> fault_count_sentence(std::string_view manifest);
+
 // A file under results/<host_dir>/: a stamped results file or a fault-injection report.
 struct DocsFile {
   std::string host_dir;
@@ -298,6 +330,7 @@ struct DocsInputs {
   std::string remeasure_notes;
   std::string measured_sources;
   std::map<std::string, std::string, std::less<>> note_files;
+  std::string faults_manifest;  // faults/manifest.json
 };
 
 // The paths of the committed files that the rows of results/remeasure-notes.csv read, for the
@@ -338,10 +371,11 @@ struct HeadlineFigure {
 };
 
 struct Docs {
-  std::string headline;    // the README block with the verdict counts, ending in a newline
-  std::string results_md;  // the whole of RESULTS.md
-  // Every number of headline and results_md by kind; the last row is the generator's own text,
-  // what no other row counts, so the rows add up to every number on both.
+  std::string headline;     // the README block with the verdict counts, ending in a newline
+  std::string fault_count;  // the README's count of faults, fault_count_sentence
+  std::string results_md;   // the whole of RESULTS.md
+  // Every number of headline, fault_count and results_md by kind; the last row is the
+  // generator's own text, what no other row counts, so the rows add up to every number on them.
   std::vector<InventoryRow> inventory;
   std::string counts;                   // the line of every target's counts by machine
   std::vector<HeadlineFigure> figures;  // every computed headline row

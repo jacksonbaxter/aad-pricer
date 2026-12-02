@@ -120,6 +120,45 @@ constexpr std::string_view kFaultReport =
     "a | x | pass | 1 | r | caught\nb | y | pass | 1 | r | caught\n"
     "summary: caught=2 not-caught=0\n";
 
+// faults/manifest.json with three faults, none marked for a system.
+constexpr std::string_view kManifest =
+    "{\n  \"schema\": 1,\n  \"faults\": [\n"
+    "    {\"id\": \"a\", \"kind\": \"oracle\", \"edits\": [{\"file\": \"x\"}]},\n"
+    "    {\"id\": \"b\", \"kind\": \"check\"},\n"
+    "    {\"id\": \"c\", \"kind\": \"check\"}\n  ]\n}\n";
+
+// A manifest of `oracle`, `check` and `fuzz` faults of those kinds, then one fault of kind check
+// for each system given, marked for it.
+std::string manifest(std::size_t oracle, std::size_t check, std::size_t fuzz,
+                     const std::vector<std::string_view>& systems = {}) {
+  std::string faults;
+  const auto add = [&](std::string_view kind, std::string_view system) {
+    faults += faults.empty() ? "" : ",\n";
+    faults += R"({"id": "f)";
+    faults += std::to_string(faults.size());
+    faults += R"(", "kind": ")";
+    faults += kind;
+    faults += '"';
+    if (!system.empty()) {
+      faults += R"(, "system": ")";
+      faults += system;
+      faults += '"';
+    }
+    faults += '}';
+  };
+  for (const auto& [kind, n] : {std::pair<std::string_view, std::size_t>{"oracle", oracle},
+                                {"check", check},
+                                {"fuzz", fuzz}}) {
+    for (std::size_t i = 0; i < n; ++i) {
+      add(kind, "");
+    }
+  }
+  for (const std::string_view system : systems) {
+    add("check", system);
+  }
+  return "{\"schema\": 1, \"faults\": [\n" + faults + "\n]}\n";
+}
+
 // price 2 ms, tape 4 ms and hand 2.5 ms per run of 1000 paths.
 std::string section(std::string_view targets = "AAD-1, AAD-5, MC-1", bool valid = true) {
   return "workload w\ntargets " + std::string(targets) +
@@ -187,6 +226,7 @@ DocsInputs inputs() {
                       .name = "fault-injection-1.txt",
                       .text = std::string(kFaultReport)});
   in.measured_runs["references/r.csv"] = kRun;
+  in.faults_manifest = kManifest;
   return in;
 }
 
@@ -194,7 +234,7 @@ bool has(const std::string& text, std::string_view part) { return text.contains(
 
 // judged_inputs()'s numbers by kind, as TheInventoryCountsEveryNumberOnThePagesByKind finds them.
 constexpr std::string_view kInventoryCounts =
-    "112 held: figures, verdicts, bars, counts, commits and times computed from results and "
+    "113 held: figures, verdicts, bars, counts, commits and times computed from results and "
     "reference files\n"
     "25 held: verdict counts\n"
     "0 held: met or missed rows' conditions\n"
@@ -202,7 +242,8 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: withdrawn and rerun figures\n"
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
-    "12 held: the generator's own text (headings, sentences, links, this section)\n";
+    "4 held: the README's count of faults\n"
+    "13 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -274,7 +315,7 @@ TEST(Docs, ResultsMdHoldsEachHostApartAndTheRunsSideBySide) {
   EXPECT_GT(r.find("[m.txt](results/mac-m4max/m.txt)"), mac);
   EXPECT_TRUE(has(r,
                   "| [fault-injection-1.txt](results/linux-zen1/fault-injection-1.txt) | "
-                  "`0123456` | 2026-01-02T03:04:05Z | 2 | all 2 faults | caught=2 "
+                  "`0123456` | 2026-01-02T03:04:05Z | 2 | 0 | all 2 faults | caught=2 "
                   "not-caught=0 |"))
       << r;
   // Run 2 lists its row first; run 1's other rows follow, and run 2 did not run them.
@@ -915,6 +956,130 @@ TEST(FaultReport, ReadsTheHeaderTheFaultsAndTheSummary) {
   EXPECT_FALSE(parse_fault_report("aadp-fault-injection 1\ncolumns: x\nsummary: y\n").has_value());
 }
 
+// A fault-injection report with a fault marked for another system: the line of the third fault
+// says other-system, and the summary is `summary`.
+std::string report_with_other_system(std::string_view summary, std::string_view third) {
+  std::string text(kFaultReport);
+  text.resize(text.find("summary:"));
+  return text + "c | z | - | - | needs Linux: t not built on Darwin | " + std::string(third) +
+         "\nsummary: " + std::string(summary) + "\n";
+}
+
+// A line for another system is not a fault run and not a fault caught: it is counted apart, on
+// the page as in the report, and a summary that counts it as caught, or leaves it out, is
+// refused, as is a verdict the tool does not know.
+TEST(FaultReport, CountsALineForAnotherSystemApartFromTheFaultsRun) {
+  const auto report = parse_fault_report(report_with_other_system(
+      "caught=2 not-caught=0 false-system-mark=0 other-system=1", "other-system"));
+  ASSERT_TRUE(report.has_value()) << report.error();
+  EXPECT_EQ(report->faults, 3U);
+  EXPECT_EQ(report->run(), 2U);
+  EXPECT_EQ(report->other_system(), 1U);
+  EXPECT_EQ(report->verdicts.at("caught"), 2U);
+
+  DocsInputs in = inputs();
+  in.files.back().text = report_with_other_system("caught=2 other-system=1", "other-system");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "| faults run | for another system, not run | scope | summary |\n"
+                  "|---|---|---|---|---|---|---|\n"
+                  "| [fault-injection-1.txt](results/linux-zen1/fault-injection-1.txt) | "
+                  "`0123456` | 2026-01-02T03:04:05Z | 2 | 1 | all 2 faults | caught=2 "
+                  "other-system=1 |\n"))
+      << docs->results_md;
+  const auto plain = render_docs(inputs());
+  ASSERT_TRUE(plain.has_value()) << plain.error();
+  EXPECT_TRUE(has(plain->results_md, "2026-01-02T03:04:05Z | 2 | 0 | all 2 faults |"))
+      << plain->results_md;
+
+  for (const auto& [summary, third, error] : std::initializer_list<std::array<std::string_view, 3>>{
+           {"caught=3 other-system=0", "other-system",
+            "the summary says caught=3, and 2 of its lines are caught"},
+           {"caught=2 not-caught=0", "other-system",
+            "the summary does not name other-system, the verdict of 1 of its lines"},
+           {"caught=2 other-system=1 caught=2", "other-system", "\"caught=2\" is not a verdict"},
+           {"caught=2 run=1", "other-system", "\"run=1\" is not a verdict the tool knows"},
+           {"caught=2 skipped=1", "skipped",
+            "a fault's verdict is not one the tool knows: skipped"},
+       }) {
+    const auto refused = parse_fault_report(report_with_other_system(summary, third));
+    ASSERT_FALSE(refused.has_value()) << summary;
+    EXPECT_TRUE(has(refused.error(), error)) << refused.error();
+  }
+}
+
+TEST(FaultCount, CountsTheManifestByKindAndTheMarkedFaultsApart) {
+  const auto plain = fault_count_sentence(kManifest);
+  ASSERT_TRUE(plain.has_value()) << plain.error();
+  EXPECT_EQ(*plain,
+            "There are 3 faults: 1 against the oracles, 2 against the checks and 0 against the "
+            "fuzz targets.");
+  // A marked fault is one of its kind too: 5 checks marked for Linux are 5 of the 707.
+  const auto marked =
+      fault_count_sentence(manifest(75, 702, 32, {"Linux", "Linux", "Linux", "Linux", "Linux"}));
+  ASSERT_TRUE(marked.has_value()) << marked.error();
+  EXPECT_EQ(*marked,
+            "There are 814 faults: 75 against the oracles, 707 against the checks and 32 against "
+            "the fuzz targets. 5 of them are marked for Linux and are not run on another system.");
+  const auto one = fault_count_sentence(manifest(1, 1, 1, {"Darwin"}));
+  ASSERT_TRUE(one.has_value()) << one.error();
+  EXPECT_EQ(*one,
+            "There are 4 faults: 1 against the oracles, 2 against the checks and 1 against the "
+            "fuzz targets. 1 of them is marked for macOS and is not run on another system.");
+  const auto both = fault_count_sentence(manifest(0, 0, 1, {"Darwin", "Linux", "Linux"}));
+  ASSERT_TRUE(both.has_value()) << both.error();
+  EXPECT_EQ(*both,
+            "There are 4 faults: 0 against the oracles, 3 against the checks and 1 against the "
+            "fuzz targets. 2 of them are marked for Linux and 1 for macOS, and none of them is "
+            "run on a system other than its own.");
+}
+
+TEST(FaultCount, RefusesAManifestItCannotRead) {
+  for (const auto& [text, error] : std::initializer_list<std::pair<std::string, std::string_view>>{
+           {"", "faults/manifest.json: "},
+           {R"({"faults": [)", "faults/manifest.json: "},
+           {"[]", "no list of faults"},
+           {R"({"faults": []})", "no list of faults"},
+           {R"({"faults": {}})", "no list of faults"},
+           {R"({"faults": [1]})", "fault 1 is not an object"},
+           {R"({"faults": [{"id": "a"}]})", R"(fault 1's kind "" is not one the tool knows)"},
+           {manifest(1, 0, 0) + "x", "faults/manifest.json: "},
+           {R"({"faults": [{"kind": "oracle"}, {"kind": "sanitizer"}]})",
+            R"(fault 2's kind "sanitizer" is not one the tool knows)"},
+           {R"({"faults": [{"kind": 1}]})", "fault 1's kind is not a string"},
+           {manifest(1, 0, 0, {"Windows"}),
+            R"(fault 2's system "Windows" is not one the tool knows)"},
+           {R"({"faults": [{"kind": "check", "system": ""}]})",
+            R"(fault 1's system "" is not one the tool knows)"},
+           {manifest(1, 0, 0, {"linux"}), R"(fault 2's system "linux" is not one the tool knows)"},
+           {R"({"faults": [{"kind": "check", "system": null}]})",
+            "fault 1's system is not a string"},
+       }) {
+    const auto refused = fault_count_sentence(text);
+    ASSERT_FALSE(refused.has_value()) << text << " gave " << refused.value();
+    EXPECT_TRUE(has(refused.error(), error)) << refused.error();
+  }
+}
+
+TEST(FaultCount, SplicesBetweenItsMarkersOnOneLine) {
+  const std::string begin(kFaultCountBegin);
+  const std::string end(kFaultCountEnd);
+  const std::string readme = "# r\n\nA check. " + begin + "There are 2." + end + " More.\n";
+  const auto spliced = splice_fault_count(readme, "There are 3.");
+  ASSERT_TRUE(spliced.has_value()) << spliced.error();
+  EXPECT_EQ(*spliced, "# r\n\nA check. " + begin + "There are 3." + end + " More.\n");
+  EXPECT_EQ(splice_fault_count(*spliced, "There are 3."), *spliced);
+  const std::string no_end = "# r " + begin + " x\n";
+  const std::string reversed = end + " x " + begin + "\n";
+  const std::string two_lines = begin + "x\n" + end + "\n";
+  const std::string twice = begin + end + begin + end + "\n";
+  for (const std::string& bad : {std::string("# r\n"), no_end, reversed, two_lines, twice}) {
+    EXPECT_FALSE(splice_fault_count(bad, "There are 3.").has_value()) << bad;
+  }
+  EXPECT_FALSE(splice_fault_count(readme, "There are\n3.").has_value());
+}
+
 TEST(Headline, SplicesBetweenTheMarkersOnly) {
   const std::string begin(kHeadlineBegin);
   const std::string end(kHeadlineEnd);
@@ -1469,7 +1634,8 @@ TEST(Docs, TheInventoryCountsEveryNumberOnThePagesByKind) {
     all += row.numbers;
     held += row.held ? row.numbers : 0;
   }
-  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->fault_count) +
+                     count_numbers(docs->results_md));
   std::string counts;
   for (const InventoryRow& row : docs->inventory) {
     counts +=
@@ -1871,7 +2037,8 @@ TEST(Docs, TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind) {
     by_kind[row.kind] = row.numbers;
     all += row.numbers;
   }
-  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->fault_count) +
+                     count_numbers(docs->results_md));
   // 1.9, 2.2 and 3.1, each in the verdicts table and in the counts.
   EXPECT_EQ(by_kind["withdrawn and rerun figures"], 6U);
   // The 2 of "reported 2 ways", in the table and in the counts.
@@ -2078,7 +2245,8 @@ TEST(Verdicts, ATableARowWithNoVerdictCitesCarriesTheRowsNote) {
     by_kind[kind.kind] = kind.numbers;
     all += kind.numbers;
   }
-  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->fault_count) +
+                     count_numbers(docs->results_md));
   // In the verdicts table and under the heading.
   EXPECT_EQ(by_kind["verdict rows' notes"], 2 * count_numbers(note));
 
