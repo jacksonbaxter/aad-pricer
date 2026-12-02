@@ -3920,6 +3920,55 @@ TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
                  "cites a file of registered run 5");
 }
 
+// On a host with its summary the sections of RNG-4 and RNG-1 are covered whether or not a row
+// cites a file of the run: every bullet there that names the host, whatever its first word, is
+// one line and has every number in a row of the table. A bullet naming no host is not covered.
+void expect_rendered(const DocsInputs& in) {
+  const auto docs = render_docs(in);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+TEST(BenchmarksFigures, EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine) {
+  const std::string waiting = "- Waiting on `linux-zen1` for RNG-1.\n";
+  // The reviewer's case: RNG-1 not judged, its row waiting with no file, a figure on its line.
+  DocsInputs unjudged = rng1_inputs("not-judged-withdrawn", "waiting");
+  expect_rendered(unjudged);
+  unjudged.benchmarks = swapped(unjudged.benchmarks, waiting,
+                                "- Waiting on `linux-zen1` for RNG-1: philox-plain gave 1.2 "
+                                "cycles a byte.\n");
+  expect_refused(unjudged,
+                 "BENCHMARKS.md: line " +
+                     std::to_string(line_number(unjudged.benchmarks, "philox-plain gave")) +
+                     ": 1.2 is in no row of results/benchmarks-figures.csv for that line");
+
+  // A bullet of RNG-4's section, the page's last, that names the host, whatever its first word.
+  const auto on = [](std::string_view bullet) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += bullet;
+    return in;
+  };
+  DocsInputs named = on("- On `linux-zen1`, novec 41.2 cycles a value.\n");
+  expect_refused(named, "BENCHMARKS.md: line " +
+                            std::to_string(line_number(named.benchmarks, "novec 41.2")) +
+                            ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(named, "novec 41.2", {"41.2"});
+  expect_rendered(named);
+  expect_rendered(on("- On every host, novec 41.2 cycles a value.\n"));
+
+  // A covered bullet is one physical line: an indented or a lazy line under it is refused.
+  for (const std::string_view next : {"  41.2 cycles a value.\n", "41.2 cycles a value.\n"}) {
+    const DocsInputs continued = on("- On `linux-zen1`, novec in words\n" + std::string(next));
+    const std::size_t at = line_number(continued.benchmarks, "novec in words");
+    expect_refused(continued, "BENCHMARKS.md: line " + std::to_string(at + 1) +
+                                  " continues the bullet of line " + std::to_string(at) +
+                                  ", whose figures results/benchmarks-figures.csv covers: a "
+                                  "covered bullet is one line");
+  }
+  // A list item of its own under it is not a continuation.
+  const DocsInputs nested = on("- On `linux-zen1`, novec in words\n  - and nothing more\n");
+  expect_rendered(nested);
+}
+
 // A summary is its host's, of the run whose files the host has, beside its step record.
 TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
   const std::string both = run_files({kNovec, kPlain});

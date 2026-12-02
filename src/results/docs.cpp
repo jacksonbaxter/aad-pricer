@@ -4715,45 +4715,122 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
 
 constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
 
-// The "Measured" and "Waiting" lines of each target that name a host on which a row of the target
-// cites a file of registered run 5, by line number, and the first such row.
-struct RunLines {
-  std::map<std::size_t, std::string> lines;
-  const VerdictRow* first = nullptr;
+// A bullet of BENCHMARKS.md, at any depth, in a `### <id>:` target's section or under a top-level
+// `- B<n>.` bar item (the places measured_lines reads), whatever its first word: its line, its
+// target, the host labels it names, its text from after "- ", and whether the line after it
+// continues it (a line that is neither blank, a heading nor a bullet of its own).
+struct TargetBullet {
+  MeasuredLine line;
+  bool continued = false;
 };
 
-RunLines run_measured_lines(const std::vector<VerdictRow>& verdicts, const Hosts& hosts,
-                            const std::vector<MeasuredLine>& measured) {
-  RunLines out;
-  for (const VerdictRow& row : verdicts) {
-    const auto host = hosts.find(row.host);
-    if (host == hosts.end() || !run_file_cited(row, host->second)) {
+bool is_list_item(std::string_view body) {
+  if (body.starts_with("- ") || body.starts_with("* ") || body.starts_with("+ ")) {
+    return true;
+  }
+  const std::size_t digits = body.find_first_not_of("0123456789");
+  return digits > 0 && digits != std::string_view::npos && body.substr(digits).starts_with(". ");
+}
+
+std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
+  std::vector<TargetBullet> out;
+  std::string target;
+  bool in_target_section = false;
+  std::size_t number = 0;
+  bool after_bullet = false;
+  for (const std::string_view line : lines(benchmarks)) {
+    ++number;
+    std::string_view body = line.substr(std::min(line.find_first_not_of(' '), line.size()));
+    if (after_bullet && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {
+      out.back().continued = true;
+    }
+    after_bullet = false;
+    if (line.starts_with('#')) {
+      const std::string_view text = heading_text(line);
+      const std::size_t colon = text.find(':');
+      in_target_section = line.starts_with("### ") && colon != std::string_view::npos &&
+                          is_target_id(text.substr(0, colon));
+      target = in_target_section ? std::string(text.substr(0, colon)) : std::string();
       continue;
     }
-    out.first = out.first == nullptr ? &row : out.first;
-    for (const MeasuredLine& m : measured) {
-      if (m.target == row.target && std::ranges::find(m.hosts, row.host) != m.hosts.end()) {
-        out.lines.emplace(m.line, m.text);
+    if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
+      target = bar_item(line).value_or(std::string());
+    }
+    if (!target.empty() && body.starts_with("- ")) {
+      body.remove_prefix(2);
+      out.push_back({.line = read_measured_line(body, number, target, ""), .continued = false});
+      after_bullet = true;
+    }
+  }
+  return out;
+}
+
+// The lines of BENCHMARKS.md that results/benchmarks-figures.csv covers, by line number: each
+// bullet of a target's section that names a host on which the target's figures are registered
+// run 5's (a row of the target there cites a file of the run, or the target is one the host's
+// summary judges), and why the first such target and host are covered.
+struct RunLines {
+  std::map<std::size_t, std::string> lines;
+  std::string first;
+};
+
+std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs,
+                                                        const std::vector<VerdictRow>& verdicts,
+                                                        const Hosts& hosts) {
+  RunLines out;
+  std::set<std::pair<std::string, std::string>> covered;  // (target, host)
+  const auto cover = [&](const std::string& target, const std::string& host, std::string_view why) {
+    if (covered.emplace(target, host).second && out.first.empty()) {
+      out.first = target + " on " + host + std::string(why);
+    }
+  };
+  for (const VerdictRow& row : verdicts) {
+    const auto host = hosts.find(row.host);
+    if (host != hosts.end() && run_file_cited(row, host->second)) {
+      cover(row.target, row.host, " cites a file of registered run 5");
+    }
+  }
+  for (const auto& [label, host] : hosts) {
+    if (inputs.run_records.contains("results/" + label + std::string(kSummaryPath))) {
+      for (const std::string target : {"RNG-4", "RNG-1"}) {
+        cover(target, label, " is judged by registered run 5's summary");
       }
     }
+  }
+  for (const TargetBullet& b : target_bullets(inputs.benchmarks)) {
+    const bool on = std::ranges::any_of(b.line.hosts, [&](const std::string& host) {
+      return covered.contains({b.line.target, host});
+    });
+    if (!on) {
+      continue;
+    }
+    if (b.continued) {
+      return std::unexpected("BENCHMARKS.md: line " + std::to_string(b.line.line + 1) +
+                             " continues the bullet of line " + std::to_string(b.line.line) +
+                             ", whose figures results/benchmarks-figures.csv covers: a covered "
+                             "bullet is one line");
+    }
+    out.lines.emplace(b.line.line, b.line.text);
   }
   return out;
 }
 
 // Every number of those lines is in a row of results/benchmarks-figures.csv, read as written from
 // the file or summary it names, or a literal with its reason. The table may be absent only while
-// no row cites a file of the run.
+// no target's figures on a host are registered run 5's.
 std::expected<FigureCounts, std::string> check_benchmarks_figures(
     const DocsInputs& inputs, const std::vector<VerdictRow>& verdicts, const Hosts& hosts) {
-  RunLines run = run_measured_lines(verdicts, hosts, measured_lines(inputs.benchmarks));
+  auto covered = run_measured_lines(inputs, verdicts, hosts);
+  if (!covered) {
+    return std::unexpected(covered.error());
+  }
+  RunLines& run = *covered;
   if (!inputs.benchmarks_figures) {
-    if (run.first == nullptr) {
+    if (run.first.empty()) {
       return FigureCounts{};
     }
-    return std::unexpected(std::string(kBenchmarksFigures) + " is missing, and " +
-                           run.first->target + " on " + run.first->host +
-                           " cites a file of registered run 5, whose figures on BENCHMARKS.md "
-                           "are read through it");
+    return std::unexpected(std::string(kBenchmarksFigures) + " is missing, and " + run.first +
+                           ", whose figures on BENCHMARKS.md are read through it");
   }
   return check_page_figures({.csv = *inputs.benchmarks_figures,
                              .csv_path = std::string(kBenchmarksFigures),
@@ -6626,8 +6703,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "loops' lines of the compiler's record as the summary copies them, beside a link to "
       "that record, which the summary names and which is in the host's `records/` and of its "
       "binary. "
-      "Each \"Measured\" or \"Waiting\" line of BENCHMARKS.md for a target on a host where a "
-      "row of the target cites a file of registered run 5 has every number in a row of "
+      "Each bullet of BENCHMARKS.md that names a host, in the section of a target whose "
+      "figures on that host are registered run 5's (a row of the target there cites a file of "
+      "the run, or the target is RNG-4 or RNG-1 and the host has its summary), is one line, and "
+      "has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
       "a literal with its reason, counted below as held by none. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "

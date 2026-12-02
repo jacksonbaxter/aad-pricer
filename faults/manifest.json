@@ -18148,7 +18148,7 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (run.first == nullptr) {",
+          "find": "    if (run.first.empty()) {",
           "replace": "    if (run.lines.size() < 1000000) {"
         }
       ],
@@ -18537,6 +18537,101 @@
       "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-summary-target-uncovered",
+      "kind": "check",
+      "covers": "RNG-4's and RNG-1's lines of BENCHMARKS.md are covered on a host with its summary, whether or not a row cites a file of the run",
+      "bug": "A figure of the run on the Waiting line of a target the summary does not judge stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        cover(target, label, \" is judged by registered run 5's summary\");",
+          "replace": "        (void)target;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-first-word-held",
+      "kind": "check",
+      "covers": "every bullet of a covered section that names the host is covered, whatever its first word",
+      "bug": "A figure of the run on a bullet beginning \"On\" stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!target.empty() && body.starts_with(\"- \")) {",
+          "replace": "    if (!target.empty() && (body.starts_with(\"- Measured\") || body.starts_with(\"- Waiting\"))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-continuation-accepted",
+      "kind": "check",
+      "covers": "a line continuing a covered bullet is refused: a covered bullet is one line",
+      "bug": "A figure of the run on a line under a covered bullet, part of it on the page, stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (b.continued) {",
+          "replace": "    if (b.continued && b.line.line == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-lazy-line-accepted",
+      "kind": "check",
+      "covers": "a line under a covered bullet continues it whether or not it is indented",
+      "bug": "An unindented line directly under a covered bullet, which the page shows as part of it, stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (after_bullet && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {",
+          "replace": "    if (after_bullet && line.starts_with(' ') && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-nested-item-continues",
+      "kind": "check",
+      "covers": "a list item of its own under a covered bullet is not a continuation of it",
+      "bug": "A nested bullet under a covered bullet is refused as a continuation.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (body.starts_with(\"- \") || body.starts_with(\"* \") || body.starts_with(\"+ \")) {",
+          "replace": "  if (body.starts_with(\"* \") || body.starts_with(\"+ \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
