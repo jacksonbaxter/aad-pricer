@@ -12571,6 +12571,86 @@
       "mutated_exit": 1
     },
     {
+      "id": "simd-rerun-verdict-band-no-cv",
+      "kind": "check",
+      "covers": "registration 5's band of an unchanged row is max(3%, 2 x the published cv) for a cv of 1% to 5%",
+      "bug": "The band drops the 2 x cv term, so a published row with a 3% cv is held to 3% and a reproduction 4% away reads as outside.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    return BAND_FLOOR if cv < BAND_QUIET else max(BAND_FLOOR, 2.0 * cv)",
+          "replace": "    return BAND_FLOOR"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: inverse-normal-lanes-4: cv 3% gives a band of 6%",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unsteady-ten",
+      "kind": "check",
+      "covers": "registration 5 names a row unsteady at a cv of 5% or more",
+      "bug": "The unsteady line is 10%, so a row whose repetitions spread by 7% is published with no mark.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "UNSTEADY = 0.05",
+          "replace": "UNSTEADY = 0.10"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: normal-cdf-lanes-1 cv 7% is unsteady",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-any-binary",
+      "kind": "check",
+      "covers": "registration 5 uses only the vectorisation record whose binary sha256 is the step record's",
+      "bug": "Any record in the folder is taken, so the record of another build can vouch for the measured binary's loops.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if RECORD_FILE.match(path.name) and header_of(path)[0].get(\"binary_sha256\") == sha256:",
+          "replace": "            if RECORD_FILE.match(path.name):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: a record of another binary is not used",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-straddle",
+      "kind": "check",
+      "covers": "registration 5's RNG-4 and RNG-1 verdicts are novec's when novec and plain fall on both sides of the target",
+      "bug": "The verdict is taken from plain, so a vectorised or faster plain loop decides a target that names scalar code.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            verdict = sides[0]",
+          "replace": "            verdict = sides[1]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/simd/simd_rerun_verdict_test.py", "{build}/simd-rerun-verdict-fault"],
+      "detect": "test",
+      "reason": "FAILED: RNG-4: novec 48 and plain 46 straddle 47",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "report-summary-real-spelling",
       "kind": "check",
       "covers": "a summary's real cells take the one spelling of src/results/report.hpp",
@@ -13248,6 +13328,476 @@
       "command": ["python3", "-I", "tests/bench/measured_sources_test.py", "build/fault-measured-sources"],
       "detect": "test",
       "reason": "^FAIL c: a // comment ending in a backslash goes on to the next line$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-no-registration",
+      "kind": "check",
+      "covers": "a remeasure-pending row names its registered run in the one form, scripts/check_measured_sources.py",
+      "bug": "A remeasure-pending row whose why is not \"registered run <n>; waits for: <hosts>\" is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        return [f\"{path}: {PENDING}, why is not \\\"registered run <n>; waits for: <host> ...\\\"\"]",
+          "replace": "        return []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose why names no registered run is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-no-entry",
+      "kind": "check",
+      "covers": "a remeasure-pending row's registered run is on the registrations page, scripts/check_measured_sources.py",
+      "bug": "A registered run missing from docs/REGISTERED-RUNS.md reads as an empty entry, not as missing.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    if not head:\n        return None",
+          "replace": "    if not head:\n        return \"\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row naming a registration not on the page is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unnamed-file",
+      "kind": "check",
+      "covers": "a remeasure-pending row's registration names the file, scripts/check_measured_sources.py",
+      "bug": "The check no longer looks for the file's path in the registration's text.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    elif not re.search(rf\"(?<![\\w/.-]){re.escape(path)}(?![\\w/.-])\", text):",
+          "replace": "    elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose registration does not name the file is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unchanged",
+      "kind": "check",
+      "covers": "a remeasure-pending row holds a change: its file differs from its measured commit, scripts/check_measured_sources.py",
+      "bug": "check no longer compares a remeasure-pending file with its measured commit.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "            if history and same_as_measured(root, row, lines, sha):",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose file is as at its measured commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-empty-list",
+      "kind": "check",
+      "covers": "a remeasure-pending row has a host that waits, scripts/check_measured_sources.py",
+      "bug": "A remeasure-pending row with no host left in waits for: is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    if not hosts:",
+          "replace": "    if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row that no host waits for is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-unknown-host",
+      "kind": "check",
+      "covers": "a remeasure-pending row's hosts are folders under results/, scripts/check_measured_sources.py",
+      "bug": "A host in waits for: with no folder under results/ is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if not os.path.isdir(os.path.join(root, RESULTS, host)):",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row waiting for a host with no results folder is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-timed-unpinned",
+      "kind": "check",
+      "covers": "a timed row is pinned to its measured commit, always, scripts/check_measured_sources.py",
+      "bug": "A timed row pinned to another commit than its measured one is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if row[\"class\"] == \"timed\" and row[\"pinned\"] != row[\"measured\"]:",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a timed row pinned off its measured commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-novec-unchecked",
+      "kind": "check",
+      "covers": "a record that shows a novec loop vectorised is refused, scripts/simd_vectorisation_record.py",
+      "bug": "A novec loop the compiler vectorised is recorded as if it were one value at a time.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if key.endswith(\"-novec\") and word != \"no\":",
+          "replace": "        if key.endswith(\"-novec\") and word == \"never\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a record with a vectorised novec loop is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-binary-unchecked",
+      "kind": "check",
+      "covers": "a record is made only of the measured binary, scripts/simd_vectorisation_record.py",
+      "bug": "A build whose bench binary is not the measured one is recorded.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    if not binary.is_file() or sha256(binary) != args.binary_sha256:",
+          "replace": "    if not binary.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a binary whose sha256 is not the measured one is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-object-unchecked",
+      "kind": "check",
+      "covers": "the second compile reproduces the measured object byte for byte, scripts/simd_vectorisation_record.py",
+      "bug": "A second compile whose object differs from the measured one still gives a record.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if not measured.is_file() or obj.read_bytes() != measured.read_bytes():",
+          "replace": "        if not measured.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a second compile whose object differs is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-pricer-object-unchecked",
+      "kind": "check",
+      "covers": "a unit's second compile reproduces its measured object byte for byte (the pricer's, and --unit), scripts/simd_vectorisation_record.py",
+      "bug": "A second compile of a unit whose object differs from the measured one still gives its table of vectorised loops.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    measured = build / object_rel\n    if not measured.is_file() or obj.read_bytes() != measured.read_bytes():",
+          "replace": "    measured = build / object_rel\n    if not measured.is_file():"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a pricer object the second compile does not give is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-slp-unread",
+      "kind": "check",
+      "covers": "the record reads the straight-line vectoriser's sites beside each loop, scripts/simd_vectorisation_record.py",
+      "bug": "The straight-line vectoriser's remarks are looked for under a misspelt pass name, so every loop's row says it did nothing.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if r.get(\"Pass\") == SLP_PASS:",
+          "replace": "        if r.get(\"Pass\") == \"slp-vectoriser\":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the normal CDF's out-of-line call's straight-line sites are listed$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-unit-path-outside",
+      "kind": "check",
+      "covers": "a unit record refuses paths outside the tree, so no record names one, scripts/simd_vectorisation_record.py",
+      "bug": "An absolute or parent-relative unit path is written into the record as given, naming a place outside the tree.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "        if value and (Path(value).is_absolute() or \"..\" in Path(value).parts):",
+          "replace": "        if value and value.startswith(\"-\"):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a unit named by a path outside the tree \\(--unit-object\\) is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-arguments-dropped",
+      "kind": "check",
+      "covers": "the second compile asks the compiler for its optimisation record, scripts/simd_vectorisation_record.py",
+      "bug": "The record's arguments are left off the second compile, so the compiler writes no record of either vectoriser.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    added = RECORD_ARGS.format(file=record).split()",
+          "replace": "    added = []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-narrowed-to-loops",
+      "kind": "check",
+      "covers": "the record holds the straight-line vectoriser's remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is filtered to the loop vectoriser's pass, so the straight-line vectoriser's packing is never in it.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang loop-vectorize\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's straight-line pair is reported packed$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-narrowed-to-straight-line",
+      "kind": "check",
+      "covers": "the record holds the loop vectoriser's remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is filtered to the straight-line vectoriser's pass, so no loop is ever reported vectorised.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang slp-vectorizer\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-filter-overridden",
+      "kind": "check",
+      "covers": "the record holds both vectorisers' remarks, scripts/simd_vectorisation_record.py",
+      "bug": "The record is given two pass filters, one for each vectoriser; the second overrides the first, so the loop vectoriser's remarks are dropped.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "-Xclang -opt-record-format -Xclang yaml\"\n",
+          "replace": "-Xclang -opt-record-format -Xclang yaml -Xclang -opt-record-passes -Xclang loop-vectorize -Xclang -opt-record-passes -Xclang slp-vectorizer\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "configure": [
+        "release"
+      ],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record-compile",
+        "--compile",
+        "{build}"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the fixture's loop is reported vectorised, with its width$",
+      "timeout_s": 300,
+      "mutated_exit": 1
+    },
+    {
+      "id": "vectorisation-record-silence-unchecked",
+      "kind": "check",
+      "covers": "a record silent on one vectoriser's pass is refused, scripts/simd_vectorisation_record.py",
+      "bug": "A record with no remark at all of one vectoriser's pass is read, and its every no and none is an absence of remarks.",
+      "edits": [
+        {
+          "file": "scripts/simd_vectorisation_record.py",
+          "find": "    silent = silent_passes(record, kept)",
+          "replace": "    silent = []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/simd_vectorisation_record_test.py",
+        "build/fault-vectorisation-record"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a record with no remark of the straight-line vectoriser's pass is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -15097,6 +15647,406 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Verdicts\\.ATableARowWithNoVerdictCitesCarriesTheRowsNote \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "simd-rerun-verdict-off-flags-unchecked",
+      "kind": "check",
+      "covers": "registration 5's second-build files carry the first build's cxx_flags followed by -fno-vectorize -fno-slp-vectorize",
+      "bug": "A file of a vectorisers-off step built with the first build's flags is accepted, so a row as built is published as one with the vectorisers off.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if stem in files and files[stem][\"header\"].get(\"cxx_flags\") != off:",
+          "replace": "        if stem in files and files[stem][\"header\"].get(\"cxx_flags\") not in (off, flags):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused: a second-build file with the first build's flags",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-first-build-off-flags",
+      "kind": "check",
+      "covers": "registration 5's first-build files carry neither -fno-vectorize nor -fno-slp-vectorize",
+      "bug": "Only the first word of a first-build file's cxx_flags is looked at, so a step of the first build made with the vectorisers off is not named as such.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if flag in flags.split():",
+          "replace": "            if flag in flags.split()[:1]:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused: a first-build file carrying the vectorisers-off flags",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-off-keys-unchecked",
+      "kind": "check",
+      "covers": "registration 5's second-build files have the first build's compiler, build type, SIMD target, commit and host",
+      "bug": "The compiler version is not compared, so a second build from another compiler is set beside the first as the same code with the vectorisers off.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if f[\"header\"].get(key) != reference.get(key):",
+          "replace": "            if key != \"compiler_version\" and f[\"header\"].get(key) != reference.get(key):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused: a second-build file of another compiler version",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-second-binary-unchecked",
+      "kind": "check",
+      "covers": "registration 5's step record: the second build's binary is the same before its first step and after its last",
+      "bug": "The second binary's sha256 after its steps is not compared with the one before, so a binary rebuilt during the steps goes unnoticed.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    if second_before != second_after:",
+          "replace": "    if second_before != second_before:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused: the second build's binary changed during its steps",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unit-loops-ignored",
+      "kind": "check",
+      "covers": "registration 5's second-build rows are published only if their record shows no vectorised loop in the pricer's unit",
+      "bug": "The unit record's vectorised loops are not looked at, so rows of a build with a vectorised loop are published as having none.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    if list(loops) != [\"none\"]:",
+          "replace": "    if not loops:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: second record record-shows-a-vectorised-loop",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unit-slp-ignored",
+      "kind": "check",
+      "covers": "registration 5's second-build rows are published only if their record shows no straight-line packing in the pricer's unit",
+      "bug": "The unit record's straight-line sites are not looked at, so rows of a build with packed operations are published as having none.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        return \"refused\", \"record-shows-straight-line-packing\", path, loops, sites",
+          "replace": "        pass"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: second record record-shows-straight-line-packing",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-two-unit-records",
+      "kind": "check",
+      "covers": "registration 5's second record is the one unit record of the second binary; two are refused",
+      "bug": "Of two unit records of the second binary the first is taken, so which record publishes the rows depends on file names.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        raise Refused(f\"2 unit records or more of the second binary {sha256}\")",
+          "replace": "        found = found[:1]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused: two unit records of the second binary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-off-ratio-as-built",
+      "kind": "check",
+      "covers": "registration 5's SIMD-1 pricing ratio over the scalar with the vectorisers off reads the second build's scalar row",
+      "bug": "The ratio named over the scalar with the vectorisers off is computed over the scalar as built, so the two named ratios are one.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        over_off = cell(off[\"mean\"] / top) if off else \"not-judged\"",
+          "replace": "        over_off = cell(means[\"scalar\"][\"mean\"] / top) if off else \"not-judged\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: SIMD-1 pricing: over the scalar as built from one file",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-slower-either-way",
+      "kind": "check",
+      "covers": "registration 5's prediction that the second build is slower is met only by a gap beyond the band on the slower side",
+      "bug": "The slower prediction is judged on the gap's size alone, so a second build faster by more than the band meets it.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            result = \"met\" if gap > band else \"missed\"",
+          "replace": "            result = \"met\" if abs(gap) > band else \"missed\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: linux-zen1 barrier 10% faster with the vectorisers off",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-philox-mac-inline-ignored",
+      "kind": "check",
+      "covers": "registration 5's Philox prediction on mac-m4max: equal only if the record shows plain not vectorised and the generator inlined in both loops",
+      "bug": "The inlining is not looked at, so a philox-novec loop that calls the generator out of line is predicted equal to philox-plain.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "          and all(r.loops[loop][\"inlined\"] == \"yes\" for loop in (\"philox-novec\", \"philox-plain\"))):  # fmt: skip",
+          "replace": "          and True):  # fmt: skip"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: Philox on mac-m4max with the generator out of line in philox-novec",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-helper-short",
+      "kind": "check",
+      "covers": "registration 5's record comparison spells the inverse normal's helper as the record script writes it",
+      "bug": "The helper is spelt without its namespace, so a record that shows what the entry says reads as differing.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "INVERSE_NORMAL_HELPER = \"aadp::math::inverse_normal_detail::SelectForm\"",
+          "replace": "INVERSE_NORMAL_HELPER = \"inverse_normal_detail::SelectForm\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: the inverse normal's helper out of line, spelt as the record script spells it",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-group-missing",
+      "kind": "check",
+      "covers": "registration 5's summary puts every prediction of a host in a group, blind or not blind",
+      "bug": "RNG-1 on linux-zen1 has lost its group, so its outcome would be counted in neither.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    (\"lin-rng1\", LIN, \"blind\", \"rerun_verdicts\", (\"RNG-1\",)),",
+          "replace": "    # lin-rng1"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: linux-zen1: a complete run gives a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-ungrouped-accepted",
+      "kind": "check",
+      "covers": "registration 5's summary refuses a prediction with no group",
+      "bug": "A prediction that belongs to no group is passed over in silence instead of refused.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if (name, key) not in covered:",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a prediction of no group: refused",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-groups-one-total",
+      "kind": "check",
+      "covers": "registration 5's predictions' outcomes are given in two groups apart, never as one total",
+      "bug": "The blind and not-blind outcomes are added into one total row.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        [(g, [str(n) for n in totals[g]]) for g in GROUPS])  # fmt: skip",
+          "replace": "        [(\"total\", [str(sum(totals[g][i] for g in GROUPS)) for i in range(4)])])  # fmt: skip"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: linux-zen1: the outcomes in two groups apart",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-unfinished-step-refused",
+      "kind": "check",
+      "covers": "registration 5's summary reads a step record with steps never run to its end, as the runner writes them",
+      "bug": "A withdrawn step must carry a numeric exit, so a record with a cut-off or not-run step (exit none) is refused whole and no summary is made of the steps that ran.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        elif status != \"withdrawn\" or not reason or reason == \"none\":",
+          "replace": "        elif status != \"withdrawn\" or not reason or reason == \"none\" or not re.fullmatch(r\"-?\\d+\", row.get(\"exit\", \"\")):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: a run stopped part-way on linux-zen1: ",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-withdrawn-file-named",
+      "kind": "check",
+      "covers": "registration 5's summary reads a withdrawn step that names the file it wrote, kept apart from the run's",
+      "bug": "A withdrawn step whose record names its file is refused as though that file were among the run's, so a header or sibling withdrawal stops the summary.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if step[\"status\"] == \"withdrawn\" and stem in found:",
+          "replace": "        if step[\"status\"] == \"withdrawn\" and (stem in found or step[\"file\"] != \"none\"):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "^FAILED: the runner's withdrawal reasons: a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

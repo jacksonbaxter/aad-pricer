@@ -1,0 +1,72 @@
+aadp-results 1
+summary: simd_vectorisation 1
+summary_tool: scripts/simd_vectorisation_record.py
+registration: docs/REGISTERED-RUNS.md, 5
+commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
+host_label: mac-m4max
+build_dir: release
+compiler: clang++
+record_arguments: -Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang yaml
+source_sha256: 3b18a2651f75dc13639aaba41663cb04580d54a9ddf8e42c254bcc0a2e00f180
+object_sha256: 70be69b7fcc233c7ead74d5028b5384f2465ce94ecdb7f14ac36e9b495c996a1
+binary_sha256: 4b6b070d410f3c3bfb937d7ef138be004fd3ebeeef0b70d29573c84dc9a21a1a
+pricer_object_sha256: de102f2c668db395daf235fb70b2f1927e6d653a7aed7a162beae9f086704692
+
+@section report_simd_vectorisation
+type table
+title Timed scalar loops of aadp_bench_simd as the compiler's optimisation record reads them
+targets none
+timing no
+uses_chain no
+column vectorised text -
+column width integer lanes
+column inlined text -
+column out_of_line text -
+row exp-scalar no 1 none through_a_pointer
+row log-scalar no 1 none through_a_pointer
+row inverse-normal-scalar no 1 none through_a_pointer
+row normal-cdf-scalar no 1 none through_a_pointer
+row philox-scalar no 1 yes none
+row xoshiro256pp-scalar no 1 yes none
+@section report_simd_slp
+type table
+title Where the straight-line vectoriser combined operations in each timed loop's functions (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row exp-scalar.0 none none
+row log-scalar.0 none none
+row inverse-normal-scalar.0 none none
+row normal-cdf-scalar.0 none none
+row philox-scalar.0 none none
+row xoshiro256pp-scalar.0 none none
+@section report_pricer_vectorised_loops
+type table
+title Loops of src/pricer/pricer.cpp the record reports vectorised (row none: no such loop)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+column width integer lanes
+row loop-1 _ZNSt3__134__uninitialized_allocator_relocateB9nqe230104INS_9all uninitialized_algorithms.h:415 2
+row loop-2 aadp::pricer::Price runner.hpp:103 2
+row loop-3 aadp::pricer::Price runner.hpp:105 2
+row loop-4 aadp::pricer::Price tolerance.hpp:47 2
+@section report_pricer_slp
+type table
+title Where the straight-line vectoriser combined operations in src/pricer/pricer.cpp (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row site.1 _ZNSt3__134__uninitialized_allocator_relocateB9nqe230104INS_9all intrusive_shared_ptr.h:60
+row site.2 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE7reserveB9nqe23 swap.h:45
+row site.3 aadp::pricer::NormalCdf common.hpp:40
+row site.4 aadp::pricer::NormalCdf exp.hpp:99
+row site.5 aadp::pricer::Price swap.h:45
+row site.6 aadp::pricer::anon::WithinRange common.hpp:40
+row site.7 aadp::pricer::anon::WithinRange pricer.cpp:55

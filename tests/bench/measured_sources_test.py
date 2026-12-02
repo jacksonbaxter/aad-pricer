@@ -281,6 +281,114 @@ def history_cases(scratch):
            code == 1 and "src/results/s.cpp: pinned to no commit yet" in out)
 
 
+PAGE = ("# Registered runs\n\nAn introduction.\n\n"
+        "## 1. Another run\n\nIt names src/ad/b.hpp only.\n\n"
+        "## 2. The run that measures it again (scratch)\n\n"
+        "It runs the program built from `src/ad/a.hpp` again.\n")
+WHY = "registered run 2; waits for: host-a host-b"
+
+
+def pending_tree_cases(scratch):
+    """remeasure-pending on an export: the registration is read from the tree's page."""
+    root = os.path.join(scratch, "pending-export")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 2;\n")
+    write(os.path.join(root, "src/ad/b.hpp"), "int b = 2;\n")
+    write(os.path.join(root, cms.REGISTRATIONS), PAGE)
+    for host in ("host-a", "host-b"):
+        write(os.path.join(root, cms.RESULTS, host, "file.txt"), "a results file\n")
+    os.makedirs(os.path.join(root, "scripts"), exist_ok=True)
+    m, p = "a" * 40, "b" * 40
+    timed = row(root, "src/ad/b.hpp", "timed", m, m)
+
+    def check_with(why, pinned=p, page=PAGE):
+        write(os.path.join(root, cms.REGISTRATIONS), page)
+        table(root, [row(root, "src/ad/a.hpp", cms.PENDING, m, pinned, why=why), timed])
+        return run("check", "--root", root)
+
+    code, out = check_with(WHY)
+    expect("check: a pending row held by its registration passes", code == 0)
+    expect("check: its last lines say the file changed, the run, and the hosts that wait",
+           "src/ad/a.hpp: changed since it was measured at aaaaaaa; measured again under "
+           "registered run 2; published rows still of the earlier file on: host-a host-b" in out
+           and "1 measured file(s) changed under a registered run" in out)
+    code, out = check_with("registered run 2; waits for: host-b")
+    expect("check: one host waiting passes, and the line names it alone",
+           code == 0 and "earlier file on: host-b\n" in out)
+    code, out = check_with(WHY, pinned=cms.UNCOMMITTED)
+    expect("check: a pending row may be uncommitted, as a stamping row", code == 0)
+    for name, why in (("names no registered run", "a reason with no registration"),
+                      ("has words after the hosts", WHY + "; a reason"),
+                      ("has two spaces", WHY.replace(" host-b", "  host-b")),
+                      ("has no list", "registered run 2")):
+        code, out = check_with(why)
+        expect(f"check: a pending row whose why {name} is refused",
+               code == 1 and "FAIL src/ad/a.hpp: remeasure-pending, why is not" in out)
+    code, out = check_with("registered run 2; waits for:")
+    expect("check: a pending row that no host waits for is refused",
+           code == 1 and "remeasure-pending, no host waits" in out)
+    code, out = check_with("registered run 2; waits for: host-a host-c")
+    expect("check: a pending row waiting for a host with no results folder is refused",
+           code == 1 and "waits for host-c, which has no folder under results/" in out)
+    code, out = check_with(WHY.replace("run 2;", "run 3;"))
+    expect("check: a pending row naming a registration not on the page is refused",
+           code == 1 and "registered run 3 is not in docs/REGISTERED-RUNS.md" in out)
+    code, out = check_with(WHY, page=PAGE.replace("`src/ad/a.hpp`", "`src/ad/a.hpp.in`"))
+    expect("check: a pending row whose registration does not name the file is refused",
+           code == 1 and "registered run 2 does not name the file" in out)
+    code, out = check_with(WHY, page=PAGE.replace("## 2.", "## 7."))
+    expect("check: a page without the entry refuses the row", code == 1)
+    code, out = check_with(WHY, pinned=m)
+    expect("check: a pending row pinned to its measured commit is refused",
+           code == 2 and "is pinned to the commit of its change" in out)
+    table(root, [row(root, "src/ad/a.hpp", "timed", m, cms.UNCOMMITTED), timed])
+    code, out = run("check", "--root", root)
+    expect("check: a timed row left uncommitted is refused",
+           code == 2 and "pinned must be a full commit hash" in out)
+
+
+def pending_history_cases(scratch):
+    root = os.path.join(scratch, "pending-repo")
+    os.makedirs(root)
+    git(root, "init", "-q")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;  // first\n")
+    write(os.path.join(root, cms.REGISTRATIONS), PAGE)
+    write(os.path.join(root, "scripts/.keep"), "")
+    for host in ("host-a", "host-b"):
+        write(os.path.join(root, cms.RESULTS, host, "file.txt"), "a results file\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "measured")
+    measured = git(root, "rev-parse", "HEAD")
+
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;  // only the comment changed\n")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, cms.UNCOMMITTED, why=WHY)])
+    code, out = run("check", "--root", root)
+    expect("check: a pending row whose file is as at its measured commit is refused",
+           code == 1 and "FAIL src/ad/a.hpp: remeasure-pending, the same as at its measured "
+           "commit " + measured[:7] in out)
+    git(root, "commit", "-q", "-am", "a comment")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, git(root, "rev-parse", "HEAD"),
+                     why=WHY)])
+    code, out = run("history", "--root", root)
+    expect("history: a pending row pinned to a commit with the measured text is refused",
+           code == 1 and "remeasure-pending, the same as at its measured commit" in out)
+
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 2;  // the change\n")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, cms.UNCOMMITTED, why=WHY)])
+    expect("check: the changed file passes as pending", run("check", "--root", root)[0] == 0)
+    code, out = run("history", "--root", root)
+    expect("history: an uncommitted pending row fails until it is pinned",
+           code == 1 and "src/ad/a.hpp: pinned to no commit yet" in out)
+    git(root, "commit", "-q", "-am", "the change")
+    change = git(root, "rev-parse", "HEAD")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, change, why=WHY)])
+    expect("history: the pending row pinned to its change passes",
+           run("history", "--root", root)[0] == 0)
+    write(os.path.join(root, cms.REGISTRATIONS), PAGE.replace("`src/ad/a.hpp`", "the file"))
+    code, out = run("history", "--root", root)
+    expect("history: it refuses the row too when the registration does not name the file",
+           code == 1 and "registered run 2 does not name the file" in out)
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: measured_sources_test.py <scratch-dir>")
@@ -292,6 +400,8 @@ def main():
     rule_cases()
     tree_cases(scratch)
     history_cases(scratch)
+    pending_tree_cases(scratch)
+    pending_history_cases(scratch)
     print(f"measured_sources_test: {len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

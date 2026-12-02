@@ -75,4 +75,30 @@ if(AADP_BUILD_TESTS)
       "${PROJECT_BINARY_DIR}/bench-test-scratch/measured-sources"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(aadp_measured_sources_script PROPERTIES LABELS "unit;fast")
+  # The vectorisation record's script (registered run 5) on synthetic sources, records and a
+  # stand-in compiler: every refusal, and both shapes of the bench file.
+  add_test(NAME aadp_simd_vectorisation_record_script
+    COMMAND "${Python3_EXECUTABLE}" -I
+      "${PROJECT_SOURCE_DIR}/tests/bench/simd_vectorisation_record_test.py"
+      "${PROJECT_BINARY_DIR}/bench-test-scratch/simd-vectorisation-record"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_simd_vectorisation_record_script PROPERTIES LABELS "unit;fast")
+  # The same script with this build's compiler and its command for the pricer's unit, on a fixture
+  # with a loop that must be vectorised and a straight-line pair that must be packed: the record
+  # must report both, and a record narrowed to one vectoriser must be refused. Only where that
+  # command can report both vectorisers at compile time: Clang, Release at -O2 or -O3, no LTO,
+  # neither vectoriser off. Elsewhere the test would exit 77, which counts as a skip.
+  set(_aadp_release_flags "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}")
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_BUILD_TYPE STREQUAL "Release"
+     AND CMAKE_CXX_FLAGS_RELEASE MATCHES "-O[23]" AND NOT _aadp_release_flags MATCHES "-flto"
+     AND NOT _aadp_release_flags MATCHES "-fno-(slp-)?vectorize")
+    add_test(NAME aadp_simd_vectorisation_record_compile
+      COMMAND "${Python3_EXECUTABLE}" -I
+        "${PROJECT_SOURCE_DIR}/tests/bench/simd_vectorisation_record_test.py"
+        "${PROJECT_BINARY_DIR}/bench-test-scratch/simd-vectorisation-record-compile"
+        --compile "${PROJECT_BINARY_DIR}"
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(aadp_simd_vectorisation_record_compile PROPERTIES
+      LABELS "unit;fast" SKIP_RETURN_CODE 77)
+  endif()
 endif()

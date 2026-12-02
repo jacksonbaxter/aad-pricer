@@ -523,3 +523,523 @@ counts and the two check lines given above, and before the dry run of 01:20Z. Th
 adds this paragraph changes this page alone: `git diff --stat` from 5729829 to it shows one file,
 docs/REGISTERED-RUNS.md, with 14 lines added and none removed. The export of the window's
 programs stays that of b61e52b.
+
+## 5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
+
+Of this entry's 22 predictions and expectations, 11 are blind and 11 are not ("What was already
+known", below). Their outcomes are reported in those two groups, never as one total. A prediction
+is counted once, though it may be judged on several rows, and the unchanged rows and the measured
+build's record count once each, though each host's summary reports them.
+
+What it asks. Registration 1 found that `aadp_bench_simd` at 8bb2116 times each math kernel's
+scalar side through a function pointer, one call a value (`bench/simd_bench.cpp` at 8bb2116,
+lines 432 to 443), and that removing the call moves exp, log and the inverse normal by more than
+twice their spread (`results/linux-zen1/iteration/simd-call-summary.txt`, table
+`report_simd_call_verdict`); the normal CDF is within it by the rule's letter, with its spread
+set by one run during which a login took place. Under that entry's rule the bench is corrected
+and every `aadp_bench_simd` row is measured again on both hosts at one commit. This entry says
+how.
+
+The change. `bench/simd_bench.cpp` alone, in the commit that makes it (named below as the bench
+commit); nothing else that a reported figure times changes, which
+`scripts/check_measured_sources.py` holds from the bench commit on: its table lists
+`bench/simd_bench.cpp` as changed under this entry (class `remeasure-pending`, the hosts that
+wait named) and every other measured file as at its measured commit. For each of exp, log, the inverse normal and the normal CDF, the scalar side becomes three
+rows over the same inputs in the same order:
+- `simd-math.<kernel>-novec`: an array loop calling the kernel directly, with vectorising,
+  interleaving and unrolling switched off by loop pragmas; the diagnosis's `scalar-inline` form.
+  What `novec` means, exactly: one value at a time with the loop transformations off (the loop
+  is not vectorised, interleaved or unrolled across values); the compiler's packing inside one
+  value's arithmetic is as the build makes it, and the record below says where it is (in the
+  record made before this entry, the normal CDF on both hosts, and on linux-zen1 the copy of
+  each Philox block's four words in `philox-novec`).
+- `simd-math.<kernel>-plain`: the same loop with no pragma, as the compiler makes it, vectorised
+  or not; the diagnosis's `direct` form.
+- `simd-math.<kernel>-indirect`: the loop of the rows published until now, one call a value
+  through a function pointer, kept so that the call is measured on both hosts at one commit. No
+  verdict rests on it.
+The name `simd-math.<kernel>-scalar` is not used again for these four kernels. Before timing,
+each run checks and records that the output of `novec` and of `plain` is the scalar kernel's, bit
+for bit, over all 2^20 values (`check <kernel>-novec-bits`, `check <kernel>-plain-bits`), beside
+the lane checks as before; with `--aadp-require-valid` a failed check exits 9 and the step's file
+is not a result. Philox's scalar side gets the same treatment. The row published as
+`philox-scalar` times `PhiloxScalar`, whose block loop the compiler vectorised 4 wide on
+linux-zen1 (see "Seen before this entry"), so a row of that loop cannot be named scalar. It
+becomes `simd-math.philox-plain`, the same code with no pragma, and `simd-math.philox-novec` is
+added: the same block loop with the three pragmas, checked bit for bit against `PhiloxScalar`'s
+output before timing (`check philox-novec-bits`). Its call of the generator carries Clang's
+statement attribute `[[clang::always_inline]]`, because Clang, left alone, inlines the generator
+into `PhiloxScalar`'s loop and not into this one, and the two rows must differ in vectorising
+alone. The name `philox-scalar` is retired with the
+four kernels' names. The lane rows, the pricing rows, `PhiloxScalar` and xoshiro256++ are the
+same code as at 8bb2116.
+
+The builds. One commit for both hosts. The commit the linux-zen1 window exports is the run's
+commit, and the mac-m4max night runs that same commit, from an export of it; it is the commit in
+every file's `commit` line. If `bench/simd_bench.cpp` changes after the window, both hosts run
+again. On linux-zen1 the `release-avx2` preset (AVX2, 4
+lanes); on mac-m4max the `release` preset (NEON, 2 lanes); the same compiler and flags as the
+published files' headers give. The flags are those of the presets at 8bb2116: the record below is
+made by a second compile, never by a flag of the measured build. A second build of the same
+commit and preset, with two flags added on the configure line, gives three rows of its own
+("The second build", below).
+
+The vectorisation record. From each host's measured build, `scripts/simd_vectorisation_record.py`
+compiles `bench/simd_bench.cpp` once more with the build's own command (from its
+`compile_commands.json`) and these arguments added, which ask the compiler's front end for its
+optimisation record: `-Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang
+yaml`. It refuses unless the object it makes is the measured object byte for byte. With these
+arguments the object was the same byte for byte on both hosts' compilers before this entry, for
+the file before the bench commit and for the changed file (see "Seen before this entry"). The
+driver's flag `-fsave-optimization-record` is not used: on mac-m4max it adds debug sections to the
+object, and the object differs. The script reads the record for every timed scalar loop: each
+kernel's `novec`, `plain` and indirect loop, `philox-novec`, `philox-plain` and the xoshiro256++
+loop. For each it gives whether the loop was vectorised, at what width, and whether the calls in
+its function were inlined. It compiles `src/pricer/pricer.cpp`, the scalar pricer that the
+pricing rows named scalar run, in the same way, and refuses unless that object too is the
+measured one byte for byte. From that unit it lists only the loops the record reports
+vectorised, by function, line and width, or the one line that there are none. It reads both of
+the compiler's vectorisers: beside each loop's line, and for the pricer's unit, it lists by
+function and source line every place where the straight-line vectoriser packed operations into
+vector ones, in the loop's functions and in the calls of the project's code the loop leaves out
+of line, or the one line that there is none. It writes one file
+a host, `results/<host>/records/simd-vectorisation-<stamp>.txt`, naming the commit, the host,
+and the sha256 of the bench binary and of both objects. The binary's sha256 must equal the one in
+that host's step record, `results/<host>/records/simd-rerun-steps-<stamp>.txt`, where the runner
+writes the bench binary's sha256 taken before the first step and after the last. Every row of
+this run named `novec`, `plain`, `indirect` or `scalar` is published with its loop's line of that
+record, and every pricing row named scalar with the pricer table's line. If a second compile does
+not reproduce the measured object on a host, that host has no record. Its `novec` and `plain`
+rows, Philox's included, are not published; on linux-zen1 the figures seen for them are not
+judged against them, and no prediction that reads one of them is judged. RNG-4's and RNG-1's
+verdicts and SIMD-1's kernel ratios over `novec` and over `plain` on that host are not judged,
+and each says why. What reads no `novec` or `plain` row is given as before: the ratio over one
+lane, the `indirect` rows against the figures seen and the predictions of `indirect` against the
+published rows. A record that says a `novec` loop is vectorised, or whose binary sha256 is not
+the step record's, is refused, with the same consequences. If the measured build's record shows
+`aadp::Philox4x32_10` not inlined into `philox-novec`'s loop all the same, the row is published
+with that line, and RNG-1's sentence says so. Records of the same kind, made from the 8bb2116 builds of both hosts, are committed
+before this entry, so that the rows published until now can be read with what the compiler did
+with each of their loops.
+
+The run, on each host, in this order, from the export's root, through its `scripts/run_bench.sh`
+(on linux-zen1 measure.sh pinned to cpu4, cpu5 meant idle; on mac-m4max measure.sh under the hold,
+with the system's media-analysis daemons held stopped and the project sessions frozen, and the
+rule below), reportable, with the batches and repetitions of the published files:
+
+```sh
+S=build/<preset>/bin/aadp_bench_simd
+scripts/run_bench.sh $S simd-european --aadp-workload=simd-european --aadp-require-valid --batches=20 --repetitions=5
+scripts/run_bench.sh $S simd-asian252 --aadp-workload=simd-asian252 --aadp-require-valid --batches=5 --repetitions=5
+scripts/run_bench.sh $S simd-barrier-onestep --aadp-workload=simd-barrier-onestep --aadp-require-valid --batches=10 --repetitions=5
+scripts/run_bench.sh $S simd-math --aadp-workload=simd-math --aadp-require-valid --batches=50 --repetitions=5
+for k in exp log inverse-normal normal-cdf; do
+  for v in novec plain indirect lanes-1 lanes-<max>; do
+    scripts/run_bench.sh $S simd-math-$k-$v --aadp-workload=simd-math --aadp-require-valid --batches=50 --repetitions=5 "--benchmark_filter=^simd-math\.$k-$v/"
+  done
+done
+for k in philox-novec philox-plain philox-lanes-1 philox-lanes-<max> xoshiro256pp-scalar; do
+  scripts/run_bench.sh $S simd-math-$k --aadp-workload=simd-math --aadp-require-valid --batches=50 --repetitions=5 "--benchmark_filter=^simd-math\.$k/"
+done
+```
+
+`<preset>` is `release-avx2` and `<max>` 4 on linux-zen1, `release` and 2 on mac-m4max: 29 steps
+a host from this build, then the three steps of the second build below: 32 steps a host. Then
+the record above, from the same build, and the second build's record.
+
+The second build. On each host, a second build of the run's commit and preset, from the same
+export, with the compiler's two vectorisers switched off on the configure line and no file
+changed (`<j>` is 2 on linux-zen1 and 4 on mac-m4max):
+
+```sh
+cmake --preset <preset> -B build/<preset>-vectorisers-off "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize" "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize"
+cmake --build build/<preset>-vectorisers-off -j <j>
+```
+
+`-O3 -DNDEBUG` are the presets' own release flags; the two flags follow them. On mac-m4max each
+configure, the first build's and this one, also gives `-DFETCHCONTENT_FULLY_DISCONNECTED=ON` and
+a `-DFETCHCONTENT_SOURCE_DIR_<NAME>` for each of the five pinned dependency sources, as the builds
+of 2026-11-18 did, so that nothing is downloaded in the night: those arguments name local copies
+of the pinned sources and change no flag, and each step's file is held to its stamped `cxx_flags`
+line. The header key
+`cxx_flags` of this build's files reads the first build's followed by `-fno-vectorize
+-fno-slp-vectorize`: on linux-zen1 `-ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -march=x86-64-v3
+-maes -mpclmul -O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize`, on mac-m4max `-ffp-contract=off
+-DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize`. Every other key of the
+build (`compiler_id`, `compiler_version`, `build_type`, `simd_cmake_target`, `simd_target`,
+`commit`) reads as the first build's: `cxx_flags` is the one key that tells the two builds'
+files apart. From it, after the 29 steps, the scalar row of each pricing workload, by filter:
+
+```sh
+V=build/<preset>-vectorisers-off/bin/aadp_bench_simd
+scripts/run_bench.sh $V simd-european-scalar-vectorisers-off --aadp-workload=simd-european --aadp-require-valid --batches=20 --repetitions=5 "--benchmark_filter=^simd-european\.scalar/"
+scripts/run_bench.sh $V simd-asian252-scalar-vectorisers-off --aadp-workload=simd-asian252 --aadp-require-valid --batches=5 --repetitions=5 "--benchmark_filter=^simd-asian252\.scalar/"
+scripts/run_bench.sh $V simd-barrier-onestep-scalar-vectorisers-off --aadp-workload=simd-barrier-onestep --aadp-require-valid --batches=10 --repetitions=5 "--benchmark_filter=^simd-barrier-onestep\.scalar/"
+```
+
+The step record names this binary too, with its sha256 before the first of the three steps and
+after the last. After the run, the record script compiles the pricer's unit of this build in the
+same way (`--unit src/pricer/pricer.cpp --unit-object
+CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o --build build/<preset>-vectorisers-off
+--binary bin/aadp_bench_simd --binary-sha256 <its sha256 in the step record> --commit <the run's
+commit> --host <host>`), refuses unless that object is this build's byte for byte, and writes
+`results/<host>/records/unit-vectorisation-pricer-<stamp>.txt`. The three rows are published only
+if that record shows no vectorised loop and no straight-line packing in the pricer's unit, each
+with that record's line; if
+not, they are absent from the pages, which say why. On every page they are named
+`<workload>.scalar, vectorisers off`, from their file's `cxx_flags`, and the first build's
+pricing rows named scalar `<workload>.scalar, as built`; no page gives either without its words.
+No verdict rests on them. They time the same scalar pricer with neither vectoriser at work: a
+pricing baseline with no vectorised loop, beside the one as built.
+
+Two hosts, two dates. The linux-zen1 steps run in a window of their own; the mac-m4max steps run
+on a later night, with other owed steps of that host. The linux-zen1 rows of this binary are
+replaced when that window's files are committed, and the mac-m4max rows when the night's files
+are; until then each host's published rows of this binary carry the results pages' note that
+they wait for this run, and `scripts/measured_sources.csv` names the hosts that wait. Every row
+of this binary that a page shows for a host then comes from this run on that host, none from
+8bb2116 beside or in place of it. The files of 8bb2116 stay in the repository, moved to
+`results/<host>/replaced/` when that host's new files are placed; the results pages say once that
+those rows were replaced, why, and where the earlier files are.
+
+The figures. For every per-kernel file, cycles a value (or a byte, for Philox and xoshiro256++)
+as the published files have them: `perf_cycles` / (5 x 50 x the values or bytes a call); for
+every row, the manual time a call (the mean over 5 repetitions) and its cv. Every SIMD-1 ratio is
+computed as the published ratios were, which `BENCHMARKS.md` gives by hand: the mean manual time
+a call of the scalar side over that of the widest lanes (or of one lane over the widest, for the
+one-lane ratio), for a kernel from the unfiltered `simd-math` file, for a pricing workload from
+that workload's own file. The one ratio that cannot come from one file is the pricing ratio over
+the second build's scalar row (below), which takes the widest lanes from the first build's file.
+The summary computes each ratio so, and a page takes it from the summary, so that the two cannot
+show two different speedups.
+
+Steadiness. A row of this run whose cv is 5% or more is named unsteady in the run's summary
+(below) and is published with its cv beside every figure a page takes from it. No row is run
+again for being unsteady. A verdict that reads cycles from such a file is judged as registered,
+and its sentence gives the cv. 5% is the line the results pages use for every timing row of
+every binary. It was set after the published rows were seen: among the published rows of this
+binary, none has a cv between 2.6% and 13.8%. On linux-zen1 eight published timing rows have a cv
+of 5% or more, and six of them are of this binary: the five per-kernel rows named under the
+unchanged rows below, and `exp-scalar` in the unfiltered `simd-math` file. On mac-m4max none has.
+
+Figures already seen, on linux-zen1. The diagnosis of registration 1, another binary built from
+the same loop sources, measured all three forms on this host, five runs each; its medians, in
+cycles a value (`results/linux-zen1/iteration/simd-call-summary.txt`, table
+`report_simd_call_kernels`): `indirect` 44.61, 62.80, 56.30, 126.98; `direct` 19.15, 24.08,
+50.66, 123.47; `scalar-inline` 42.28, 52.03, 50.78, 123.68 (exp, log, inverse normal, normal
+CDF). Those figures are not predictions: they were seen. This run's `<kernel>-indirect`,
+`-plain` and `-novec` per-kernel rows should reproduce them within 5%. The band: in the
+diagnosis the five runs of a form spread by up to 3.03% of their median (`indirect_range`, the
+inverse normal), and its `indirect` medians lay within 1.82% of the published rows of two weeks
+earlier (`drift`, log); their sum, rounded up, allows for this binary's other layout of the same
+loops. A row outside is reported as outside. Also seen there, from the diagnosis binary's code:
+its `direct` loop was vectorised for exp and log and not for the inverse normal and the normal
+CDF, and both its array forms called the normal CDF out of line, one direct call a value. The
+record of a build of the changed file said the same of this binary's loops on both
+hosts before this entry (see "Seen before this entry"). The measured build's record is reported
+as it reads, and where it differs from that, it is reported as differing.
+
+Predictions: on mac-m4max, where none of the three forms has been timed, and for Philox and the
+second build on both hosts. Two rows of this run on
+one host count as equal when they differ by less than their band: 3% of the larger figure, or
+twice the larger of their two cvs, whichever is wider. A direction is predicted only where there
+is a reason for it.
+- `<kernel>-indirect` reproduces the published scalar row of the same kernel (the same loop, one
+  call a value) within 3%, for exp, the inverse normal and the normal CDF, whose per-kernel files
+  are published. Log has no published per-kernel scalar file on this host, so no figure is
+  predicted for it.
+- `novec` takes fewer cycles a value than `indirect`, by more than their band, for exp, log and
+  the inverse normal: the call through the pointer and the reloads around it are removed, and the
+  kernel is inlined into the loop (for the inverse normal, all but one helper, which the record
+  shows left out of line).
+- For the normal CDF no direction is predicted between `novec` and `indirect`. Both loops keep an
+  out-of-line call of the kernel for each value (in `novec` a direct one), and on linux-zen1 the
+  diagnosis's two forms differed by 2.6%, inside that host's spread.
+- `plain` takes fewer cycles a value than `novec`, by more than their band, for each kernel whose
+  `plain` loop the record shows vectorised (exp and log in the record made before this entry);
+  for the others, the inverse normal and the normal CDF, `plain` equals `novec`, since the two
+  loops do the same scalar work for each value. A `plain` loop that the record shows vectorised in some of its
+  copies and not in others (`in_part`) counts as neither: no prediction is judged for it, and no
+  ratio over it is given.
+- Philox, on both hosts, with the same pair band. On linux-zen1 `philox-novec` takes more cycles
+  a byte than `philox-plain`, by more than their band, since `plain`'s loop is vectorised 4 wide
+  there. On mac-m4max the two are equal within it if the record shows `plain` not vectorised
+  there, as the record made before this entry did, and the generator inlined into both loops:
+  the two loops then do the same work one block at a time. Otherwise no direction is predicted there.
+- The second build's three rows, each against the first build's row `<workload>.scalar` of the
+  same workload in this run, with the same pair band. On mac-m4max, `simd-european` and
+  `simd-asian252` are equal: the compiler's record of the first build's pricer unit shows its
+  vectorised loops only in `Price`'s batch statistics after the paths (`runner.hpp` lines 103 and
+  105, `tolerance.hpp` line 47), run once a call, and the other vectoriser only outside the path
+  loop, so their path loops are the same code in both builds. A row outside the band is reported
+  as a finding. For `simd-barrier-onestep` on mac-m4max no direction is predicted, and the path
+  loop's code is not the same in the two builds: the second build also turns off the
+  straight-line packing, which the first build's normal CDF uses, and the barrier's path calls
+  the normal CDF at every one of its 156 steps. On linux-zen1 the
+  vectorised loop is the per-step draw loop (`draws.hpp` line 39, 4 wide), which draws a path's
+  uniforms four steps at a time, one Philox block a step. A path of one step never enters its
+  4-wide part: `simd-european`, one step, is equal; what else the second build loses in its
+  path loop is the other vectoriser's work in Philox's rounds (`philox.hpp` line 52), a few
+  operations of one block a path. A path of 252 steps draws all 252 in 63 passes
+  of 4: `simd-asian252` takes longer in the second build, by more than the band; the size
+  expected is about 5% to 20%, since a step's draw is a minority of its work beside an inverse
+  normal and an exp (50.78 and 42.28 cycles a value in the diagnosis's `scalar-inline` form).
+  `simd-barrier-onestep`, 156 steps in 39 passes of 4, takes longer by more than the band, by an
+  expected 3% to 20%: each step also takes a normal CDF (123.68 cycles a value there), which
+  dilutes the draws, and whose combined straight-line code the second build loses as well. The
+  direction is judged; a figure outside the expected size is reported as outside it.
+A miss is a prediction on the wrong side, or two rows predicted equal that differ by more than
+their band; it is reported as missed.
+
+The rows whose code does not change: every pricing row, every lane row, `philox-plain` (published
+as `philox-scalar`, its predecessor) and `xoshiro256pp-scalar`. On each host the new figure should reproduce the published one within 3% when the published
+row's cv is under 1%, and otherwise within twice its cv or 3%, whichever is wider; each figure the
+pages read from the row (manual time a call; cycles a value or byte for a per-kernel file) is
+held to its row's band. The reasons: registration 1's validity rule allowed 3% between a new run
+and a published row, and its `drift` came out between -1.82% and +1.15%; on mac-m4max the
+withdrawn first runs of 2026-11-18 and their reruns of 2026-11-26 differ by 0.4% or less in
+cycles a value (`docs/NOTES.md`, the table of the Mac rerun, where `log-lanes-2` reads 11.01
+in both). Five published linux-zen1 per-kernel
+rows have a cv of 5% or more (`philox-scalar`, `philox-lanes-1`, `philox-lanes-4`,
+`log-lanes-4`, `inverse-normal-lanes-4`). Their repetitions differ too much for a figure to be
+reproduced, so no band is set for them, and their new figures are reported beside their new cv.
+On mac-m4max two unchanged rows have no published per-kernel file, because those steps did not
+run at 8bb2116 (`exp-lanes-2` and `inverse-normal-lanes-1`), so no band is set for their
+per-kernel figures. A row outside its band is reported as outside, and the new figure is the one
+published.
+
+How they are judged. By `scripts/simd_rerun_verdict.py`, committed before the run. Like the two
+summary scripts it takes `--write` and `--check`; `--check` exits 1 if the committed summary
+differs from a recomputation in any byte. For each host it writes
+`results/<host>/records/simd-rerun-summary.txt`, committed with that host's files of this run.
+Its tables give:
+- every unchanged row: the published figure, the new figure, their difference, the band, and
+  inside or outside;
+- the three forms of each kernel against the figures seen (linux-zen1) or predicted
+  (mac-m4max), with each prediction's result;
+- each row's cv, and the word unsteady at 5% or more;
+- the record's line for each loop;
+- the second build's three rows against the first build's, with each prediction's result, the
+  second build's record line, and SIMD-1's two pricing ratios.
+No figure of this run reaches a page by hand arithmetic.
+
+The verdicts.
+- RNG-4, "47 cycles scalar": judged against `inverse-normal-novec`'s cycles a value on each host,
+  met when at or below 47.
+  The target's word "scalar" means one value at a time, not vectorised. The sentence says what
+  `novec` is in the words above: one value at a time with the loop transformations off, the
+  compiler's packing inside one value's arithmetic as the build makes it; and it gives the
+  record's lines for the loop, its straight-line sites among them, or that there are none. The
+  verdict is
+  given with `inverse-normal-plain` and its record in the same sentence. If the two fall on opposite
+  sides of 47, the verdict is `novec`'s and the sentence gives both. The class stays `CONTEXT`.
+  The sentence also says that the scalar figure published before this run was timed through one
+  indirect call a value. The stretch, "9 cycles vector", is judged on the widest lane row, as
+  before.
+- SIMD-1: each kernel's speedup over scalar is the ratio over `novec`; the ratio over `plain`
+  stands in the same sentence or cell on any host where the record shows `plain` vectorised; the
+  ratio over one lane stays as before. No efficiency percentage is claimed.
+- RNG-1: judged on `philox-novec`'s cycles a byte on each host, since the target's figure is a
+  scalar implementation's, met when at or below the target's 3.6 cycles a byte. The sentence
+  says what `novec` is in the same words, one value at a time with the loop transformations off,
+  the compiler's packing inside one value's arithmetic as the build makes it; and it gives the
+  record's straight-line sites for the loop, or that there are none, and whether the generator
+  was inlined into it. `philox-plain` and its record line stand in the same sentence. If the
+  two fall on opposite sides of the target, the verdict is `novec`'s and the sentence gives both.
+- MC-4, RNG-2 and SIMD-2 are judged as before, on this run's rows.
+- The pricing rows named scalar run the library's scalar pricer, `src/pricer/pricer.cpp`. The
+  first build's are published with the line of the record's pricer table. MC-4's scalar
+  verdicts read them, as built; if that table shows a vectorised loop on a host, MC-4's sentence
+  on that host says so. SIMD-1's pricing speedups are given over both scalar baselines in one
+  sentence or cell, each named: over the scalar as built (the first build's scalar row over its
+  widest lanes, from the same file, as the published ratios are computed) and over the scalar
+  with the vectorisers off (the second build's scalar row over the first build's widest lanes:
+  two binaries of one commit, which the sentence says). A headline or summary that quotes one
+  quotes the ratio over the scalar as built. Where the second build's rows are not published, the
+  sentence says why and gives the ratio as built alone.
+- No page explains a row of this run with counts taken from the pointer form (registration 2's
+  counted runs of `inverse-normal-scalar`); a count of `novec` would be a registered run of its
+  own.
+
+What voids a step. A step that fails a check, is cut off or fails is withdrawn with its reason,
+never resumed part-way, and counts as this registration's run. On linux-zen1 the withdrawal rule
+of `BENCHMARKS.md` applies to every timed step as it stands, since these rows replace rows that
+were held to it: a step in which cpu5, the measured core's SMT sibling, was more than 2% busy is
+withdrawn. It is read from the per-CPU record the runner makes for each step, as the run of
+2026-11-17 made it: every CPU's counters in `/proc/stat` before and after the step, and each
+CPU's busy share between them (all time less idle and iowait, over all time). On mac-m4max the
+rule for the night applies to every step as it stands. A withdrawn step's rows are absent from
+the pages, and no row of 8bb2116 stands in their place. A verdict that needs one of them is not
+judged and says why. The step waits for a window, or a night, asked for separately. No step is
+run again within the window or the night.
+
+Why a step is withdrawn: for these reasons and no other, each written in the step record. On
+linux-zen1 a step is withdrawn, and not run again, when it exits other than 0; when it writes no
+results file, or one whose stamp falls outside the step's start and end; when its file does not
+say `reportable: yes`, or does not name the run's commit, the host's label, the pinned CPU
+(cpu4), or the `cxx_flags` of the build it ran from (the first build's, or the second build's for
+its three steps); when either per-CPU record of the step, before or after it, cannot be read, or
+when cpu5 was more than 2% busy between them; when a tracked file of the export (either bench
+binary, either build's `aadp_results_stamp`, `scripts/run_bench.sh`, measure.sh or the runner)
+differs after the step from the run's start, which covers a bench binary whose sha256 changed;
+when its file changes as the runner moves it from where `aadp_results_stamp` wrote it; and when
+it is cut off. The run goes on to the next step after a withdrawn one. It stops only when a
+tracked file of the export changed during a step, or when a check before a step fails: the window
+no longer this run's, another process of this project at work, or a tracked file not as at the
+run's start. That step is then withdrawn with the check's reason, and the steps not reached are
+recorded `not-run` and stay owed. If either bench binary's sha256 before its first step and after
+its last differ, the whole run is withdrawn. On mac-m4max a step is withdrawn, and not run again,
+when it exits other than 0; when it writes no results file, or one whose stamp falls outside the
+step's start and end; when its file does not say `reportable: yes`, or does not name the run's
+commit, the host's label or the `cxx_flags` of the build it ran from; when the rule for the
+night, the host's rule in `BENCHMARKS.md`, withdraws it; when it ends after the end of the
+night's hold; when, between its start and its end, a daemon held stopped for the night was
+resumed or a frozen session thawed, which is read after the night from the hold's logs and not by
+the runner; when it is cut off; and when its bench binary's sha256 differs from that binary's
+before its first step, and then every step of that binary is withdrawn and its later steps are
+not run. The first build's steps are withdrawn and not run when that build fails; the second
+build's, when it fails or fails its checks (its `cxx_flags` not the first build's followed by the
+two flags, or its binary the same as the first build's). After a step no file of the export is
+checked there but its bench binary, and no file's move. The night ends, and the steps not
+started stay owed, when the time left until 3 minutes before the end of the night's hold does not
+cover the next build's or step's estimate (under "Window", below), when the hold on the machine
+is gone, when the machine does not settle before the first step, or when the night is cut off in
+a step.
+
+What it will not establish. Why the call costs what it costs; anything across hosts; how the
+source of RNG-4's 47 was compiled; what the pricer's own call sites cost (each loop times a kernel
+alone); that the rows of 8bb2116 were wrong by any stated amount (nothing here is computed from
+them); which of the second build's differences from the first comes from which vectoriser, or
+from which loop; anything of the second build but its three pricing rows.
+
+Window: on linux-zen1 the 32 steps take about 64 to 74 minutes with settle, and no other step
+runs in the window; both builds are made before the window. The run does not span 10:17Z, when a
+nightly job of the host that is not this project's starts, and does not start within 90 minutes
+after it: a launch is refused from 08:42:00Z to 11:46:59Z, so that 74 minutes and 21 of margin
+end before 10:17Z. On mac-m4max both builds are made in the night, under the hold, before the
+steps; the 32 steps take about 32 minutes, and the second build about 2 more, of a night whose
+hold is given with its other steps. A build or step starts there only if the time left until 3
+minutes before the end of the night's hold covers the estimate the runner uses for it: 40, 275,
+1,500 and 80 s for the four workloads; 35 s for each per-kernel step; 5, 57 and 452 s for the
+second build's three rows; 960 s for each of the two builds.
+
+Seen before this entry. The published rows, and registration 1's committed figures above. Before
+this entry was committed:
+- the test suite was run on mac-m4max with the changed file; it runs `aadp_bench_simd` at 1/500
+  of each workload, with 1 batch and 1 repetition, and only its check lines were read;
+- on both hosts, the second compile with the record's arguments was made of the file before the
+  bench commit, and `scripts/simd_vectorisation_record.py` was run on a build of the changed file
+  made before its commit (the record made before this entry): each object, of the bench file
+  and of the pricer's unit, was the same byte for byte with and without the record's arguments;
+- that record was read for the loops named above. On both hosts it showed `plain`
+  vectorised for exp and log only, 4 values wide on linux-zen1 and 2 on mac-m4max; `novec`
+  vectorised for no kernel; the normal CDF, `aadp::pricer::NormalCdf`, not inlined into either
+  loop; one helper of the inverse normal, `aadp::math::inverse_normal_detail::SelectForm`, left
+  out of line in both; and `aadp::Philox4x32_10` left out of line in `philox-novec`'s loop and
+  inlined in `philox-plain`'s. With the statement attribute on `philox-novec`'s call, the record
+  made before this entry, made again with the script that reads both vectorisers, showed the
+  generator inlined in both Philox loops on both hosts, and `philox-novec` not vectorised. Its straight-line sites:
+  in the normal CDF (`common.hpp` line 40, `exp.hpp` line 99, and on linux-zen1 also
+  `normal_cdf.hpp` line 76) for both its loops, on both hosts; on linux-zen1, the copy of each
+  Philox block's four words in `philox-novec` (`constexpr_c_functions.h` line 227), and three
+  sites in `philox-plain`; no other loop has one. GCC 14.2 built the changed file on linux-zen1
+  without a warning; its report marks each `novec` loop and `philox-novec`'s as one it must not
+  vectorise, and it vectorised no loop of the file. It showed `philox-plain`'s loop, `PhiloxScalar`'s in the closure
+  published as `philox-scalar`, vectorised 4 values wide on linux-zen1 and not vectorised on
+  mac-m4max; that code is unchanged since 8bb2116. Its pricer table read as the 8bb2116 builds'
+  records do: on linux-zen1 the draw loop (`draws.hpp` line 39) in the path loop and two loops
+  outside it vectorised 4 wide, on mac-m4max four loops outside the path loop 2 wide;
+- for the second build, on both hosts: the configure line above, in a scratch folder, not built,
+  whose `cxx_flags` read as given above; and the pricer's unit compiled once more with the
+  record's arguments, with and without the two flags. Without them, the compiler's record also
+  showed its other vectoriser at work in the normal CDF on both hosts and, on linux-zen1, in
+  Philox's rounds in the path loop (`philox.hpp` line 52); with them, it held no remark of either
+  vectoriser but that vectorising was not forced.
+- after this entry's first commit and before the entry was published, five lines of the changed file
+  were altered for the project's lint step, none of them in a timed loop or in a function that a
+  timed loop calls: the function that words the scalar forms' line returns a view of its text, its
+  two callers make a string of it, and one character is appended as a character. The binary's
+  `bench_instruction_set` and `simd_scalar_forms` header lines and its section's `novec:` line were
+  the same byte for byte before and after, from a run at the suite's size of which every other line
+  was discarded. With the file as the bench commit has it, what this list names was made again on
+  2026-12-02, before the entry was published: the suite on mac-m4max, of which only the check lines
+  were read; on both hosts the compile with the record's arguments, each object the same byte for
+  byte with and without them, and the record, made with the script as committed, which reads line
+  for line as the record made before this entry, made again with the script that reads both
+  vectorisers, but for the four lines that identify the commit, the source, the object and the
+  binary; and on linux-zen1 GCC 14.2's build, without a warning, whose report reads as before for
+  every loop of the file. The pricer's objects are byte for byte the same with and without the bench
+  change on mac-m4max, as is the pricer's unit's on linux-zen1, so nothing of the second build was
+  made again.
+No timing figure of the changed binary was read before this entry was committed, and the second
+build has not been built or run.
+
+What was already known. Before this entry was committed, each of its predictions and
+expectations was checked against every committed file at 9014aef and its history, and against
+the files of the window of 2026-12-01 committed after it. The table of that search (sha256
+`ebee36f96acddcc519f1c6b6ddbd14e9f088127b5de7e57693958126e47ba8c1`) and the figures computed from
+earlier rows for it (sha256 `983f85566752b82bfc08a2528338cf59765c32a253e207fb2422bfc2ff11b734`)
+are kept outside the repository until the run's addition prints those figures. Among the rows
+they read, the linux-zen1 rows `philox-scalar`, `philox-lanes-1`, `log-lanes-4` and
+`inverse-normal-lanes-4` are unsteady (cv 5% or more). Eleven are not blind:
+- The three forms on linux-zen1 against the figures seen, and the diagnosis binary's loops: given
+  above under "Figures already seen, on linux-zen1", from
+  `results/linux-zen1/iteration/simd-call-summary.txt` and entry 1. The operation is each new
+  per-kernel row over the diagnosis's median of the same form. Not blind, and the 5% was written
+  with those medians in sight.
+- `<kernel>-indirect` on mac-m4max: it is predicted to reproduce the published scalar per-kernel
+  rows of the same loop (`results/mac-m4max/simd-math-exp-scalar-20261126T080028Z.txt`,
+  `simd-math-inverse-normal-scalar-20261126T080049Z.txt`,
+  `simd-math-normal-cdf-scalar-20261118T053256Z.txt`). The operation is the new row over the
+  published one. Not blind, and the 3% was written with those rows in sight.
+- The unchanged rows: they are predicted to reproduce the published rows, by construction. The
+  operation is the new figure over the published one. Not blind, and the bands were written with
+  the published rows and their cvs in sight. Among them the linux-zen1 rows `philox-scalar` (now `philox-plain`), `philox-lanes-1`,
+  `philox-lanes-4`, `log-lanes-4`, `inverse-normal-lanes-4` and the unfiltered file's
+  `exp-scalar` are unsteady, and five of them have no band, as said above.
+- The record of the measured build: it is expected to read as the record made before this entry,
+  which is given under "Seen before this entry". Not blind. Part of it was committed earlier:
+  `docs/NOTES.md`, "Stage 5c", B17, and `docs/TASKS.md`, B17, record at 1078a20 that the
+  straight-line vectoriser packed Horner pairs at `common.hpp:40` and the scale pair at
+  `exp.hpp:99`, the normal CDF's sites in that record. The same lines say that no loop in
+  `src/pricer` or `src/math` was vectorised on NEON or AVX2. The committed records of the 8bb2116
+  builds (`results/<host>/records/simd-vectorisation-<stamp>.txt`) show loops of the scalar
+  pricer's unit vectorised on both hosts. A dated correction stands below that note and below
+  the line of `docs/TASKS.md`. The second build's predictions rest on the
+  pricer table of these records.
+- RNG-4 on linux-zen1: it reads `inverse-normal-novec`, expected above to reproduce the
+  diagnosis's `scalar-inline` figure. That figure, 50.78 cycles a value, is above 47, and within
+  the 5% registered above `novec` stays above 47: RNG-4 is expected missed on linux-zen1. Not
+  blind.
+- RNG-4 on mac-m4max: if `inverse-normal-novec` takes fewer cycles than `inverse-normal-indirect`,
+  as predicted, the published row `results/mac-m4max/simd-math-inverse-normal-scalar-20261126T080049Z.txt`,
+  whose verdict is met, decides it: met. Not blind.
+- RNG-1 on mac-m4max: if `philox-plain` reproduces the published `philox-scalar` and
+  `philox-novec` equals it, as predicted, the published row
+  `results/mac-m4max/simd-math-philox-scalar-20261126T080107Z.txt`, whose verdict is met, decides
+  it: met. Not blind.
+- SIMD-1's kernel ratios on linux-zen1 over `novec` and over `plain`: estimated in cycles as the
+  published 4-lane per-kernel rows (`results/linux-zen1/simd-math-<kernel>-lanes-4-*.txt`, of
+  which `log-lanes-4` and `inverse-normal-lanes-4` are unsteady) under the diagnosis's
+  `scalar-inline` and `direct` figures, each figure seen over its kernel's published lane row.
+  Not blind. No range is registered for them.
+
+Eleven are blind: on mac-m4max, `novec` against `indirect` for exp, log and the inverse normal,
+`plain` against `novec` for exp and log, and `plain` equal to `novec` for the inverse normal and
+the normal CDF (no form but the pointer loop has been timed there; the same directions on
+linux-zen1 are seen); `philox-novec` against `philox-plain` on each host; the second build's
+`simd-european` and `simd-asian252` on mac-m4max and its three rows on linux-zen1; and RNG-1 on
+linux-zen1. No build with either vectoriser off has been timed on a pricing workload; the one
+committed figure of such a build is a Lax-Wendroff kernel's (`docs/NOTES.md`, "Profile on the
+Linux host"). The second build's directions on linux-zen1 are blind, but their sizes can be
+estimated from committed rows: the published Philox block one at a time
+(`results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt`, unsteady) less the
+published vectorised block (`results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt`,
+unsteady), over the published scalar path step of each workload
+(`results/linux-zen1/simd-asian252-20261117T095540Z.txt`,
+`results/linux-zen1/simd-barrier-onestep-20261117T100553Z.txt`), on the assumption that an
+unvectorised block costs what one lane costs. The ranges of 5% to 20% and 3% to 20% were written
+before that estimate, as a judgement from the record made before this entry (the draw loop
+vectorised 4 wide, straight-line packing in Philox's rounds), the workloads' step counts and the
+diagnosis's `scalar-inline` figures; nothing was computed for them. The estimate was made
+afterwards, before this entry was committed, and the ranges were not changed.
