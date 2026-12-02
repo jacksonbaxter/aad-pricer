@@ -17360,6 +17360,310 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "run-summary-verdict-word-unheld",
+      "kind": "check",
+      "covers": "the summary's row of RNG-4 or RNG-1 carries the summary's verdict word",
+      "bug": "A row says missed where the summary says met, and the page shows the hand word.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.verdict != verdict) {",
+          "replace": "  if (row.verdict != verdict && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-row-missing-accepted",
+      "kind": "check",
+      "covers": "a target the summary judges has a row other than the widest lanes' that carries its word",
+      "bug": "With only the widest lanes' row left, the summary's verdict stands on no row and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (held.empty()) {",
+          "replace": "  if (held.empty()) {\n    return {};\n  }\n  if (held.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-two-rows-accepted",
+      "kind": "check",
+      "covers": "the summary's verdict is one row's, never two",
+      "bug": "Two rows other than the widest lanes' carry a word, and the first stands for the summary.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (held.size() > 1) {",
+          "replace": "  if (held.size() > 2) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-novec-uncited",
+      "kind": "check",
+      "covers": "the summary's row cites the run's novec file, on which the verdict is judged",
+      "bug": "The row cites the plain file alone and is held as the summary's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!cited.contains(novec)) {",
+          "replace": "  if (!cited.contains(novec) && cited.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-plain-uncited",
+      "kind": "check",
+      "covers": "the summary's row cites the run's plain file when that step ran",
+      "bug": "The verdict is given without the plain row the registration puts in the same sentence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (plain_ran && !cited.contains(plain)) {",
+          "replace": "  if (plain_ran && cited.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-lanes-row-held",
+      "kind": "check",
+      "covers": "a row whose run files are the widest lanes' alone is judged as before, not held to the summary",
+      "bug": "The stretch row is held to a table that does not judge it, and a true page is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (!lanes_only(run_steps_cited(row, host, commit), *kernel)) {",
+          "replace": "    } else if (!lanes_only(run_steps_cited(row, host, commit), \"?\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-novec-row-exempt",
+      "kind": "check",
+      "covers": "a row that cites the run's novec file beside a lanes file is held to the summary",
+      "bug": "A row citing a lanes file and the novec file passes as the widest lanes' row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return !steps.empty() && std::ranges::all_of(steps, [&lanes](const std::string& s) {",
+          "replace": "  return !steps.empty() && std::ranges::any_of(steps, [&lanes](const std::string& s) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-unjudged-word-accepted",
+      "kind": "check",
+      "covers": "under a summary that does not judge a target, no row but the widest lanes' carries met or missed",
+      "bug": "A hand row says missed on the plain file while the summary does not judge the target.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!held.empty()) {",
+          "replace": "    if (!held.empty() && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-unjudged-row-missing",
+      "kind": "check",
+      "covers": "under a summary that does not judge a target, a row of it says so with neither word",
+      "bug": "The target the summary does not judge vanishes from the verdicts, with no row saying why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (unjudged.empty()) {",
+          "replace": "    if (unjudged.empty() && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-why-dropped",
+      "kind": "check",
+      "covers": "a row the summary does not judge says why, from the summary",
+      "bug": "The row stands with neither word and no reason beside it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out.why[row] = std::string(\"not judged by registered run 5's summary (\")\n                         .append(link)\n                         .append(\"): \")\n                         .append(why);",
+          "replace": "      out.why[row] = std::string(why.substr(0, 0));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-steps-sentence-dropped",
+      "kind": "check",
+      "covers": "each step record's steps and withdrawn steps with their reasons are printed under the host's files",
+      "bug": "A withdrawn step leaves no word on the pages.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    runs.steps += *sentence;",
+          "replace": "    runs.steps += sentence->substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-steps-withdrawn-file-accepted",
+      "kind": "check",
+      "covers": "a results file of a step the step record says was withdrawn is refused",
+      "bug": "A withdrawn step's file is published as a result.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (step_of(e.name) == row.key && e.file.required(\"commit\") == commit) {",
+          "replace": "      if (step_of(e.name) == row.key && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-host-unchecked",
+      "kind": "check",
+      "covers": "a summary of another host in a host's records/ is refused",
+      "bug": "A host's verdicts are held to another host's summary.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (file->value(\"host_label\") != label) {",
+          "replace": "  if (file->value(\"host_label\") != label && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-commit-unchecked",
+      "kind": "check",
+      "covers": "a summary whose run commit is not the commit of the host's corrected-bench files is refused",
+      "bug": "A summary of another run judges the host's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (commits.size() != 1 || *commits.begin() != commit) {",
+          "replace": "  if (commits.size() != 1) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-step-record-unchecked",
+      "kind": "check",
+      "covers": "a summary whose step record is not in the host's records/ is refused",
+      "bug": "A summary stands with no step record of its run beside it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!stepped) {",
+          "replace": "  if (!stepped && commit.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-summary-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the run's summary from a host's records/ folder",
+      "bug": "The tool never reads the summary, so no verdict is held to it.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         file == \"simd-rerun-summary.txt\")) {",
+          "replace": "         file == \"simd-rerun-summary.text\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

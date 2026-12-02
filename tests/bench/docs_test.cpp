@@ -244,7 +244,7 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "13 held: the generator's own text (headings, sentences, links, this section)\n";
+    "14 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -3289,6 +3289,166 @@ TEST(TwoBuilds, ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords) {
                   "cites results/linux-zen1/p2.txt, a file of the second build (its cxx_flags "
                   "ends in `-fno-vectorize -fno-slp-vectorize`), whose rows are not published"))
       << hidden.error();
+}
+
+// --- registered run 5's step records and summary ---
+
+constexpr std::string_view kRunBinary =
+    "ab00000000000000000000000000000000000000000000000000000000000000";
+constexpr std::string_view kSummary = "results/linux-zen1/records/simd-rerun-summary.txt";
+constexpr std::string_view kNovec = "simd-math-inverse-normal-novec-20260102T030407Z.txt";
+constexpr std::string_view kPlain = "simd-math-inverse-normal-plain-20260102T030408Z.txt";
+constexpr std::string_view kLanes = "simd-math-inverse-normal-lanes-4-20260102T030409Z.txt";
+
+std::string run_step_record(std::string_view rows) {
+  return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
+         std::string(testing::kCommit) + "\nbinary_sha256_before: " + std::string(kRunBinary) +
+         "\nsecond_binary_sha256_before: " + std::string(kSecondBinary) + "\n\n" +
+         record_table("simd_rerun_steps", "column status text none\ncolumn reason text none\n",
+                      rows);
+}
+
+std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
+                         std::string_view commit = testing::kCommit) {
+  return "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: " + std::string(label) +
+         "\nrun_commit: " + std::string(commit) + "\nbinary_sha256: " + std::string(kRunBinary) +
+         "\n\n" +
+         record_table("rerun_verdicts", "column verdict text none\n",
+                      "row RNG-4 " + std::string(verdict) + "\n");
+}
+
+// judged_inputs() with a host's run: the inverse normal's novec, plain and widest lanes files, the
+// step record and the summary, RNG-4's 47-scalar row (`scalar`) and its stretch row (lanes only).
+DocsInputs summary_inputs(std::string_view verdict, std::string_view scalar,
+                          std::string_view word = "missed") {
+  DocsInputs in = judged_inputs();
+  in.benchmarks += "\n### RNG-4: inverse normal\n";
+  state(in.benchmarks, "RNG-4",
+        "on `linux-zen1`: 47 scalar, " + std::string(word) + "; the stretch, missed.");
+  if (word == "waiting") {
+    in.benchmarks += "- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
+  }
+  in.files.push_back(corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}));
+  in.files.push_back(corrected_file(kPlain, kOld, {"simd-math.inverse-normal-plain"}));
+  in.files.push_back(corrected_file(kLanes, kOld, {"simd-math.inverse-normal-lanes-4"}));
+  // A row the summary does not judge waits (basis pending, no files).
+  const std::string basis =
+      word == "waiting" ? std::string("pending,") : "files," + std::string(scalar);
+  in.verdicts += "RNG-4,linux-zen1,47 scalar," + std::string(word) + "," + basis +
+                 ",,,,\nRNG-4,linux-zen1,stretch,missed,files,results/" + "linux-zen1/" +
+                 std::string(kLanes) + ",,,,\n";
+  if (word != "waiting") {
+    quote(in, "RNG-4,linux-zen1,47 scalar", "47 scalar, " + std::string(word));
+  }
+  quote(in, "RNG-4,linux-zen1,stretch", "the stretch, missed");
+  in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran none\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  in.run_records[std::string(kSummary)] = summary_text(verdict);
+  return in;
+}
+
+std::string run_files(std::initializer_list<std::string_view> names) {
+  std::string out;
+  for (const std::string_view name : names) {
+    out += (out.empty() ? "" : " ") + std::string("results/linux-zen1/") + std::string(name);
+  }
+  return out;
+}
+
+void expect_refused(const DocsInputs& in, std::string_view why) {
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value()) << why;
+  EXPECT_TRUE(has(docs.error(), why)) << docs.error();
+}
+
+// The summary judges RNG-4: one row other than the widest lanes' carries its word, citing the
+// run's novec and plain files; the widest lanes' row is judged as before; the step record's steps
+// are printed once, and the folder's sentence names the two records.
+TEST(RunSummary, TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore) {
+  const std::string both = run_files({kNovec, kPlain});
+  const auto docs = render_docs(summary_inputs("missed", both));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "\nThe step record of the run at `0123456` on this host "
+                  "([simd-rerun-steps-1.txt](results/linux-zen1/records/simd-rerun-steps-1.txt)) "
+                  "names 3 steps, none withdrawn.\n"))
+      << docs->results_md;
+
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  expect_refused(summary_inputs("met", both),
+                 at + "the row says missed, and the summary ([simd-rerun-summary.txt](" +
+                     std::string(kSummary) + ")) says met");
+  expect_refused(summary_inputs("missed", run_files({kLanes})),
+                 at + "0 rows other than the widest lanes' carry met or missed");
+  DocsInputs two = summary_inputs("missed", both);
+  two.verdicts = swapped(two.verdicts, "stretch,missed,files,results/linux-zen1/",
+                         "stretch,missed,files," + run_files({kNovec}) + " results/linux-zen1/");
+  expect_refused(two, at + "2 rows other than the widest lanes' carry met or missed");
+  expect_refused(summary_inputs("missed", run_files({kPlain})),
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-novec");
+  expect_refused(summary_inputs("missed", run_files({kNovec})),
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-plain");
+}
+
+// The summary does not judge RNG-4 (its novec step withdrawn): no row but the widest lanes' says
+// met or missed, a row with neither word says why from the summary, and the withdrawn step is
+// printed with its reason and has no file.
+TEST(RunSummary, ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy) {
+  const auto withdrawn = [](std::string_view scalar, std::string_view word) {
+    DocsInputs in = summary_inputs("not-judged-withdrawn", scalar, word);
+    in.files.erase(std::ranges::find(in.files, std::string(kNovec), &DocsFile::name));
+    in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+        "row simd-math-inverse-normal-novec withdrawn cpu5-busy\n"
+        "row simd-math-inverse-normal-plain ran none\nrow simd-math-inverse-normal-lanes-4 ran "
+        "none\n");
+    return in;
+  };
+  const std::string plain = run_files({kPlain});
+  const auto docs = render_docs(withdrawn(plain, "waiting"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md, "not judged by registered run 5's summary ([simd-rerun-summary.txt](" +
+                                std::string(kSummary) +
+                                ")): the step `simd-math-inverse-normal-novec` was withdrawn"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "names 3 steps, 1 of them withdrawn: `simd-math-inverse-normal-novec` "
+                  "(cpu5-busy). A withdrawn step has no file; its rows are absent from these "
+                  "pages, and no row of the earlier commit stands in their place.\n"))
+      << docs->results_md;
+
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  expect_refused(withdrawn(plain, "missed"),
+                 at + "the summary does not judge it (not-judged-withdrawn), and a row other "
+                      "than the widest lanes' says missed");
+  expect_refused(withdrawn(run_files({kLanes}), "missed"),
+                 at + "the summary does not judge it (not-judged-withdrawn), and no row of it "
+                      "says so with neither met nor missed");
+  DocsInputs filed = withdrawn(plain, "waiting");
+  filed.files.push_back(corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}));
+  expect_refused(filed, "results/linux-zen1/" + std::string(kNovec) +
+                            " is a file of step simd-math-inverse-normal-novec, which "
+                            "results/linux-zen1/records/simd-rerun-steps-1.txt says was withdrawn");
+}
+
+// A summary is its host's, of the run whose files the host has, beside its step record.
+TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
+  const std::string both = run_files({kNovec, kPlain});
+  DocsInputs other = summary_inputs("missed", both);
+  other.run_records[std::string(kSummary)] = summary_text("missed", "mac-m4max");
+  expect_refused(other, std::string(kSummary) + " is the summary of mac-m4max, not of linux-zen1");
+  DocsInputs commit = summary_inputs("missed", both);
+  commit.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", std::string(40, 'f'));
+  expect_refused(commit, std::string(kSummary) +
+                             ": its run commit fffffff is not the commit of linux-zen1's files of "
+                             "the corrected SIMD bench");
+  DocsInputs unrecorded = summary_inputs("missed", both);
+  unrecorded.run_records.erase("results/linux-zen1/records/simd-rerun-steps-1.txt");
+  expect_refused(unrecorded, std::string(kSummary) +
+                                 ": the step record of its run (commit 0123456, its "
+                                 "binary_sha256) is not in results/linux-zen1/records/");
 }
 
 }  // namespace

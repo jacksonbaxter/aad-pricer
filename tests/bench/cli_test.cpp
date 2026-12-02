@@ -701,7 +701,8 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
   // The folder's sentence names the two records the pages read, and not the third file.
   EXPECT_NE(page.find("\n`results/linux-zen1/records/` holds 3 files: the run's records. The "
                       "pages read 2 of them: [simd-rerun-steps-1.txt](results/linux-zen1/records/"
-                      "simd-rerun-steps-1.txt), for which record is the second build's; "
+                      "simd-rerun-steps-1.txt), for which record is the second build's, and the "
+                      "list of its steps; "
                       "[unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
                       "unit-vectorisation-pricer-1.txt), for the paragraph on the second build, "
                       "and the line on each of its rows. No table, figure or verdict reads the "
@@ -721,6 +722,13 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
                          "table, figure or verdict on these pages reads them"),
             std::string::npos)
       << without;
+  // The run's summary is read from the same folder: one of another host is refused.
+  std::ofstream(host / "records" / "simd-rerun-summary.txt")
+      << "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: mac-m4max\n\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt is the summary of "
+                "mac-m4max, not of linux-zen1");
 }
 
 // A host's replaced/ folder is read: its files of the measured commit are the earlier files its

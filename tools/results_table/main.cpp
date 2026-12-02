@@ -105,14 +105,15 @@ std::string slurp(const fs::path& path) {
   return text.str();
 }
 
-// Registered run 5's records that the pages read from a host's records/ folder: its step records
-// and the records of the second build's pricer unit (DocsInputs::run_records).
+// Registered run 5's records that the pages read from a host's records/ folder: its step records,
+// the records of the second build's pricer unit and the run's summary (DocsInputs::run_records).
 void read_run_records(const fs::path& folder, const std::string& host,
                       aadp::results::DocsInputs& inputs) {
   for (const auto& entry : fs::directory_iterator(folder)) {
     const std::string file = entry.path().filename().string();
     if (entry.is_regular_file() &&
-        (file.starts_with("simd-rerun-steps-") || file.starts_with("unit-vectorisation-pricer-"))) {
+        (file.starts_with("simd-rerun-steps-") || file.starts_with("unit-vectorisation-pricer-") ||
+         file == "simd-rerun-summary.txt")) {
       std::string path = "results/";
       path += host;
       path += "/records/";
