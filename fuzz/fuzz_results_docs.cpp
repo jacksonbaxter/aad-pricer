@@ -16,9 +16,34 @@
     }                          \
   } while (false)
 
+namespace r = aadp::results;
+
+namespace {
+
+// The input as results/stated.csv: every row has a target, a host and at least one quote, no
+// quote is empty or holds the separator, and no two rows share a target, host and condition.
+void check_stated(std::string_view text) {
+  const auto stated = r::parse_stated(text);
+  if (!stated) {
+    return;
+  }
+  for (std::size_t i = 0; i < stated->size(); ++i) {
+    const r::StatedRow& a = (*stated)[i];
+    FUZZ_ASSERT(!a.target.empty() && !a.host.empty() && !a.quotes.empty());
+    for (const std::string& quote : a.quotes) {
+      FUZZ_ASSERT(!quote.empty() && !quote.contains(r::kQuoteSeparator));
+    }
+    for (std::size_t j = 0; j < i; ++j) {
+      const r::StatedRow& b = (*stated)[j];
+      FUZZ_ASSERT(a.target != b.target || a.host != b.host || a.condition != b.condition);
+    }
+  }
+}
+
+}  // namespace
+
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
   const std::string_view text(reinterpret_cast<const char*>(data), size);
-  namespace r = aadp::results;
 
   if (const auto run = r::parse_measured_run(text)) {
     FUZZ_ASSERT(!run->rows.empty() && run->passed <= run->rows.size());
@@ -41,6 +66,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                   (row.files.empty() && row.withdrawn.empty() && row.rerun.empty()));
     }
   }
+  // The input as results/run_conditions.csv: every row has a host, a run and its conditions, its
+  // span runs forward, and no two rows of one host overlap or share a name.
+  if (const auto runs = r::parse_run_conditions(text)) {
+    for (std::size_t i = 0; i < runs->size(); ++i) {
+      const r::RunConditions& a = (*runs)[i];
+      FUZZ_ASSERT(!a.host.empty() && !a.run.empty() && !a.conditions.empty() && a.from <= a.to);
+      for (std::size_t j = 0; j < i; ++j) {
+        const r::RunConditions& b = (*runs)[j];
+        FUZZ_ASSERT(a.host != b.host || (a.run != b.run && (a.to < b.from || b.to < a.from)));
+      }
+    }
+  }
+  check_stated(text);
   // The input as BENCHMARKS.md: every "Measured" line has a target and a line number in it, and
   // a line not counted, or waiting, states no verdict word as a verdict.
   for (const r::MeasuredLine& line : r::measured_lines(text)) {

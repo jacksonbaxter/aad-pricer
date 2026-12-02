@@ -887,8 +887,8 @@
       "edits": [
         {
           "file": "README.md",
-          "find": "| 2.18 times one scalar pricing |",
-          "replace": "| 2.08 times one scalar pricing |"
+          "find": "| [2.18](results/linux-zen1/aad1-barrier-20261117T070836Z.txt) | met |",
+          "replace": "| [2.08](results/linux-zen1/aad1-barrier-20261117T070836Z.txt) | met |"
         }
       ],
       "preset": "release",
@@ -2801,8 +2801,8 @@
       "edits": [
         {
           "file": "src/results/stamp.cpp",
-          "find": "  if (zen1) {\n    if (auto idle = check_idle(",
-          "replace": "  if (!zen1) {\n    if (auto idle = check_idle("
+          "find": "  if (zen1 && (named || idle_named == IdleNamed::kRequired)) {\n    if (auto idle = check_idle(",
+          "replace": "  if (!zen1 && (named || idle_named == IdleNamed::kRequired)) {\n    if (auto idle = check_idle("
         }
       ],
       "preset": "release",
@@ -9281,7 +9281,7 @@
         {
           "file": "src/results/table.cpp",
           "find": "    if (auto admitted = admit_file(file, host, options); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);",
-          "replace": "    if (auto admitted = admit_file(file, host, {.iteration = true, .host_heading = options.host_heading}); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);"
+          "replace": "    if (auto admitted = admit_file(file, host, [&options] { TableOptions o = options; o.iteration = true; return o; }()); !admitted) {\n      return std::unexpected(admitted.error());\n    }\n    auto tables = read_report(file);"
         }
       ],
       "preset": "release",
@@ -9527,7 +9527,7 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      return std::unexpected(file + \" is not results/\" + row.host + \"/<name>.txt\");",
+          "find": "      return std::unexpected(name + \" is not results/\" + row.host + \"/<name>.txt\");",
           "replace": "      continue;"
         }
       ],
@@ -13250,6 +13250,1207 @@
       "reason": "^FAIL c: a // comment ending in a backslash goes on to the next line$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "check-results-docs-run-conditions-span",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: results/run_conditions.csv holds every file of a run",
+      "bug": "The end of the Mac rerun's row in results/run_conditions.csv is moved before its last file, so that file's figures would be shown without the conditions they were measured under.",
+      "edits": [
+        {
+          "file": "results/run_conditions.csv",
+          "find": "2026-11-26T08:53:20Z,12,",
+          "replace": "2026-11-26T08:07:00Z,12,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/run_conditions\\.csv: the rerun of 2026-11-26 on mac-m4max gives 12 files, and 11 results files of mac-m4max started in its span",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "docs-run-conditions-count",
+      "kind": "check",
+      "covers": "a row of results/run_conditions.csv holds exactly the files it counts",
+      "bug": "Only an empty span is refused, so a row whose end is moved before its last file leaves that file without its run's conditions.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (count != row.files) {",
+          "replace": "    if (count == 0 && row.files != 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.RefusesARowWhoseSpanDoesNotHoldItsFiles",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-overlap",
+      "kind": "check",
+      "covers": "two rows of one host in results/run_conditions.csv do not overlap",
+      "bug": "Overlapping spans of one host are refused only when they start together, so a file could fall in two runs with different conditions.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!(row->to < other.from || other.to < row->from)) {",
+          "replace": "      if (!(row->to < other.from || other.to < row->from) && row->from == other.from) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.RefusesWhatIsNotARunConditionsFile",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-verdict-cell",
+      "kind": "check",
+      "covers": "a verdict row of RESULTS.md gives the conditions of its files' run",
+      "bug": "A verdict row names its files' run but not the conditions it ran under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        run == nullptr ? \"not recorded for \" + name : run->run + \": \" + run->conditions;",
+          "replace": "        run == nullptr ? \"not recorded for \" + name : run->run;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-headline",
+      "kind": "check",
+      "covers": "the headline's note gives each row's run with its conditions",
+      "bug": "The headline's note names each row's run but drops the conditions it ran under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "             cell(run->conditions) + \") for \" + joined(names);",
+          "replace": "             cell(run->run) + \") for \" + joined(names);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-files-table",
+      "kind": "check",
+      "covers": "a host's files table names each file's run",
+      "bug": "The files table shows every file as in no run, so a reader cannot tell which run's conditions a file was measured under.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(run == nullptr ? std::string(\"-\") : cell(run->run))",
+          "replace": "(run == nullptr ? std::string(\"-\") : std::string(\"-\"))"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunConditions.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] RunConditions\\.EachFileVerdictAndHeadlineRowCarriesItsRunsConditions",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-conditions-required",
+      "kind": "check",
+      "covers": "aadp_results_table --docs needs results/run_conditions.csv",
+      "bug": "A missing results/run_conditions.csv is read as no rows, so every file's conditions read as not recorded instead of the pages being refused.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  if (!fs::is_regular_file(conditions)) {",
+          "replace": "  if (!fs::is_directory(conditions.parent_path())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRunConditionsAndNeedsThem",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-waiting-table-note",
+      "kind": "check",
+      "covers": "an AAD table that names a target waiting on its host says no figure of it is published",
+      "bug": "The Mac's lw-worst table, under a heading that names B34, is shown with no word that B34 waits there and that no B34 figure is published from it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (waiting.host != label || !is_waiting(waiting)) {",
+          "replace": "    if (waiting.host != label || is_waiting(waiting)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATableAWaitingTargetNamesPublishesNoFigureOfIt",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-quote-anywhere",
+      "kind": "check",
+      "covers": "each quote of results/stated.csv is in a counted \"Measured\" line of its target that names its host",
+      "bug": "A quote is taken whether or not its line holds it, so a row can quote words no line says.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "on, [&quote](const MeasuredLine* m) { return m->text.contains(quote); });",
+          "replace": "on, [&quote](const MeasuredLine* m) { return !quote.empty() || m->text.contains(quote); });"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesARowNoWordsOfItsLineState \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-other-outcome",
+      "kind": "check",
+      "covers": "a quote with a verdict word of the other outcome than its row's is refused",
+      "bug": "A met row may quote \"missed\", so a verdict swapped between two conditions of one line passes.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (w.met != (row.verdict == \"met\")) {",
+          "replace": "if (w.met != (row.verdict == \"met\") && w.begin > w.end) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-condition-word",
+      "kind": "check",
+      "covers": "every word of a row's condition is a word of one of its quotes",
+      "bug": "The condition is not read against the quotes, so quotes swapped between two conditions, with their verdicts, pass.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (std::ranges::find(held, word) == held.end()) {",
+          "replace": "if (std::ranges::find(held, word) == held.end() && held.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-coverage",
+      "kind": "check",
+      "covers": "every verdict word of a target's counted lines on a host lies inside a quote of one of its rows",
+      "bug": "A verdict word that no row quotes is let through, so a line can state a verdict no row gives.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (!covered[w.begin]) {",
+          "replace": "if (!covered[w.begin] && covered.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesAVerdictWordNoRowQuotes \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-orphan",
+      "kind": "check",
+      "covers": "a row of results/stated.csv with no met or missed row in results/verdicts.csv is refused",
+      "bug": "An orphan quote row is kept, so quotes outlive the verdict they stated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (row_of(s) == rows.end()) {",
+          "replace": "if (row_of(s) == rows.end() && rows.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesQuotesWithNoVerdictWordOrNoRow \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-not-run",
+      "kind": "check",
+      "covers": "render_docs checks results/stated.csv against the verdicts and the lines",
+      "bug": "The quotes are parsed and never checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        check_stated(*verdicts, *stated, lines)}) {",
+          "replace": "        check_stated(*verdicts, *stated, lines).or_else([](const std::string&) -> std::expected<void, std::string> { return {}; })}) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesVerdictsSwappedBetweenConditions \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stated-file-optional",
+      "kind": "check",
+      "covers": "the docs tool needs results/stated.csv",
+      "bug": "A missing results/stated.csv is read as empty text, and the refusal no longer says the file is missing.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "if (!fs::is_regular_file(stated)) {",
+          "replace": "if (!fs::is_regular_file(stated) && stated.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheStatedQuotesAndNeedsThem",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-read",
+      "kind": "check",
+      "covers": "a folder under results/<host>/ is left out of the pages by rule",
+      "bug": "The docs tool reads a host's folder as one of its files, so the folder of registered runs stops the pages.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory()) {\n      // A folder of a host is counted",
+          "replace": "    if (entry.is_directory() && entry.path().empty()) {\n      // A folder of a host is counted"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-count",
+      "kind": "check",
+      "covers": "the page says how many files a host's folder holds",
+      "bug": "The count stops at one file.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "count += inner.is_regular_file() ? 1U : 0U;",
+          "replace": "count += inner.is_regular_file() && count == 0 ? 1U : 0U;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-undescribed",
+      "kind": "check",
+      "covers": "a folder that results/folders.csv does not describe is refused",
+      "bug": "A folder with no row takes the first row's words.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "const auto row = std::ranges::find(*rows, folder.name, &FolderRow::folder);",
+          "replace": "const auto row = rows->empty() ? rows->end() : rows->begin();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-folder-read",
+      "kind": "check",
+      "covers": "table mode on a host's directory leaves its folders out",
+      "bug": "Table mode walks into a host's folder and stops on its summary.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "      if (is_host_folder(entry)) {",
+          "replace": "      if (is_host_folder(entry) && entry.path().empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.ToolLeavesOutAFolderOfAHostDirectoryAndSaysSo",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-cites-replaced",
+      "kind": "check",
+      "covers": "a verdicts row that cites a file a later run of its workload and build replaced is refused",
+      "bug": "A row keeps citing the earlier file after a rerun, and its verdict stands on it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (const std::string why = replaced(*entry, host->second); !why.empty()) {",
+          "replace": "if (const std::string why = replaced(*entry, host->second); why.size() > 9999) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-line-names-replaced",
+      "kind": "check",
+      "covers": "a counted \"Measured\" line that names a replaced file is refused",
+      "bug": "A line names the earlier file after a rerun, and no check says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (!names_file(line.text, e.name)) {",
+          "replace": "        if (!names_file(line.text, e.name) || !e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-mean-time-unit",
+      "kind": "check",
+      "covers": "a benchmark time is read as nanoseconds only when its JSON entry says ns",
+      "bug": "time_unit is not read, so a time in us or ms enters the tables and the headline as ns.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "if (unit == nullptr || unit->text != \"ns\") {",
+          "replace": "if (unit == nullptr && unit != nullptr) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.MeanTimeIsNanosecondsAndTheMeanAggregate \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-mean-time-last-run",
+      "kind": "check",
+      "covers": "several runs of a benchmark with no mean aggregate are refused",
+      "bug": "The first run stands for the mean of several, as the last one once did.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  if (runs.size() == 1) {",
+          "replace": "  if (!runs.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.MeanTimeIsNanosecondsAndTheMeanAggregate \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-pin-threads",
+      "kind": "check",
+      "covers": "a pin to two CPUs needs a run that records two threads",
+      "bug": "A one-thread run on a two-CPU mask is stamped pinned, though its thread can move between the two.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "pinned->size() > threads &&",
+          "replace": "pinned->size() > threads + 1 &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Stamp*.*:Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Stamp\\.RefusesATwoCpuPinOfARunThatRecordsOneThread \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-rules-read-back",
+      "kind": "check",
+      "covers": "the stamp's file-only rules are run on a stamped file read back",
+      "bug": "check_stamped_rules skips the build rules, so a stamped file edited to Debug, a nice value or a run time outside its measure lines is accepted.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  if (auto build = check_build(file, *start, *end); !build) {",
+          "replace": "  if (auto build = check_build(file, *start, *end); !build && file.header.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Validate\\.TheStampsRulesAreReadBackFromTheStampedFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-stamp-rules-unread",
+      "kind": "check",
+      "covers": "the pages read every reportable file back against the stamp's rules",
+      "bug": "The pages take a reportable file whose stamped fields break the stamp's rules.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (auto rules = check_stamped_rules(*file); !rules) {",
+          "replace": "if (auto rules = check_stamped_rules(*file); !rules && rules) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAReportableFileThatTheStampsRulesRefuse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-stamp-rules-unread",
+      "kind": "check",
+      "covers": "the table reads every reportable file back against the stamp's rules",
+      "bug": "The table takes a reportable file whose stamped fields break the stamp's rules.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "if (auto rules = check_stamped_rules(file); !rules) {",
+          "replace": "if (auto rules = check_stamped_rules(file); !rules && rules) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Table.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.RefusesAReportableFileThatTheStampsRulesRefuse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-idle-unnamed",
+      "kind": "check",
+      "covers": "a new linux-zen1 run must name its idle CPUs; only a file read back may lack them",
+      "bug": "The stamp takes the read-back's leniency, so a new linux-zen1 run that names no idle CPU is stamped.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  return check_pinning(run, start, IdleNamed::kRequired);",
+          "replace": "  return check_pinning(run, start, IdleNamed::kIfNamed);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Stamp*.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Stamp",
+      "timeout_s": 300
+    },
+    {
+      "id": "stamp-idle-read-back",
+      "kind": "check",
+      "covers": "a file read back that names its idle CPUs is held to them",
+      "bug": "The read-back drops the idle-CPU rule for every file, so a stamped file edited to pin the idle CPU is accepted.",
+      "edits": [
+        {
+          "file": "src/results/stamp.cpp",
+          "find": "  if (zen1 && (named || idle_named == IdleNamed::kRequired)) {",
+          "replace": "  if (zen1 && idle_named == IdleNamed::kRequired && named) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Validate.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Validate\\.TheStampsRulesAreReadBackFromTheStampedFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-test-name-unread",
+      "kind": "check",
+      "covers": "each test a verdicts row names is defined by a TEST or TEST_F line under tests/",
+      "bug": "A renamed or deleted test leaves its verdict standing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "if (row.basis == \"test\" && std::ranges::find(inputs.tests, name) == inputs.tests.end()) {",
+          "replace": "if (row.basis == \"test\" && inputs.tests.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATestRowNamesItsTestsAndACuratedFileIsNoTest \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-test-names-misread",
+      "kind": "check",
+      "covers": "the test names of a source file are read from its TEST and TEST_F lines",
+      "bug": "TEST_F lines are not read, so a fixture's tests are named by no source.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "} else if (line.starts_with(\"TEST_F(\")) {",
+          "replace": "} else if (line.starts_with(\"TEST_F( \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ReadsTheTestNamesOfASourceFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-reference-unread",
+      "kind": "check",
+      "covers": "a reference row's curated file is a file under references/",
+      "bug": "A reference row may name a file that is not there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::ranges::find(inputs.references, name) == inputs.references.end()) {",
+          "replace": "inputs.references.size() > 99) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ATestRowNamesItsTestsAndACuratedFileIsNoTest \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-tool-reads-no-tests",
+      "kind": "check",
+      "covers": "the docs tool reads the test names of every source file under tests/",
+      "bug": "The tool reads no test file, so every test row is refused, or, with the check gone, none is checked.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "if (entry.is_regular_file() && entry.path().extension() == \".cpp\") {",
+          "replace": "if (entry.is_regular_file() && entry.path().extension() == \".cc\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsWritesBothFilesAndThenFindsThemCurrent",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-numbers-ids",
+      "kind": "check",
+      "covers": "a target id is not a number of the inventory",
+      "bug": "The 1 of AAD-1 counts as a number, so the inventory counts ids as figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                     !(text[begin - 1] == '-' && begin >= 2 && word_letter(text[begin - 2])));",
+          "replace": "                     !(text[begin - 1] == '-' && begin >= 2 && word_letter(text[begin - 2]) &&\n                       begin > text.size()));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.CountsTheNumbersOfAText \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-notes-held",
+      "kind": "check",
+      "covers": "the verdict rows' notes are held by no check, and say so",
+      "bug": "The notes, copied by hand, are listed as held by a check.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      tally(\"verdict rows' notes\", false, \"copied from results/verdicts.csv\", notes),",
+          "replace": "      tally(\"verdict rows' notes\", true, \"copied from results/verdicts.csv\", notes),"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsEveryNumberOnThePagesByKind \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-held-sentence-count",
+      "kind": "check",
+      "covers": "the held sentence counts the rows that name a headline row",
+      "bug": "Every met or missed row is said to be computed from its file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      rows, [](const VerdictRow& r) { return is_judged(r) && !r.headline.empty(); });",
+          "replace": "      rows, [](const VerdictRow& r) { return is_judged(r) && r.host != \"\"; });"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheVerdictsSayWhatHoldsThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-oracle-note-dropped",
+      "kind": "check",
+      "covers": "the oracle row says what holds it",
+      "bug": "The oracle row's figure stands with no word that no check reruns it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         oracle_note(rows, cells) + \"\\n\";",
+          "replace": "         (rows.empty() ? oracle_note(rows, cells) : std::string()) + \"\\n\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheOracleRowSaysNoCheckRerunsIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-inventory-unprinted",
+      "kind": "check",
+      "covers": "--inventory prints the inventory",
+      "bug": "--inventory prints nothing and exits 0.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    print_inventory(docs->inventory);",
+          "replace": "    print_inventory({});"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-reader-text-optional",
+      "kind": "check",
+      "covers": "a headline row needs its reader text",
+      "bug": "A headline row with no reader text reaches the first screen as an empty cell.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.reader_text.empty()) {",
+          "replace": "  if (row.reader_text.empty() && row.id.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAHeadlineRowWithoutReaderWordsOrWithAnIdInThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-the-same-unchecked",
+      "kind": "check",
+      "covers": "a reader text that begins \"The same\" is refused unless the row above is the same measurement on another host",
+      "bug": "\"The same\" may follow any row, so a reader is told two different things are one.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "above->detail == row.detail && above->host != row.host &&",
+          "replace": "above->detail == row.detail &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTheSameUnlessTheRowAboveIsItOnAnotherHost \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-bar-source-unread",
+      "kind": "check",
+      "covers": "a headline row's bar source is words of its target's \"Source:\" line",
+      "bug": "Any name can stand as the bar's author on the first screen.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "!row.bar_source.empty() && (!source || !holds_words(*source, row.bar_source))) {",
+          "replace": "!row.bar_source.empty() && (!source || !holds_words(*source, *source))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesAHeadlineRowWithoutReaderWordsOrWithAnIdInThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-first-screen-hash",
+      "kind": "check",
+      "covers": "the README's first screen holds no bare hash",
+      "bug": "A commit hash shows on the first screen.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "const bool hex = word.size() >= 7 && word.size() <= 40 &&",
+          "replace": "const bool hex = word.size() >= 70 && word.size() <= 40 &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheFirstScreenHasNoClockReadingNoHashAndNoBareId \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-screen-place-shared",
+      "kind": "check",
+      "covers": "a place on the first screen holds one row of the spec",
+      "bug": "Two rows of the spec share a place, and the first screen prints the later one over the first.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (spec.rows[j].screen == row.screen) {",
+          "replace": "      if (spec.rows[j].screen == row.screen && spec.rows[j].host != row.host) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-screen-two-machines",
+      "kind": "check",
+      "covers": "every row of the first screen is of the machine named above it",
+      "bug": "A row of another machine reaches the first screen under the line that names one machine.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (placed != nullptr && placed->host != row.host) {",
+          "replace": "    if (placed != nullptr && placed->host != row.host && placed->id != row.id) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-repeated-runs",
+      "kind": "check",
+      "covers": "withdrawn and rerun figures the counts repeat are counted as copied",
+      "bug": "The counts' copy of a withdrawn run's figure is counted as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        out.runs += shown * (count_numbers(piece) - count_numbers(row.condition));",
+          "replace": "        out.runs += shown * 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-inventory-repeated-conditions",
+      "kind": "check",
+      "covers": "conditions of rows with no verdict that the counts repeat are counted as copied",
+      "bug": "The counts' copy of a condition is counted as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        out.conditions += occurrences(text, row.condition) * count_numbers(row.condition);",
+          "replace": "        out.conditions += 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-missed-without-row",
+      "kind": "check",
+      "covers": "every missed target has a row of results/missed-why.csv",
+      "bug": "A missed target with no why row is left out of the block.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (std::ranges::find(out, target, &Why::target) == out.end()) {",
+          "replace": "    if (std::ranges::find(out, target, &Why::target) == out.end() && out.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAMissedTargetWithNoRowOrNoShownRowForAMachine \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-shown-unchecked",
+      "kind": "check",
+      "covers": "each shown cell names a missed row of its target on its machine",
+      "bug": "A shown cell that names no missed row prints as no miss.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (shown_row(missed, why.target, kMachines[m], why.shown[m]) == nullptr) {",
+          "replace": "    if (shown_row(missed, why.target, kMachines[m], why.shown[m]) == nullptr &&\n        why.shown[m] == kNoCondition) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAShownRowThatIsNoMissedRow \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-none-literal",
+      "kind": "check",
+      "covers": "(none) in a shown cell is the empty condition",
+      "bug": "(none) is matched as a condition's text, so no row with an empty condition can be shown.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const std::string_view condition = shown == kNoCondition ? std::string_view{} : shown;",
+          "replace": "  const std::string_view condition = shown == kNoCondition && shown.empty() ? std::string_view{} : shown;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.FillsBothBlocksOneRowATarget \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-largest-reversed",
+      "kind": "check",
+      "covers": "the shown row is the largest miss where the rows compare",
+      "bug": "The check holds the smallest miss as the largest.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (miss_gap(*figure_of_row(r, figures)) > shown_gap) {",
+          "replace": "        if (miss_gap(*figure_of_row(r, figures)) < shown_gap) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheShownRowIsTheLargestMissWhereTheRowsCompare \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-stretch-pooled",
+      "kind": "check",
+      "covers": "a stretch is set aside while a row that is not a stretch misses",
+      "bug": "Stretches enter the pool, so a target's largest miss is a stretch's.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!r->condition.contains(\"stretch\")) {",
+          "replace": "    if (!r->condition.contains(\"stretch\") || r->condition.contains(\":\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheShownRowIsTheLargestMissWhereTheRowsCompare \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-why-long",
+      "kind": "check",
+      "covers": "a why holds 1 to 40 words",
+      "bug": "A why of more than 40 words reaches the block.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "n == 0 || n > kMaxWhyWords",
+          "replace": "n == 0 || n > kMaxWhyWords + 10"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnknownGroupAndALongWhy \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-groups-many",
+      "kind": "check",
+      "covers": "at most five groups",
+      "bug": "A sixth group is printed.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (out.size() > kMaxGroups) {",
+          "replace": "  if (out.size() > kMaxGroups + 1) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.TheGroupsAreReadFromTheirTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-length-unchecked",
+      "kind": "check",
+      "covers": "the readable words are 2,500 to 4,000",
+      "bug": "A page far shorter than the rule allows is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (out.words.total() < kMinWords || out.words.total() > kMaxWords) {",
+          "replace": "  if (out.words.total() > kMaxWords) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAPageOutsideTheLengthRule \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-table-words",
+      "kind": "check",
+      "covers": "a table row's words are not counted",
+      "bug": "The page's own table cells count as readable words.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (line.empty() || line.starts_with('|')) {",
+          "replace": "    if (line.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.CountsTheReadableWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-link-target-words",
+      "kind": "check",
+      "covers": "a link's target is not counted",
+      "bug": "A link's target counts as words of the page.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      if (target_end != std::string_view::npos) {",
+          "replace": "      if (target_end != std::string_view::npos && close + 2 == target_end) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.CountsTheReadableWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-unfilled-slot",
+      "kind": "check",
+      "covers": "an unfilled slot is refused",
+      "bug": "A page with an unfilled slot is written.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "constexpr std::string_view kSlot = \"{{slot:\";",
+          "replace": "constexpr std::string_view kSlot = \"{{slot-unfilled:\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnfilledSlot \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-unread",
+      "kind": "check",
+      "covers": "a figure reads as written from what it names",
+      "bug": "A figure that its file does not give is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (*read != f.text) {",
+          "replace": "  if (*read != f.text && f.kind == \"literal\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-number-uncovered",
+      "kind": "check",
+      "covers": "every number of a checked line is in a row for that line",
+      "bug": "A number with no row is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (!covered) {",
+          "replace": "        if (!covered && page == \"README.md\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-off-line",
+      "kind": "check",
+      "covers": "a figure's text is on the line it names",
+      "bug": "A row whose text is not on its line is accepted.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "    if (f.text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.EveryNumberIsReadFromItsFileOrNamedALiteral \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-writeup-unread",
+      "kind": "check",
+      "covers": "with WRITEUP.md in the tree the tool fills and checks it",
+      "bug": "The tool never reads WRITEUP.md, so its blocks go stale unseen.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  if (!fs::is_regular_file(root / \"WRITEUP.md\")) {",
+          "replace": "  if (!fs::is_regular_file(root / \"WRITEUP.md\") || root.empty() || !root.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsWritesTheWriteupWhenItIsThereAndNeedsItsTables \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-slots-unread",
+      "kind": "check",
+      "covers": "an unfilled slot is refused on every Markdown page",
+      "bug": "Only WRITEUP.md is searched for slots, so another page keeps one.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    } else if (it->is_regular_file() && it->path().extension() == \".md\") {",
+          "replace": "    } else if (it->is_regular_file() && it->path().filename() == \"WRITEUP.md\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsRefusesAnUnfilledSlotOnAnyPage \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-check-marker-left",
+      "kind": "check",
+      "covers": "a {{check:...}} marker left on a page is refused",
+      "bug": "A page ships with its check marker in place of the writer's words.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const std::size_t at = std::min(page.find(kSlot), page.find(kCheck));",
+          "replace": "  const std::size_t at = std::min(page.find(kSlot), page.find(kCheck, page.size()));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnfilledSlot \\(",
+      "timeout_s": 300
     }
   ]
 }

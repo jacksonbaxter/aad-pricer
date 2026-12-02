@@ -1,0 +1,4 @@
+# a comment
+host,from,to,files,run,conditions
+linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a quiet run,timers paused, a daemon stopped
+mac-m4max,2026-01-02T03:30:00Z,2026-01-02T05:00:00Z,2,another run,nothing stopped

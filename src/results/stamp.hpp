@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "results/privacy.hpp"
+#include "results/results_file.hpp"
 
 namespace aadp::results {
 
@@ -58,6 +59,15 @@ struct StampRequest {
 };
 
 std::expected<std::string, StampRefusal> stamp_results(const StampRequest& request);
+
+// The stamp's rules that read only the stamped file's own fields, for a reportable file read back
+// later: tree and commit, Release, nice 0, run_started_at between the measure lines, and the
+// pinning rules (linux-zen1 pinned, at most two CPUs and no more than the threads it ran, the
+// idle CPU not pinned, every pinned CPU in measure.sh's list). A linux-zen1 file that names no
+// idle CPUs was stamped before the stamp asked for them, and is read without that rule. The
+// host-name match and the scan for private text need the stamping machine and the raw output,
+// and are not re-read.
+std::expected<void, StampRefusal> check_stamped_rules(const ResultsFile& file);
 
 }  // namespace aadp::results
 

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "fixtures.hpp"
+#include "results/json_lite.hpp"
 #include "results/report.hpp"
 #include "results/results_file.hpp"
 
@@ -181,7 +182,8 @@ TEST(ReportTables, AMixedHostTableHasTheBenchmarksThenTheReports) {
 TEST(ReportTables, RefuseAReportThatIsNotReportableUnlessIteration) {
   const std::vector<ResultsFile> files = {stamped_report(true, false)};
   EXPECT_FALSE(render_report_tables(files).has_value());
-  const auto iteration = render_host_table(files, {.iteration = true, .host_heading = true});
+  const auto iteration =
+      render_host_table(files, {.iteration = true, .host_heading = true, .workload_notes = {}});
   ASSERT_TRUE(iteration.has_value()) << iteration.error();
   EXPECT_NE(iteration->find("ITERATION ONLY"), std::string::npos) << *iteration;
 }
@@ -194,5 +196,40 @@ TEST(ReportTables, RefuseAReportEditedOutOfTheGrammar) {
   EXPECT_FALSE(render_host_table(files).has_value());
 }
 
+std::string mean_time_of(std::string_view entries) {
+  const auto json = parse_json(std::string(R"({"benchmarks": [)") + std::string(entries) + "]}");
+  EXPECT_TRUE(json.has_value());
+  const auto mean = benchmark_mean_time(*json, "w.price");
+  return mean ? *mean : "refused: " + mean.error();
+}
+
+// A time is read in ns only when the JSON says ns, and the mean of repetitions is their mean
+// aggregate, never the last repetition.
+TEST(Table, MeanTimeIsNanosecondsAndTheMeanAggregate) {
+  constexpr std::string_view kRun = R"({"run_name": "w.price/manual_time", "time_unit": "ns", )";
+  EXPECT_EQ(mean_time_of(std::string(kRun) + R"("real_time": 7})"), "7");
+  EXPECT_EQ(mean_time_of(std::string(kRun) + R"("real_time": 7}, )" + std::string(kRun) +
+                         R"("real_time": 9}, )" + std::string(kRun) +
+                         R"("aggregate_name": "mean", "real_time": 8})"),
+            "8");
+  EXPECT_EQ(mean_time_of(std::string(kRun) + R"("real_time": 7}, )" + std::string(kRun) +
+                         R"("real_time": 9})"),
+            "refused: w.price has 2 runs and no mean aggregate");
+  EXPECT_EQ(mean_time_of(R"({"run_name": "w.price/manual_time", "time_unit": "us", )"
+                         R"("aggregate_name": "mean", "real_time": 7})"),
+            "refused: w.price's time_unit is us, not ns");
+  EXPECT_EQ(mean_time_of(R"({"run_name": "w.price/manual_time", "real_time": 7})"),
+            "refused: w.price's time_unit is absent, not ns");
+  EXPECT_EQ(mean_time_of(R"({"run_name": "w.other", "time_unit": "ns", "real_time": 7})"),
+            "refused: no benchmark entry for w.price");
+}
+
+TEST(Table, RefusesAReportableFileThatTheStampsRulesRefuse) {
+  ResultsFile file = stamped();
+  testing::set_field(file, "process_nice", "5");
+  const auto table = render_host_table(std::vector<ResultsFile>{file});
+  ASSERT_FALSE(table.has_value());
+  EXPECT_EQ(table.error(), "reportable, and the stamp's rules refuse it: ran at nice 5");
+}
 }  // namespace
 }  // namespace aadp::results

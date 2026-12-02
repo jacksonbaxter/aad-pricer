@@ -161,10 +161,11 @@ if [[ $("$bin_dir/aadp_results_stamp" --print-host-label) == linux-zen1 ]]; then
     grep -q '^meant_idle_cpus: 5 (not enforced)$' "$two_raw"
   # As for the full run above: only a Release build may be stamped.
   if grep -q '^build_type: Release$' "$two_raw"; then
-    check "a two-CPU run is stamped" test "$two_status" -eq 0
-    check "the header names both CPUs" grep -q '^pinned_cpus: 4,6$' "$(latest)"
-    check "the header says cpu5 is meant to be idle" \
-      grep -q '^meant_idle_cpus: 5 (not enforced)$' "$(latest)"
+    # One thread on two CPUs can move between them: the stamp takes a two-CPU pin only from a
+    # run that records two threads (tests/bench/stamp_test.cpp has the one it takes).
+    check "a two-CPU run of one thread is refused" test "$two_status" -eq 1
+    check "the two-CPU refusal says why" grep -q 'and the run records at most' "$scratch/two.err"
+    check "a refused two-CPU run stamps nothing" test -z "$(latest)"
   else
     check "the stamp refuses a two-CPU run that is not Release" test "$two_status" -eq 1
     check "the two-CPU refusal says why" grep -q 'build type' "$scratch/two.err"

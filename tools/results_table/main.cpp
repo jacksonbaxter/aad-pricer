@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -19,6 +21,7 @@
 #include "results/docs.hpp"
 #include "results/results_file.hpp"
 #include "results/table.hpp"
+#include "results/writeup.hpp"
 
 namespace {
 
@@ -30,9 +33,15 @@ constexpr int kExitUsage = 2;
 // working on it, never for the docs.
 constexpr std::string_view kUsage =
     "usage: aadp_results_table [--one-table] [--iteration] <file or directory>...\n"
-    "       aadp_results_table --docs <repo root> --check | --write\n";
+    "       aadp_results_table --docs <repo root> --check | --write | --inventory\n";
 constexpr std::string_view kSpecName = "headline.csv";
 constexpr std::string_view kVerdictsName = "verdicts.csv";
+constexpr std::string_view kConditionsName = "run_conditions.csv";
+constexpr std::string_view kStatedName = "stated.csv";
+constexpr std::string_view kFoldersName = "folders.csv";
+constexpr std::string_view kWhyName = "missed-why.csv";
+constexpr std::string_view kGroupsName = "missed-groups.csv";
+constexpr std::string_view kFiguresName = "writeup-figures.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -52,9 +61,25 @@ bool is_fault_report(const fs::path& path) {
   return first_line == "aadp-fault-injection 1";
 }
 
+// A folder directly under a host's directory holds files the tables do not read (results/
+// folders.csv says what each holds). The rule is the folder's place, so it is left out whatever
+// its files are; named on the command line, a folder is read as any other.
+bool is_host_folder(const fs::directory_entry& entry) {
+  return entry.is_directory() && is_host_directory(entry.path().parent_path().filename().string());
+}
+
 void collect(const fs::path& path, std::vector<fs::path>& out) {
   if (fs::is_directory(path)) {
-    for (const auto& entry : fs::recursive_directory_iterator(path)) {
+    for (auto it = fs::recursive_directory_iterator(path); it != fs::recursive_directory_iterator();
+         ++it) {
+      const fs::directory_entry& entry = *it;
+      if (is_host_folder(entry)) {
+        std::cerr << "results_table: left out " << entry.path().parent_path().filename().string()
+                  << "/" << entry.path().filename().string()
+                  << "/: a folder of a host's directory, which the tables do not read\n";
+        it.disable_recursion_pending();
+        continue;
+      }
       if (!entry.is_regular_file() || entry.path().extension() != ".txt") {
         continue;
       }
@@ -77,8 +102,40 @@ std::string slurp(const fs::path& path) {
   return text.str();
 }
 
-// results/ holds headline.csv, verdicts.csv and one directory per host, each of .txt files, and
-// nothing else.
+// One host's directory: its .txt files are read, each folder in it is counted and none of the
+// folder's files is read, and anything else is refused.
+bool read_host_directory(const fs::path& path, const std::string& name,
+                         aadp::results::DocsInputs& inputs) {
+  std::vector<fs::path> files;
+  for (const auto& entry : fs::directory_iterator(path)) {
+    if (entry.is_directory()) {
+      // A folder of a host is counted and described, and none of its files is read.
+      std::size_t count = 0;
+      for (const auto& inner : fs::recursive_directory_iterator(entry.path())) {
+        count += inner.is_regular_file() ? 1U : 0U;
+      }
+      inputs.folders.push_back(
+          {.host_dir = name, .name = entry.path().filename().string(), .files = count});
+      continue;
+    }
+    files.push_back(entry.path());
+  }
+  std::ranges::sort(files);
+  for (const fs::path& file : files) {
+    if (!fs::is_regular_file(file) || file.extension() != ".txt") {
+      std::cerr << "results_table: results/" << name << "/" << file.filename().string()
+                << " is not a results file\n";
+      return false;
+    }
+    inputs.files.push_back(
+        {.host_dir = name, .name = file.filename().string(), .text = slurp(file)});
+  }
+  return true;
+}
+
+// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv, the
+// write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory
+// per host, each of .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(results)) {
@@ -87,29 +144,46 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
   std::ranges::sort(entries);
   for (const fs::path& path : entries) {
     const std::string name = path.filename().string();
-    if (fs::is_regular_file(path) && (name == kSpecName || name == kVerdictsName)) {
+    if (fs::is_regular_file(path) &&
+        (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
+         name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
+         name == kFiguresName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
       std::cerr << "results_table: results/" << name << " is neither the spec nor a host\n";
       return false;
     }
-    std::vector<fs::path> files;
-    for (const auto& entry : fs::directory_iterator(path)) {
-      files.push_back(entry.path());
-    }
-    std::ranges::sort(files);
-    for (const fs::path& file : files) {
-      if (!fs::is_regular_file(file) || file.extension() != ".txt") {
-        std::cerr << "results_table: results/" << name << "/" << file.filename().string()
-                  << " is not a results file\n";
-        return false;
-      }
-      inputs.files.push_back(
-          {.host_dir = name, .name = file.filename().string(), .text = slurp(file)});
+    if (!read_host_directory(path, name, inputs)) {
+      return false;
     }
   }
+  std::ranges::sort(inputs.folders, {},
+                    [](const aadp::results::DocsFolder& f) { return f.host_dir + "/" + f.name; });
   return true;
+}
+
+// The test names of every .cpp file under tests/, and every file under references/, by its path
+// from the root.
+void read_names(const fs::path& root, aadp::results::DocsInputs& inputs) {
+  if (fs::is_directory(root / "tests")) {
+    for (const auto& entry : fs::recursive_directory_iterator(root / "tests")) {
+      if (entry.is_regular_file() && entry.path().extension() == ".cpp") {
+        for (std::string& name : aadp::results::test_names(slurp(entry.path()))) {
+          inputs.tests.push_back(std::move(name));
+        }
+      }
+    }
+  }
+  if (fs::is_directory(root / "references")) {
+    for (const auto& entry : fs::recursive_directory_iterator(root / "references")) {
+      if (entry.is_regular_file()) {
+        inputs.references.push_back(fs::relative(entry.path(), root).generic_string());
+      }
+    }
+  }
+  std::ranges::sort(inputs.tests);
+  std::ranges::sort(inputs.references);
 }
 
 // Compares or writes one generated file. Returns false on a difference.
@@ -128,11 +202,106 @@ bool settle(const fs::path& path, std::string_view label, const std::string& wan
   return true;
 }
 
-int run_docs(const fs::path& root, bool write) {
+// Every number of the generated pages by kind, one line each, and the total: what RESULTS.md's
+// "What the check holds" shows.
+void print_inventory(const std::vector<aadp::results::InventoryRow>& rows) {
+  std::size_t all = 0;
+  std::size_t held = 0;
+  std::cout << "numbers\theld\tkind\n";
+  for (const aadp::results::InventoryRow& row : rows) {
+    std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  std::cout << "total\t" << all << "\t" << held << " held by a check, " << all - held
+            << " by none\n";
+}
+
+// The first unfilled slot of a Markdown page of the tree, build and dot folders left out, as
+// "<page>: an unfilled {{slot:...}}" (or {{check:...}}), or empty.
+std::string unfilled_slot_of_tree(const fs::path& root) {
+  std::vector<fs::path> pages;
+  for (auto it = fs::recursive_directory_iterator(root); it != fs::recursive_directory_iterator();
+       ++it) {
+    const std::string name = it->path().filename().string();
+    if (it->is_directory() && (name.starts_with('.') || name == "build")) {
+      it.disable_recursion_pending();
+    } else if (it->is_regular_file() && it->path().extension() == ".md") {
+      pages.push_back(it->path());
+    }
+  }
+  std::ranges::sort(pages);
+  for (const fs::path& page : pages) {
+    if (const std::string slot = aadp::results::unfilled_slot(slurp(page)); !slot.empty()) {
+      return fs::relative(page, root).generic_string() + ": an unfilled " + slot;
+    }
+  }
+  return {};
+}
+
+// WRITEUP.md with its blocks generated, or nothing when the tree has no WRITEUP.md. Its tables
+// are then needed, and every results file, those in a host's folders too, may be read.
+std::expected<std::optional<aadp::results::Writeup>, std::string> render_writeup_page(
+    const fs::path& root, const aadp::results::DocsInputs& docs,
+    const aadp::results::Docs& generated) {
+  if (!fs::is_regular_file(root / "WRITEUP.md")) {
+    return std::nullopt;
+  }
+  aadp::results::WriteupInputs in;
+  in.page = slurp(root / "WRITEUP.md");
+  for (const auto& [name, text] : {std::pair<std::string_view, std::string*>{kWhyName, &in.why},
+                                   {kGroupsName, &in.groups},
+                                   {kFiguresName, &in.figures}}) {
+    const fs::path path = root / "results" / name;
+    if (!fs::is_regular_file(path)) {
+      return std::unexpected("results/" + std::string(name) +
+                             " is missing, and WRITEUP.md is there");
+    }
+    *text = slurp(path);
+  }
+  in.verdicts = docs.verdicts;
+  in.stated = docs.stated;
+  in.benchmarks = docs.benchmarks;
+  in.readme = slurp(root / "README.md");
+  in.docs = generated;
+  for (const auto& entry : fs::recursive_directory_iterator(root / "results")) {
+    if (entry.is_regular_file() && entry.path().extension() == ".txt") {
+      in.files[fs::relative(entry.path(), root).generic_string()] = slurp(entry.path());
+    }
+  }
+  auto writeup = aadp::results::render_writeup(in);
+  if (!writeup) {
+    return std::unexpected(writeup.error());
+  }
+  return std::optional<aadp::results::Writeup>(std::move(*writeup));
+}
+
+// --check compares, --write writes, --inventory prints the inventory of numbers and writes
+// nothing.
+int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
   inputs.verdicts = slurp(root / "results" / kVerdictsName);
+  const fs::path conditions = root / "results" / kConditionsName;
+  if (!fs::is_regular_file(conditions)) {
+    std::cerr << "results_table: results/" << kConditionsName << " is missing\n";
+    return kExitRefused;
+  }
+  inputs.run_conditions = slurp(conditions);
+  const fs::path stated = root / "results" / kStatedName;
+  if (!fs::is_regular_file(stated)) {
+    std::cerr << "results_table: results/" << kStatedName << " is missing\n";
+    return kExitRefused;
+  }
+  inputs.stated = slurp(stated);
+  const fs::path folders = root / "results" / kFoldersName;
+  if (!fs::is_regular_file(folders)) {
+    std::cerr << "results_table: results/" << kFoldersName << " is missing\n";
+    return kExitRefused;
+  }
+  inputs.folders_table = slurp(folders);
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
+  read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;
   }
@@ -149,15 +318,39 @@ int run_docs(const fs::path& root, bool write) {
     std::cerr << "results_table: " << docs.error() << "\n";
     return kExitRefused;
   }
+  if (inventory) {
+    print_inventory(docs->inventory);
+    return 0;
+  }
   const fs::path readme_path = root / "README.md";
   const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline);
   if (!readme) {
     std::cerr << "results_table: " << readme.error() << "\n";
     return kExitRefused;
   }
+  if (const std::string slot = unfilled_slot_of_tree(root); !slot.empty()) {
+    std::cerr << "results_table: " << slot << "\n";
+    return kExitRefused;
+  }
+  const auto writeup = render_writeup_page(root, inputs, *docs);
+  if (!writeup) {
+    std::cerr << "results_table: " << writeup.error() << "\n";
+    return kExitRefused;
+  }
   const bool readme_ok = settle(readme_path, "README.md headline", *readme, write);
   const bool results_ok = settle(root / "RESULTS.md", "RESULTS.md", docs->results_md, write);
-  if (!readme_ok || !results_ok) {
+  const bool writeup_ok =
+      !*writeup || settle(root / "WRITEUP.md", "WRITEUP.md", (*writeup)->page, write);
+  if (*writeup) {
+    const aadp::results::WordCounts& w = (*writeup)->words;
+    std::cout << "results_table: WRITEUP.md: " << w.total() << " readable words: prose " << w.prose
+              << ", headings " << w.headings << ", why cells " << w.why << ", group paragraphs "
+              << w.paragraphs << "\n";
+    for (const std::string& target : (*writeup)->largest_not_held) {
+      std::cout << "results_table: largest miss not held: " << target << "\n";
+    }
+  }
+  if (!readme_ok || !results_ok || !writeup_ok) {
     return kExitRefused;
   }
   std::cout << "results_table: README.md headline and RESULTS.md "
@@ -171,11 +364,11 @@ int run_docs(const fs::path& root, bool write) {
 int main(int argc, char** argv) try {
   if (argc == 4 && std::string_view(argv[1]) == "--docs") {
     const std::string_view mode = argv[3];
-    if (mode != "--check" && mode != "--write") {
+    if (mode != "--check" && mode != "--write" && mode != "--inventory") {
       std::cerr << kUsage;
       return kExitUsage;
     }
-    return run_docs(argv[2], mode == "--write");
+    return run_docs(argv[2], mode == "--write", mode == "--inventory");
   }
   bool one_table = false;
   aadp::results::TableOptions options;

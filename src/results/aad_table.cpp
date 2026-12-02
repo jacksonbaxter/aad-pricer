@@ -414,19 +414,25 @@ std::expected<std::map<std::string, double, std::less<>>, std::string> variant_t
   std::map<std::string, double, std::less<>> times;
   for (const auto& [variant, name] : section.benchmarks) {
     const auto mean = benchmark_mean_time(json, name);
-    const auto ns = mean ? parse_number(*mean) : std::nullopt;
+    if (!mean) {
+      return std::unexpected(mean.error());
+    }
+    const auto ns = parse_number(*mean);
     if (!ns || !(*ns > 0.0)) {
-      return std::unexpected("no benchmark entry for " + name);
+      return std::unexpected("the time of " + name + " is not a positive number");
     }
     times[variant] = *ns;
   }
   return times;
 }
 
-std::string workload_heading(const Section& section) {
+std::string workload_heading(const Section& section, const WorkloadNotes& notes) {
   std::string out = "\n##### " + cell(section.field("workload")) + " (" +
                     cell(section.field("targets")) + ")" +
                     (section_valid(section) ? "" : ": INVALID") + "\n\n";
+  if (const auto note = notes.find(section.field("workload")); note != notes.end()) {
+    out += note->second + "\n\n";
+  }
   out += cell(section.field("description")) +
          ". Differences from the target: " + cell(section.field("differences")) + ".\n\n";
   out += "Paths " + cell(section.field("paths")) + " in " + cell(section.field("batches")) +
@@ -442,7 +448,8 @@ std::string workload_heading(const Section& section) {
   return out + "\n\n";
 }
 
-std::expected<std::string, std::string> file_tables(const ResultsFile& file) {
+std::expected<std::string, std::string> file_tables(const ResultsFile& file,
+                                                    const WorkloadNotes& notes) {
   std::vector<const ResultsSection*> sections;
   for (const ResultsSection& section : file.sections) {
     if (section.name.starts_with(kAadSectionPrefix)) {
@@ -479,7 +486,7 @@ std::expected<std::string, std::string> file_tables(const ResultsFile& file) {
     if (!times) {
       return std::unexpected(times.error());
     }
-    out += workload_heading(*section) + cost_table(*section, *times) + "\n" +
+    out += workload_heading(*section, notes) + cost_table(*section, *times) + "\n" +
            accuracy_table(*section, *times);
   }
   return out;
@@ -523,10 +530,11 @@ std::expected<std::vector<AadWorkload>, std::string> read_aad_workloads(const Re
   return out;
 }
 
-std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files) {
+std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files,
+                                                          const WorkloadNotes& notes) {
   std::string out;
   for (const ResultsFile& file : files) {
-    auto tables = file_tables(file);
+    auto tables = file_tables(file, notes);
     if (!tables) {
       return std::unexpected(tables.error());
     }
