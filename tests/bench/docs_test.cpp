@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -585,7 +586,7 @@ DocsInputs registered_inputs(std::string_view rows) {
 TEST(DocsReport, ARegisteredFileLinksItsRegistration) {
   const auto bare = render_docs(registered_inputs(""));
   ASSERT_TRUE(bare.has_value()) << bare.error();
-  EXPECT_FALSE(has(bare->results_md, "REGISTERED-RUNS.md")) << bare->results_md;
+  EXPECT_FALSE(has(bare->results_md, "](docs/REGISTERED-RUNS.md")) << bare->results_md;
 
   const auto docs = render_docs(
       registered_inputs("linux-zen1,barrier-bias-*.txt,3. The bias of each treatment (linux-zen1)\n"
@@ -2335,6 +2336,244 @@ TEST(Verdicts, AVerdictWordIsOneOfItsFormsAndNoWordThatBeginsWithIt) {
   for (const std::string_view bad : {"waiting for a run", "waitingx"}) {
     EXPECT_FALSE(parse_verdicts(row(bad, "pending,,,,,")).has_value()) << bad;
   }
+}
+
+// --- the note on the rows of a binary measured again (results/remeasure-notes.csv) ---
+
+// A stamped file of linux-zen1 with the benchmark names given and `keys` of the three header keys
+// that make a file aadp_bench_simd's.
+DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view> names,
+                   std::size_t keys = 3, std::string_view label = "linux-zen1") {
+  ResultsFile raw = testing::raw_file();
+  testing::set_field(raw, "claim", "result");
+  testing::set_field(raw, "host_label", label);
+  testing::set_field(raw, "os", label == "mac-m4max" ? "macOS 27.2" : "Linux, synthetic");
+  testing::set_field(raw, "run_started_at", "2026-01-02T03:04:07Z");
+  testing::set_field(raw, "simd_cmake_target", "baseline");
+  testing::set_field(raw, "simd_target", "SSE2");
+  for (std::size_t i = 0; i < keys; ++i) {
+    testing::set_field(raw,
+                       std::array<std::string_view, 3>{"simd_lane_widths_timed",
+                                                       "simd_lane_ceiling", "simd_check"}[i],
+                       "1");
+  }
+  raw.sections.clear();
+  std::string entries;
+  for (const std::string_view n : names) {
+    entries += std::string(entries.empty() ? "" : ", ") + R"({"run_name": ")" + std::string(n) +
+               R"(/manual_time", "aggregate_name": "mean", "time_unit": "ns", "real_time": 100})";
+  }
+  raw.sections.push_back({.name = std::string(kBenchmarkSection),
+                          .body = "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n"
+                                  "  \"benchmarks\": [" +
+                                  entries + "]\n}\n"});
+  for (const std::string_view n : names) {
+    raw.sections.push_back({.name = "histogram_" + std::string(n),
+                            .body = "unit ns\nbatches 60000\ngate_ns 200.0\np50 100\np99 120\n"
+                                    "max 900\n"});
+  }
+  testing::StampCase test_case;
+  test_case.raw = testing::text_of(raw);
+  test_case.request.current_host_label = std::string(label);
+  const auto stamped = test_case.run();
+  EXPECT_TRUE(stamped.has_value()) << stamped.error().detail;
+  return {.host_dir = std::string(label), .name = std::string(name), .text = stamped.value_or("")};
+}
+
+constexpr std::string_view kCallSummary =
+    "aadp-results 1\nsummary: simd_call_verdict 2\nregistration: docs/REGISTERED-RUNS.md, 1, with "
+    "its additions\n\n"
+    "@section report_simd_call_kernels\ntype table\ntitle Per kernel\ntargets none\ntiming no\n"
+    "uses_chain no\ncolumn c_indirect real cycles/value\n"
+    "column c_scalar_inline real cycles/value\ncolumn delta real none\ncolumn spread real none\n"
+    "column bound_by text none\ncolumn within text none\n"
+    "row exp 44.6125 42.2849 0.05 0.009 indirect-range no\n"
+    "row log 62.8 52.03 0.17 0.003 indirect-range no\n"
+    "row inverse-normal 56.3 50.78 0.098 0.03 indirect-range no\n"
+    "row normal-cdf 126.98 123.68 0.026 0.0233 indirect-range yes\n";
+
+std::string record_text(std::string_view vectorised, std::string_view width,
+                        std::string_view label = "linux-zen1") {
+  return "aadp-results 1\nsummary: simd_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
+         "\nhost_label: " + std::string(label) +
+         "\n\n@section report_simd_vectorisation\ntype table\ntitle Loops\ntargets none\n"
+         "timing no\nuses_chain no\ncolumn vectorised text -\ncolumn width integer lanes\n"
+         "row philox-scalar " +
+         std::string(vectorised) + " " + std::string(width) + "\n";
+}
+
+// judged_inputs() with s.txt, a file of aadp_bench_simd at the measured commit, cited by AAD-8's
+// row, the three rules of linux-zen1 and what they read.
+DocsInputs remeasured_inputs() {
+  DocsInputs in = citing({"s.txt"});
+  in.files.push_back(simd_file(
+      "s.txt", {"simd-math.exp-scalar", "simd-math.exp-lanes-1", "simd-math.philox-scalar"}));
+  in.registered_runs = "# Registered runs\n\n## 1. One\n\n## 5. Again\n";
+  in.measured_sources =
+      "# a comment\npath,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(testing::kCommit) + "," + std::string(testing::kCommit) +
+      ",c,1,0,in the measured folders\n";
+  in.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar,results/s.txt,5. Again\n"
+      "linux-zen1,vectorised,bench/simd_bench.cpp,simd-math.philox-scalar,results/r.txt,5. "
+      "Again\n"
+      "linux-zen1,other,bench/simd_bench.cpp,*,-,5. Again\n";
+  in.note_files["results/s.txt"] = std::string(kCallSummary);
+  in.note_files["results/r.txt"] = record_text("yes", "4");
+  return in;
+}
+
+// Every printed row of the binary's file at the measured commit carries its form's mark and no
+// other row does; each form's words stand once under the table and once with the verdicts, read
+// from the summary and the record; the verdict row citing the file carries every mark of it, and
+// its target leaves the met, missed and in-part counts for a line of its own.
+TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
+  const auto docs = render_docs(remeasured_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "| simd-math.exp-scalar (R5a) |")) << page;
+  EXPECT_TRUE(has(page, "| simd-math.exp-lanes-1 (R5b) |")) << page;
+  EXPECT_TRUE(has(page, "| simd-math.philox-scalar (R5c) |")) << page;
+  EXPECT_TRUE(has(page, "\n(R5a): timed through a function pointer, one call a value")) << page;
+  EXPECT_TRUE(has(page,
+                  "Registered run [1. One](docs/REGISTERED-RUNS.md#1-one), a diagnosis in a "
+                  "binary of its own, not a published result, timed each kernel"))
+      << page;
+  EXPECT_TRUE(has(page, "exp 44.61 against 42.28, log 62.80 against 52.03")) << page;
+  EXPECT_TRUE(has(page,
+                  "; by the registered rule exp, log and the inverse normal moved by more "
+                  "than twice the spread; the normal CDF moved by 2.60%, within twice its "
+                  "spread of 2.33% by the rule's letter, a spread set by the range of its "
+                  "runs with the call ([the summary](results/s.txt))"))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "\n(R5c): The row named `simd-math.philox-scalar` timed a loop that the "
+                  "compiler vectorised 4 values wide"))
+      << page;
+  EXPECT_TRUE(has(page, "\n(R5b): not timed through a per-value call")) << page;
+  EXPECT_TRUE(has(page, "registered run [5. Again](docs/REGISTERED-RUNS.md#5-again)")) << page;
+  EXPECT_TRUE(has(page, "| (R5a, R5b, R5c) |")) << page;
+  EXPECT_TRUE(has(page, "\n(R5c) on `linux-zen1`: The row named")) << page;
+  EXPECT_TRUE(has(page,
+                  "- `linux-zen1`, being measured again, in none of the counts above until "
+                  "the new rows are in, each with the word its earlier rows read: "))
+      << page;
+  EXPECT_TRUE(has(docs->counts,
+                  ", 1 being measured again (their earlier rows read: 1 with no verdict stated);"))
+      << docs->counts;
+  EXPECT_FALSE(has(page, "| simd-math.exp-scalar |")) << page;
+
+  // The file of another commit is not the published one: nothing is marked or counted apart.
+  DocsInputs other = remeasured_inputs();
+  other.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed,abc,abc,c,1,0,in the measured folders\n";
+  const auto unmarked = render_docs(other);
+  ASSERT_TRUE(unmarked.has_value()) << unmarked.error();
+  EXPECT_FALSE(has(unmarked->results_md, "(R5")) << unmarked->results_md;
+  EXPECT_FALSE(has(unmarked->counts, "being measured again")) << unmarked->counts;
+
+  // A record that says the loop was not vectorised says so.
+  DocsInputs plain = remeasured_inputs();
+  plain.note_files["results/r.txt"] = record_text("no", "1");
+  const auto scalar = render_docs(plain);
+  ASSERT_TRUE(scalar.has_value()) << scalar.error();
+  EXPECT_TRUE(has(scalar->results_md,
+                  "timed a loop that the compiler did not vectorise in this "
+                  "host's build"))
+      << scalar->results_md;
+}
+
+// A file is the binary's by the three header keys together; one or two of them are refused.
+TEST(Remeasure, RefusesAFileWithSomeButNotAllOfTheBinarysKeys) {
+  DocsInputs in = remeasured_inputs();
+  in.files.push_back(simd_file("t.txt", {"simd-math.log-lanes-1"}, 2));
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/linux-zen1/t.txt has 2 of the three header keys of an "
+                  "aadp_bench_simd file"))
+      << docs.error();
+}
+
+// The summary and the record are read by the path the list names: a missing one, or one whose
+// header is not the summary or the host's record at the measured commit, is refused.
+TEST(Remeasure, RefusesASummaryOrRecordMissingOrNotTheOneNamed) {
+  DocsInputs in = remeasured_inputs();
+  in.note_files.erase("results/r.txt");
+  const auto missing = render_docs(in);
+  ASSERT_FALSE(missing.has_value());
+  EXPECT_TRUE(
+      has(missing.error(), "results/remeasure-notes.csv: line 3: results/r.txt is not in the tree"))
+      << missing.error();
+  in = remeasured_inputs();
+  in.note_files["results/r.txt"] = record_text("yes", "4", "mac-m4max");
+  const auto foreign = render_docs(in);
+  ASSERT_FALSE(foreign.has_value());
+  EXPECT_TRUE(has(foreign.error(),
+                  "results/r.txt is not the simd_vectorisation 1 file the note "
+                  "reads for linux-zen1 at 0123456"))
+      << foreign.error();
+  in = remeasured_inputs();
+  in.note_files["results/s.txt"] = record_text("yes", "4");
+  const auto summary = render_docs(in);
+  ASSERT_FALSE(summary.has_value());
+  EXPECT_TRUE(has(summary.error(),
+                  "results/s.txt is not the simd_call_verdict 2 file the note "
+                  "reads"))
+      << summary.error();
+  // A kernel within the bound whose spread is set by an unknown way is refused.
+  in = remeasured_inputs();
+  std::string text(kCallSummary);
+  text.replace(text.find("indirect-range yes"), 18, "elsewhere yes");
+  in.note_files["results/s.txt"] = text;
+  const auto unknown = render_docs(in);
+  ASSERT_FALSE(unknown.has_value());
+  EXPECT_TRUE(has(unknown.error(),
+                  "bound_by elsewhere of normal-cdf is neither indirect-range nor "
+                  "published-cv"))
+      << unknown.error();
+}
+
+// A source measured again (class remeasure-pending) needs a note rule; a host that waits has
+// every row of the binary marked; a host that does not wait has a file of the new commit.
+TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaiting) {
+  const std::string head = "path,class,measured,pinned,rule,lines,sha256,why\n";
+  const std::string measured(testing::kCommit);
+  DocsInputs in = remeasured_inputs();
+  in.measured_sources = head + "bench/simd_bench.cpp,remeasure-pending," + measured +
+                        ",fedcba9,c,1,0,registered run 5; waits for: linux-zen1\n";
+  const auto waiting = render_docs(in);
+  EXPECT_TRUE(waiting.has_value()) << waiting.error();
+
+  DocsInputs no_rule = in;
+  no_rule.remeasure_notes = "host,form,source,names,reads,registration\n";
+  const auto unruled = render_docs(no_rule);
+  ASSERT_FALSE(unruled.has_value());
+  EXPECT_TRUE(has(unruled.error(),
+                  "scripts/measured_sources.csv: bench/simd_bench.cpp waits for "
+                  "registered run 5: results/remeasure-notes.csv has no note "
+                  "for it"))
+      << unruled.error();
+
+  DocsInputs some = in;
+  some.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar,results/s.txt,5. Again\n";
+  const auto unmarked = render_docs(some);
+  ASSERT_FALSE(unmarked.has_value());
+  EXPECT_TRUE(has(unmarked.error(), "linux-zen1 waits, and a row of s.txt carries no note"))
+      << unmarked.error();
+
+  DocsInputs done = in;
+  done.measured_sources = head + "bench/simd_bench.cpp,remeasure-pending," + measured +
+                          ",fedcba9,c,1,0,registered run 5; waits for: mac-m4max\n";
+  const auto measured_here = render_docs(done);
+  ASSERT_FALSE(measured_here.has_value());
+  EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
+      << measured_here.error();
 }
 
 }  // namespace

@@ -291,7 +291,18 @@ struct DocsInputs {
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text
+  // results/remeasure-notes.csv: the note on every published row of a binary measured again
+  // under a registration, each row a host and a form; scripts/measured_sources.csv, whose row of
+  // the binary's source gives the commit its published rows were measured at and whether it is
+  // measured again; and the committed files the note's rows read, by the path each names.
+  std::string remeasure_notes;
+  std::string measured_sources;
+  std::map<std::string, std::string, std::less<>> note_files;
 };
+
+// The paths of the committed files that the rows of results/remeasure-notes.csv read, for the
+// caller to read into DocsInputs::note_files. A path that is missing is refused by render_docs.
+std::vector<std::string> remeasure_note_reads(std::string_view notes);
 
 // One kind of number on the generated pages: how many there are, and whether a check holds
 // them (recomputes them from a committed results or reference file, or ties them to the words of

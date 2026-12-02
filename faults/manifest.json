@@ -9394,8 +9394,8 @@
       "edits": [
         {
           "file": "src/results/table.cpp",
-          "find": "    rows += cell(name) + \" | \" + build + \" | \" + cell(file.required(\"repetitions\")) + \" | \" +",
-          "replace": "    rows += cell(name) + \" | \" + \" | \" + cell(file.required(\"repetitions\")) + \" | \" +"
+          "find": "    rows += \" | \" + build + \" | \" + cell(file.required(\"repetitions\")) + \" | \" +",
+          "replace": "    rows += \" | \" + std::string(\" | \") + cell(file.required(\"repetitions\")) + \" | \" +"
         }
       ],
       "preset": "release",
@@ -15561,8 +15561,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "      !read_table(root, kRegistrationsName, inputs.registrations)) {",
-          "replace": "      !fs::exists(root / \"results\" / kRegistrationsName)) {"
+          "find": "      !read_table(root, kRegistrationsName, inputs.registrations) ||",
+          "replace": "      !fs::exists(root / \"results\" / kRegistrationsName) ||"
         }
       ],
       "preset": "release",
@@ -16047,6 +16047,196 @@
       "reason": "^FAILED: the runner's withdrawal reasons: a summary",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "remeasure-mark-dropped",
+      "kind": "check",
+      "covers": "every printed row of a binary measured again carries its form's mark",
+      "bug": "The rows of aadp_bench_simd's published files are printed with no mark, so a reader sees the timed-through-a-pointer rows as plain scalar timings.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "      rows += mark == marked->second.end() ? \"\" : \" (\" + mark->second + \")\";",
+          "replace": "      rows += mark == marked->second.end() ? \"\" : \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-mark-on-other-commit",
+      "kind": "check",
+      "covers": "only the files at the commit the measured sources give the source carry the mark",
+      "bug": "Files of the binary at any commit are marked, so the corrected run's rows would carry the note that they are being measured again.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_simd_bench(e.file) || e.file.required(\"commit\") != commit) {",
+          "replace": "    if (!is_simd_bench(e.file) || commit.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-counts-not-apart",
+      "kind": "check",
+      "covers": "a target whose row carries the note is in none of the met, missed or in-part counts",
+      "bug": "RNG-1 on linux-zen1 stays in the met count while its row did not time what the target names.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row->host == host && is_counted(*row)) {",
+          "replace": "    if (row->host == host && is_counted(*row) && notes.rows.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-keys-partial-accepted",
+      "kind": "check",
+      "covers": "a results file with some and not all of aadp_bench_simd's three header keys is refused",
+      "bug": "A file with two of the keys passes as no file of the binary, so a renamed or damaged header drops its rows' note.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (keys != 0 && keys != kSimdBenchKeys.size()) {",
+          "replace": "      if (keys > kSimdBenchKeys.size()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.RefusesAFileWithSomeButNotAllOfTheBinarysKeys \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-summary-unchecked",
+      "kind": "check",
+      "covers": "the summary or record the note reads is refused when its header is not the one named",
+      "bug": "Any file at the named path is read as the registered summary, so the note's figures could come from another file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool named = file.has_value() && file->value(\"summary\") == summary &&",
+          "replace": "  const bool named = file.has_value() && !summary.empty() &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.RefusesASummaryOrRecordMissingOrNotTheOneNamed \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-within-bound-unknown",
+      "kind": "check",
+      "covers": "a kernel within the bound says how its spread was set, and an unknown way is refused",
+      "bug": "Every within kernel is said to have its spread set by the range of its runs, whatever the summary's bound_by says.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (*bound == \"indirect-range\") {",
+          "replace": "  if (*bound != \"published-cv\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.RefusesASummaryOrRecordMissingOrNotTheOneNamed \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-pending-no-rule",
+      "kind": "check",
+      "covers": "a remeasure-pending source with no note rule is refused",
+      "bug": "bench/simd_bench.cpp is measured again with no note on its published rows, the one dishonest state the pending class allows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (std::ranges::none_of(rules, [&row](const NoteRule& r) { return r.source == row.path; })) {",
+          "replace": "    if (std::ranges::none_of(rules, [&row](const NoteRule& r) { return r.source == row.path; }) && rules.size() > 1000) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaiting \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-pending-row-unmarked",
+      "kind": "check",
+      "covers": "on a host that waits, every row of the pending source's binary carries a mark",
+      "bug": "A host waiting for the corrected run shows some rows of the binary with no note.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (!all) {",
+          "replace": "        if (!all && row.measured.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaiting \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-pending-host-unmeasured",
+      "kind": "check",
+      "covers": "a host that no longer waits has a file of the binary at the new commit",
+      "bug": "A host is taken off the waiting list with no file of the corrected run, and its rows lose the note.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!waits && !host.results.empty() && !has_new) {",
+          "replace": "      if (!waits && host.results.empty() && !has_new) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaiting \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-remeasure-notes-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads results/remeasure-notes.csv and the files its rows read",
+      "bug": "The tool checks that the note's list exists and never reads it, so no row is marked and a missing summary passes.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "      !read_table(root, kRemeasureName, inputs.remeasure_notes)) {",
+          "replace": "      !fs::exists(root / \"results\" / kRemeasureName)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRemeasureNotesAndWhatTheyRead \\(",
+      "timeout_s": 300
     }
   ]
 }

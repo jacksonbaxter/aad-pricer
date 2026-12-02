@@ -145,6 +145,7 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
   // row names its file's build and instruction set.
   const std::string build =
       "`" + cell(file.required("simd_cmake_target")) + "`, " + cell(file.required("simd_target"));
+  const auto marked = std::ranges::find(options.row_marks, file, &RowMarks::value_type::first);
   std::string rows;
   bool any_histogram = false;
   for (const ResultsSection& section : file.sections) {
@@ -159,7 +160,12 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
       return std::unexpected(mean.error());
     }
     rows += "| ";
-    rows += cell(name) + " | " + build + " | " + cell(file.required("repetitions")) + " | " +
+    rows += cell(name);
+    if (marked != options.row_marks.end()) {
+      const auto mark = marked->second.find(name);
+      rows += mark == marked->second.end() ? "" : " (" + mark->second + ")";
+    }
+    rows += " | " + build + " | " + cell(file.required("repetitions")) + " | " +
             cell(histogram_value(values, "batches")) + " | " + cell(*mean) + " | " +
             cell(histogram_value(values, "p50")) + " | " + cell(histogram_value(values, "p99")) +
             " | " + cell(histogram_value(values, "max")) + " | " + cell(load_start) + " | " +
@@ -299,7 +305,7 @@ std::expected<std::string, std::string> render_host_table(std::span<const Result
         "| benchmark | build | repetitions | batches | mean batch (ns) | p50 (ns) | p99 (ns) | "
         "max (ns) | load1 start | load1 end | commit | claim |\n"
         "|---|---|---|---|---|---|---|---|---|---|---|---|\n";
-    out += rows;
+    out += rows + options.benchmark_note;
     auto aad = render_aad_tables(benchmarks, options.workload_notes, options.registrations);
     if (!aad) {
       return std::unexpected(aad.error());

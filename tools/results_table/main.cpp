@@ -44,6 +44,7 @@ constexpr std::string_view kGroupsName = "missed-groups.csv";
 constexpr std::string_view kFiguresName = "writeup-figures.csv";
 constexpr std::string_view kRetiredName = "retired-names.csv";
 constexpr std::string_view kRegistrationsName = "registrations.csv";
+constexpr std::string_view kRemeasureName = "remeasure-notes.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -136,9 +137,9 @@ bool read_host_directory(const fs::path& path, const std::string& name,
 }
 
 // results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv,
-// retired-names.csv, registrations.csv, the write-up's tables (missed-why.csv, missed-groups.csv,
-// writeup-figures.csv) and one directory per host, each of .txt files and folders, and nothing
-// else.
+// retired-names.csv, registrations.csv, remeasure-notes.csv, the write-up's tables
+// (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per host, each of
+// .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(results)) {
@@ -150,7 +151,8 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
     if (fs::is_regular_file(path) &&
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
          name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
-         name == kFiguresName || name == kRetiredName || name == kRegistrationsName)) {
+         name == kFiguresName || name == kRetiredName || name == kRegistrationsName ||
+         name == kRemeasureName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -315,8 +317,21 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
   }
   inputs.folders_table = slurp(folders);
   if (!read_table(root, kRetiredName, inputs.retired_names) ||
-      !read_table(root, kRegistrationsName, inputs.registrations)) {
+      !read_table(root, kRegistrationsName, inputs.registrations) ||
+      !read_table(root, kRemeasureName, inputs.remeasure_notes)) {
     return kExitRefused;
+  }
+  const fs::path sources = root / "scripts" / "measured_sources.csv";
+  if (!fs::is_regular_file(sources)) {
+    std::cerr << "results_table: scripts/measured_sources.csv is missing\n";
+    return kExitRefused;
+  }
+  inputs.measured_sources = slurp(sources);
+  // The files the note reads, each by the path its row names; render_docs refuses one missing.
+  for (const std::string& path : aadp::results::remeasure_note_reads(inputs.remeasure_notes)) {
+    if (fs::is_regular_file(root / path)) {
+      inputs.note_files[path] = slurp(root / path);
+    }
   }
   // The page whose headings the registrations link; without it, any registration is refused.
   if (fs::is_regular_file(root / "docs" / "REGISTERED-RUNS.md")) {

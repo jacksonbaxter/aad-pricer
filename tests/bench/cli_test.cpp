@@ -422,6 +422,11 @@ void docs_tree(const fs::path& root) {
       << "folder,what,explained\ncounters,wrapped runs and their 2 plain twins,docs/RUNS.md\n";
   std::ofstream(root / "results" / "retired-names.csv") << "retired,successors,why\n";
   std::ofstream(root / "results" / "registrations.csv") << "host,files,registration\n";
+  std::ofstream(root / "results" / "remeasure-notes.csv")
+      << "host,form,source,names,reads,registration\n";
+  fs::create_directories(root / "scripts");
+  std::ofstream(root / "scripts" / "measured_sources.csv")
+      << "path,class,measured,pinned,rule,lines,sha256,why\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -555,6 +560,36 @@ TEST(Table, DocsReadsTheRegistrationsAndTheirPage) {
   fs::remove(repo / "results" / "registrations.csv");
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
   expect_reason(dir, "results/registrations.csv is missing");
+}
+
+// The note's list and the measured sources' table are needed, and a file a row of the list reads
+// is read by the path the row names, and refused when it is not there.
+TEST(Table, DocsReadsTheRemeasureNotesAndWhatTheyRead) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  fs::create_directories(repo / "docs");
+  std::ofstream(repo / "docs" / "REGISTERED-RUNS.md") << "# Registered runs\n\n## 5. Again\n";
+  std::ofstream(repo / "scripts" / "measured_sources.csv")
+      << "path,class,measured,pinned,rule,lines,sha256,why\n"
+         "bench/simd_bench.cpp,timed,abc,abc,c,1,0,in the measured folders\n";
+  std::ofstream(repo / "results" / "remeasure-notes.csv")
+      << "host,form,source,names,reads,registration\n"
+         "linux-zen1,vectorised,bench/simd_bench.cpp,simd-math.philox-scalar,"
+         "results/linux-zen1/records/r.txt,5. Again\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/remeasure-notes.csv: line 2: results/linux-zen1/records/r.txt is not in "
+                "the tree");
+  fs::remove(repo / "results" / "remeasure-notes.csv");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/remeasure-notes.csv is missing");
+  std::ofstream(repo / "results" / "remeasure-notes.csv")
+      << "host,form,source,names,reads,registration\n";
+  fs::remove(repo / "scripts" / "measured_sources.csv");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "scripts/measured_sources.csv is missing");
 }
 
 TEST(Table, DocsReadsTheTestsUnderTests) {

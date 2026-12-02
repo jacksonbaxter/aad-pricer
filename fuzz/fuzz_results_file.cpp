@@ -76,8 +76,11 @@ void check_report_file(const r::ResultsFile& file) {
     }
   }
   const std::span<const r::ResultsFile> one(&file, 1);
-  const auto tables =
-      r::render_report_tables(one, {.iteration = true, .workload_notes = {}, .registrations = {}});
+  const auto tables = r::render_report_tables(one, {.iteration = true,
+                                                    .workload_notes = {},
+                                                    .registrations = {},
+                                                    .row_marks = {},
+                                                    .benchmark_note = {}});
   FUZZ_ASSERT(tables.has_value() || !tables.error().empty());
 }
 
@@ -101,8 +104,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const auto tables = aadp::results::render_tables(one);
     FUZZ_ASSERT(tables.has_value() || !tables.error().empty());
     // The iteration table admits more files, so it reaches the AAD tables on more inputs.
-    const auto iteration = aadp::results::render_tables(
-        one, {.iteration = true, .workload_notes = {}, .registrations = {}});
+    const auto iteration = aadp::results::render_tables(one, {.iteration = true,
+                                                              .workload_notes = {},
+                                                              .registrations = {},
+                                                              .row_marks = {},
+                                                              .benchmark_note = {}});
     FUZZ_ASSERT(iteration.has_value() || !iteration.error().empty());
     FUZZ_ASSERT(!tables.has_value() || iteration.has_value());
     check_report_file(*file);

@@ -31,7 +31,14 @@ struct TableOptions {
   // docs/REGISTERED-RUNS.md: one line under the line of the file's first report table, or one
   // item of the list that opens its AAD tables. Nothing else is said of it.
   std::vector<std::pair<ResultsFile, std::string>> registrations;
+  // A mark after the benchmark name of each row named here, by file and benchmark name, such as
+  // "(R5a)", and the words of the marks, under the benchmark table and before any AAD table.
+  std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>> row_marks;
+  std::string benchmark_note;
 };
+
+using RowMarks =
+    std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>>;
 
 // One table. Refuses files from more than one host, and any file that is not reportable unless
 // options.iteration. Files with AAD sections get the AAD tables after it (results/aad_table.hpp),

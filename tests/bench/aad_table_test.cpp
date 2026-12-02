@@ -153,8 +153,11 @@ TEST(AadTable, RefusesAMalformedLine) {
 TEST(IterationTable, AdmitsAFileThatIsNotReportableUnderABanner) {
   const std::vector<ResultsFile> files = {aad_file(kSection, false, false)};
   EXPECT_FALSE(render_host_table(files).has_value());
-  const auto table =
-      render_host_table(files, {.iteration = true, .workload_notes = {}, .registrations = {}});
+  const auto table = render_host_table(files, {.iteration = true,
+                                               .workload_notes = {},
+                                               .registrations = {},
+                                               .row_marks = {},
+                                               .benchmark_note = {}});
   ASSERT_TRUE(table.has_value()) << table.error();
   EXPECT_LT(table->find("**ITERATION ONLY: not results.** Not reportable: iteration run."),
             table->find("| benchmark |"))
@@ -167,9 +170,12 @@ TEST(IterationTable, AdmitsAFileThatIsNotReportableUnderABanner) {
 
 TEST(IterationTable, AReportableFileRendersAsWithoutIt) {
   const std::vector<ResultsFile> files = {aad_file(kSection)};
-  EXPECT_EQ(
-      *render_host_table(files, {.iteration = true, .workload_notes = {}, .registrations = {}}),
-      *render_host_table(files));
+  EXPECT_EQ(*render_host_table(files, {.iteration = true,
+                                       .workload_notes = {},
+                                       .registrations = {},
+                                       .row_marks = {},
+                                       .benchmark_note = {}}),
+            *render_host_table(files));
 }
 
 }  // namespace
