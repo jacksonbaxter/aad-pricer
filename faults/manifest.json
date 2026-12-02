@@ -12449,8 +12449,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "count += inner.is_regular_file() ? 1 : 0;",
-          "replace": "count += inner.is_regular_file() && count == 0 ? 1 : 0;"
+          "find": "count += inner.is_regular_file() ? 1U : 0U;",
+          "replace": "count += inner.is_regular_file() && count == 0 ? 1U : 0U;"
         }
       ],
       "preset": "release",

@@ -477,7 +477,7 @@ std::string readable(std::string_view text) {
     }
     if ((comment || marker) && end != std::string_view::npos) {
       out += ' ';
-      at = end + (comment ? 3 : 2);
+      at = end + (comment ? 3U : 2U);
       continue;
     }
     if (text[at] == '[') {
@@ -822,7 +822,7 @@ std::size_t word_count(std::string_view text) {
   for (const char c : plain + " ") {
     const bool space = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
     if (space) {
-      count += in_token && has_word ? 1 : 0;
+      count += in_token && has_word ? 1U : 0U;
       in_token = false;
       has_word = false;
     } else {

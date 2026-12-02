@@ -3055,9 +3055,9 @@ std::string count_line(const std::vector<VerdictRow>& rows,
     std::size_t part = 0;
     for (const auto& [line, target] : t.order) {
       const Stated& s = t.by_target.at(target);
-      met += s.met && !s.missed ? 1 : 0;
-      missed += s.missed && !s.met ? 1 : 0;
-      part += s.met && s.missed ? 1 : 0;
+      met += s.met && !s.missed ? 1U : 0U;
+      missed += s.missed && !s.met ? 1U : 0U;
+      part += s.met && s.missed ? 1U : 0U;
     }
     out += std::string(separator) +
            (host == kAnyHost ? std::string("by tests that name no machine") : machine_name(host)) +
@@ -3299,7 +3299,7 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
     for (const ResultsEntry& e : host.results) {
       if (e.file.required("reportable") == "yes") {
         ++reportable;
-        exported += e.file.required("tree_state") == "exported" ? 1 : 0;
+        exported += e.file.required("tree_state") == "exported" ? 1U : 0U;
       }
     }
   }

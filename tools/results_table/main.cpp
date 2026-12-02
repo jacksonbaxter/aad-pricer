@@ -112,7 +112,7 @@ bool read_host_directory(const fs::path& path, const std::string& name,
       // A folder of a host is counted and described, and none of its files is read.
       std::size_t count = 0;
       for (const auto& inner : fs::recursive_directory_iterator(entry.path())) {
-        count += inner.is_regular_file() ? 1 : 0;
+        count += inner.is_regular_file() ? 1U : 0U;
       }
       inputs.folders.push_back(
           {.host_dir = name, .name = entry.path().filename().string(), .files = count});
