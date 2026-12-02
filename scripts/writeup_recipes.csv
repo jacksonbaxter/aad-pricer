@@ -152,7 +152,6 @@ WRITEUP.md,146,2.0,found,,"find('docs/REGISTERED-RUNS.md', 'hand over price betw
 WRITEUP.md,146,2.5,found,,"find('docs/REGISTERED-RUNS.md', 'hand over price between 2.0 and {}. The reasoning')"
 WRITEUP.md,148,32,found,,"find('BENCHMARKS.md', 'runs at {} to 33 times the original algorithm')"
 WRITEUP.md,148,33,found,,"find('BENCHMARKS.md', 'runs at 32 to {} times the original algorithm')"
-WRITEUP.md,148,2,unheld,,a record not in the tree
 WRITEUP.md,148,0.1324,computed,,"quotient(mean('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst.bump-central'), product(sum(product(2, field('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst;inputs')), 1), 1e6))"
 WRITEUP.md,148,0.1317,computed,,"quotient(mean('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst.bump-forward'), product(sum(field('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst;inputs'), 1), 1e6))"
 WRITEUP.md,148,0.1324,computed,,"quotient(mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.bump-central'), product(sum(product(2, field('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst;inputs')), 1), 1e6))"
@@ -231,10 +230,10 @@ WRITEUP.md,257,11.32,computed,,"csvcell('references/measured_results_run2.csv', 
 WRITEUP.md,257,8.16,computed,,"csvcell('references/comparison_plan.csv', 'P3.DB.d12.rho', 'se_ceiling')"
 WRITEUP.md,257,7.23,computed,,"csvcell('references/comparison_plan.csv', 'P3.CB.d12.rho', 'se_ceiling')"
 WRITEUP.md,259,214,computed,,tablecount('computed')
-WRITEUP.md,259,262,computed,,tablecount('literal')
+WRITEUP.md,259,261,computed,,tablecount('literal')
 WRITEUP.md,259,149,computed,,recipecount('computed')
 WRITEUP.md,259,101,computed,,recipecount('found')
-WRITEUP.md,259,12,computed,,recipecount('unheld')
+WRITEUP.md,259,11,computed,,recipecount('unheld')
 results/missed-why.csv,3,"1,000",found,,"find('BENCHMARKS.md', 'Multiple derived: {} / 350 = 2.86')"
 results/missed-why.csv,3,575,found,,"find('BENCHMARKS.md', 'with Chapter 15, {} / 350 = 1.64')"
 results/missed-why.csv,3,5.8,computed,,"cv('results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt', 'aad3-barrier-mt.tape')"
@@ -257,7 +256,7 @@ results/missed-why.csv,17,24,computed,,"sum(cell('results/linux-zen1/qs-check-20
 results/missed-why.csv,17,20,computed,,"sum(cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parameters.through-parity.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parity.through-parity.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;prices.market-fixed.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;prices.through-parity.exact;failed'))"
 results/missed-why.csv,17,"3,420",computed,,"sum(cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parity.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.through-parity.exact;comparisons'))"
 README.md,25,214,computed,,tablecount('computed')
-README.md,25,262,computed,,tablecount('literal')
+README.md,25,261,computed,,tablecount('literal')
 README.md,25,149,computed,,recipecount('computed')
 README.md,25,101,computed,,recipecount('found')
-README.md,25,12,computed,,recipecount('unheld')
+README.md,25,11,computed,,recipecount('unheld')

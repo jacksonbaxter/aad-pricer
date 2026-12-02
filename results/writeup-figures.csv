@@ -299,7 +299,6 @@ WRITEUP.md,146,2.38,ratio,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-wo
 WRITEUP.md,148,93.1,ratio,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.tape;lw-worst.price
 WRITEUP.md,148,32,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34"
 WRITEUP.md,148,33,literal,,"another author's figure: Hogan's Table I, BENCHMARKS.md B34"
-WRITEUP.md,148,2,literal,,"lanes: the compiler's vectorisation of this price on linux-zen1, release build, as ruled for the page; the release build's compiler record is not in this tree (docs/NOTES.md, B17 correction), so no file holds it"
 WRITEUP.md,148,0.1324,literal,,"ms: bump-central mean over 201, results/linux-zen1/lw-worst-20261117T083521Z.txt (and over 201 in results/linux-zen1/lw-worst-20261201T222458Z.txt)"
 WRITEUP.md,148,0.1317,literal,,"ms: bump-forward mean over 101, results/linux-zen1/lw-worst-20261117T083521Z.txt"
 WRITEUP.md,148,0.1324,literal,,"ms: bump-central mean over 201, results/linux-zen1/lw-worst-20261201T222458Z.txt"
@@ -404,8 +403,8 @@ WRITEUP.md,179,41.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,b
 WRITEUP.md,179,0.02,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
 WRITEUP.md,179,79.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
 WRITEUP.md,179,44.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,181,4,literal,,"a count of the registration's unbiased legs already published, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
-WRITEUP.md,181,7,literal,,"a count of the registration's unbiased legs already published, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,181,4,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,181,7,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
 WRITEUP.md,181,2026,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
 WRITEUP.md,181,10,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
 WRITEUP.md,181,31,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
@@ -429,10 +428,10 @@ WRITEUP.md,257,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_
 WRITEUP.md,257,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,257,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,259,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-WRITEUP.md,259,262,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,259,261,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
 WRITEUP.md,259,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 WRITEUP.md,259,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
-WRITEUP.md,259,12,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,11,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
 results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
 results/missed-why.csv,2,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
@@ -471,7 +470,7 @@ results/missed-why.csv,17,24,literal,,"failed summed over the required rows of q
 results/missed-why.csv,17,20,literal,,"failed summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
 results/missed-why.csv,17,"3,420",literal,,"comparisons summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
 README.md,25,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-README.md,25,262,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,261,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
 README.md,25,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 README.md,25,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
-README.md,25,12,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
+README.md,25,11,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"

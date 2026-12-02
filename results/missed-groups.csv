@@ -1,6 +1,6 @@
 group,name,sentence
-speed-elsewhere,Speed bars set on other machines,"Each bar was timed on another or an unnamed chip, on more threads, or with its normals drawn before the timing; mine are timed on one or two threads of linux-zen1 or up to eight of mac-m4max. Two of these targets are being measured again."
-design-cost,Costs of my design choices,"Each target here meets a choice I made and kept: one statement per operation, one tape per worker, my own exp, lanes that evaluate every inverse-normal region, and the fit's budget. Where no run shows the cause, the reason says what I expect."
+speed-elsewhere,Speed bars set on other machines,"Each bar was timed on another or an unnamed chip, on more threads, or with its normals drawn before the timing; the project's are timed on one or two threads of linux-zen1 or up to eight of mac-m4max. Two of these targets are being measured again."
+design-cost,Costs of the design choices,"Each target here meets a choice made and kept: one statement per operation, one tape per worker, the project's own exp, lanes that evaluate every inverse-normal region, and the fit's budget. Where no run shows the cause, the reason gives the expectation."
 accuracy-elsewhere,Accuracy bars set on other data,"The bar comes from fits to another market's prices over many days, so it is a level to read beside, not one this data must reach."
 measure,"The measure, not the code","The figure counts something besides the code under test: a scalar tape over a lane pricing, a whole process's memory, or an error outside the range the source tested."
-open,Open,"No published run settles this row; the reason gives the diagnosis BENCHMARKS.md states from iteration runs."
+open,Open,"No published run establishes the cause of this row; the reason says what iteration runs point to."

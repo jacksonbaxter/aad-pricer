@@ -1,8 +1,8 @@
 # aad-pricer: what a tape costs, and where the time goes
 
-On linux-zen1, an AMD Ryzen Embedded V1605B (Zen 1 in the generated tables), my AAD tape gives the price and five Greeks in the time of 2.18 pricings of a barrier option, where central bumps take 11, and of 1.79 pricings of a 12-fixing Asian, inside Savine's 3.0 and Capriotti's 2.8; each pricing draws and inverts every normal, work the tape does not record. Against my hand-written adjoint of that Asian the tape costs 1.72 times, past Hogan's 1.25 for Adept, and recording every operation alone costs 1.43. On one thread a published tape outruns mine 4.0 times on linux-zen1 and 1.99 times on mac-m4max, an Apple M4 Max (M4 Max in the tables), and the gap is in the primal: my price-only rate is 12.5 and 4.12 times below the published one.
+On linux-zen1, an AMD Ryzen Embedded V1605B (Zen 1 in the generated tables), the AAD tape gives the price and five Greeks in the time of 2.18 pricings of a barrier option, where central bumps take 11, and of 1.79 pricings of a 12-fixing Asian, inside Savine's 3.0 and Capriotti's 2.8; each pricing draws and inverts every normal, work the tape does not record. Against the hand-written adjoint of that Asian the tape costs 1.72 times, past Hogan's 1.25 for Adept, and recording every operation alone costs 1.43. On one thread a published tape outruns the project's 4.0 times on linux-zen1 and 1.99 times on mac-m4max, an Apple M4 Max (M4 Max in the tables), and the gap is in the primal: the project's price-only rate is 12.5 and 4.12 times below the published one.
 
-## What I built, and the two machines
+## What is built, and the two machines
 
 aad-pricer is a C++23 Monte Carlo pricer for Asians, digitals and barriers with its own tape: a forward pass prices and records the path, a reverse sweep gives delta, vega, rho, dividend rho and theta. Around it: a hand-written adjoint of the GBM Asian; a raw SVI fit to Taiwan Futures Exchange (TAIFEX) settlement prices beside an arbitrage-free eSSVI surface; a local-volatility pricer whose tape differentiates each price against the 15 SVI parameters of three expiries, and through the fit against the settlements; and a Metal GPU pricer. The targets and their sources are in [BENCHMARKS.md](BENCHMARKS.md). No other AAD tool ran on these machines: every bar is its author's figure on its author's hardware, and no figure divides one machine's time by the other's.
 
@@ -36,9 +36,9 @@ The tape is timed whole and as record-then-rewind, so the sweep is the differenc
 | tape: record, then sweep | 1.79 | 0.09% |
 | sweep (difference) | 0.30 | |
 
-The barrier records for 0.85 of a pricing beyond its pricing and sweeps for 0.33. My hand adjoint, a pathwise reverse pass, records nothing and skips the paths that end out of the money, 48% of them; the tape records each path before its payoff is known.
+The barrier records for 0.85 of a pricing beyond its pricing and sweeps for 0.33. The hand adjoint, a pathwise reverse pass, records nothing and skips the paths that end out of the money, 48% of them; the tape records each path before its payoff is known.
 
-**A path step in cycles, linux-zen1, AVX2 build.** Registered run 2 ([its summary](results/linux-zen1/counters/branch-counts-summary.txt)) counted the 12-fixing Asian's four variants in this build's own binary. A step draws one 16-byte Philox block, inverts the normal and takes one `exp`, my own; the tape records 5.25 statements and 103 bytes a step and the sweep adds 42 bytes of adjoints:
+**A path step in cycles, linux-zen1, AVX2 build.** Registered run 2 ([its summary](results/linux-zen1/counters/branch-counts-summary.txt)) counted the 12-fixing Asian's four variants in this build's own binary. A step draws one 16-byte Philox block, inverts the normal and takes one `exp`, the project's own; the tape records 5.25 statements and 103 bytes a step and the sweep adds 42 bytes of adjoints:
 
 | variant | cycles a path step | instructions a cycle (IPC) | IPC predicted |
 |---|---|---|---|
@@ -51,7 +51,7 @@ So recording costs about (250.4 − 170.2) / 5.25 = 15 cycles a statement and th
 
 ## Absolute speed
 
-The published paths-per-second figures are for the 252-fixing Asian, from one blog, on a CPU it does not name, the tape rows from normals drawn before the timing; mine are in [RESULTS.md](RESULTS.md#mc-asian252-mc-1-mc-2-aad-4-at-252-fixings-aad-5-aad-6):
+The published paths-per-second figures are for the 252-fixing Asian, from one blog, on a CPU it does not name, the tape rows from normals drawn before the timing; the project's are in [RESULTS.md](RESULTS.md#mc-asian252-mc-1-mc-2-aad-4-at-252-fixings-aad-5-aad-6):
 
 | published figure | threads | linux-zen1 | ratio | mac-m4max | ratio |
 |---|---|---|---|---|---|
@@ -59,17 +59,17 @@ The published paths-per-second figures are for the 252-fixing Asian, from one bl
 | tape, 0.197 million | 1 | 48,940 | 4.0 | 98,980 | 1.99 |
 | tape, 1.245 million | 8 | 93,210 on 2 | 13.4 | 734,400 | 1.70 |
 
-The tape gap is the primal's: the published tape costs 1.044 / 0.197 = 5.3 of its pricings and mine 1.70 of mine, so 12.5 × 1.70 / 5.3 = 4.0. A path step of the published price-only figure is 3.80 ns, and of mine 45.0 ns, linux-zen1, AVX2 build.
+The tape gap is the primal's: the published tape costs 1.044 / 0.197 = 5.3 of its pricings and the project's 1.70, so 12.5 × 1.70 / 5.3 = 4.0. A path step of the published price-only figure is 3.80 ns, and here 45.0 ns, linux-zen1, AVX2 build.
 
-Registered run 1 ([its summary](results/linux-zen1/iteration/simd-call-summary.txt)) rebuilt the published loop, 252 steps of one `std::exp` and one add over normals drawn beforehand, and timed it beside the C library's `exp` and mine, in iteration, not as a reported result:
+Registered run 1 ([its summary](results/linux-zen1/iteration/simd-call-summary.txt)) rebuilt the published loop, 252 steps of one `std::exp` and one add over normals drawn beforehand, and timed it beside the C library's `exp` and the project's, in iteration, not as a reported result:
 
 | cycles, linux-zen1, iteration only | measured | predicted |
 |---|---|---|
 | the published loop rebuilt, a path step | 23.26 | 20 to 28 |
 | the C library's `exp`, a value | 18.47 | 16 to 24 |
-| my `exp` in the same loop, a value | 42.28 | 1.8 to 2.7 times the library's: 2.29 |
+| the project's `exp` in the same loop, a value | 42.28 | 1.8 to 2.7 times the library's: 2.29 |
 
-My 252-fixing Asian's step in that build is about 45.0 ns × 3.56 GHz = 160 cycles, an estimate from that file's cycles over its counters' running time. I expect my `exp`, the inverse normal and the step's bookkeeping make most of its difference from the rebuilt loop, which the corrected kernel rows will apportion. I keep my `exp` whatever it costs: the library's may differ from it by up to 2 ULP, while mine does not depend on the host's library and gives the same bits at every lane width ([src/math/exp.hpp](src/math/exp.hpp)).
+The 252-fixing Asian's step in that build is about 45.0 ns × 3.56 GHz = 160 cycles, an estimate from that file's cycles over its counters' running time. The project's `exp`, the inverse normal and the step's bookkeeping are expected to make most of its difference from the rebuilt loop, which the corrected kernel rows will apportion. I chose to keep this `exp` whatever it costs: the library's may differ from it by up to 2 ULP, while the project's does not depend on the host's library and gives the same bits at every lane width ([src/math/exp.hpp](src/math/exp.hpp)).
 
 ## Data layout, in bytes
 
@@ -77,7 +77,7 @@ The tape follows Sagebaum, Albring and Gauger's Jacobian taping: one statement p
 
 ## Memory
 
-The tape lives in one statement chunk, one operand chunk and their adjoints, 172,032 bytes, and a counting-allocator test sees no allocation after warm-up. NAG's 1.9 MB is a whole run's peak with a per-path tape; an idle process of my `release` bench already peaks at 3.39 to 3.69 MB on linux-zen1. Against Naumann's 1.09, taped over plain peak ([RESULTS.md](RESULTS.md#benchmarks), column "RSS / primal"):
+The tape lives in one statement chunk, one operand chunk and their adjoints, 172,032 bytes, and a counting-allocator test sees no allocation after warm-up. NAG's 1.9 MB is a whole run's peak with a per-path tape; an idle process of the `release` bench already peaks at 3.39 to 3.69 MB on linux-zen1. Against Naumann's 1.09, taped over plain peak ([RESULTS.md](RESULTS.md#benchmarks), column "RSS / primal"):
 
 | taped over plain peak | barrier | Asian, 12 | Asian, 252 |
 |---|---|---|---|
@@ -96,7 +96,7 @@ The lane pricer is one kernel source at every width, through Google's Highway li
 | barrier, mac-m4max, NEON, 2 lanes | 0.75 | 2.66 | 1.83 | 2.43 |
 | Asian 12, mac-m4max, NEON, 2 lanes | 0.77 | 2.56 | 2.04 | 2.66 |
 
-On mac-m4max the scalar primal is faster on all five AAD-bench workloads, and the vector tape beats the scalar tape on four. Scalar code sends a p in the central region, |p − 0.5| ≤ 0.425, to one rational, while lanes evaluate every region ([src/math/inverse_normal.hpp](src/math/inverse_normal.hpp)); I expect that is why lanes lose there, and the lane pricer timed with the scalar inverse normal in its place would settle it.
+On mac-m4max the scalar primal is faster on all five AAD-bench workloads, and the vector tape beats the scalar tape on four. Scalar code sends a p in the central region, |p − 0.5| ≤ 0.425, to one rational, while lanes evaluate every region ([src/math/inverse_normal.hpp](src/math/inverse_normal.hpp)); that is expected to be why lanes lose there, and the lane pricer timed with the scalar inverse normal in its place would settle it.
 
 ## Branch prediction
 
@@ -125,16 +125,16 @@ Run 1 also fed the inverse normal's inputs in ascending order, where the branch 
 
 - **One tape per worker**, on blocks of 1,024 paths merged in block order, so every estimate is the same bits on any thread count. The 252-fixing Asian's tape runs 1.90 times as many paths a second on linux-zen1's two threads as on one, 7.42 times on mac-m4max's eight, each from that host's one-thread and multi-thread files.
 - **Philox keyed on path and step**, one stream for scalar, lanes and GPU, so the draws do not depend on how paths map to lanes and threads, as a sequential generator's would.
-- **One statement per operation.** Adept, behind the 1.25 my tape misses, is built on expression templates ([Hogan, 2014](https://www.met.reading.ac.uk/~swrhgnrj/publications/adept.pdf)), which record each whole expression at once. I built none. I expect one would reassociate the partial products and so move the low bits the reference fingerprints pin; neither that change nor the saving is measured.
+- **One statement per operation.** Adept, behind the 1.25 this tape misses, is built on expression templates ([Hogan, 2014](https://www.met.reading.ac.uk/~swrhgnrj/publications/adept.pdf)), which record each whole expression at once. None is built here. One is expected to reassociate the partial products and so move the low bits the reference fingerprints pin; neither that change nor the saving is measured.
 - **A central fast path in the scalar inverse normal**, kept although any faster primal raises every tape-over-price ratio: the tape and the hand adjoint save the same cycles as the price.
 
 ## Tried and not made the default
 
-- **The zero-adjoint skip.** The sweep tests each statement's adjoint and, if it is zero, reads none of its operands. 86% of the barrier's paths pay nothing, and its tape drops from 2.18 to 2.00 pricings on linux-zen1, from 2.66 to 2.14 on mac-m4max. With it, Hogan's worst case (below) is 5.4% slower on linux-zen1 and the 12-fixing Asian 0.78% slower on mac-m4max; no run shows why. My bar, set before measuring, was a default at least as fast everywhere, so it stays a variant. Other chunk sizes, timed in iteration, passed no margin I set before measuring.
+- **The zero-adjoint skip.** The sweep tests each statement's adjoint and, if it is zero, reads none of its operands. 86% of the barrier's paths pay nothing, and its tape drops from 2.18 to 2.00 pricings on linux-zen1, from 2.66 to 2.14 on mac-m4max. With it, Hogan's worst case (below) is 5.4% slower on linux-zen1 and the 12-fixing Asian 0.78% slower on mac-m4max; no run shows why. The bar, set before measuring, was a default at least as fast everywhere, so it stays a variant. Other chunk sizes, timed in iteration, passed no margin set before measuring.
 
 ## The Lax-Wendroff worst case
 
-Hogan's Lax-Wendroff advection loop, 100 points, 2,000 steps, 100 inputs, is the published worst case for a tape ([Table I](https://www.met.reading.ac.uk/~swrhgnrj/publications/adept.pdf)). In my first file, `release` build, the `price` variant's repetitions spread 22.8% (cv) and its 201 central and 101 forward bumps took 56.9 and 28.5 of its pricings, so the file was unsound. Registered run 4 reran it under a rule fixed first: a file is sound when every variant's cv is under 1% and the bumps are within 2% of 201 and 101 pricings. The rerun's price and tape were steady, cv 0.36% and 0.32%, but its bumps took 2.51% and 2.74% more than that, so it is unsound on the bump term alone and, by the rule, no ratio of either file is read beside Adept's.
+Hogan's Lax-Wendroff advection loop, 100 points, 2,000 steps, 100 inputs, is the published worst case for a tape ([Table I](https://www.met.reading.ac.uk/~swrhgnrj/publications/adept.pdf)). In the first file, `release` build, the `price` variant's repetitions spread 22.8% (cv) and its 201 central and 101 forward bumps took 56.9 and 28.5 of its pricings, so the file was unsound. Registered run 4 reran it under a rule fixed first: a file is sound when every variant's cv is under 1% and the bumps are within 2% of 201 and 101 pricings. The rerun's price and tape were steady, cv 0.36% and 0.32%, but its bumps took 2.51% and 2.74% more than that, so it is unsound on the bump term alone and, by the rule, no ratio of either file is read beside Adept's.
 
 The rerun ([its file](results/linux-zen1/lw-worst-20261201T222458Z.txt)) against registered run 4's predictions:
 
@@ -145,7 +145,7 @@ The rerun ([its file](results/linux-zen1/lw-worst-20261201T222458Z.txt)) against
 | tape over price | 80 to 100 | 93.1 |
 | hand-coded adjoint over price | 2.0 to 2.5 | 2.38 |
 
-So my tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and on linux-zen1 the compiler vectorises this price 2 wide. The predicted ranges were derived from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
+So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and linux-zen1's `release` build has no compiler record in the repository yet, so no vector width is given. The predicted ranges were derived from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
 
 ## The option data, and the surface
 
@@ -159,7 +159,7 @@ The fit is De Marco and Martini's quasi-explicit raw SVI over a 9 × 9 grid, the
 | 12 days | 1.132 | 1.174 | 0.410 | 112.4, missed |
 | 33 days | 1.231 | 1.603 | 1.397, missed | 170.0, missed |
 
-At most 81 grid points and 3,000 Nelder-Mead evaluations make at least 77 µs an evaluation on the 5-day slice, against their 150 µs a step; I expect the evaluation count is most of the time gap, which a rerun counting evaluations would settle.
+At most 81 grid points and 3,000 Nelder-Mead evaluations make at least 77 µs an evaluation on the 5-day slice, against their 150 µs a step; the evaluation count is expected to be most of the time gap, which a rerun counting evaluations would settle.
 
 The fit is not arbitrage-free, and nothing is repaired: every slice sits at the slope bound b(1 + |ρ|) = 4, the bound De Marco and Martini's method carries (Lee's 2 is a separate wing check), with negative density (Gatheral and Jacquier's g down to −28.9), and adjacent slices cross. The local-vol contracts, an arithmetic Asian call and down-and-out calls, mature with the 33-day slice. Local vol is floored at 1% where total variance falls with maturity or the formula gives less, on 0.4% of the Asian's 138,412,032 path-steps, and capped at 200% on 52.
 
@@ -178,13 +178,13 @@ Registered run 3 priced Broadie, Glasserman and Kou's down-and-out call (S0 = K 
 | bridge on the discrete contract | −121.19 | 51.19 | value biased; delta measured | a bridge prices continuous monitoring, not the 50 dates |
 | smoothed, half-width 0.005, 0.01, 0.02 of S0 | −5.25, −19.01, −70.80 | 1.07, 8.45, 41.01 | measured; predicted values −7.6 to −1.4, −22.9 to −10.5, −79.4 to −44.4 | a ramp in place of the indicator; the bias grows with the half-width |
 
-The verdict is every-expectation-holds, and 4 of its 7 unbiased legs were already known: the bridge's and one-step survival's value and delta, published at this seed on 2026-10-31. The ratio of the smoothed biases, 3.61 (3.72 in standard errors), is inside the registered band of 3.0 to 4.5; a quadratic law gives 4, and this run does not establish it. The four unbiased value legs share their paths, so they are one draw, not four confirmations. A pass of an unbiased row is a failure to detect a bias at this N, not a proof that there is none: it rules out only a bias larger than about 0.0145 in value.
+The verdict is every-expectation-holds, and 4 of its 7 unbiased legs were already known: the bridge's and one-step survival's value and delta, committed at this seed on 2026-10-31. The ratio of the smoothed biases, 3.61 (3.72 in standard errors), is inside the registered band of 3.0 to 4.5; a quadratic law gives 4, and this run does not establish it. The four unbiased value legs share their paths, so they are one draw, not four confirmations. A pass of an unbiased row is a failure to detect a bias at this N, not a proof that there is none: it rules out only a bias larger than about 0.0145 in value.
 
 On the surface, a committed run on linux-zen1 ([RESULTS.md](RESULTS.md#euler-bias-left-at-n--4-2-delta4-resolved-if-beyond-2-se)) estimates the Euler bias left at 4 sub-steps between dates, on coupled draws and assuming first-order convergence: beyond two standard errors on the Asian, about 0.1% of its price, and on both continuous-barrier treatments; within them on the three discrete ones.
 
 ## The GPU: prices and their precision, no timing yet
 
-AAD does not run on the GPU: I chose not to add the risk of a second hand-written adjoint, and Metal's shading language has no `double` for the accumulation. The Metal backend prices the GBM Asians and the one-step barrier in float32; at 16,777,216 paths it differs from the double kernels on the same uniforms by at most 0.00062 of the standard error, against 0.01, my reading of du Toit, Lotz and Naumann's "orders of magnitude".
+AAD does not run on the GPU: I chose not to add the risk of a second hand-written adjoint, and Metal's shading language has no `double` for the accumulation. The Metal backend prices the GBM Asians and the one-step barrier in float32; at 16,777,216 paths it differs from the double kernels on the same uniforms by at most 0.00062 of the standard error, against 0.01, a reading of du Toit, Lotz and Naumann's "orders of magnitude".
 
 ## Every missed target
 
@@ -200,28 +200,28 @@ Every target, by machine: Zen 1, 21 judged: 8 met, 8 missed, 5 met in part, 0 wa
 
 ### Speed bars set on other machines
 
-Each bar was timed on another or an unnamed chip, on more threads, or with its normals drawn before the timing; mine are timed on one or two threads of linux-zen1 or up to eight of mac-m4max. Two of these targets are being measured again.
+Each bar was timed on another or an unnamed chip, on more threads, or with its normals drawn before the timing; the project's are timed on one or two threads of linux-zen1 or up to eight of mac-m4max. Two of these targets are being measured again.
 
 | target | Zen 1 | M4 Max | by a test | why |
 |---|---|---|---|---|
-| same, with five Greeks by tape: 0.197 million paths/s, single thread (MC-2) | scalar tape: 48,940 paths/s against 0.197 million paths/s, missed, by 4.0 times; and 1 more | scalar tape: 98,980 paths/s against 0.197 million paths/s, missed, by 2.0 times; and 1 more | - | The bar times no draws, mine does; against the post's fresh-draw 0.127 million the scalar tape misses by 2.6 times on linux-zen1, 1.28 on mac-m4max. |
+| same, with five Greeks by tape: 0.197 million paths/s, single thread (MC-2) | scalar tape: 48,940 paths/s against 0.197 million paths/s, missed, by 4.0 times; and 1 more | scalar tape: 98,980 paths/s against 0.197 million paths/s, missed, by 2.0 times; and 1 more | - | The bar times no draws, the project's does; against the post's fresh-draw 0.127 million the scalar tape misses by 2.6 times on linux-zen1, 1.28 on mac-m4max. |
 | value and five Greeks, eight threads: 1.245 million paths/s, stretch 5.41 (MC-3) | scalar tape: "the scalar tape (`release`, SSE2, scalar code) 9.321e4 paths/s, missed"; and 2 more | 8 threads: scalar tape: "the scalar tape (`release`, NEON, scalar code) 7.344e5 paths/s, missed ... on 8 threads"; and 2 more | - | linux-zen1 runs two threads against the source's eight; one against one, the gap is 4.0. mac-m4max's eight miss by 1.70 scalar, 1.60 in lanes. |
 | NEON European: 18.2 million paths/s, serial (MC-4) | scalar: "the scalar pricer 12.4 million (80.68 ms), missed" | - | - | Being measured again with the kernel bench; nothing here comes from its earlier rows. The bar is from an unnamed Apple laptop. |
 | xoshiro256++: 0.58 ns per 64 bits, 0.33 cycles per byte (RNG-2) | ns per 64 bits: "1.09 ns per 64 bits. Missed"; and 1 more | ns per 64 bits: "0.688 ns per 64 bits. Missed"; and 1 more | - | Being measured again with the kernel bench; nothing here comes from its earlier rows. The bar was timed on a newer AMD core. |
-| inversion speed: 180 ns (SVI-2) | "357.5 ns per inversion. Missed" | - | - | The same code meets the bar on mac-m4max. I expect linux-zen1's older core; timing it on a newer x86 core would test that. |
+| inversion speed: 180 ns (SVI-2) | "357.5 ns per inversion. Missed" | - | - | The same code meets the bar on mac-m4max. Expected cause: linux-zen1's older core; timing it on a newer x86 core would test that. |
 
-### Costs of my design choices
+### Costs of the design choices
 
-Each target here meets a choice I made and kept: one statement per operation, one tape per worker, my own exp, lanes that evaluate every inverse-normal region, and the fit's budget. Where no run shows the cause, the reason says what I expect.
+Each target here meets a choice made and kept: one statement per operation, one tape per worker, the project's own exp, lanes that evaluate every inverse-normal region, and the fit's budget. Where no run shows the cause, the reason gives the expectation.
 
 | target | Zen 1 | M4 Max | by a test | why |
 |---|---|---|---|---|
-| barrier, multi-threaded: multiple 2.86, stretch 1.64 (AAD-3) | fastest primal: scalar tape: "the scalar tape 3.56, missing 2.86 ... Against the fastest primal"; and 2 more | scalar primal: stretch: "Misses the stretch 1.64 ... Against the scalar primal"; and 1 more | - | The stretches assume expression templates, which took Savine from 1,000 to 575 ms; I built none. linux-zen1's row divides by a 4-lane pricing, tape cv 5.8%. |
+| barrier, multi-threaded: multiple 2.86, stretch 1.64 (AAD-3) | fastest primal: scalar tape: "the scalar tape 3.56, missing 2.86 ... Against the fastest primal"; and 2 more | scalar primal: stretch: "Misses the stretch 1.64 ... Against the scalar primal"; and 1 more | - | The stretches assume expression templates, which took Savine from 1,000 to 575 ms; none is built here. linux-zen1's row divides by a 4-lane pricing, tape cv 5.8%. |
 | within 1.25 times a hand-written adjoint (AAD-5) | 12 fixings: tape: 1.72 times the hand-written adjoint against within 1.25, missed, by 0.47; and 3 more | 252 fixings: tape: "2.36 at 12 fixings and 2.54 at 252. Missed ... `tape-skip` over hand"; and 3 more | - | Recording alone costs 1.43 and 1.40 times the hand adjoint on linux-zen1, 1.75 and 1.82 on mac-m4max (12, 252 fixings); the skip saves only sweep work. |
 | peak RSS at most 1.09 times the primal (MEM-5) | two threads: "on two threads (`aad3-barrier-mt`, `mc3-asian252-mt`), missed" | 8 threads: "on 8 threads, unpinned (`aad3-barrier-mt`, `mc3-asian252-mt`), missed"; and 1 more | - | Each worker's tape is 172,032 bytes: on the barrier, two are 344,064 of linux-zen1's 565,248 added bytes and eight 92% of mac-m4max's. On one thread mac-m4max's barrier adds 278,528 bytes to a 2.23 MB pricing. |
-| arithmetic Asian, 252 fixings, price only: 1.044 million paths/s, single thread (MC-1) | scalar primal: 83,220 paths/s against 1.044 million paths/s, missed, by 12.5 times; and 1 more | scalar primal: 253,300 paths/s against 1.044 million paths/s, missed, by 4.1 times; and 1 more | - | I expect my own exp, the inverse normal and the step's bookkeeping; the corrected kernel rows will apportion them. |
-| inverse normal speed: 47 cycles scalar, stretch 9 cycles vector (RNG-4) | 47 scalar: "47 scalar: missed"; and 1 more | stretch 9 vector: "stretch 9 vector: missed" | - | Being measured again against the loop with vectorising off. I expect the gap is mostly the source's single precision against my double and, in lanes, every region evaluated; the corrected rows would show how much. |
-| calibration time: 15 ms per slice, stretch 3 ms (SVI-7) | 202411: 237 ms median on 202411 settlements against 15 ms per slice, missed, by 222.35 ms; and 3 more | 202411: 80.3 ms median on 202411 settlements against 15 ms per slice, missed, by 65.27 ms; and 3 more | - | I expect the budget of 3,000 evaluations, against the source's 100 steps, is most of the gap; a run counting evaluations would settle it. |
+| arithmetic Asian, 252 fixings, price only: 1.044 million paths/s, single thread (MC-1) | scalar primal: 83,220 paths/s against 1.044 million paths/s, missed, by 12.5 times; and 1 more | scalar primal: 253,300 paths/s against 1.044 million paths/s, missed, by 4.1 times; and 1 more | - | Expected: the project's own exp, the inverse normal and the step's bookkeeping; the corrected kernel rows will apportion them. |
+| inverse normal speed: 47 cycles scalar, stretch 9 cycles vector (RNG-4) | 47 scalar: "47 scalar: missed"; and 1 more | stretch 9 vector: "stretch 9 vector: missed" | - | Being measured again against the loop with vectorising off. The gap is expected to be mostly the source's single precision against double and, in lanes, every region evaluated; the corrected rows would show how much. |
+| calibration time: 15 ms per slice, stretch 3 ms (SVI-7) | 202411: 237 ms median on 202411 settlements against 15 ms per slice, missed, by 222.35 ms; and 3 more | 202411: 80.3 ms median on 202411 settlements against 15 ms per slice, missed, by 65.27 ms; and 3 more | - | The budget of 3,000 evaluations, against the source's 100 steps, is expected to be most of the gap; a run counting evaluations would settle it. |
 
 ### Accuracy bars set on other data
 
@@ -229,7 +229,7 @@ The bar comes from fits to another market's prices over many days, so it is a le
 
 | target | Zen 1 | M4 Max | by a test | why |
 |---|---|---|---|---|
-| raw SVI implied-vol RMSE: at most 0.73 vol points per slice (SVI-11) | 202412: 1.4 vol points on 202412 settlements (33 days) against at most 0.73 vol points per slice, missed, by 0.67 vol points; and 1 more | 202412: "Missed on 202411, by 0.228, and on 202412"; and 1 more | - | The bar is a contract-life mean of intraday fits to another index; mine is one day's settlements, many set by the exchange. |
+| raw SVI implied-vol RMSE: at most 0.73 vol points per slice (SVI-11) | 202412: 1.4 vol points on 202412 settlements (33 days) against at most 0.73 vol points per slice, missed, by 0.67 vol points; and 1 more | 202412: "Missed on 202411, by 0.228, and on 202412"; and 1 more | - | The bar is a contract-life mean of intraday fits to another index; the project's is one day's settlements, many set by the exchange. |
 
 ### The measure, not the code
 
@@ -239,25 +239,25 @@ The figure counts something besides the code under test: a scalar tape over a la
 |---|---|---|---|---|
 | barrier, general tape, single thread: multiple below 3.0 (AAD-1) | fastest primal: scalar tape: "the scalar tape 3.41, missed ... Against the fastest primal" | - | - | The scalar tape is divided by the AVX2 build's 4-lane pricing; like for like, scalar over scalar gives 2.20 and lanes over lanes 2.39. |
 | arithmetic Asian: multiple 2.8 (AAD-4) | fastest primal: scalar tape: "the scalar tape 3.06 at 12 fixings, missed ... Against the fastest primal" | - | - | The scalar tape is divided by the AVX2 build's 4-lane pricing; like for like, scalar over scalar gives 1.85 and lanes over lanes 2.09. |
-| peak memory at most 1.9 MB with a per-path tape, n = 10, and 7.1 MB at n = 222 (MEM-3) | "(`release`): missed" | "(`release`): missed" | - | The bar is a whole run's peak, mine the whole process's: an idle process of my bench already peaks at 3.39 MB or more on linux-zen1, 2.10 on mac-m4max. |
+| peak memory at most 1.9 MB with a per-path tape, n = 10, and 7.1 MB at n = 222 (MEM-3) | "(`release`): missed" | "(`release`): missed" | - | The bar is a whole run's peak, this one the whole process's: an idle process of the bench already peaks at 3.39 MB or more on linux-zen1, 2.10 on mac-m4max. |
 | inverse normal: accuracy 6.0e-16 maximum relative error (RNG-3) | - | - | "Measured: missed" | The worst error lies far below the probabilities Wichura tested; a run over his range would say whether the kernel meets the bar there. |
 
 ### Open
 
-No published run settles this row; the reason gives the diagnosis BENCHMARKS.md states from iteration runs.
+No published run establishes the cause of this row; the reason says what iteration runs point to.
 
 | target | Zen 1 | M4 Max | by a test | why |
 |---|---|---|---|---|
-| market-quote sensitivities through calibration (SVI-10) | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | - | Worst 28.76 and 20.03 times tolerance, on 24 and 20 of 3,420 comparisons. BENCHMARKS.md's diagnosis, from iteration runs: floored path-steps kink the barrier prices within the bumps; linux-zen1's four parameter failures, C-library differences (inferred). |
+| market-quote sensitivities through calibration (SVI-10) | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | - | Worst 28.76 and 20.03 times tolerance, on 24 and 20 of 3,420 comparisons; no published run shows why. Expected, from iteration runs: floored path-steps kinking barrier prices; C-library differences for linux-zen1's parameters, which full listings with host-independent functions would settle. |
 
 <!-- END GENERATED: missed targets -->
 
 ## How a figure gets onto a page
 
-Each of 147 reference comparisons has two tests set before the run: the distance within its bound, and my standard error under a ceiling. On mac-m4max, with the production pricer and tape, 145 pass both; the two barriers' sensitivities to the 12-day slice's SVI ρ have standard errors of 11.30 and 11.32 index points per unit of ρ, over ceilings of 8.16 and 7.23, and stay failures. RESULTS.md is generated from the results files and checked against a fresh generation, and a fault-injection runner shows each check can fail.
+Each of 147 reference comparisons has two tests set before the run: the distance within its bound, and its standard error under a ceiling. On mac-m4max, with the production pricer and tape, 145 pass both; the two barriers' sensitivities to the 12-day slice's SVI ρ have standard errors of 11.30 and 11.32 index points per unit of ρ, over ceilings of 8.16 and 7.23, and stay failures. RESULTS.md is generated from the results files and checked against a fresh generation, and a fault-injection runner shows each check can fail.
 
-The same check reads this page: every number on its hand-written lines, in the missed table's reasons and in its group paragraphs has a row in a committed table. The docs tool reads the 214 rows of a computed kind against the results file each names or BENCHMARKS.md's target headings. The 262 literal rows, arithmetic across files or a figure no results file holds, are held by [`scripts/check_writeup_figures.py`](scripts/check_writeup_figures.py) with the recipes in `scripts/writeup_recipes.csv`: 149 recomputed from committed files, 101 found as written on the line their recipe names, and 12 that nothing holds, each named. Neither reads the words around a number, nor whether a recipe suits its sentence, so a verdict word such as "met" or "faster" is held by nothing; nor which way a figure is compared, its unit, what it is of, or where links point.
+The same check reads this page: every number on its hand-written lines, in the missed table's reasons and in its group paragraphs has a row in a committed table. The docs tool reads the 214 rows of a computed kind against the results file each names or BENCHMARKS.md's target headings. The 261 literal rows, arithmetic across files or a figure no results file holds, are held by [`scripts/check_writeup_figures.py`](scripts/check_writeup_figures.py) with the recipes in `scripts/writeup_recipes.csv`: 149 recomputed from committed files, 101 found as written on the line their recipe names, and 11 that nothing holds, each named. Neither reads the words around a number, nor whether a recipe suits its sentence, so a verdict word such as "met" or "faster" is held by nothing; nor which way a figure is compared, its unit, what it is of, or where links point.
 
-## What I would change first
+## What to change first
 
-I would record fewer statements a step and specialise the sweep for one and two operands, which I expect to bring the tape nearer the hand adjoint, and time the primal over normals drawn beforehand, which I expect to narrow the gap to the published price-only figure; a rerun of the same benches would show both.
+Recording fewer statements a step and specialising the sweep for one and two operands is expected to bring the tape nearer the hand adjoint, and timing the primal over normals drawn beforehand is expected to narrow the gap to the published price-only figure; a rerun of the same benches would show both.
