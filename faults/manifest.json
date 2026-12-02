@@ -16428,6 +16428,26 @@
       "mutated_exit": 1
     },
     {
+      "id": "fault-injection-missing-row-output-dropped",
+      "kind": "check",
+      "covers": "faults/test_fault_injection.py: a report row that is missing fails the test with the runner's output, held by faults/test_fault_injection.py",
+      "bug": "A report row that is missing fails the test without the runner's output, so a run that stopped before its faults loses the line that says why.",
+      "edits": [
+        {
+          "file": "faults/test_fault_injection.py",
+          "find": "        raise AssertionError(f\"no row for {name!r} in the runner's output:\\n{self.output}\")\n",
+          "replace": "        raise AssertionError(f\"no row for {name!r} in the runner's output\")\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "MissingRows"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_missing_row_fails_with_the_runners_output_and_a_present_one_is_read \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "simd-bench-novec-tail",
       "kind": "check",
       "covers": "in-run check of the novec loops against the scalar kernels, RNG-4, SIMD-1",

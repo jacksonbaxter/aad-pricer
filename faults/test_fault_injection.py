@@ -95,6 +95,18 @@ def swap(find, replace, file="main.cpp"):
     return {"file": file, "find": find, "replace": replace}
 
 
+class Rows(dict):
+    """A report's rows by fault id. Reading one that is not there fails the test with the runner's
+    whole output, since a run that stopped before its faults prints why and no row."""
+
+    def __init__(self, rows, output):
+        super().__init__(rows)
+        self.output = output
+
+    def __missing__(self, name):
+        raise AssertionError(f"no row for {name!r} in the runner's output:\n{self.output}")
+
+
 class Project:
     def __init__(self, name, faults):
         self.root = SCRATCH / name
@@ -139,7 +151,21 @@ class Project:
             fields = [part.strip() for part in line.split(" | ")]
             if len(fields) == 6 and not line.startswith("columns:"):
                 rows[fields[0]] = fields
-        return rows
+        return Rows(rows, output)
+
+
+class MissingRows(unittest.TestCase):
+    def test_a_missing_row_fails_with_the_runners_output_and_a_present_one_is_read(self):
+        stopped = "fault_injection: could not run: RuntimeError('no build tree')\n"
+        with self.assertRaises(AssertionError) as caught:
+            Project.rows(None, stopped)["built"]
+        self.assertIn(stopped, str(caught.exception))
+        self.assertIn("no row for 'built'", str(caught.exception))
+        row = "built | the adder | pass | 1 | ADD IS WRONG | caught\n"
+        self.assertEqual(
+            Project.rows(None, stopped + row)["built"],
+            ["built", "the adder", "pass", "1", "ADD IS WRONG", "caught"],
+        )
 
 
 class Verdicts(unittest.TestCase):
@@ -556,7 +582,8 @@ class Static(unittest.TestCase):
     def static(self, project, *arguments):
         done = project.run("--static", *arguments)
         lines = [line for line in done.stdout.splitlines() if " | " in line]
-        return done, {line.split(" | ")[0]: line.split(" | ")[1:] for line in lines}
+        rows = {line.split(" | ")[0]: line.split(" | ")[1:] for line in lines}
+        return done, Rows(rows, done.stdout)
 
     def test_a_stale_find_is_named_and_fails_with_nothing_built(self):
         project = Project(
