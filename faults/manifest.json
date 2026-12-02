@@ -858,10 +858,10 @@
       "id": "check-host-mixing-table",
       "kind": "check",
       "covers": "several hosts in one table, aadp_results_table --one-table",
-      "bug": "Two files go into one table and one of them says it came from mac-m4max while the other says linux-zen1. The seed sits under no host directory, so the wrong-directory refusal cannot fire first. The bad input is the fault.",
+      "bug": "Two files go into one table and one of them says it came from mac-m4max while the other says linux-zen1. The seed, a report file the table reads whole, sits under no host directory, so the wrong-directory refusal cannot fire first. The bad input is the fault.",
       "edits": [
         {
-          "file": "fuzz/fuzz_results_file_seeds/stamped",
+          "file": "fuzz/fuzz_results_file_seeds/report_stamped",
           "find": "host_label: linux-zen1\n",
           "replace": "host_label: mac-m4max\n"
         }
@@ -871,7 +871,7 @@
       "command": [
         "{build}/bin/aadp_results_table",
         "--one-table",
-        "fuzz/fuzz_results_file_seeds/stamped",
+        "fuzz/fuzz_results_file_seeds/report_stamped",
         "results/linux-zen1/harness-selftest-20261030T221613Z.txt"
       ],
       "detect": "test",
