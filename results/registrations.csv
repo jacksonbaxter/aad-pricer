@@ -7,3 +7,4 @@
 # text, the rest of the line.
 host,files,registration
 linux-zen1,barrier-bias-20261201T222557Z.txt,3. The barrier treatments' bias under exact GBM steps (linux-zen1)
+linux-zen1,lw-worst-20261201T222458Z.txt,4. A plain rerun of `lw-worst` (linux-zen1)

@@ -1,0 +1,1027 @@
+aadp-results 1
+claim: result
+reportable: yes
+reportable_reason: none
+host_label: linux-zen1
+cpu_model: AMD Ryzen Embedded V1605B with Radeon Vega Gfx
+logical_cpus: 8
+arch: x86_64
+kernel: Linux 6.12.118+deb13-amd64
+os: Linux, os-release VERSION_ID 13, name withheld
+compiler_id: Clang
+compiler_version: 23.1.4
+cxx_standard: 23
+cxx_flags: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG
+build_type: Release
+simd_cmake_target: baseline
+simd_target: SSE2
+simd_double_lanes: 2
+pinning_state: pinned
+pinned_cpus: 4
+meant_idle_cpus: 5 (not enforced)
+pin_method: inherited mask, read back
+observed_cpu: 4
+qos_class: not applicable
+process_nice: 0
+fp_register: MXCSR
+fp_state: 0x1fa0
+fp_ftz: clear
+fp_daz: clear
+timer_source: rdtscp
+timer_calibrated_hz: 1997961219.2
+timer_calibration_spread: 0.000000
+timer_granularity_ticks: 20
+timer_min_delta_ticks: 20
+timer_resolution_ns: 10.010
+timer_read_cost_ns: 19.187
+timer_note: invariant TSC yes
+clock_source: CLOCK_MONOTONIC_RAW
+clock_getres_ns: 1.0
+clock_resolution_ns: 20.0
+repetitions: 3
+batches_per_repetition: 200
+warmup: harness 50 ms, then Google Benchmark min_warmup_time 0.05 s; samples from both discarded
+commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
+commit_source: COMMIT file
+tree_state: exported
+run_started_at: 2026-12-01T22:24:58Z
+bench_workloads: lw-worst
+bench_scale: 1 (the targets' path counts)
+bench_seed: 20261103
+bench_mc_batches: 50
+bench_threads: 8 worker threads for aad3-barrier-mt and mc3-asian252-mt, 1 for the others; hardware_concurrency 8
+bench_thread_setup: pricer::RunBatches: the calling thread and threads - 1 std::jthread workers take blocks of 1024 paths in turn, one tape per worker, block sums merged in block order, so every estimate is the same bits for any thread count; no pinning of its own, see pinning_state
+bench_instruction_set: price-lanes and tape-lanes: Highway SSE2, 2 double lanes, static dispatch (simd_target); every other variant is scalar C++ in the same binary, at the same flags (cxx_flags)
+bench_lane_ceiling: 2 double lanes on SSE2, at most 2 doubles of arithmetic per instruction; Zen 1: 128-bit FP datapath
+bench_fastest_primal: per workload, the faster of price (scalar) and price-lanes (simd::PriceLanes at 2 lanes, the build's widest); both give Price()'s bits. Workloads without lanes (aad8-*, lw-worst) have no fastest-primal multiple
+tape_config: tape v1: one statement per operation, Real 16 B, statement 1 B, operand 12 B (struct of arrays), chunks of 8192 entries, thread-local active tape, one tape per worker, mark and rewind per path, set-up swept once per block of 1024 paths; the zero-adjoint skip only in tape-skip. tape-lanes: the vector tape at 2 lanes, one statement per operation per group of lanes, statement 1 B, operand 4 + 1 + 8 per lane B (12 at one lane), the set-up on the worker's scalar tape, any group whose Selects diverge priced on the scalar tape and counted
+bench_rss_probe: peak RSS of a fresh process of this binary (posix_spawn) running one variant once at this size, as the process reports it (VmHWM on Linux, getrusage on macOS); idle runs nothing
+gradient_check: pass
+smt_siblings: 4-5
+governor: performance
+cpufreq_driver: acpi-cpufreq
+frequency_khz: cpu4:3484498
+max_frequency_khz: 2000000
+turbo: enabled
+perf_counters_source: perf_event_open
+perf_counters_scope: user space only, this thread (exclude_kernel, exclude_hv), measured repetitions only
+perf_cycles: 147186127914
+perf_instructions: 465308232076
+perf_counters_note: time_enabled_ns=41982633434 time_running_ns=41982633434 not multiplexed
+peak_rss_bytes: 131104768
+measure_start: measure.sh: start load1=1.08 at=2026-12-01T22:24:58Z cpus=4 governor=performance freq_khz=cpu4:2143894 perf_event_paranoid=2
+measure_end: measure.sh: end load1=1.03 exit=0 at=2026-12-01T22:25:55Z cpus=4 governor=performance freq_khz=cpu4:3365437 perf_event_paranoid=2
+
+@section benchmark_json
+{
+  "context": {
+    "date": "2026-12-01T15:24:59-07:00",
+    "num_cpus": 8,
+    "mhz_per_cpu": 1404,
+    "cpu_scaling_enabled": false,
+    "aslr_enabled": true,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 2
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 65536,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 524288,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 4194304,
+        "num_sharing": 8
+      }
+    ],
+    "load_avg": [
+      1.08203,
+      1.02197,
+      1.00488
+    ],
+    "library_version": "v1.10.0",
+    "library_build_type": "release",
+    "json_schema_version": 1
+  },
+  "benchmarks": [
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2954996198958447e+05,
+      "cpu_time": 1.2957935499999963e+05,
+      "time_unit": "ns",
+      "items_per_second": 7.7190296673371295e+03
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2862727140764891e+05,
+      "cpu_time": 1.2856456999999988e+05,
+      "time_unit": "ns",
+      "items_per_second": 7.7744010974995645e+03
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2924470080926268e+05,
+      "cpu_time": 1.2927514500000015e+05,
+      "time_unit": "ns",
+      "items_per_second": 7.7372611313154302e+03
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2914064473549869e+05,
+      "cpu_time": 1.2913968999999984e+05,
+      "time_unit": "ns",
+      "items_per_second": 7.7435639653840408e+03
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time_median",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2924470080926268e+05,
+      "cpu_time": 1.2927514500000015e+05,
+      "time_unit": "ns",
+      "items_per_second": 7.7372611313154302e+03
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 4.7006406729419376e+02,
+      "cpu_time": 5.2077652772142096e+02,
+      "time_unit": "ns",
+      "items_per_second": 2.8218665941879948e+01
+    },
+    {
+      "name": "lw-worst.price/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.price/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 3.6399389847941556e-03,
+      "cpu_time": 4.0326605067847188e-03,
+      "time_unit": "ns",
+      "items_per_second": 3.6441444879935785e-03
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.1979407893590461e+07,
+      "cpu_time": 1.1976954869999997e+07,
+      "time_unit": "ns",
+      "items_per_second": 8.3476579884640742e+01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2021847456073690e+07,
+      "cpu_time": 1.2019681759999998e+07,
+      "time_unit": "ns",
+      "items_per_second": 8.3181890608234184e+01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2055935555155164e+07,
+      "cpu_time": 1.2053985440000003e+07,
+      "time_unit": "ns",
+      "items_per_second": 8.2946694217554622e+01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2019063634939773e+07,
+      "cpu_time": 1.2016874023333332e+07,
+      "time_unit": "ns",
+      "items_per_second": 8.3201721570143178e+01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time_median",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2021847456073688e+07,
+      "cpu_time": 1.2019681759999998e+07,
+      "time_unit": "ns",
+      "items_per_second": 8.3181890608234184e+01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 3.8339705152237337e+04,
+      "cpu_time": 3.8591964416439652e+04,
+      "time_unit": "ns",
+      "items_per_second": 2.6549888009906658e-01
+    },
+    {
+      "name": "lw-worst.tape/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 3.1899078261623214e-03,
+      "cpu_time": 3.2114811507139955e-03,
+      "time_unit": "ns",
+      "items_per_second": 3.1910262803304841e-03
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2648354561412139e+07,
+      "cpu_time": 1.2646115455000002e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.9061667282068498e+01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2679984504673131e+07,
+      "cpu_time": 1.2677619819999998e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.8864449686942137e+01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.2683943140068125e+07,
+      "cpu_time": 1.2681492275000004e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.8839836236811522e+01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2670760735384462e+07,
+      "cpu_time": 1.2668409183333332e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.8921984401940719e+01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time_median",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.2679984504673131e+07,
+      "cpu_time": 1.2677619819999998e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.8864449686942137e+01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.9505003785316796e+04,
+      "cpu_time": 1.9403781054265259e+04,
+      "time_unit": "ns",
+      "items_per_second": 1.2159332108768328e-01
+    },
+    {
+      "name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-skip/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 1.5393711705759682e-03,
+      "cpu_time": 1.5316667446922253e-03,
+      "time_unit": "ns",
+      "items_per_second": 1.5406774425288433e-03
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 4.8396791725627529e+06,
+      "cpu_time": 4.8395212900000038e+06,
+      "time_unit": "ns",
+      "items_per_second": 2.0662526674685969e+02
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 4.8320866828515083e+06,
+      "cpu_time": 4.8315575250000013e+06,
+      "time_unit": "ns",
+      "items_per_second": 2.0694992984063785e+02
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 4.8496527895723404e+06,
+      "cpu_time": 4.8487613600000050e+06,
+      "time_unit": "ns",
+      "items_per_second": 2.0620032884626028e+02
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 4.8404728816622002e+06,
+      "cpu_time": 4.8399467250000024e+06,
+      "time_unit": "ns",
+      "items_per_second": 2.0659184181125261e+02
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time_median",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 4.8396791725627529e+06,
+      "cpu_time": 4.8395212900000038e+06,
+      "time_unit": "ns",
+      "items_per_second": 2.0662526674685969e+02
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 8.8099095873968090e+03,
+      "cpu_time": 8.6098043466137315e+03,
+      "time_unit": "ns",
+      "items_per_second": 3.7591665621570358e-01
+    },
+    {
+      "name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.tape-record/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 1.8200514294321427e-03,
+      "cpu_time": 1.7789047763978696e-03,
+      "time_unit": "ns",
+      "items_per_second": 1.8196103627322821e-03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 3.0584717768154549e+05,
+      "cpu_time": 3.0587744500000012e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.2696067610642499e+03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 3.0913042459197796e+05,
+      "cpu_time": 3.0916184000000515e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.2348805567096883e+03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 3.0648602892037539e+05,
+      "cpu_time": 3.0651598999998695e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.2627914672736956e+03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 3.0715454373129958e+05,
+      "cpu_time": 3.0718509166666406e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.2557595950158779e+03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time_median",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 3.0648602892037539e+05,
+      "cpu_time": 3.0651598999998695e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.2627914672736956e+03
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.7407215768312697e+03,
+      "cpu_time": 1.7414319996163847e+03,
+      "time_unit": "ns",
+      "items_per_second": 1.8400074396770798e+01
+    },
+    {
+      "name": "lw-worst.hand/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.hand/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 5.6672499637643713e-03,
+      "cpu_time": 5.6689990720840897e-03,
+      "time_unit": "ns",
+      "items_per_second": 5.6515457790368775e-03
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 2.6621724981290814e+07,
+      "cpu_time": 2.6619036059999991e+07,
+      "time_unit": "ns",
+      "items_per_second": 3.7563305935388449e+01
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 2.6585055500773843e+07,
+      "cpu_time": 2.6582350710000001e+07,
+      "time_unit": "ns",
+      "items_per_second": 3.7615118011353850e+01
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 2.6620052025896095e+07,
+      "cpu_time": 2.6617056135000005e+07,
+      "time_unit": "ns",
+      "items_per_second": 3.7565666627067287e+01
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 2.6608944169320244e+07,
+      "cpu_time": 2.6606147635000002e+07,
+      "time_unit": "ns",
+      "items_per_second": 3.7581363524603191e+01
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time_median",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 2.6620052025896098e+07,
+      "cpu_time": 2.6617056135000005e+07,
+      "time_unit": "ns",
+      "items_per_second": 3.7565666627067287e+01
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 2.0705097407458306e+04,
+      "cpu_time": 2.0632504824019506e+04,
+      "time_unit": "ns",
+      "items_per_second": 2.9256063446281722e-02
+    },
+    {
+      "name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-central/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 7.7812547824918966e-04,
+      "cpu_time": 7.7547885199576020e-04,
+      "time_unit": "ns",
+      "items_per_second": 7.7847264448318405e-04
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.3426549395767687e+07,
+      "cpu_time": 1.3425230725000005e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.4479299969299618e+01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.3384788875493569e+07,
+      "cpu_time": 1.3383779750000002e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.4711675268252947e+01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "iteration",
+      "repetitions": 3,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 200,
+      "real_time": 1.3391651321004756e+07,
+      "cpu_time": 1.3390171859999996e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.4673389862794863e+01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time_mean",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.3400996530755339e+07,
+      "cpu_time": 1.3399727445000000e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.4621455033449138e+01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time_median",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 1.3391651321004756e+07,
+      "cpu_time": 1.3390171859999994e+07,
+      "time_unit": "ns",
+      "items_per_second": 7.4673389862794863e+01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time_stddev",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 3,
+      "real_time": 2.2393860147706964e+04,
+      "cpu_time": 2.2316535027898950e+04,
+      "time_unit": "ns",
+      "items_per_second": 1.2458928431176176e-01
+    },
+    {
+      "name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time_cv",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "lw-worst.bump-forward/iterations:200/repeats:3/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 3,
+      "real_time": 1.6710593198284152e-03,
+      "cpu_time": 1.6654469368499120e-03,
+      "time_unit": "ns",
+      "items_per_second": 1.6696174613040511e-03
+    }
+  ]
+}
+@section histogram_lw-worst.price
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 127360
+p50 128191
+p90 131199
+p99 144255
+p99.9 147071
+p99.99 160255
+max 160255
+@section histogram_lw-worst.tape
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 11739136
+p50 11993087
+p90 12189695
+p99 12795903
+p99.9 12959743
+p99.99 13213695
+max 13213695
+@section histogram_lw-worst.tape-skip
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 11599872
+p50 12812287
+p90 13000703
+p99 13238271
+p99.9 13443071
+p99.99 14213119
+max 14213119
+@section histogram_lw-worst.tape-record
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 4706304
+p50 4820991
+p90 4939775
+p99 5214207
+p99.9 5275647
+p99.99 5369855
+max 5369855
+@section histogram_lw-worst.hand
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 300800
+p50 305407
+p90 311039
+p99 328447
+p99.9 411647
+p99.99 412671
+max 412671
+@section histogram_lw-worst.bump-central
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 26263552
+p50 26574847
+p90 26755071
+p99 27967487
+p99.9 28557311
+p99.99 28655615
+max 28655615
+@section histogram_lw-worst.bump-forward
+unit ns
+batch_units 1
+batches 600
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 13172736
+p50 13377535
+p90 13484031
+p99 14499839
+p99.9 15212543
+p99.99 15433727
+max 15433727
+@section aad_lw-worst
+workload lw-worst
+targets B34 (Hogan's LW: Adept 32 to 33 times, hand 2.1)
+description Lax-Wendroff advection, 100 points, 2000 steps, c = 0.5, gradient of J = w . q by 100 inputs
+differences c = 0.5, which Hogan does not state; the 100 output adjoints are seeded with a ramp w through J = w . q
+kind lax-wendroff
+paths 1
+batches 1
+threads 1
+seed 20261103
+steps 2000
+inputs 100
+tape_setup_statements 0
+tape_statements_per_path 1382299
+tape_mean_statements_per_path 1382299.0
+tape_operands_per_path 2368298
+tape_bytes_per_path 29801875
+tape_adjoint_bytes_per_path 11058392
+tape_allocated_bytes 46669824
+tape_paths_sampled 1
+nonzero_payoff_fraction 1.000000
+rounding_count 11058392.0
+critical_value 4.0205
+valid yes
+check value-bits pass 0
+check skip-equals-tape pass 0
+check hand-vs-tape pass 7.656e-05
+check central-vs-tape pass 8.761e-08
+check forward-vs-tape pass 4.6e-08
+peak_rss idle 3584000
+peak_rss price 3784704
+peak_rss tape 44679168
+peak_rss tape-skip 45350912
+peak_rss tape-record 45633536
+peak_rss hand 3555328
+peak_rss bump-central 3526656
+peak_rss bump-forward 3637248
+variant price lw-worst.price
+estimate price value 63.057911878241697 0
+variant tape lw-worst.tape
+estimate tape value 63.057911878241697 0
+variant tape-skip lw-worst.tape-skip
+estimate tape-skip value 63.057911878241697 0
+variant tape-record lw-worst.tape-record
+estimate tape-record value 63.057911878241697 0
+variant hand lw-worst.hand
+estimate hand value 63.057911878241697 0
+variant bump-central lw-worst.bump-central
+estimate bump-central value 63.057911878241697 0
+variant bump-forward lw-worst.bump-forward
+estimate bump-forward value 63.057911878241697 0
+step central all 0.0625 1.6674069532503684e-12 0 4.9547502748280512e-06
+step forward all 0.0625 4.0927261579781771e-12 0 1.4866525578220786e-05
