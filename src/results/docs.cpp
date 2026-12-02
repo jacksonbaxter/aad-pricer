@@ -28,6 +28,7 @@
 #include "results/results_file.hpp"
 #include "results/stamp.hpp"
 #include "results/table.hpp"
+#include "results/writeup.hpp"
 
 namespace aadp::results {
 namespace {
@@ -4533,6 +4534,57 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
   return {};
 }
 
+// --- results/benchmarks-figures.csv: BENCHMARKS.md's figures of registered run 5 ---
+
+constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
+
+// The "Measured" and "Waiting" lines of each target that name a host on which a row of the target
+// cites a file of registered run 5, by line number, and the first such row.
+struct RunLines {
+  std::map<std::size_t, std::string> lines;
+  const VerdictRow* first = nullptr;
+};
+
+RunLines run_measured_lines(const std::vector<VerdictRow>& verdicts, const Hosts& hosts,
+                            const std::vector<MeasuredLine>& measured) {
+  RunLines out;
+  for (const VerdictRow& row : verdicts) {
+    const auto host = hosts.find(row.host);
+    if (host == hosts.end() || !run_file_cited(row, host->second)) {
+      continue;
+    }
+    out.first = out.first == nullptr ? &row : out.first;
+    for (const MeasuredLine& m : measured) {
+      if (m.target == row.target && std::ranges::find(m.hosts, row.host) != m.hosts.end()) {
+        out.lines.emplace(m.line, m.text);
+      }
+    }
+  }
+  return out;
+}
+
+// Every number of those lines is in a row of results/benchmarks-figures.csv, read as written from
+// the file or summary it names, or a literal with its reason. The table may be absent only while
+// no row cites a file of the run.
+std::expected<FigureCounts, std::string> check_benchmarks_figures(
+    const DocsInputs& inputs, const std::vector<VerdictRow>& verdicts, const Hosts& hosts) {
+  RunLines run = run_measured_lines(verdicts, hosts, measured_lines(inputs.benchmarks));
+  if (!inputs.benchmarks_figures) {
+    if (run.first == nullptr) {
+      return FigureCounts{};
+    }
+    return std::unexpected(std::string(kBenchmarksFigures) + " is missing, and " +
+                           run.first->target + " on " + run.first->host +
+                           " cites a file of registered run 5, whose figures on BENCHMARKS.md "
+                           "are read through it");
+  }
+  return check_page_figures({.csv = *inputs.benchmarks_figures,
+                             .csv_path = std::string(kBenchmarksFigures),
+                             .page = "BENCHMARKS.md",
+                             .lines = std::move(run.lines)},
+                            inputs.figure_files, inputs.benchmarks);
+}
+
 // A host's step records: one sentence each under its files, and what reads them.
 std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std::string& label,
                                             const HostFiles& host, RunRecords& runs) {
@@ -6202,7 +6254,7 @@ Repeated repeated_in_counts(const std::vector<VerdictRow>& rows,
 std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::string>& computed,
                                        const std::vector<std::string>& counts,
                                        const std::vector<VerdictRow>& rows,
-                                       const Conditions& conditions) {
+                                       const Conditions& conditions, const FigureCounts& figures) {
   std::vector<std::string> judged;
   std::vector<std::string> other;
   std::vector<std::string> runs;
@@ -6261,6 +6313,14 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
                  .held = true,
                  .by = "written by the code, compared by --check",
                  .numbers = all > counted ? all - counted : 0});
+  out.push_back({.kind = "BENCHMARKS.md's figures of registered run 5, read from results files",
+                 .held = true,
+                 .by = "each read as written by its row of results/benchmarks-figures.csv",
+                 .numbers = figures.read});
+  out.push_back({.kind = "BENCHMARKS.md's figures of registered run 5, given as literals",
+                 .held = false,
+                 .by = "results/benchmarks-figures.csv gives each one's reason; no file is read",
+                 .numbers = figures.literal});
   return out;
 }
 
@@ -6325,6 +6385,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "A verdict row citing a file of registered run 5 holds no number in its note; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
       "each ratio it does not judge with its mark and reason. "
+      "Each \"Measured\" or \"Waiting\" line of BENCHMARKS.md for a target on a host where a "
+      "row of the target cites a file of registered run 5 has every number in a row of "
+      "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
+      "a literal with its reason, counted below as held by none. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
       "by the system a fault is marked for, and each fault-injection report's counts, from its "
       "lines, the faults for another system counted apart from those run. "
@@ -6336,7 +6400,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
       "words of a note on a row citing a file of registered run 5; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
-      "headings and the words the rows quote; what a test row's tests assert, or whether they "
+      "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers; "
+      "what a test row's tests assert, or whether they "
       "pass, which ctest checks; a curated file's figures against the run they came from; and "
       "whether an exported tree's contents are those of the commit it names. Of the " +
       std::to_string(reportable) + " reportable results files, " + std::to_string(exported) +
@@ -6628,8 +6693,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     return std::unexpected(builds.error());
   }
   const auto recorded = run_records(inputs, hosts, *verdicts);
-  if (!recorded) {
-    return std::unexpected(recorded.error());
+  const auto figures = recorded.and_then(
+      [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
+  if (!figures) {
+    return std::unexpected(figures.error());
   }
   const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
   const std::string readme_counts = count_line(*verdicts, *links, hosts, *remeasured);
@@ -6673,7 +6740,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   Docs whole = docs;
   for (int pass = 0; pass < 2; ++pass) {
     whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
-    whole.inventory = inventory_of(whole, computed, counts, *verdicts, *conditions);
+    whole.inventory = inventory_of(whole, computed, counts, *verdicts, *conditions, *figures);
   }
   whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
   if (auto screen = check_first_screen(whole.headline); !screen) {

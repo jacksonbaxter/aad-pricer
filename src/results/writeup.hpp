@@ -69,6 +69,28 @@ struct WriteupInputs {
   std::map<std::string, std::string, std::less<>> files;
 };
 
+// One page's figures in a table of results/writeup-figures.csv's schema and kinds: the table's
+// text and path, the page its rows are of, and the lines it covers (number from 1 -> text).
+struct PageFigures {
+  std::string csv;
+  std::string csv_path;
+  std::string page;
+  std::map<std::size_t, std::string> lines;
+};
+
+// Every number of each covered line is in the text of a row for that line; each row is of the
+// page and of a covered line, its text is on that line, and it reads as written from what it
+// names (`files`, by path from the root; `benchmarks` for the kind heading), or is a literal with
+// its reason. Returns how many numbers the rows read and how many the literal rows give.
+struct FigureCounts {
+  std::size_t read = 0;
+  std::size_t literal = 0;
+};
+
+std::expected<FigureCounts, std::string> check_page_figures(
+    const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
+    std::string_view benchmarks);
+
 // The readable words of the page: prose outside tables, markers, comments and slots; headings;
 // the why cells; the group paragraphs. A word is a whitespace token with a letter or a digit,
 // after link targets, markers and comments are removed.

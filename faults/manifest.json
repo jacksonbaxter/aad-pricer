@@ -14939,8 +14939,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
-          "replace": "    if (f.text.empty()) {"
+          "find": "                             std::to_string(f.line));\n    }\n    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "                             std::to_string(f.line));\n    }\n    if (f.text.empty()) {"
         }
       ],
       "preset": "release",
@@ -18100,6 +18100,101 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-number-uncovered",
+      "kind": "check",
+      "covers": "every number of a BENCHMARKS.md line stating a row that cites registered run 5 is in a row of results/benchmarks-figures.csv",
+      "bug": "A figure of the run on BENCHMARKS.md with no row of the table stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      if (!in_a_row) {",
+          "replace": "      if (number == 0 && !in_a_row) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-value-unchecked",
+      "kind": "check",
+      "covers": "a row of results/benchmarks-figures.csv reads as written from the file or summary it names",
+      "bug": "A row whose file gives another figure than the line's is taken.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto value = check_figure_value(f, benchmarks, files, where); !value) {",
+          "replace": "    if (auto value = check_figure_value(f, benchmarks, files, where); f.kind == \"?\" && !value) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-table-optional",
+      "kind": "check",
+      "covers": "results/benchmarks-figures.csv may be absent only while no row cites a file of registered run 5",
+      "bug": "Without the table, BENCHMARKS.md's figures of the run are read by nothing and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (run.first == nullptr) {",
+          "replace": "    if (run.lines.size() < 1000000) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-text-off-line",
+      "kind": "check",
+      "covers": "a row of results/benchmarks-figures.csv whose text is not on its line is refused",
+      "bug": "A row reads a figure for a line that does not hold it, and the line's own number goes unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "                             \" is not a line this table covers\");\n    }\n    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "                             \" is not a line this table covers\");\n    }\n    if (f.text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-benchmarks-figures-file-refused",
+      "kind": "check",
+      "covers": "results/benchmarks-figures.csv is a file results/ may hold",
+      "bug": "The tool refuses the table the placing must write, so no placing can pass.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         name == kRemeasureName || name == kBenchmarksFiguresName)) {",
+          "replace": "         name == kRemeasureName)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheBenchmarksFiguresTable(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

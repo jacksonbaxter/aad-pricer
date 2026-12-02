@@ -788,6 +788,18 @@ TEST(Table, DocsReadsAHostsReplacedFolder) {
   expect_reason(dir, "results/linux-zen1/replaced/notes.md is not a results file");
 }
 
+// results/benchmarks-figures.csv is a file of results/, read when it is there.
+TEST(Table, DocsReadsTheBenchmarksFiguresTable) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  std::ofstream(repo / "results" / "benchmarks-figures.csv") << "page,line,text,kind,file,cells\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(repo / "results" / "benchmarks-figures.csv") << "page,line\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/benchmarks-figures.csv");
+}
+
 TEST(Table, DocsReadsTheTestsUnderTests) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");

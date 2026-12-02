@@ -336,6 +336,11 @@ struct DocsInputs {
   // step record (simd-rerun-steps-<stamp>.txt), each record of the second build's pricer unit
   // (unit-vectorisation-pricer-<stamp>.txt) and the run's summary (simd-rerun-summary.txt).
   std::map<std::string, std::string, std::less<>> run_records;
+  // results/benchmarks-figures.csv, when the tree has it: BENCHMARKS.md's figures of registered
+  // run 5, in results/writeup-figures.csv's schema and kinds; and every .txt file under results/,
+  // by its path from the root, which its rows may read.
+  std::optional<std::string> benchmarks_figures;
+  std::map<std::string, std::string, std::less<>> figure_files;
   // The files of each host's replaced/ folder: a binary's files at the commit a registered run
   // measured again, moved there when that host's new files were placed (results/
   // remeasure-notes.csv, form replaced). No row of a table shows them.

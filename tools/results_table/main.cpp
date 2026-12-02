@@ -42,6 +42,7 @@ constexpr std::string_view kFoldersName = "folders.csv";
 constexpr std::string_view kWhyName = "missed-why.csv";
 constexpr std::string_view kGroupsName = "missed-groups.csv";
 constexpr std::string_view kFiguresName = "writeup-figures.csv";
+constexpr std::string_view kBenchmarksFiguresName = "benchmarks-figures.csv";
 constexpr std::string_view kRetiredName = "retired-names.csv";
 constexpr std::string_view kRegistrationsName = "registrations.csv";
 constexpr std::string_view kRemeasureName = "remeasure-notes.csv";
@@ -185,8 +186,9 @@ bool read_host_directory(const fs::path& path, const std::string& name,
 }
 
 // results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv,
-// retired-names.csv, registrations.csv, remeasure-notes.csv, the write-up's tables
-// (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per host, each of
+// retired-names.csv, registrations.csv, remeasure-notes.csv, benchmarks-figures.csv, the
+// write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per
+// host, each of
 // .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
@@ -200,7 +202,7 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
          name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
          name == kFiguresName || name == kRetiredName || name == kRegistrationsName ||
-         name == kRemeasureName)) {
+         name == kRemeasureName || name == kBenchmarksFiguresName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -348,6 +350,20 @@ bool read_table(const fs::path& root, std::string_view name, std::string& text) 
 
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
 // nothing.
+// BENCHMARKS.md's figures of registered run 5, and every results file its rows may read, when
+// results/benchmarks-figures.csv is there.
+void read_benchmarks_figures(const fs::path& root, aadp::results::DocsInputs& inputs) {
+  if (!fs::is_regular_file(root / "results" / kBenchmarksFiguresName)) {
+    return;
+  }
+  inputs.benchmarks_figures = slurp(root / "results" / kBenchmarksFiguresName);
+  for (const auto& entry : fs::recursive_directory_iterator(root / "results")) {
+    if (entry.is_regular_file() && entry.path().extension() == ".txt") {
+      inputs.figure_files[fs::relative(entry.path(), root).generic_string()] = slurp(entry.path());
+    }
+  }
+}
+
 int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
@@ -389,6 +405,7 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     inputs.registered_runs = slurp(root / "docs" / "REGISTERED-RUNS.md");
   }
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
+  read_benchmarks_figures(root, inputs);
   read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;

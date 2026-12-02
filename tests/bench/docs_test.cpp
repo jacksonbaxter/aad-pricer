@@ -79,6 +79,20 @@ void state(std::string& benchmarks, std::string_view id, std::string_view text) 
   benchmarks.insert(benchmarks.find('\n', heading) + 1, "- Measured " + std::string(text) + "\n");
 }
 
+// Adds to results/benchmarks-figures.csv (made if absent) a literal row for each of `numbers` on
+// the line of BENCHMARKS.md that holds `part`: a number of the target's words, not of a run.
+void literal_figures(DocsInputs& in, std::string_view part,
+                     std::initializer_list<std::string_view> numbers) {
+  const std::string_view before =
+      std::string_view(in.benchmarks).substr(0, in.benchmarks.find(part));
+  const std::string line = std::to_string(std::ranges::count(before, '\n') + 1);
+  std::string csv = in.benchmarks_figures.value_or("page,line,text,kind,file,cells\n");
+  for (const std::string_view n : numbers) {
+    csv += "BENCHMARKS.md," + line + "," + std::string(n) + ",literal,,the target's words\n";
+  }
+  in.benchmarks_figures = csv;
+}
+
 std::string stated_benchmarks(std::string_view aad1 = "met") {
   std::string out(kBenchmarks);
   state(out, "AAD-1", "on `linux-zen1`: " + std::string(aad1) + ".");
@@ -244,7 +258,9 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "17 held: the generator's own text (headings, sentences, links, this section)\n";
+    "22 held: the generator's own text (headings, sentences, links, this section)\n"
+    "0 held: BENCHMARKS.md's figures of registered run 5, read from results files\n"
+    "0 not held: BENCHMARKS.md's figures of registered run 5, given as literals\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -3081,6 +3097,7 @@ void add_summary(DocsInputs& in) {
   in.benchmarks +=
       "\n### RNG-4: inverse normal\n\n- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
   in.verdicts += kWaitingRng4;
+  in.benchmarks_figures = "page,line,text,kind,file,cells\n";
   in.run_records[std::string(kSummary)] =
       "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
       std::string(testing::kCommit) + "\nbinary_sha256: " + std::string(kRunBinary) + "\n\n" +
@@ -3416,6 +3433,10 @@ DocsInputs summary_inputs(std::string_view verdict, std::string_view scalar,
       "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran none\n"
       "row simd-math-inverse-normal-lanes-4 ran none\n");
   in.run_records[std::string(kSummary)] = summary_text(verdict);
+  literal_figures(in, "47 scalar, " + std::string(word), {"47"});
+  if (word == "waiting") {
+    literal_figures(in, "for the 47-scalar verdict", {"47"});
+  }
   return in;
 }
 
@@ -3666,6 +3687,71 @@ TEST(RunSummary, SimdOnesRowCitingTheRunCarriesTheSummarysRatios) {
       << docs->results_md;
   in.run_records[std::string(kSummary)] = summary_text("missed");
   expect_refused(in, std::string(kSummary) + ": no table rerun_simd1 and rerun_simd1_pricing");
+}
+
+// --- BENCHMARKS.md's figures of registered run 5 (results/benchmarks-figures.csv) ---
+
+// The number of the first line of `text` that holds `part`, from 1.
+std::size_t line_number(std::string_view text, std::string_view part) {
+  return static_cast<std::size_t>(std::ranges::count(text.substr(0, text.find(part)), '\n')) + 1;
+}
+
+// summary_inputs() with a figure of the run on RNG-4's line, the summary among the files a figure
+// may read, and `rows` (each "<line>" the line's number) as results/benchmarks-figures.csv.
+DocsInputs figure_inputs(std::string_view rows) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks =
+      swapped(in.benchmarks, "47 scalar, missed;", "47 scalar, missed at 52.1 cycles a value;");
+  in.figure_files[std::string(kSummary)] = in.run_records[std::string(kSummary)];
+  const std::string line = std::to_string(line_number(in.benchmarks, "at 52.1 cycles"));
+  std::string csv = "page,line,text,kind,file,cells\n" + std::string(rows);
+  for (std::size_t at = csv.find("<line>"); at != std::string::npos; at = csv.find("<line>")) {
+    csv.replace(at, 6, line);
+  }
+  in.benchmarks_figures = csv;
+  return in;
+}
+
+constexpr std::string_view kBarRow = "BENCHMARKS.md,<line>,47,literal,,the target's bar\n";
+
+std::size_t inventory_numbers(const Docs& docs, std::string_view kind) {
+  const auto row = std::ranges::find(docs.inventory, kind, &InventoryRow::kind);
+  return row == docs.inventory.end() ? 0 : row->numbers;
+}
+
+// Each number of a line stating a row that cites the run is in a row of the table: read as written
+// from the file it names, or a literal with its reason, counted as held by none.
+TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
+  const std::string summary(kSummary);
+  const auto docs =
+      render_docs(figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                                ",rerun_verdicts;RNG-4;novec\n"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_EQ(inventory_numbers(
+                *docs, "BENCHMARKS.md's figures of registered run 5, read from results files"),
+            1U);
+  EXPECT_EQ(
+      inventory_numbers(*docs, "BENCHMARKS.md's figures of registered run 5, given as literals"),
+      1U);
+
+  const DocsInputs in = figure_inputs(kBarRow);
+  const std::string line = std::to_string(line_number(in.benchmarks, "at 52.1 cycles"));
+  expect_refused(in, "BENCHMARKS.md: line " + line +
+                         ": 52.1 is in no row of results/benchmarks-figures.csv for that line");
+  expect_refused(
+      figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                    ",rerun_verdicts;RNG-4;plain\n"),
+      "results/benchmarks-figures.csv: line 3: 52.1 is written, and " + summary + " gives 48.3");
+  expect_refused(
+      figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                    ",rerun_verdicts;RNG-4;novec\nBENCHMARKS.md,<line>,99.9,literal,,a\n"),
+      "results/benchmarks-figures.csv: line 4: \"99.9\" is not on line " + line +
+          " of BENCHMARKS.md");
+  DocsInputs absent = figure_inputs(kBarRow);
+  absent.benchmarks_figures.reset();
+  expect_refused(absent,
+                 "results/benchmarks-figures.csv is missing, and RNG-4 on linux-zen1 "
+                 "cites a file of registered run 5");
 }
 
 // A summary is its host's, of the run whose files the host has, beside its step record.
