@@ -8,6 +8,13 @@
 //   results/stated.csv     for each met or missed verdict row, the words of its line that state it
 //   results/folders.csv    for each folder under results/<host>/, what it holds and where that is
 //                          explained; the pages read no file in such a folder
+//   results/retired-names.csv   benchmark names a bench no longer writes, each with its
+//                          successors: a later file holding each name of an earlier one, or a
+//                          successor of it, replaces it, and a counted row citing a retired name is
+//                          refused once its host holds a successor
+//   results/registrations.csv   which heading of docs/REGISTERED-RUNS.md each registered run's
+//                          results file answers; its section links the heading, and nothing more
+//   docs/REGISTERED-RUNS.md   read for its headings only
 //   BENCHMARKS.md         each target's heading, quoted as the target's name, and its
 //                          "Measured" lines, which verdicts.csv must answer row for row
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
@@ -278,6 +285,9 @@ struct DocsInputs {
   std::vector<std::string> references;  // "references/<name>", every file under references/
   std::string folders_table;            // results/folders.csv
   std::vector<DocsFolder> folders;
+  std::string retired_names;    // results/retired-names.csv
+  std::string registrations;    // results/registrations.csv
+  std::string registered_runs;  // docs/REGISTERED-RUNS.md
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text

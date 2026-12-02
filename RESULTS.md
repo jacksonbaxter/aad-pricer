@@ -1384,6 +1384,8 @@ Checks: value-bits pass (0 of its bound); skip-equals-tape pass (0 of its bound)
 
 `report_barrier_bias`, commit `b61e52bb91bb`, claim `result`, started 2026-12-01T22:25:57Z. Targets: none. Timings: no. Derived from the option chain: no.
 
+Registration: [3. The barrier treatments' bias under exact GBM steps (linux-zen1)](docs/REGISTERED-RUNS.md#3-the-barrier-treatments-bias-under-exact-gbm-steps-linux-zen1).
+
 | row | against | value | value_se | value_reference_id | value_reference | value_bias | value_bias_over_se | value_expected | value_ok | delta | delta_se | delta_reference_id | delta_reference | delta_bias | delta_bias_over_se | delta_expected | delta_ok |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | bridge | continuous | 4.394370450259619 | 0.004228249859055217 | O7 | 4.397502559963 | -0.0031321097033805145 | -0.7407579513478351 | unbiased | yes | 0.8559744390401456 | 0.0011361968777778568 | CB095.delta | 0.856602957897 | -0.0006285188568544431 | -0.5531777715176294 | unbiased | yes |
@@ -3647,7 +3649,7 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 
 | numbers | kind | held by a check | how |
 |---|---|---|---|
-| 13889 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
+| 13891 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
 | 48 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
 | 4 | other rows' conditions | no | copied from results/verdicts.csv |
@@ -3656,4 +3658,4 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 | 434 | runs' conditions in words, wherever shown | no | copied from results/run_conditions.csv; only its spans are checked |
 | 384 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14359; held by none: 907.
+Held by a check: 14361; held by none: 907.

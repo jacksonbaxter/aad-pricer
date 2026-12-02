@@ -24,6 +24,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "results/results_file.hpp"
@@ -34,10 +35,13 @@ inline constexpr std::string_view kAadSectionPrefix = "aad_";
 
 // The AAD tables of every file that has AAD sections, in file order; empty if none has. The
 // caller has admitted the files (results/table.hpp). A workload named in `notes` gets its note as
-// a paragraph under its heading, in every file.
+// a paragraph under its heading, in every file. A file equal to one in `registrations` gets an
+// item in the list that opens its tables: its registration, the link given.
 using WorkloadNotes = std::map<std::string, std::string, std::less<>>;
+using FileLinks = std::vector<std::pair<ResultsFile, std::string>>;
 std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files,
-                                                          const WorkloadNotes& notes = {});
+                                                          const WorkloadNotes& notes = {},
+                                                          const FileLinks& registrations = {});
 
 // One AAD section of a file, read as the tables read it, for the headline (results/docs.hpp).
 struct AadWorkload {

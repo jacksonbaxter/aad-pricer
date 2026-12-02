@@ -75,14 +75,20 @@ std::string list_text(const std::vector<std::string>& items, std::string_view no
 
 // One report section as a table: its title, where it comes from, then a column per report column,
 // the unit in the header. Every cell is in a character set without `|`, so cell() is a guard only.
-std::string report_table(const ResultsFile& file, const ReportTable& table) {
+// A registration, a link, stands on a line of its own above the table.
+std::string report_table(const ResultsFile& file, const ReportTable& table,
+                         std::string_view registration) {
   std::string out = "#### " + cell(table.title) + "\n\n";
   out += "`" + std::string(kReportPrefix) + table.name + "`, commit `" +
          cell(file.required("commit").substr(0, kShortCommit)) + "`, claim `" +
          cell(file.required("claim")) + "`, started " + cell(file.required("run_started_at")) +
          ". Targets: " + list_text(table.targets, "none") +
          ". Timings: " + (table.timing ? "yes" : "no") +
-         ". Derived from the option chain: " + (table.uses_chain ? "yes" : "no") + ".\n\n| row";
+         ". Derived from the option chain: " + (table.uses_chain ? "yes" : "no") + ".\n\n";
+  if (!registration.empty()) {
+    out += "Registration: " + std::string(registration) + ".\n\n";
+  }
+  out += "| row";
   std::string rule = "|---";
   for (const ReportColumn& column : table.columns) {
     out +=
@@ -225,8 +231,14 @@ std::expected<std::string, std::string> render_report_tables(std::span<const Res
     if (!tables) {
       return std::unexpected(tables.error().detail);
     }
+    // A registration is said once, under the file's first table.
+    const auto registered =
+        std::ranges::find(options.registrations, file, &FileLinks::value_type::first);
+    std::string_view registration =
+        registered == options.registrations.end() ? std::string_view{} : registered->second;
     for (const ReportTable& table : *tables) {
-      out += (out.empty() ? "" : "\n") + report_table(file, table);
+      out += (out.empty() ? "" : "\n") + report_table(file, table, registration);
+      registration = {};
     }
     const ResultsSection* attribution = file.section(kAttributionSection);
     const bool uses_chain = std::ranges::any_of(*tables, &ReportTable::uses_chain);
@@ -288,7 +300,7 @@ std::expected<std::string, std::string> render_host_table(std::span<const Result
         "max (ns) | load1 start | load1 end | commit | claim |\n"
         "|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     out += rows;
-    auto aad = render_aad_tables(benchmarks, options.workload_notes);
+    auto aad = render_aad_tables(benchmarks, options.workload_notes, options.registrations);
     if (!aad) {
       return std::unexpected(aad.error());
     }

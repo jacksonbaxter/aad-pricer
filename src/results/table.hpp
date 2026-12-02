@@ -11,6 +11,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "results/json_lite.hpp"
 #include "results/results_file.hpp"
@@ -25,6 +27,10 @@ struct TableOptions {
   bool host_heading = true;
   // A paragraph under the heading of each AAD workload named here, in every file that has it.
   std::map<std::string, std::string, std::less<>> workload_notes;
+  // The registration of each file equal to one given here, a Markdown link to its heading in
+  // docs/REGISTERED-RUNS.md: one line under the line of the file's first report table, or one
+  // item of the list that opens its AAD tables. Nothing else is said of it.
+  std::vector<std::pair<ResultsFile, std::string>> registrations;
 };
 
 // One table. Refuses files from more than one host, and any file that is not reportable unless

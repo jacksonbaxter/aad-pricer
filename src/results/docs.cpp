@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "results/aad_table.hpp"
+#include "results/json_lite.hpp"
 #include "results/report.hpp"
 #include "results/results_file.hpp"
 #include "results/stamp.hpp"
@@ -1322,6 +1323,9 @@ struct ResultsEntry {
   ResultsFile file;
   std::vector<AadWorkload> workloads;
   std::vector<ReportTable> reports;  // A report file's tables; empty for a benchmark file
+  // The names in its benchmark section, each a run_name up to its first '/', sorted, each once;
+  // empty for a report file.
+  std::vector<std::string> benchmarks;
 };
 
 struct FaultEntry {
@@ -1343,6 +1347,31 @@ struct HostFiles {
 };
 
 using Hosts = std::map<std::string, HostFiles, std::less<>>;
+
+// The benchmark names of a file's benchmark section, as ResultsEntry keeps them; none for a file
+// without one.
+std::expected<std::vector<std::string>, std::string> benchmark_names(const ResultsFile& file) {
+  std::vector<std::string> names;
+  const ResultsSection* section = file.section(kBenchmarkSection);
+  if (section == nullptr) {
+    return names;
+  }
+  const auto json = parse_json(section->body);
+  if (!json) {
+    return std::unexpected("benchmark JSON: " + json.error());
+  }
+  if (const JsonValue* list = find_member(*json, "benchmarks"); list != nullptr) {
+    for (const JsonValue& entry : list->items) {
+      if (const JsonValue* run_name = find_member(entry, "run_name"); run_name != nullptr) {
+        names.push_back(run_name->text.substr(0, run_name->text.find('/')));
+      }
+    }
+  }
+  std::ranges::sort(names);
+  const auto repeated = std::ranges::unique(names);
+  names.erase(repeated.begin(), repeated.end());
+  return names;
+}
 
 std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
   const std::string where = in.host_dir + "/" + in.name;
@@ -1386,10 +1415,15 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
     }
     reports = std::move(*tables);
   }
+  auto names = benchmark_names(*file);
+  if (!names) {
+    return std::unexpected(where + ": " + names.error());
+  }
   host.results.push_back({.name = in.name,
                           .file = std::move(*file),
                           .workloads = std::move(*workloads),
-                          .reports = std::move(reports)});
+                          .reports = std::move(reports),
+                          .benchmarks = std::move(*names)});
   return {};
 }
 
@@ -1608,7 +1642,11 @@ std::expected<Evaluated, std::string> evaluate_largest(const HeadlineRow& row,
         continue;
       }
       const double value = parse_number(field->second).value_or(-1.0);
-      if (value >= 0.0 && (best_entry == nullptr || value > best)) {
+      // A tie goes to the file started later, which a row brought up to date cites.
+      const bool tie_later =
+          best_entry != nullptr && value == best &&
+          entry.file.required("run_started_at") > best_entry->file.required("run_started_at");
+      if (value >= 0.0 && (best_entry == nullptr || value > best || tie_later)) {
         best_entry = &entry;
         best = value;
         best_workload = w.fields.at("workload");
@@ -2207,9 +2245,191 @@ std::string folders_note(std::string_view label, const HostFiles& host) {
   return out;
 }
 
+// --- results/registrations.csv: the registration each registered run's file answers ---
+
+constexpr std::string_view kRegistrationsHeader = "host,files,registration";
+
+// One row: a host, a file's name or a pattern of names ('*' any run of characters), and the text
+// of a heading of docs/REGISTERED-RUNS.md, the rest of the line.
+struct Registration {
+  std::size_t line = 0;
+  std::string host;
+  std::string files;
+  std::string heading;
+};
+
+// Whether `name` matches `pattern`, in which '*' stands for any run of characters.
+bool matches(std::string_view pattern, std::string_view name) {
+  std::size_t p = 0;
+  std::size_t n = 0;
+  std::size_t star = std::string_view::npos;
+  std::size_t resume = 0;
+  while (n < name.size()) {
+    if (p < pattern.size() && pattern[p] == '*') {
+      star = p++;
+      resume = n;
+    } else if (p < pattern.size() && pattern[p] == name[n]) {
+      ++p;
+      ++n;
+    } else if (star != std::string_view::npos) {
+      p = star + 1;
+      n = ++resume;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.size() && pattern[p] == '*') {
+    ++p;
+  }
+  return p == pattern.size();
+}
+
+std::expected<Registration, std::string> parse_registration_row(std::string_view line) {
+  const std::size_t first = line.find(',');
+  const std::size_t second =
+      first == std::string_view::npos ? std::string_view::npos : line.find(',', first + 1);
+  if (second == std::string_view::npos) {
+    return std::unexpected("a row is host,files,registration");
+  }
+  Registration row{.line = 0,
+                   .host = std::string(line.substr(0, first)),
+                   .files = std::string(line.substr(first + 1, second - first - 1)),
+                   .heading = std::string(line.substr(second + 1))};
+  if (std::ranges::find(kHostLabels, row.host) == kHostLabels.end()) {
+    return std::unexpected(row.host + " is not a host");
+  }
+  const bool pattern = !row.files.empty() && std::ranges::all_of(row.files, [](char c) {
+    return is_alnum(c) || c == '.' || c == '-' || c == '_' || c == '*';
+  });
+  if (!pattern) {
+    return std::unexpected(row.files + " is not a file's name or a pattern of names");
+  }
+  if (row.heading.empty()) {
+    return std::unexpected("a row names the heading of its registration");
+  }
+  return row;
+}
+
+// Empty text, or text of comments alone, is no row.
+std::expected<std::vector<Registration>, std::string> parse_registrations(std::string_view text) {
+  std::vector<Registration> rows;
+  bool header = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    if (!header) {
+      if (line != kRegistrationsHeader) {
+        return std::unexpected("results/registrations.csv: the header is not " +
+                               std::string(kRegistrationsHeader));
+      }
+      header = true;
+      continue;
+    }
+    auto row = parse_registration_row(line);
+    if (!row) {
+      return std::unexpected("results/registrations.csv: line " + std::to_string(number) + ": " +
+                             row.error());
+    }
+    row->line = number;
+    rows.push_back(std::move(*row));
+  }
+  return rows;
+}
+
+// Each host's registered files, each with the link to its registration's heading.
+using RegisteredFiles = std::map<std::string, FileLinks, std::less<>>;
+
+// Whether a page has a heading of exactly this text, at any level.
+bool has_heading(std::string_view page, std::string_view heading) {
+  return std::ranges::any_of(lines(page), [heading](std::string_view line) {
+    return line.starts_with('#') && heading_text(line) == heading;
+  });
+}
+
+// Gives each file a row matches its link: refused when the page has no such heading, when the row
+// matches no results file of its host, when a file is a second row's, and when a file has no AAD
+// or report section to carry the line.
+std::expected<void, std::string> place_registration(const Registration& row, std::string_view page,
+                                                    const Hosts& hosts,
+                                                    std::map<std::string, std::size_t>& placed,
+                                                    RegisteredFiles& out) {
+  const std::string at = "results/registrations.csv: line " + std::to_string(row.line) + ": ";
+  if (!has_heading(page, row.heading)) {
+    return std::unexpected(at + "docs/REGISTERED-RUNS.md has no heading \"" + row.heading + "\"");
+  }
+  const std::string anchor = anchor_of(row.heading);
+  if (anchor.empty()) {
+    return std::unexpected(at + "the heading \"" + row.heading +
+                           "\" has a byte outside ASCII, whose anchor is not settled");
+  }
+  const std::string link = "[" + row.heading + "](docs/REGISTERED-RUNS.md#" + anchor + ")";
+  const auto host = hosts.find(row.host);
+  const std::string none = at + row.files + " matches no results file of " + row.host;
+  if (host == hosts.end()) {
+    return std::unexpected(none);
+  }
+  std::size_t matched = 0;
+  for (const ResultsEntry& e : host->second.results) {
+    if (!matches(row.files, e.name)) {
+      continue;
+    }
+    ++matched;
+    const auto [earlier, fresh] = placed.emplace(row.host + "/" + e.name, row.line);
+    if (!fresh) {
+      return std::unexpected(at + e.name + " is registered by line " +
+                             std::to_string(earlier->second) + " already");
+    }
+    if (e.workloads.empty() && e.reports.empty()) {
+      return std::unexpected(at + e.name + " has no AAD or report section to carry the link");
+    }
+    out[row.host].emplace_back(e.file, link);
+  }
+  if (matched == 0) {
+    return std::unexpected(none);
+  }
+  return {};
+}
+
+std::expected<RegisteredFiles, std::string> registered_files(const DocsInputs& inputs,
+                                                             const Hosts& hosts) {
+  const auto rows = parse_registrations(inputs.registrations);
+  if (!rows) {
+    return std::unexpected(rows.error());
+  }
+  RegisteredFiles out;
+  std::map<std::string, std::size_t> placed;
+  for (const Registration& row : *rows) {
+    if (auto done = place_registration(row, inputs.registered_runs, hosts, placed, out); !done) {
+      return std::unexpected(done.error());
+    }
+  }
+  return out;
+}
+
+// A generated section links a registration and says nothing of prediction: the result is the
+// run's word, and whether it was predicted is the registration's to say.
+std::expected<void, std::string> says_no_prediction(std::string_view label,
+                                                    std::string_view section) {
+  std::string lower(section);
+  std::ranges::transform(lower, lower.begin(), ascii_lower);
+  for (const std::string_view words : {"as predicted", "as registered", "the prediction held"}) {
+    if (lower.contains(words)) {
+      return std::unexpected("the section of " + std::string(label) + " says \"" +
+                             std::string(words) +
+                             "\": a generated section links a registration and says nothing of "
+                             "prediction");
+    }
+  }
+  return {};
+}
+
 std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
                                                      const Conditions& conditions,
-                                                     const std::vector<VerdictRow>& verdicts) {
+                                                     const std::vector<VerdictRow>& verdicts,
+                                                     const FileLinks& registrations) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
                     files_table(label, host, conditions) + folders_note(label, host);
@@ -2223,7 +2443,8 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
   }
   const TableOptions options{.iteration = false,
                              .host_heading = false,
-                             .workload_notes = waiting_notes(label, host, verdicts)};
+                             .workload_notes = waiting_notes(label, host, verdicts),
+                             .registrations = registrations};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
     if (!table) {
@@ -2388,37 +2609,156 @@ std::expected<void, std::string> check_against_benchmarks(const std::vector<Verd
   return {};
 }
 
-// The later run that replaces `entry` for one of its workloads or report tables, in its build,
-// or null when it is the latest of each.
-const ResultsEntry* later_run(const ResultsEntry& entry, const HostFiles& host, std::string& what) {
-  const std::string_view build = entry.file.required("simd_cmake_target");
-  const std::string_view started = entry.file.required("run_started_at");
-  for (const ResultsEntry& other : host.results) {
-    if (&other == &entry || other.file.required("simd_cmake_target") != build ||
-        other.file.required("claim") != entry.file.required("claim") ||
-        !(other.file.required("run_started_at") > started)) {
+// --- results/retired-names.csv: benchmark names a bench no longer writes ---
+
+constexpr std::string_view kRetiredHeader = "retired,successors,why";
+
+// One row: a retired benchmark name, the names that time what it timed (space-separated in the
+// file), and why, the rest of the line.
+struct RetiredName {
+  std::string name;
+  std::vector<std::string> successors;
+  std::string why;
+};
+
+using Retired = std::vector<RetiredName>;
+
+// A benchmark name: letters, digits, '.', '-' and '_'.
+bool is_benchmark_name(std::string_view name) {
+  return !name.empty() && std::ranges::all_of(name, [](char c) {
+    return is_alnum(c) || c == '.' || c == '-' || c == '_';
+  });
+}
+
+std::expected<RetiredName, std::string> parse_retired_row(std::string_view line) {
+  const std::size_t first = line.find(',');
+  const std::size_t second =
+      first == std::string_view::npos ? std::string_view::npos : line.find(',', first + 1);
+  if (second == std::string_view::npos) {
+    return std::unexpected("a row is retired,successors,why");
+  }
+  RetiredName row{.name = std::string(line.substr(0, first)),
+                  .successors = {},
+                  .why = std::string(line.substr(second + 1))};
+  if (!is_benchmark_name(row.name)) {
+    return std::unexpected(row.name + " is not a benchmark name");
+  }
+  for (const std::string_view successor : split(line.substr(first + 1, second - first - 1), ' ')) {
+    if (successor.empty()) {
       continue;
     }
-    for (const AadWorkload& w : entry.workloads) {
-      const auto name = w.fields.find("workload");
-      const bool shared =
-          name != w.fields.end() && std::ranges::any_of(other.workloads, [&](const AadWorkload& o) {
-            const auto n = o.fields.find("workload");
-            return n != o.fields.end() && n->second == name->second;
-          });
-      if (shared) {
-        what = name->second;
-        return &other;
-      }
+    if (!is_benchmark_name(successor)) {
+      return std::unexpected(std::string(successor) + " is not a benchmark name");
     }
-    for (const ReportTable& table : entry.reports) {
-      if (std::ranges::find(other.reports, table.name, &ReportTable::name) != other.reports.end()) {
-        what = table.name;
-        return &other;
+    if (successor == row.name) {
+      return std::unexpected(row.name + " is its own successor");
+    }
+    row.successors.emplace_back(successor);
+  }
+  if (row.successors.empty()) {
+    return std::unexpected(row.name + " has no successor");
+  }
+  if (row.why.empty()) {
+    return std::unexpected(row.name + " gives no why");
+  }
+  return row;
+}
+
+// Empty text, or text of comments alone, is no row.
+std::expected<Retired, std::string> parse_retired_names(std::string_view text) {
+  Retired rows;
+  bool header = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    if (!header) {
+      if (line != kRetiredHeader) {
+        return std::unexpected("results/retired-names.csv: the header is not " +
+                               std::string(kRetiredHeader));
       }
+      header = true;
+      continue;
+    }
+    const std::string at = "results/retired-names.csv: line " + std::to_string(number) + ": ";
+    auto row = parse_retired_row(line);
+    if (!row) {
+      return std::unexpected(at + row.error());
+    }
+    if (std::ranges::find(rows, row->name, &RetiredName::name) != rows.end()) {
+      return std::unexpected(at + "a second row for " + row->name);
+    }
+    rows.push_back(std::move(*row));
+  }
+  return rows;
+}
+
+bool holds_benchmark(const ResultsEntry& entry, std::string_view name) {
+  return std::ranges::find(entry.benchmarks, name) != entry.benchmarks.end();
+}
+
+// Whether `later` holds `name`, or a successor the retired list gives it.
+bool holds_name(const ResultsEntry& later, std::string_view name, const Retired& retired) {
+  if (holds_benchmark(later, name)) {
+    return true;
+  }
+  const auto row = std::ranges::find(retired, name, &RetiredName::name);
+  return row != retired.end() &&
+         std::ranges::any_of(row->successors,
+                             [&later](const std::string& s) { return holds_benchmark(later, s); });
+}
+
+// What `other` runs again of `entry`, being of its build and claim and started later: a workload,
+// a report table, or all its benchmarks, when `other` holds each of its benchmark names or a
+// successor of it (a file that holds only some of them replaces nothing). Empty if nothing.
+std::string rerun_of(const ResultsEntry& entry, const ResultsEntry& other, const Retired& retired) {
+  if (&other == &entry ||
+      other.file.required("simd_cmake_target") != entry.file.required("simd_cmake_target") ||
+      other.file.required("claim") != entry.file.required("claim") ||
+      !(other.file.required("run_started_at") > entry.file.required("run_started_at"))) {
+    return {};
+  }
+  for (const AadWorkload& w : entry.workloads) {
+    const auto name = w.fields.find("workload");
+    const bool shared =
+        name != w.fields.end() && std::ranges::any_of(other.workloads, [&](const AadWorkload& o) {
+          const auto n = o.fields.find("workload");
+          return n != o.fields.end() && n->second == name->second;
+        });
+    if (shared) {
+      return name->second;
     }
   }
-  return nullptr;
+  for (const ReportTable& table : entry.reports) {
+    if (std::ranges::find(other.reports, table.name, &ReportTable::name) != other.reports.end()) {
+      return table.name;
+    }
+  }
+  const bool every = !entry.benchmarks.empty() &&
+                     std::ranges::all_of(entry.benchmarks, [&](const std::string& name) {
+                       return holds_name(other, name, retired);
+                     });
+  return every ? "every benchmark of " + entry.name : std::string();
+}
+
+struct LaterRun {
+  const ResultsEntry* entry = nullptr;
+  std::string what;
+};
+
+// Every later run that replaces `entry` for one of its workloads or report tables, or for all its
+// benchmarks, in its build: none when it is the latest of each.
+std::vector<LaterRun> later_runs(const ResultsEntry& entry, const HostFiles& host,
+                                 const Retired& retired) {
+  std::vector<LaterRun> out;
+  for (const ResultsEntry& other : host.results) {
+    if (std::string what = rerun_of(entry, other, retired); !what.empty()) {
+      out.push_back({.entry = &other, .what = std::move(what)});
+    }
+  }
+  return out;
 }
 
 // Whether `text` holds `word` with no letter, digit, '-' or '_' on either side.
@@ -2443,39 +2783,46 @@ bool names_file(std::string_view text, std::string_view name) {
                                     stem[stem.size() - 7] == 'T' && holds_word(text, stem));
 }
 
-// ", and <later> is a later run of <what> in build <build>: the ", or empty if no later run of
-// what `e` holds is committed.
-std::string replaced(const ResultsEntry& e, const HostFiles& host) {
-  std::string what;
-  const ResultsEntry* later = later_run(e, host, what);
-  if (later == nullptr) {
-    return {};
+// ", and <later> is a later run of <what> in build <build>: the ", for the first later run of what
+// `e` holds whose file `named` does not hold, or empty if there is none. A row or line that names
+// the earlier file beside every later one speaks of each run, and stands.
+std::string replaced(const ResultsEntry& e, const HostFiles& host, const Retired& retired,
+                     const std::function<bool(const std::string&)>& named) {
+  for (const LaterRun& later : later_runs(e, host, retired)) {
+    if (named(later.entry->name)) {
+      continue;
+    }
+    std::string out = ", and ";
+    out += later.entry->name;
+    out += " is a later run of ";
+    out += later.what;
+    out += " in build ";
+    out += e.file.required("simd_cmake_target");
+    out += ": the ";
+    return out;
   }
-  std::string out = ", and ";
-  out += later->name;
-  out += " is a later run of ";
-  out += what;
-  out += " in build ";
-  out += e.file.required("simd_cmake_target");
-  out += ": the ";
-  return out;
+  return {};
 }
 
-// A verdicts row cites only the latest run of what it cites.
+// A verdicts row cites only the latest run of what it cites, or every later run beside an earlier
+// one.
 std::expected<void, std::string> rows_cite_latest(const std::vector<VerdictRow>& rows,
-                                                  const Hosts& hosts) {
+                                                  const Hosts& hosts, const Retired& retired) {
   for (const VerdictRow& row : rows) {
     const auto host = hosts.find(row.host);
     if (host == hosts.end()) {
       continue;  // check_cited_files refuses what this host does not hold
     }
+    const auto cites = [&row](const std::string& name) {
+      return std::ranges::find(row.files, "results/" + row.host + "/" + name) != row.files.end();
+    };
     for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
       const std::string name = path.substr(path.rfind('/') + 1);
       const auto entry = std::ranges::find(host->second.results, name, &ResultsEntry::name);
       if (entry == host->second.results.end() || path != "results/" + row.host + "/" + name) {
         continue;
       }
-      if (const std::string why = replaced(*entry, host->second); !why.empty()) {
+      if (const std::string why = replaced(*entry, host->second, retired, cites); !why.empty()) {
         std::string error = "results/verdicts.csv: " + target_on({row.target, row.host});
         error += " cites ";
         error += name;
@@ -2488,19 +2835,21 @@ std::expected<void, std::string> rows_cite_latest(const std::vector<VerdictRow>&
   return {};
 }
 
-// A counted "Measured" line names only the latest run of what it names.
+// A counted "Measured" line names only the latest run of what it names, or every later run beside
+// an earlier one.
 std::expected<void, std::string> lines_name_latest(const std::vector<MeasuredLine>& lines,
-                                                   const Hosts& hosts) {
+                                                   const Hosts& hosts, const Retired& retired) {
   for (const MeasuredLine& line : lines) {
     if (line.waiting || line.not_counted) {
       continue;  // a line that is not counted may tell of an earlier run
     }
+    const auto names = [&line](const std::string& name) { return names_file(line.text, name); };
     for (const auto& [label, host] : hosts) {
       for (const ResultsEntry& e : host.results) {
         if (!names_file(line.text, e.name)) {
           continue;
         }
-        if (const std::string why = replaced(e, host); !why.empty()) {
+        if (const std::string why = replaced(e, host, retired, names); !why.empty()) {
           return std::unexpected("BENCHMARKS.md line " + std::to_string(line.line) +
                                  ": a \"Measured\" line of " + line.target + " names " + e.name +
                                  why + "line is the writer's to bring up to date");
@@ -2511,15 +2860,180 @@ std::expected<void, std::string> lines_name_latest(const std::vector<MeasuredLin
   return {};
 }
 
+// "<file> holds its successor <name>" for the first file of the host holding a successor of
+// `name`, or empty if `name` is not retired or no file holds one.
+std::string successor_held(std::string_view name, const HostFiles& host, const Retired& retired) {
+  const auto row = std::ranges::find(retired, name, &RetiredName::name);
+  if (row == retired.end()) {
+    return {};
+  }
+  for (const ResultsEntry& other : host.results) {
+    for (const std::string& successor : row->successors) {
+      if (holds_benchmark(other, successor)) {
+        return other.name + " holds its successor " + successor;
+      }
+    }
+  }
+  return {};
+}
+
+// A counted row cites no file holding a retired benchmark name once a file of its host holds a
+// successor of that name, whatever its build: the row is the writer's to bring up to date.
+std::expected<void, std::string> rows_cite_no_retired(const std::vector<VerdictRow>& rows,
+                                                      const Hosts& hosts, const Retired& retired) {
+  for (const VerdictRow& row : rows) {
+    const auto host = hosts.find(row.host);
+    if (!is_counted(row) || row.basis != "files" || host == hosts.end()) {
+      continue;
+    }
+    for (const std::string& path : row.files) {
+      const auto entry = std::ranges::find(host->second.results, path.substr(path.rfind('/') + 1),
+                                           &ResultsEntry::name);
+      if (entry == host->second.results.end()) {
+        continue;  // check_cited_files refuses a file the host does not hold
+      }
+      for (const std::string& name : entry->benchmarks) {
+        if (const std::string held = successor_held(name, host->second, retired); !held.empty()) {
+          std::string error = "results/verdicts.csv: " + target_on({row.target, row.host});
+          error += " cites ";
+          error += entry->name;
+          error += ", which holds ";
+          error += name;
+          error += ", a retired name, and ";
+          error += held;
+          error += ": the row is the writer's to bring up to date";
+          return std::unexpected(error);
+        }
+      }
+    }
+  }
+  return {};
+}
+
+// A results file a line names by its stamped name, "<name>-20261117T083521Z" with ".txt" or not,
+// as the line writes it, with the path before it if there is one.
+struct StampedName {
+  std::string written;
+  std::string host;        // the host of a "results/<host>/" path; empty for a name with no path
+  std::string stem;        // the name without ".txt"
+  bool elsewhere = false;  // under a host's folder, or a path outside results/<host>/
+};
+
+bool is_name_char(char c) { return is_alnum(c) || c == '.' || c == '-' || c == '_'; }
+
+constexpr std::size_t kStampLength = std::string_view("20261117T083521Z").size();
+
+// Whether a UTC stamp, 20261117T083521Z, starts at `at`.
+bool is_stamp_at(std::string_view text, std::size_t at) {
+  constexpr std::size_t kDate = 8;
+  if (at + kStampLength > text.size() || text[at + kDate] != 'T' ||
+      text[at + kStampLength - 1] != 'Z') {
+    return false;
+  }
+  const std::string_view stamp = text.substr(at, kStampLength);
+  return all_in(stamp.substr(0, kDate), '0', '9') &&
+         all_in(stamp.substr(kDate + 1, kStampLength - kDate - 2), '0', '9');
+}
+
+// The path of a stamped name that begins at `start`: whether it is a host's, and which.
+void read_path(std::string_view text, std::size_t start, StampedName& named, std::size_t& from) {
+  if (start == 0 || text[start - 1] != '/') {
+    return;
+  }
+  from = start - 1;
+  while (from > 0 && (is_name_char(text[from - 1]) || text[from - 1] == '/')) {
+    --from;
+  }
+  const std::string_view dir = text.substr(from, start - from);  // ends in '/'
+  constexpr std::string_view kResults = "results/";
+  const std::string_view host = dir.starts_with(kResults)
+                                    ? dir.substr(kResults.size(), dir.size() - kResults.size() - 1)
+                                    : std::string_view{};
+  named.elsewhere = host.empty() || host.contains('/');
+  named.host = named.elsewhere ? std::string() : std::string(host);
+}
+
+std::vector<StampedName> stamped_names(std::string_view text) {
+  std::vector<StampedName> out;
+  for (std::size_t at = 1; at + kStampLength <= text.size(); ++at) {
+    if (text[at - 1] != '-' || !is_stamp_at(text, at)) {
+      continue;
+    }
+    std::size_t start = at - 1;
+    while (start > 0 && is_name_char(text[start - 1])) {
+      --start;
+    }
+    std::size_t end = at + kStampLength;
+    if (text.substr(end).starts_with(".txt")) {
+      end += std::string_view(".txt").size();
+    }
+    if (start + 1 == at || (end < text.size() && is_name_char(text[end]) && text[end] != '.')) {
+      continue;  // no name before the stamp, or the stamp is inside a longer word
+    }
+    StampedName named{.written = {},
+                      .host = {},
+                      .stem = std::string(text.substr(start, at + kStampLength - start)),
+                      .elsewhere = false};
+    std::size_t from = start;
+    read_path(text, start, named, from);
+    named.written = std::string(text.substr(from, end - from));
+    out.push_back(std::move(named));
+  }
+  return out;
+}
+
+// Whether the tree holds the results file or fault report a line names, under its host if the
+// line gives one.
+bool in_tree(const StampedName& named, const Hosts& hosts) {
+  const std::string name = named.stem + ".txt";
+  const auto holds = [&name](const HostFiles& host) {
+    return std::ranges::find(host.results, name, &ResultsEntry::name) != host.results.end() ||
+           std::ranges::find(host.faults, name, &FaultEntry::name) != host.faults.end();
+  };
+  if (!named.host.empty()) {
+    const auto host = hosts.find(named.host);
+    return host != hosts.end() && holds(host->second);
+  }
+  return std::ranges::any_of(hosts, [&holds](const auto& entry) { return holds(entry.second); });
+}
+
+// A counted "Measured" line names, by its stamped name, only a results file the tree holds, under
+// the host its path gives. A host folder's files, which the pages do not read, and paths outside
+// results/<host>/ are not held to it.
+std::expected<void, std::string> lines_name_files(const std::vector<MeasuredLine>& lines,
+                                                  const Hosts& hosts) {
+  for (const MeasuredLine& line : lines) {
+    if (line.waiting || line.not_counted) {
+      continue;
+    }
+    for (const StampedName& named : stamped_names(line.text)) {
+      if (!named.elsewhere && !in_tree(named, hosts)) {
+        return std::unexpected("BENCHMARKS.md line " + std::to_string(line.line) +
+                               ": a \"Measured\" line of " + line.target + " names " +
+                               named.written + ", which is not a results file in the tree");
+      }
+    }
+  }
+  return {};
+}
+
 // A verdicts row cites, and a counted "Measured" line names, only the latest run of what it
-// cites: after a rerun, each is the writer's to bring up to date.
+// cites, or every later run beside an earlier one: after a rerun, each is the writer's to bring up
+// to date. A counted row cites no retired name its host has a successor of, and a counted line
+// names no results file the tree does not hold.
 std::expected<void, std::string> check_cites_latest(const std::vector<VerdictRow>& rows,
                                                     const std::vector<MeasuredLine>& lines,
-                                                    const Hosts& hosts) {
-  if (auto cited = rows_cite_latest(rows, hosts); !cited) {
+                                                    const Hosts& hosts, const Retired& retired) {
+  if (auto cited = rows_cite_latest(rows, hosts, retired); !cited) {
     return cited;
   }
-  return lines_name_latest(lines, hosts);
+  if (auto named = lines_name_latest(lines, hosts, retired); !named) {
+    return named;
+  }
+  if (auto retired_cited = rows_cite_no_retired(rows, hosts, retired); !retired_cited) {
+    return retired_cited;
+  }
+  return lines_name_files(lines, hosts);
 }
 
 std::expected<void, std::string> check_cited_files(const std::vector<VerdictRow>& rows,
@@ -3509,9 +4023,17 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!links) {
     return std::unexpected(links.error());
   }
+  const auto retired = parse_retired_names(inputs.retired_names);
+  if (!retired) {
+    return std::unexpected(retired.error());
+  }
+  const auto registered = registered_files(inputs, hosts);
+  if (!registered) {
+    return std::unexpected(registered.error());
+  }
   for (const auto& checked :
        {check_against_benchmarks(*verdicts, lines), check_cited_files(*verdicts, hosts, inputs),
-        check_cites_latest(*verdicts, lines, hosts),
+        check_cites_latest(*verdicts, lines, hosts, *retired),
         check_against_headline(*verdicts, spec->rows, cells),
         check_stated(*verdicts, *stated, lines)}) {
     if (!checked) {
@@ -3534,9 +4056,14 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
             .figures = headline_figures(spec->rows, cells)};
   std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs};
   for (const auto& [label, host] : hosts) {
-    auto section = host_section(label, host, *conditions, *verdicts);
+    const auto files = registered->find(label);
+    auto section = host_section(label, host, *conditions, *verdicts,
+                                files == registered->end() ? FileLinks{} : files->second);
     if (!section) {
       return std::unexpected(section.error());
+    }
+    if (auto plain = says_no_prediction(label, *section); !plain) {
+      return std::unexpected(plain.error());
     }
     docs.results_md += *section;
     computed.push_back(*section);

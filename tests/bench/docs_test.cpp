@@ -308,6 +308,31 @@ TEST(Docs, TheLatestRunOfAWorkloadAnswersItsTarget) {
       << docs->results_md;
 }
 
+// Two files tie for the largest value: the later one is linked, the file a verdict row brought up
+// to date cites. The second file is of another build, so it replaces nothing.
+TEST(Docs, ATieForTheLargestGoesToTheLaterFile) {
+  DocsInputs in = inputs();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "z-later.txt",
+                      .text = results_text("linux-zen1", section(), "2026-01-02T03:04:08Z", "2e6",
+                                           {"avx2", "AVX2"})});
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md, "| 46 MB of tape (`w`) | [linux-zen1](results/linux-zen1/z-later.txt)"))
+      << docs->results_md;
+  // Read first, started first: the later a.txt is linked.
+  in.files.back() = {.host_dir = "linux-zen1",
+                     .name = "0-first.txt",
+                     .text = results_text("linux-zen1", section(), "2026-01-02T03:04:05Z", "2e6",
+                                          {"avx2", "AVX2"})};
+  const auto earlier = render_docs(in);
+  ASSERT_TRUE(earlier.has_value()) << earlier.error();
+  EXPECT_TRUE(
+      has(earlier->results_md, "| 46 MB of tape (`w`) | [linux-zen1](results/linux-zen1/a.txt)"))
+      << earlier->results_md;
+}
+
 // a.txt is the baseline build's run; b.txt, later, is another build's. A row naming the baseline
 // build takes a.txt, a row naming none takes b.txt, and a build no file has is refused.
 TEST(Docs, AWorkloadRowCanNameItsBuild) {
@@ -533,6 +558,98 @@ TEST(DocsReport, TheBarrierBiasReportRendersAsAReportAndChangesNoRow) {
   EXPECT_EQ(r.substr(0, r.find("\n## linux-zen1\n")),
             before->results_md.substr(0, before->results_md.find("\n## linux-zen1\n")));
   EXPECT_NE(files, std::string::npos);
+}
+
+constexpr std::string_view kRegisteredRuns =
+    "# Registered runs\n\nIntro.\n\n## 3. The bias of each treatment (linux-zen1)\n\nText.\n\n"
+    "## 4. A plain rerun of `w` (linux-zen1)\n\nText.\n";
+
+constexpr std::string_view kBiasLink =
+    "[3. The bias of each treatment (linux-zen1)](docs/REGISTERED-RUNS.md#"
+    "3-the-bias-of-each-treatment-linux-zen1)";
+
+// inputs() with the barrier-bias report and the registrations `rows`.
+DocsInputs registered_inputs(std::string_view rows) {
+  DocsInputs in = inputs();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "barrier-bias-20260102T030406Z.txt",
+                      .text = barrier_bias_text()});
+  in.registered_runs = kRegisteredRuns;
+  in.registrations = "# a comment\nhost,files,registration\n" + std::string(rows);
+  return in;
+}
+
+// A file in results/registrations.csv, by its name or a pattern, carries one bare line that links
+// its registration's heading in docs/REGISTERED-RUNS.md: a report file under its first table's
+// line, a benchmark file in its AAD list. Nothing else is said of it.
+TEST(DocsReport, ARegisteredFileLinksItsRegistration) {
+  const auto bare = render_docs(registered_inputs(""));
+  ASSERT_TRUE(bare.has_value()) << bare.error();
+  EXPECT_FALSE(has(bare->results_md, "REGISTERED-RUNS.md")) << bare->results_md;
+
+  const auto docs = render_docs(
+      registered_inputs("linux-zen1,barrier-bias-*.txt,3. The bias of each treatment (linux-zen1)\n"
+                        "linux-zen1,a.txt,4. A plain rerun of `w` (linux-zen1)\n"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& r = docs->results_md;
+  const std::string line = "\nRegistration: " + std::string(kBiasLink) + ".\n\n";
+  const std::size_t at = r.find(line);
+  ASSERT_NE(at, std::string::npos) << r;
+  EXPECT_EQ(r.find(line, at + 1), std::string::npos) << r;
+  EXPECT_LT(r.find("#### Bias of each barrier treatment"), at);
+  EXPECT_GT(r.find("#### Verdict: every expectation of the bias table"), at);
+  EXPECT_TRUE(has(r,
+                  "- commit: 0123456789abcdef0123456789abcdef01234567\n- registration: [4. A plain "
+                  "rerun of `w` (linux-zen1)](docs/REGISTERED-RUNS.md#4-a-plain-rerun-of-w-linux-"
+                  "zen1)\n"))
+      << r;
+  // The rest of the page is as it was, but for the check's count of numbers.
+  EXPECT_EQ(r.substr(0, r.find("\n## linux-zen1\n")),
+            bare->results_md.substr(0, bare->results_md.find("\n## linux-zen1\n")));
+  EXPECT_EQ(docs->headline, bare->headline);
+}
+
+TEST(DocsReport, RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches) {
+  for (const auto& [rows, reason] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"linux-zen1,barrier-bias-*.txt,5. A run to come\n",
+            "results/registrations.csv: line 3: docs/REGISTERED-RUNS.md has no heading "
+            "\"5. A run to come\""},
+           {"linux-zen1,lw-worst-*.txt,3. The bias of each treatment (linux-zen1)\n",
+            "results/registrations.csv: line 3: lw-worst-*.txt matches no results file of "
+            "linux-zen1"},
+           {"mac-m4max,barrier-bias-*.txt,3. The bias of each treatment (linux-zen1)\n",
+            "line 3: barrier-bias-*.txt matches no results file of mac-m4max"},
+           {"linux,barrier-bias-*.txt,3. The bias of each treatment (linux-zen1)\n",
+            "line 3: linux is not a host"},
+           {"linux-zen1,results/a.txt,3. The bias of each treatment (linux-zen1)\n",
+            "line 3: results/a.txt is not a file's name or a pattern of names"},
+           {"linux-zen1,a.txt\n", "line 3: a row is host,files,registration"},
+           {"linux-zen1,*.txt,3. The bias of each treatment (linux-zen1)\n"
+            "linux-zen1,a.txt,4. A plain rerun of `w` (linux-zen1)\n",
+            "line 4: a.txt is registered by line 3 already"}}) {
+    const auto docs = render_docs(registered_inputs(rows));
+    ASSERT_FALSE(docs.has_value()) << rows;
+    EXPECT_TRUE(has(docs.error(), reason)) << docs.error();
+  }
+  DocsInputs header = registered_inputs("");
+  header.registrations = "host,file,registration\n";
+  const auto bad = render_docs(header);
+  ASSERT_FALSE(bad.has_value());
+  EXPECT_TRUE(
+      has(bad.error(), "results/registrations.csv: the header is not host,files,registration"))
+      << bad.error();
+  // The generated sections say nothing of prediction: a heading that would put it there is
+  // refused.
+  DocsInputs said = registered_inputs(
+      "linux-zen1,barrier-bias-*.txt,3. The bias of each treatment, as predicted\n");
+  said.registered_runs += "\n## 3. The bias of each treatment, as predicted\n";
+  const auto predicted = render_docs(said);
+  ASSERT_FALSE(predicted.has_value());
+  EXPECT_TRUE(has(predicted.error(),
+                  "the section of linux-zen1 says \"as predicted\": a generated "
+                  "section links a registration and says nothing of prediction"))
+      << predicted.error();
 }
 
 TEST(DocsReport, AReportCellAnswersItsTarget) {
@@ -1008,6 +1125,261 @@ TEST(Verdicts, ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused) {
   EXPECT_TRUE(has(docs->results_md, "[z-rerun.txt](results/linux-zen1/z-rerun.txt)"));
   EXPECT_TRUE(has(docs->results_md, "[a.txt](results/linux-zen1/a.txt)"));
   EXPECT_NE(docs->headline, first->headline);
+}
+
+// --- later runs by benchmark name, the retired names, and files a line names ---
+
+// A file of benchmark rows only, one a name, as the SIMD bench writes them.
+std::string named_text(std::string_view started, std::initializer_list<std::string_view> names,
+                       std::string_view build = "baseline", std::string_view label = "linux-zen1") {
+  ResultsFile raw = testing::raw_file();
+  testing::set_field(raw, "claim", "result");
+  testing::set_field(raw, "host_label", label);
+  testing::set_field(raw, "os", label == "mac-m4max" ? "macOS 27.2" : "Linux, synthetic");
+  testing::set_field(raw, "run_started_at", started);
+  testing::set_field(raw, "simd_cmake_target", build);
+  testing::set_field(raw, "simd_target", build == "avx2" ? "AVX2" : "SSE2");
+  raw.sections.clear();
+  std::string entries;
+  for (const std::string_view name : names) {
+    entries += std::string(entries.empty() ? "" : ", ") + R"({"run_name": ")" + std::string(name) +
+               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", )"
+               R"("time_unit": "ns", "real_time": 100})";
+  }
+  raw.sections.push_back({.name = std::string(kBenchmarkSection),
+                          .body = "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n"
+                                  "  \"benchmarks\": [" +
+                                  entries + "]\n}\n"});
+  for (const std::string_view name : names) {
+    raw.sections.push_back({.name = "histogram_" + std::string(name),
+                            .body = "unit ns\nbatches 60000\ngate_ns 200.0\np50 100\np99 120\n"
+                                    "max 900\n"});
+  }
+  testing::StampCase test_case;
+  test_case.raw = testing::text_of(raw);
+  test_case.request.current_host_label = std::string(label);
+  const auto stamped = test_case.run();
+  EXPECT_TRUE(stamped.has_value()) << stamped.error().detail;
+  return stamped.value_or("");
+}
+
+DocsFile named_file(std::string_view name, std::string_view started,
+                    std::initializer_list<std::string_view> names,
+                    std::string_view build = "baseline", std::string_view label = "linux-zen1") {
+  return {.host_dir = std::string(label),
+          .name = std::string(name),
+          .text = named_text(started, names, build, label)};
+}
+
+// judged_inputs() with AAD-8's row citing `also` (paths under results/linux-zen1/) beside a.txt.
+DocsInputs citing(std::initializer_list<std::string_view> also) {
+  DocsInputs in = judged_inputs();
+  std::string files = "results/linux-zen1/a.txt";
+  for (const std::string_view name : also) {
+    files += " results/linux-zen1/" + std::string(name);
+  }
+  in.verdicts = swapped(in.verdicts, "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,",
+                        "AAD-8,linux-zen1,,none,files," + files + ",");
+  return in;
+}
+
+constexpr std::string_view kRetired =
+    "# a comment\nretired,successors,why\n"
+    "simd-math.exp-scalar,simd-math.exp-novec simd-math.exp-plain simd-math.exp-indirect,timed "
+    "through a pointer, one call a value\n";
+
+constexpr std::string_view kOld = "2026-01-02T03:04:07Z";
+constexpr std::string_view kNew = "2026-01-02T03:04:09Z";
+
+// A later file of the same host, build and claim replaces an earlier one when it holds each of the
+// earlier one's benchmark names, or a successor the retired list gives it; a file holding only
+// some of them replaces nothing.
+TEST(Verdicts, ALaterFileHoldingEveryNameOrASuccessorReplacesTheEarlierOne) {
+  // A new combined file, without exp-scalar but with its successors, replaces the old one.
+  DocsInputs in = citing({"s1.txt"});
+  in.retired_names = kRetired;
+  in.files.push_back(named_file(
+      "s1.txt", kOld, {"simd-math.exp-scalar", "simd-math.exp-lanes-1", "simd-math.log-scalar"}));
+  const auto alone = render_docs(in);
+  ASSERT_TRUE(alone.has_value()) << alone.error();
+  in.files.push_back(
+      named_file("s2.txt", kNew,
+                 {"simd-math.exp-novec", "simd-math.exp-plain", "simd-math.exp-indirect",
+                  "simd-math.exp-lanes-1", "simd-math.log-scalar"}));
+  const auto combined = render_docs(in);
+  ASSERT_FALSE(combined.has_value());
+  EXPECT_TRUE(has(combined.error(),
+                  "results/verdicts.csv: AAD-8 on linux-zen1 cites s1.txt, and s2.txt is a later "
+                  "run of every benchmark of s1.txt in build baseline: the row is the writer's to "
+                  "bring up to date"))
+      << combined.error();
+
+  // A file of one successor replaces the old file of the one retired name.
+  in = citing({"s3.txt"});
+  in.retired_names = kRetired;
+  in.files.push_back(named_file("s3.txt", kOld, {"simd-math.exp-scalar"}));
+  in.files.push_back(named_file("s4.txt", kNew, {"simd-math.exp-novec"}));
+  const auto one = render_docs(in);
+  ASSERT_FALSE(one.has_value());
+  EXPECT_TRUE(has(one.error(),
+                  "cites s3.txt, and s4.txt is a later run of every benchmark of "
+                  "s3.txt in build baseline"))
+      << one.error();
+  // Without the retired list the successor is another name, and nothing is replaced.
+  in.retired_names = "retired,successors,why\n";
+  const auto unlisted = render_docs(in);
+  EXPECT_TRUE(unlisted.has_value()) << unlisted.error();
+
+  // A per-kernel file never replaces a combined one: it holds only some of its names.
+  in = citing({"s5.txt"});
+  in.retired_names = kRetired;
+  in.files.push_back(named_file("s5.txt", kOld, {"simd-math.exp-scalar", "simd-math.exp-lanes-1"}));
+  in.files.push_back(named_file("s6.txt", kNew, {"simd-math.exp-scalar"}));
+  const auto partial = render_docs(in);
+  EXPECT_TRUE(partial.has_value()) << partial.error();
+  // Nor does a file of another build, or a file started earlier.
+  in.files.back() =
+      named_file("s6.txt", kNew, {"simd-math.exp-scalar", "simd-math.exp-lanes-1"}, "avx2");
+  const auto other_build = render_docs(in);
+  EXPECT_TRUE(other_build.has_value()) << other_build.error();
+  in.files.back() = named_file("s6.txt", "2026-01-02T03:04:06Z",
+                               {"simd-math.exp-scalar", "simd-math.exp-lanes-1"});
+  const auto earlier = render_docs(in);
+  EXPECT_TRUE(earlier.has_value()) << earlier.error();
+}
+
+// A row or a counted line that names an earlier file stands when it also names every later file
+// that replaces it: it speaks of each run. The earlier file alone, or with some of the later ones,
+// is refused.
+TEST(Verdicts, AnEarlierFileStandsBesideEveryLaterFileThatReplacesIt) {
+  DocsInputs in = judged_inputs();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "b.txt",
+                      .text = results_text("linux-zen1", section(), kOld)});
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "c.txt",
+                      .text = results_text("linux-zen1", section(), kNew)});
+  const std::string bare = in.verdicts;
+  recite(in, "a.txt", "a.txt results/linux-zen1/b.txt results/linux-zen1/c.txt");
+  const auto every = render_docs(in);
+  ASSERT_TRUE(every.has_value()) << every.error();
+  EXPECT_TRUE(has(every->results_md,
+                  "[a.txt](results/linux-zen1/a.txt), [b.txt](results/linux-zen1/b.txt), "
+                  "[c.txt](results/linux-zen1/c.txt)"))
+      << every->results_md;
+
+  in.verdicts = bare;
+  recite(in, "a.txt", "a.txt results/linux-zen1/c.txt");
+  const auto some = render_docs(in);
+  ASSERT_FALSE(some.has_value());
+  EXPECT_TRUE(has(some.error(),
+                  "on linux-zen1 cites a.txt, and b.txt is a later run of w in build baseline: "
+                  "the row is the writer's to bring up to date"))
+      << some.error();
+
+  in.verdicts = bare;
+  recite(in, "a.txt", "c.txt");
+  const auto latest = render_docs(in);
+  ASSERT_TRUE(latest.has_value()) << latest.error();
+  in.benchmarks = swapped(in.benchmarks, "on lanes it misses.",
+                          "on lanes it misses, in a.txt, b.txt and c.txt.");
+  const auto line = render_docs(in);
+  EXPECT_TRUE(line.has_value()) << line.error();
+  in.benchmarks = swapped(in.benchmarks, "in a.txt, b.txt and c.txt.", "in a.txt and c.txt.");
+  const auto short_line = render_docs(in);
+  ASSERT_FALSE(short_line.has_value());
+  EXPECT_TRUE(has(short_line.error(),
+                  "a \"Measured\" line of AAD-1 names a.txt, and b.txt is a later run of w in "
+                  "build baseline: the line is the writer's to bring up to date"))
+      << short_line.error();
+}
+
+TEST(Verdicts, ARowCitingARetiredNameIsRefusedOnceItsHostHasASuccessor) {
+  DocsInputs in = citing({"s1.txt"});
+  in.retired_names = kRetired;
+  in.files.push_back(named_file("s1.txt", kOld, {"simd-math.exp-scalar", "simd-math.exp-lanes-1"}));
+  ASSERT_TRUE(render_docs(in).has_value());
+  // Another host's successor is not this host's.
+  in.files.push_back(named_file("m9.txt", kNew, {"simd-math.exp-plain"}, "baseline", "mac-m4max"));
+  const auto other_host = render_docs(in);
+  ASSERT_TRUE(other_host.has_value()) << other_host.error();
+  // A file of another build replaces nothing, and still holds a successor on the host.
+  in.files.push_back(named_file("s9.txt", kNew, {"simd-math.exp-novec"}, "avx2"));
+  const auto refused = render_docs(in);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "results/verdicts.csv: AAD-8 on linux-zen1 cites s1.txt, which holds "
+                  "simd-math.exp-scalar, a retired name, and s9.txt holds its successor "
+                  "simd-math.exp-novec: the row is the writer's to bring up to date"))
+      << refused.error();
+  // Without s1.txt the row stands.
+  in.verdicts = swapped(in.verdicts, "results/linux-zen1/a.txt results/linux-zen1/s1.txt,",
+                        "results/linux-zen1/a.txt,");
+  EXPECT_TRUE(render_docs(in).has_value());
+}
+
+TEST(Docs, RefusesWhatIsNotARetiredNamesTable) {
+  DocsInputs in = judged_inputs();
+  in.retired_names = kRetired;
+  ASSERT_TRUE(render_docs(in).has_value());
+  for (const auto& [table, reason] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"retired,successors\n",
+            "results/retired-names.csv: the header is not retired,successors,why"},
+           {"retired,successors,why\nx.a-scalar\n", "line 2: a row is retired,successors,why"},
+           {"retired,successors,why\nx.a-scalar,,why\n", "line 2: x.a-scalar has no successor"},
+           {"retired,successors,why\nx.a-scalar,x.a-novec,\n", "line 2: x.a-scalar gives no why"},
+           {"retired,successors,why\nx a,x.a-novec,why\n", "line 2: x a is not a benchmark name"},
+           {"retired,successors,why\nx.a-scalar,x.a-scalar,why\n",
+            "line 2: x.a-scalar is its own successor"},
+           {"retired,successors,why\nx.a-scalar,x.a-novec,why\nx.a-scalar,x.a-plain,why\n",
+            "line 3: a second row for x.a-scalar"}}) {
+    in.retired_names = std::string(table);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << table;
+    EXPECT_TRUE(has(docs.error(), reason)) << docs.error();
+  }
+}
+
+// Ruling of the lead: a counted "Measured" line that names a results file, by its path, its name
+// or its stamp-ended stem, names one the tree holds under that host. A folder's files are not
+// read, and a line that names one is not held to this.
+TEST(Verdicts, RefusesACountedLineNamingAResultsFileNotInTheTree) {
+  DocsInputs in = judged_inputs();
+  in.files.push_back(named_file("s-20260102T030407Z.txt", kOld, {"simd-math.exp-lanes-1"}));
+  const std::string counted = in.benchmarks;
+  for (const std::string_view named :
+       {"`results/linux-zen1/s-20260102T030407Z.txt`", "`s-20260102T030407Z`",
+        "`s-20260102T030407Z.txt`", "`results/linux-zen1/iteration/x-20260102T030407Z.txt`",
+        "the run 20260102T030407Z"}) {
+    in.benchmarks = swapped(counted, "on lanes it misses.",
+                            "on lanes it misses, in " + std::string(named) + ".");
+    const auto docs = render_docs(in);
+    EXPECT_TRUE(docs.has_value()) << named << ": " << docs.error();
+  }
+  for (const auto& [named, reason] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"`results/linux-zen1/gone-20260102T030407Z.txt`",
+            "names results/linux-zen1/gone-20260102T030407Z.txt, which is not a results file "
+            "in the tree"},
+           {"`gone-20260102T030407Z`",
+            "names gone-20260102T030407Z, which is not a results file in the tree"},
+           {"`results/mac-m4max/s-20260102T030407Z.txt`",
+            "names results/mac-m4max/s-20260102T030407Z.txt, which is not a results file in the "
+            "tree"}}) {
+    in.benchmarks = swapped(counted, "on lanes it misses.",
+                            "on lanes it misses, in " + std::string(named) + ".");
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << named;
+    EXPECT_TRUE(has(docs.error(), "BENCHMARKS.md line ")) << docs.error();
+    EXPECT_TRUE(has(docs.error(), reason)) << docs.error();
+  }
+  // A "Waiting" line is not counted, and may name a file to come.
+  in.benchmarks =
+      counted + "\n### AAD-9: later\n- Waiting on `linux-zen1` for gone-20260102T030407Z.\n";
+  in.verdicts += "AAD-9,linux-zen1,a run,waiting,pending,,,,,runs again\n";
+  const auto waiting = render_docs(in);
+  EXPECT_TRUE(waiting.has_value()) << waiting.error();
 }
 
 // A reportable file is read back against the stamp's rules, so an edit after stamping that

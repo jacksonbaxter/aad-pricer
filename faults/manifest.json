@@ -13624,8 +13624,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "if (const std::string why = replaced(*entry, host->second); !why.empty()) {",
-          "replace": "if (const std::string why = replaced(*entry, host->second); why.size() > 9999) {"
+          "find": "if (const std::string why = replaced(*entry, host->second, retired, cites); !why.empty()) {",
+          "replace": "if (const std::string why = replaced(*entry, host->second, retired, cites); why.size() > 9999) {"
         }
       ],
       "preset": "release",
@@ -14450,6 +14450,595 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Writeup\\.RefusesAnUnfilledSlot \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-header",
+      "kind": "check",
+      "covers": "results/retired-names.csv with another header is refused",
+      "bug": "A retired list with a wrong header is read as rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (line != kRetiredHeader) {",
+          "replace": "      if (line != kRetiredHeader && line.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-row-shape",
+      "kind": "check",
+      "covers": "a row of results/retired-names.csv without its three fields is refused",
+      "bug": "A row with no successors and no why is read as an empty row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"a row is retired,successors,why\");",
+          "replace": "    return RetiredName{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-no-successor",
+      "kind": "check",
+      "covers": "a retired name with no successor is refused",
+      "bug": "A name is retired with nothing named to time what it timed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.successors.empty()) {",
+          "replace": "  if (row.successors.empty() && row.why.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-no-why",
+      "kind": "check",
+      "covers": "a retired name that gives no why is refused",
+      "bug": "A name is retired without the reason in words.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.why.empty()) {",
+          "replace": "  if (row.why.empty() && row.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-bad-name",
+      "kind": "check",
+      "covers": "a retired name that is not a benchmark name is refused",
+      "bug": "A retired name with a space in it, which no file can hold, is read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!is_benchmark_name(row.name)) {",
+          "replace": "  if (!is_benchmark_name(row.name) && row.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-own-successor",
+      "kind": "check",
+      "covers": "a retired name listed as its own successor is refused",
+      "bug": "A name succeeds itself, so a rerun of it counts as its successor.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (successor == row.name) {",
+          "replace": "    if (successor == row.name && successor.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-repeated",
+      "kind": "check",
+      "covers": "a second row for one retired name is refused",
+      "bug": "Two rows give one retired name two lists of successors.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (std::ranges::find(rows, row->name, &RetiredName::name) != rows.end()) {",
+          "replace": "    if (std::ranges::find(rows, row->name, &RetiredName::name) != rows.end() && rows.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.RefusesWhatIsNotARetiredNamesTable \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-later-every-name",
+      "kind": "check",
+      "covers": "a later file holding every benchmark name of an earlier one, or a successor of each, replaces it",
+      "bug": "A rerun of a bench step replaces nothing, and rows citing the earlier file stand.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return every ? \"every benchmark of \" + entry.name : std::string();",
+          "replace": "  return every && entry.name.empty() ? \"every benchmark of \" + entry.name : std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterFileHoldingEveryNameOrASuccessorReplacesTheEarlierOne \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-later-successor",
+      "kind": "check",
+      "covers": "a successor from the retired list stands for the retired name in the later-run rule",
+      "bug": "A file of the new form never replaces the file of the retired name.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return row != retired.end() &&",
+          "replace": "  return row != retired.end() && retired.empty() &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterFileHoldingEveryNameOrASuccessorReplacesTheEarlierOne \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-later-shares-a-name",
+      "kind": "check",
+      "covers": "a later file holding only some benchmark names of an earlier one replaces nothing",
+      "bug": "A per-kernel file replaces the combined file it shares a name with, and refuses its rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                     std::ranges::all_of(entry.benchmarks, [&](const std::string& name) {",
+          "replace": "                     std::ranges::any_of(entry.benchmarks, [&](const std::string& name) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ALaterFileHoldingEveryNameOrASuccessorReplacesTheEarlierOne \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-paired-citation-dropped",
+      "kind": "check",
+      "covers": "a row or line naming an earlier file beside every later file that replaces it stands",
+      "bug": "A row that speaks of both runs is refused as if it cited the earlier one alone.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (named(later.entry->name)) {",
+          "replace": "    if (named(later.entry->name) && later.what.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.AnEarlierFileStandsBesideEveryLaterFileThatReplacesIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-paired-row-some-later",
+      "kind": "check",
+      "covers": "a row naming an earlier file beside only some of the later files that replace it is refused",
+      "bug": "A row citing the earlier file and any other file stands, though a later run it does not cite replaces it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return std::ranges::find(row.files, \"results/\" + row.host + \"/\" + name) != row.files.end();",
+          "replace": "      return row.files.size() > 1 || name.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.AnEarlierFileStandsBesideEveryLaterFileThatReplacesIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-paired-line-some-later",
+      "kind": "check",
+      "covers": "a counted line naming an earlier file without every later file that replaces it is refused",
+      "bug": "A counted line keeps naming the earlier run alone after a rerun.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const auto names = [&line](const std::string& name) { return names_file(line.text, name); };",
+          "replace": "    const auto names = [&line](const std::string& name) { return !line.text.empty() || name.empty(); };"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.AnEarlierFileStandsBesideEveryLaterFileThatReplacesIt \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-largest-tie-first",
+      "kind": "check",
+      "covers": "a tie for the largest value links the file started later",
+      "bug": "The headline links the first file read on a tie, not the rerun the verdict row cites.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "          best_entry != nullptr && value == best &&",
+          "replace": "          best_entry != nullptr && value == best && value < best &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Docs\\.ATieForTheLargestGoesToTheLaterFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-cited",
+      "kind": "check",
+      "covers": "a counted row citing a file that holds a retired name is refused once its host holds a successor",
+      "bug": "A verdict keeps resting on the retired row after its successor is committed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (const std::string held = successor_held(name, host->second, retired); !held.empty()) {",
+          "replace": "        if (const std::string held = successor_held(name, host->second, retired); held.size() > 9999) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.ARowCitingARetiredNameIsRefusedOnceItsHostHasASuccessor \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-line-names-missing-file",
+      "kind": "check",
+      "covers": "a counted line naming a results file the tree does not hold is refused",
+      "bug": "A counted line names a file that was never committed, or was moved away.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!named.elsewhere && !in_tree(named, hosts)) {",
+          "replace": "      if (!named.elsewhere && !in_tree(named, hosts) && named.stem.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesACountedLineNamingAResultsFileNotInTheTree \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-heading-missing",
+      "kind": "check",
+      "covers": "a registration whose heading docs/REGISTERED-RUNS.md does not have is refused",
+      "bug": "A results file links a registration that is not on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!has_heading(page, row.heading)) {",
+          "replace": "  if (!has_heading(page, row.heading) && page.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-no-match",
+      "kind": "check",
+      "covers": "a registration row that matches no results file of its host is refused",
+      "bug": "A registration row names a file that is not there, and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (matched == 0) {",
+          "replace": "  if (matched == 0 && row.files.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-twice",
+      "kind": "check",
+      "covers": "a results file that two registration rows match is refused",
+      "bug": "One file links two registrations.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!fresh) {",
+          "replace": "    if (!fresh && row.files.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-host",
+      "kind": "check",
+      "covers": "a registration row whose host is not a host label is refused",
+      "bug": "A row with a mistyped host is refused for its files, not its host.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (std::ranges::find(kHostLabels, row.host) == kHostLabels.end()) {",
+          "replace": "  if (std::ranges::find(kHostLabels, row.host) == kHostLabels.end() && row.files.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-pattern",
+      "kind": "check",
+      "covers": "a registration row whose files are not a name or a pattern of names is refused",
+      "bug": "A row giving a path is read as a pattern that matches nothing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!pattern) {",
+          "replace": "  if (!pattern && row.host.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-row-shape",
+      "kind": "check",
+      "covers": "a row of results/registrations.csv without its three fields is refused",
+      "bug": "A row with no heading is read as an empty row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"a row is host,files,registration\");",
+          "replace": "    return Registration{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-header",
+      "kind": "check",
+      "covers": "results/registrations.csv with another header is refused",
+      "bug": "A registration list with a wrong header is read as rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (line != kRegistrationsHeader) {",
+          "replace": "      if (line != kRegistrationsHeader && line.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-prediction",
+      "kind": "check",
+      "covers": "a generated section that says a result was predicted or registered is refused",
+      "bug": "A generated section claims the prediction held, which only the registration's own text may say.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (lower.contains(words)) {",
+          "replace": "    if (lower.contains(words) && lower.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.RefusesARegistrationItsPageDoesNotHeadOrNoFileMatches \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registration-no-section",
+      "kind": "check",
+      "covers": "a registered file with no AAD or report section to carry the link is refused",
+      "bug": "A registered benchmark file is listed and its link is printed nowhere.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (e.workloads.empty() && e.reports.empty()) {",
+          "replace": "    if (e.workloads.empty() && e.reports.empty() && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRegistrationsAndTheirPage \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-registration-dropped",
+      "kind": "check",
+      "covers": "a registered report file's section links its registration",
+      "bug": "The barrier-bias section says nothing of the registration it answers.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "    out += \"Registration: \" + std::string(registration) + \".\\n\\n\";",
+          "replace": "    out += std::string(registration.substr(0, 0));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.ARegisteredFileLinksItsRegistration \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-registration-every-table",
+      "kind": "check",
+      "covers": "a registered report file's link is said once, under its first table",
+      "bug": "The link is repeated under each table of the file.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "      registration = {};",
+          "replace": "      registration = registration.substr(0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.ARegisteredFileLinksItsRegistration \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-registration-dropped",
+      "kind": "check",
+      "covers": "a registered AAD file's list links its registration",
+      "bug": "A registered rerun's AAD tables say nothing of the registration it answers.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    out += \"- registration: \" + registered->second + \"\\n\";",
+          "replace": "    out += registered->second.substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=DocsReport.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] DocsReport\\.ARegisteredFileLinksItsRegistration \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-retired-list-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads results/retired-names.csv",
+      "bug": "The tool sees the retired list is there and never reads it, so no row of it is held.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  if (!read_table(root, kRetiredName, inputs.retired_names) ||",
+          "replace": "  if (!fs::exists(root / \"results\" / kRetiredName) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRetiredNamesAndNeedsThem \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registrations-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads results/registrations.csv",
+      "bug": "The tool sees the registration list is there and never reads it, so no file links its registration.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "      !read_table(root, kRegistrationsName, inputs.registrations)) {",
+          "replace": "      !fs::exists(root / \"results\" / kRegistrationsName)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRegistrationsAndTheirPage \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-registered-runs-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads docs/REGISTERED-RUNS.md for the headings the registrations link",
+      "bug": "The tool reads another page, and every registration is refused or linked blind.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    inputs.registered_runs = slurp(root / \"docs\" / \"REGISTERED-RUNS.md\");",
+          "replace": "    inputs.registered_runs = slurp(root / \"docs\" / \"README.md\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheRegistrationsAndTheirPage \\(",
       "timeout_s": 300
     }
   ]

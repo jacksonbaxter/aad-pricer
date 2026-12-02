@@ -1,0 +1,9 @@
+# Which registration of docs/REGISTERED-RUNS.md each registered run's results file answers. Read
+# by aadp_results_table --docs (src/results/docs.hpp), which prints in the file's section of
+# RESULTS.md one line linking the registration's heading, and nothing more of it. It refuses a
+# heading the page does not have, a row that matches no results file of its host, a file that two
+# rows match, and a file with no AAD or report section to carry the line. files is a file's name,
+# or a pattern of names in which * stands for any run of characters; registration is the heading's
+# text, the rest of the line.
+host,files,registration
+linux-zen1,barrier-bias-20261201T222557Z.txt,3. The barrier treatments' bias under exact GBM steps (linux-zen1)

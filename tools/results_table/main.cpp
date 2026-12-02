@@ -42,6 +42,8 @@ constexpr std::string_view kFoldersName = "folders.csv";
 constexpr std::string_view kWhyName = "missed-why.csv";
 constexpr std::string_view kGroupsName = "missed-groups.csv";
 constexpr std::string_view kFiguresName = "writeup-figures.csv";
+constexpr std::string_view kRetiredName = "retired-names.csv";
+constexpr std::string_view kRegistrationsName = "registrations.csv";
 
 bool is_host_directory(std::string_view name) {
   return name == "mac-m4max" || name == "linux-zen1" || name == "other";
@@ -133,9 +135,10 @@ bool read_host_directory(const fs::path& path, const std::string& name,
   return true;
 }
 
-// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv, the
-// write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory
-// per host, each of .txt files and folders, and nothing else.
+// results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv,
+// retired-names.csv, registrations.csv, the write-up's tables (missed-why.csv, missed-groups.csv,
+// writeup-figures.csv) and one directory per host, each of .txt files and folders, and nothing
+// else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(results)) {
@@ -147,7 +150,7 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
     if (fs::is_regular_file(path) &&
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
          name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
-         name == kFiguresName)) {
+         name == kFiguresName || name == kRetiredName || name == kRegistrationsName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -276,6 +279,17 @@ std::expected<std::optional<aadp::results::Writeup>, std::string> render_writeup
   return std::optional<aadp::results::Writeup>(std::move(*writeup));
 }
 
+// A table of results/ that the pages need: its text, or false, having said that it is missing.
+bool read_table(const fs::path& root, std::string_view name, std::string& text) {
+  const fs::path path = root / "results" / name;
+  if (!fs::is_regular_file(path)) {
+    std::cerr << "results_table: results/" << name << " is missing\n";
+    return false;
+  }
+  text = slurp(path);
+  return true;
+}
+
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
 // nothing.
 int run_docs(const fs::path& root, bool write, bool inventory) {
@@ -300,6 +314,14 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   inputs.folders_table = slurp(folders);
+  if (!read_table(root, kRetiredName, inputs.retired_names) ||
+      !read_table(root, kRegistrationsName, inputs.registrations)) {
+    return kExitRefused;
+  }
+  // The page whose headings the registrations link; without it, any registration is refused.
+  if (fs::is_regular_file(root / "docs" / "REGISTERED-RUNS.md")) {
+    inputs.registered_runs = slurp(root / "docs" / "REGISTERED-RUNS.md");
+  }
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
   read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {

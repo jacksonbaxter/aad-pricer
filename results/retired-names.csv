@@ -1,0 +1,13 @@
+# The benchmark names the SIMD bench no longer writes, each with the names that now time what it
+# timed, and why. Read by aadp_results_table --docs (src/results/docs.hpp): a later results file
+# of a host, build and claim replaces an earlier one when, for every benchmark name of the
+# earlier, it holds that name or one of its successors here; and a counted row of
+# results/verdicts.csv that cites a file holding a retired name is refused once a results file of
+# the same host holds one of its successors. Successors are separated by spaces; why is the rest
+# of the line.
+retired,successors,why
+simd-math.exp-scalar,simd-math.exp-novec simd-math.exp-plain simd-math.exp-indirect,the row timed the kernel through a function pointer, one call a value; novec times a loop calling it directly with vectorising switched off, plain the same loop as the compiler makes it, and indirect the pointer call as before
+simd-math.log-scalar,simd-math.log-novec simd-math.log-plain simd-math.log-indirect,the row timed the kernel through a function pointer, one call a value; novec times a loop calling it directly with vectorising switched off, plain the same loop as the compiler makes it, and indirect the pointer call as before
+simd-math.inverse-normal-scalar,simd-math.inverse-normal-novec simd-math.inverse-normal-plain simd-math.inverse-normal-indirect,the row timed the kernel through a function pointer, one call a value; novec times a loop calling it directly with vectorising switched off, plain the same loop as the compiler makes it, and indirect the pointer call as before
+simd-math.normal-cdf-scalar,simd-math.normal-cdf-novec simd-math.normal-cdf-plain simd-math.normal-cdf-indirect,the row timed the kernel through a function pointer, one call a value; novec times a loop calling it directly with vectorising switched off, plain the same loop as the compiler makes it, and indirect the pointer call as before
+simd-math.philox-scalar,simd-math.philox-novec simd-math.philox-plain,on linux-zen1 the compiler vectorised the loop the row timed 4 values wide; novec times it with vectorising switched off, and plain as the compiler makes it

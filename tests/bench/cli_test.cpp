@@ -420,6 +420,8 @@ void docs_tree(const fs::path& root) {
       << "target,host,condition,stated\nMEM-6,any,,Measured: met\n";
   std::ofstream(root / "results" / "folders.csv")
       << "folder,what,explained\ncounters,wrapped runs and their 2 plain twins,docs/RUNS.md\n";
+  std::ofstream(root / "results" / "retired-names.csv") << "retired,successors,why\n";
+  std::ofstream(root / "results" / "registrations.csv") << "host,files,registration\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -499,6 +501,60 @@ TEST(Table, DocsReadsTheRunConditionsAndNeedsThem) {
   fs::remove(dir / "repo" / "results" / "run_conditions.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "results/run_conditions.csv is missing");
+}
+
+TEST(Table, DocsReadsTheRetiredNamesAndNeedsThem) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(dir / "repo" / "results" / "retired-names.csv")
+      << "retired,successors,why\nx.a-scalar,,a why\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/retired-names.csv: line 2: x.a-scalar has no successor");
+  fs::remove(dir / "repo" / "results" / "retired-names.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/retired-names.csv is missing");
+}
+
+// A file results/registrations.csv names links its registration's heading, which the tool reads
+// from docs/REGISTERED-RUNS.md; a file with no section of its own to carry the link is refused.
+TEST(Table, DocsReadsTheRegistrationsAndTheirPage) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const results::ResultsFile raw = raw_report_file(
+      "type table\ntitle A table\ntargets none\ntiming no\nuses_chain no\n"
+      "column value real none\nrow r1 1.5\n");
+  StampCase report;
+  report.raw = text_of(raw);
+  const auto stamped = report.run();
+  ASSERT_TRUE(stamped.has_value()) << stamped.error().detail;
+  std::ofstream(repo / "results" / "linux-zen1" / "r-20260102T030406Z.txt") << *stamped;
+  std::ofstream(repo / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,2,the one run,nothing stopped\n";
+  std::ofstream(repo / "results" / "registrations.csv")
+      << "host,files,registration\nlinux-zen1,r-*.txt,1. A run (linux-zen1)\n";
+  EXPECT_EQ(run(docs_command(repo, "--write", dir)), 1);
+  expect_reason(dir, "docs/REGISTERED-RUNS.md has no heading \"1. A run (linux-zen1)\"");
+  fs::create_directories(repo / "docs");
+  std::ofstream(repo / "docs" / "REGISTERED-RUNS.md")
+      << "# Registered runs\n\n## 1. A run (linux-zen1)\n\nText.\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_NE(page.find("\nRegistration: [1. A run (linux-zen1)](docs/REGISTERED-RUNS.md#1-a-run-"
+                      "linux-zen1).\n"),
+            std::string::npos)
+      << page;
+  std::ofstream(repo / "results" / "registrations.csv")
+      << "host,files,registration\nlinux-zen1,a.txt,1. A run (linux-zen1)\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/registrations.csv: line 2: a.txt has no AAD or report section to carry "
+                "the link");
+  fs::remove(repo / "results" / "registrations.csv");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/registrations.csv is missing");
 }
 
 TEST(Table, DocsReadsTheTestsUnderTests) {

@@ -449,7 +449,8 @@ std::string workload_heading(const Section& section, const WorkloadNotes& notes)
 }
 
 std::expected<std::string, std::string> file_tables(const ResultsFile& file,
-                                                    const WorkloadNotes& notes) {
+                                                    const WorkloadNotes& notes,
+                                                    const FileLinks& registrations) {
   std::vector<const ResultsSection*> sections;
   for (const ResultsSection& section : file.sections) {
     if (section.name.starts_with(kAadSectionPrefix)) {
@@ -477,6 +478,10 @@ std::expected<std::string, std::string> file_tables(const ResultsFile& file,
     out += "- " + std::string(key) + ": " + header_value(file, key) + "\n";
   }
   out += "- commit: " + header_value(file, "commit") + "\n";
+  const auto registered = std::ranges::find(registrations, file, &FileLinks::value_type::first);
+  if (registered != registrations.end()) {
+    out += "- registration: " + registered->second + "\n";
+  }
   for (const ResultsSection* raw : sections) {
     auto section = parse_section(raw->body);
     if (!section) {
@@ -531,10 +536,11 @@ std::expected<std::vector<AadWorkload>, std::string> read_aad_workloads(const Re
 }
 
 std::expected<std::string, std::string> render_aad_tables(std::span<const ResultsFile> files,
-                                                          const WorkloadNotes& notes) {
+                                                          const WorkloadNotes& notes,
+                                                          const FileLinks& registrations) {
   std::string out;
   for (const ResultsFile& file : files) {
-    auto tables = file_tables(file, notes);
+    auto tables = file_tables(file, notes, registrations);
     if (!tables) {
       return std::unexpected(tables.error());
     }
