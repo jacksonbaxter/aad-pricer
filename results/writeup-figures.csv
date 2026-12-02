@@ -314,124 +314,124 @@ WRITEUP.md,152,15,literal,,"minutes: TAIFEX's settlement rule (README.md, ""Data
 WRITEUP.md,152,5,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
 WRITEUP.md,152,12,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
 WRITEUP.md,152,33,literal,,"days to the three expiries, BENCHMARKS.md SVI-6 Measured line (""at 5, 12 and 33 days"")"
-WRITEUP.md,154,9,literal,,"a setting of the fit, src/svi/fit.hpp"
-WRITEUP.md,154,5,literal,,"a setting of the fit, src/svi/fit.hpp"
-WRITEUP.md,154,4,heading,BENCHMARKS.md,SVI-6
-WRITEUP.md,154,0.73,heading,BENCHMARKS.md,SVI-11
-WRITEUP.md,154,300,literal,,"the index's name (CSI 300), BENCHMARKS.md SVI-11 Source"
-WRITEUP.md,154,15,heading,BENCHMARKS.md,SVI-7
-WRITEUP.md,154,100,literal,,"another author's figure: the steps of the cited fit, BENCHMARKS.md SVI-7"
+WRITEUP.md,156,9,literal,,"a setting of the fit, src/svi/fit.hpp"
+WRITEUP.md,156,5,literal,,"a setting of the fit, src/svi/fit.hpp"
 WRITEUP.md,156,4,heading,BENCHMARKS.md,SVI-6
 WRITEUP.md,156,0.73,heading,BENCHMARKS.md,SVI-11
+WRITEUP.md,156,300,literal,,"the index's name (CSI 300), BENCHMARKS.md SVI-11 Source"
 WRITEUP.md,156,15,heading,BENCHMARKS.md,SVI-7
-WRITEUP.md,156,50,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411;repetitions
-WRITEUP.md,158,5,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
-WRITEUP.md,158,0.287,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi6
-WRITEUP.md,158,0.450,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411;essvi_svi6
-WRITEUP.md,158,0.958,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi11
-WRITEUP.md,158,237.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411;median
-WRITEUP.md,159,12,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
-WRITEUP.md,159,1.132,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi6
-WRITEUP.md,159,1.174,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411W4;essvi_svi6
-WRITEUP.md,159,0.410,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi11
-WRITEUP.md,159,112.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411W4;median
-WRITEUP.md,160,33,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
-WRITEUP.md,160,1.231,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi6
-WRITEUP.md,160,1.603,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202412;essvi_svi6
-WRITEUP.md,160,1.397,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi11
-WRITEUP.md,160,170.0,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202412;median
-WRITEUP.md,162,81,literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
-WRITEUP.md,162,"3,000",literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
-WRITEUP.md,162,77,literal,,"microseconds: svi_fit_time 202411 median, ms, x 1000 / (81 + 3000), results/linux-zen1/svi-fit-report-20261117T104614Z.txt"
-WRITEUP.md,162,5,literal,,days to the expiry
-WRITEUP.md,162,150,literal,,microseconds a step: the cited 15 ms over its 100 calculation steps (BENCHMARKS.md SVI-7 heading and Source measured line)
-WRITEUP.md,164,1,literal,,a term of the formula b(1 + |rho|)
-WRITEUP.md,164,4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_violations;202411.2;value
-WRITEUP.md,164,2,heading,BENCHMARKS.md,SVI-4
-WRITEUP.md,164,28.9,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_arbitrage;202411;min_g
-WRITEUP.md,164,33,literal,,days to the expiry
-WRITEUP.md,164,1,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
-WRITEUP.md,164,200,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
-WRITEUP.md,164,0.4,literal,,"percent: (non_finite + non_positive_variance + calendar + butterfly + below_floor) over path_steps, row asian-arithmetic-call of the lv_floors table of results/linux-zen1/lv-report-20261117T142322Z.txt (the floored classes of src/svi/local_vol.hpp)"
-WRITEUP.md,164,"138,412,032",cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;path_steps
-WRITEUP.md,164,52,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;capped
-WRITEUP.md,166,24,literal,,"the failed column summed over the required rows of qs_check_tallies, results/linux-zen1/qs-check-20261117T224419Z.txt"
-WRITEUP.md,166,"3,420",literal,,"the comparisons column summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
-WRITEUP.md,166,20,literal,,"the failed column summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
-WRITEUP.md,166,20,literal,,"prices failed: prices.market-fixed + prices.through-parity failed, results/linux-zen1/qs-check-20261117T224419Z.txt"
-WRITEUP.md,166,28.76,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
-WRITEUP.md,166,20.03,cell,results/mac-m4max/qs-check-20261118T054606Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
-WRITEUP.md,166,4,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;failed
-WRITEUP.md,166,1.045,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;worst_ratio
-WRITEUP.md,170,3,literal,,the registration's number
-WRITEUP.md,170,0,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,100,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,95,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,0.3,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,0.1,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,0.2,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,50,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
-WRITEUP.md,170,"4,194,304",literal,,"paths: 64 batches of 65,536, docs/REGISTERED-RUNS.md entry 3; the verdict table of results/linux-zen1/barrier-bias-20261201T222557Z.txt gives 64 batches"
-WRITEUP.md,170,0.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;alpha_f
-WRITEUP.md,170,3.4178,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;critical_t
-WRITEUP.md,174,0.74,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;value_bias_over_se
-WRITEUP.md,174,0.55,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;delta_bias_over_se
-WRITEUP.md,175,0.71,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;value_bias_over_se
-WRITEUP.md,175,"1,824.13",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;delta_bias_over_se
-WRITEUP.md,176,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;value_bias_over_se
-WRITEUP.md,176,1.09,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;delta_bias_over_se
-WRITEUP.md,177,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator;value_bias_over_se
-WRITEUP.md,177,"1,421.21",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator;delta_bias_over_se
-WRITEUP.md,177,1.23,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator-naive-delta-limit;delta_bias_over_se
-WRITEUP.md,177,"2,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,177,"1,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,178,121.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;value_bias_over_se
-WRITEUP.md,178,51.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;delta_bias_over_se
-WRITEUP.md,178,50,literal,,the 50 monitoring dates of the registered contract
-WRITEUP.md,179,5.25,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;value_bias_over_se
-WRITEUP.md,179,1.07,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;delta_bias_over_se
-WRITEUP.md,179,0.005,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,179,7.6,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,179,1.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,179,19.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;value_bias_over_se
-WRITEUP.md,179,8.45,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;delta_bias_over_se
-WRITEUP.md,179,0.01,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,179,22.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,179,10.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,179,70.80,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;value_bias_over_se
-WRITEUP.md,179,41.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;delta_bias_over_se
-WRITEUP.md,179,0.02,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,179,79.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,179,44.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,181,4,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
-WRITEUP.md,181,7,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
-WRITEUP.md,181,2026,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
-WRITEUP.md,181,10,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
-WRITEUP.md,181,31,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
-WRITEUP.md,181,3.61,literal,,"value_bias of smoothed-width-0.020-S0 over that of smoothed-width-0.010-S0, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,181,3.72,literal,,"value_bias_over_se of the same two rows, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,181,3.0,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,181,4.5,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
-WRITEUP.md,181,4,literal,,"a quadratic law's ratio for a doubled half-width, 2^2 (mathematics)"
-WRITEUP.md,181,0.0145,literal,,"critical_t times the bridge value's SE, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
-WRITEUP.md,183,4,literal,,"the sub-steps of the local-vol run (lv_bias_left title of results/linux-zen1/lv-bias-20261117T142937Z.txt, ""n = 4"")"
-WRITEUP.md,183,0.1,literal,,"percent: lv_bias_left bias over lv_price price, asian-arithmetic-call, results/linux-zen1/lv-bias-20261117T142937Z.txt and results/linux-zen1/lv-report-20261117T142322Z.txt"
-WRITEUP.md,187,32,literal,,"bits: float32, the type's name"
-WRITEUP.md,187,"16,777,216",cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_prices;asian12.D;paths
-WRITEUP.md,187,0.00062,cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_gpu2;asian252;ratio
-WRITEUP.md,187,0.01,cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_gpu2;asian252;bound
-WRITEUP.md,257,147,literal,,rows of references/comparison_plan.csv (K = 147 in references/measured_results_run2.csv)
-WRITEUP.md,257,145,literal,,rows of references/measured_results_run2.csv with verdict pass
-WRITEUP.md,257,12,literal,,"days to the slice, the 12-day expiry (BENCHMARKS.md SVI-6)"
-WRITEUP.md,257,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_run2.csv"
-WRITEUP.md,257,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
-WRITEUP.md,257,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,257,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,259,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-WRITEUP.md,259,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-WRITEUP.md,259,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
-WRITEUP.md,259,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
-WRITEUP.md,259,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
+WRITEUP.md,156,100,literal,,"another author's figure: the steps of the cited fit, BENCHMARKS.md SVI-7"
+WRITEUP.md,158,4,heading,BENCHMARKS.md,SVI-6
+WRITEUP.md,158,0.73,heading,BENCHMARKS.md,SVI-11
+WRITEUP.md,158,15,heading,BENCHMARKS.md,SVI-7
+WRITEUP.md,158,50,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411;repetitions
+WRITEUP.md,160,5,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,160,0.287,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi6
+WRITEUP.md,160,0.450,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411;essvi_svi6
+WRITEUP.md,160,0.958,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411;svi11
+WRITEUP.md,160,237.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411;median
+WRITEUP.md,161,12,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,161,1.132,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi6
+WRITEUP.md,161,1.174,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202411W4;essvi_svi6
+WRITEUP.md,161,0.410,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202411W4;svi11
+WRITEUP.md,161,112.4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202411W4;median
+WRITEUP.md,162,33,literal,,"days to the expiry, BENCHMARKS.md SVI-6 Measured line"
+WRITEUP.md,162,1.231,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi6
+WRITEUP.md,162,1.603,cell,results/linux-zen1/essvi-fit-20261117T104708Z.txt,essvi_fit_error;202412;essvi_svi6
+WRITEUP.md,162,1.397,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_error;202412;svi11
+WRITEUP.md,162,170.0,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_time;202412;median
+WRITEUP.md,164,81,literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
+WRITEUP.md,164,"3,000",literal,,"the fit's budget, src/svi/fit.hpp (a 9 x 9 grid; the Nelder-Mead evaluation limit)"
+WRITEUP.md,164,77,literal,,"microseconds: svi_fit_time 202411 median, ms, x 1000 / (81 + 3000), results/linux-zen1/svi-fit-report-20261117T104614Z.txt"
+WRITEUP.md,164,5,literal,,days to the expiry
+WRITEUP.md,164,150,literal,,microseconds a step: the cited 15 ms over its 100 calculation steps (BENCHMARKS.md SVI-7 heading and Source measured line)
+WRITEUP.md,166,1,literal,,a term of the formula b(1 + |rho|)
+WRITEUP.md,166,4,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_violations;202411.2;value
+WRITEUP.md,166,2,heading,BENCHMARKS.md,SVI-4
+WRITEUP.md,166,28.9,cell,results/linux-zen1/svi-fit-report-20261117T104614Z.txt,svi_fit_arbitrage;202411;min_g
+WRITEUP.md,166,33,literal,,days to the expiry
+WRITEUP.md,166,1,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
+WRITEUP.md,166,200,literal,,"percent: the floor and cap of local volatility, src/svi (a constant of the code)"
+WRITEUP.md,166,0.4,literal,,"percent: (non_finite + non_positive_variance + calendar + butterfly + below_floor) over path_steps, row asian-arithmetic-call of the lv_floors table of results/linux-zen1/lv-report-20261117T142322Z.txt (the floored classes of src/svi/local_vol.hpp)"
+WRITEUP.md,166,"138,412,032",cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;path_steps
+WRITEUP.md,166,52,cell,results/linux-zen1/lv-report-20261117T142322Z.txt,lv_floors;asian-arithmetic-call;capped
+WRITEUP.md,168,24,literal,,"the failed column summed over the required rows of qs_check_tallies, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,168,"3,420",literal,,"the comparisons column summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,168,20,literal,,"the failed column summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
+WRITEUP.md,168,20,literal,,"prices failed: prices.market-fixed + prices.through-parity failed, results/linux-zen1/qs-check-20261117T224419Z.txt"
+WRITEUP.md,168,28.76,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
+WRITEUP.md,168,20.03,cell,results/mac-m4max/qs-check-20261118T054606Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
+WRITEUP.md,168,4,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;failed
+WRITEUP.md,168,1.045,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;parameters.through-parity.exact;worst_ratio
+WRITEUP.md,172,3,literal,,the registration's number
+WRITEUP.md,172,0,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,100,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,95,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,0.3,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,0.1,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,0.2,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,50,literal,,"a term of the registered contract, docs/REGISTERED-RUNS.md entry 3 (BGK's down-and-out call)"
+WRITEUP.md,172,"4,194,304",literal,,"paths: 64 batches of 65,536, docs/REGISTERED-RUNS.md entry 3; the verdict table of results/linux-zen1/barrier-bias-20261201T222557Z.txt gives 64 batches"
+WRITEUP.md,172,0.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;alpha_f
+WRITEUP.md,172,3.4178,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias_verdict;all;critical_t
+WRITEUP.md,176,0.74,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;value_bias_over_se
+WRITEUP.md,176,0.55,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge;delta_bias_over_se
+WRITEUP.md,177,0.71,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;value_bias_over_se
+WRITEUP.md,177,"1,824.13",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;sampled-crossing-hard;delta_bias_over_se
+WRITEUP.md,178,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;value_bias_over_se
+WRITEUP.md,178,1.09,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;one-step-survival;delta_bias_over_se
+WRITEUP.md,179,0.64,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator;value_bias_over_se
+WRITEUP.md,179,"1,421.21",cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator;delta_bias_over_se
+WRITEUP.md,179,1.23,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;hard-indicator-naive-delta-limit;delta_bias_over_se
+WRITEUP.md,179,"2,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,179,"1,100",literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,180,121.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;value_bias_over_se
+WRITEUP.md,180,51.19,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;bridge-on-the-discrete-contract;delta_bias_over_se
+WRITEUP.md,180,50,literal,,the 50 monitoring dates of the registered contract
+WRITEUP.md,181,5.25,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;value_bias_over_se
+WRITEUP.md,181,1.07,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.005-S0;delta_bias_over_se
+WRITEUP.md,181,0.005,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,181,7.6,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,1.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,19.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;value_bias_over_se
+WRITEUP.md,181,8.45,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.010-S0;delta_bias_over_se
+WRITEUP.md,181,0.01,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,181,22.9,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,10.5,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,70.80,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;value_bias_over_se
+WRITEUP.md,181,41.01,cell,results/linux-zen1/barrier-bias-20261201T222557Z.txt,barrier_bias;smoothed-width-0.020-S0;delta_bias_over_se
+WRITEUP.md,181,0.02,literal,,"the half-width over S0, the row's name in the barrier_bias table of results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,181,79.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,181,44.4,literal,,"a registered prediction, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,183,4,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,183,7,literal,,"a count of the registration's unbiased legs already known, docs/REGISTERED-RUNS.md entry 3, addition of 2026-12-02"
+WRITEUP.md,183,2026,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,183,10,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,183,31,literal,,a date: when those rows were committed (docs/REGISTERED-RUNS.md entry 3)
+WRITEUP.md,183,3.61,literal,,"value_bias of smoothed-width-0.020-S0 over that of smoothed-width-0.010-S0, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,183,3.72,literal,,"value_bias_over_se of the same two rows, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,183,3.0,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,183,4.5,literal,,"the registered band, docs/REGISTERED-RUNS.md entry 3"
+WRITEUP.md,183,4,literal,,"a quadratic law's ratio for a doubled half-width, 2^2 (mathematics)"
+WRITEUP.md,183,0.0145,literal,,"critical_t times the bridge value's SE, results/linux-zen1/barrier-bias-20261201T222557Z.txt"
+WRITEUP.md,185,4,literal,,"the sub-steps of the local-vol run (lv_bias_left title of results/linux-zen1/lv-bias-20261117T142937Z.txt, ""n = 4"")"
+WRITEUP.md,185,0.1,literal,,"percent: lv_bias_left bias over lv_price price, asian-arithmetic-call, results/linux-zen1/lv-bias-20261117T142937Z.txt and results/linux-zen1/lv-report-20261117T142322Z.txt"
+WRITEUP.md,189,32,literal,,"bits: float32, the type's name"
+WRITEUP.md,189,"16,777,216",cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_prices;asian12.D;paths
+WRITEUP.md,189,0.00062,cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_gpu2;asian252;ratio
+WRITEUP.md,189,0.01,cell,results/mac-m4max/metal-table-20261118T063834Z.txt,metal_gpu2;asian252;bound
+WRITEUP.md,259,147,literal,,rows of references/comparison_plan.csv (K = 147 in references/measured_results_run2.csv)
+WRITEUP.md,259,145,literal,,rows of references/measured_results_run2.csv with verdict pass
+WRITEUP.md,259,12,literal,,"days to the slice, the 12-day expiry (BENCHMARKS.md SVI-6)"
+WRITEUP.md,259,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_run2.csv"
+WRITEUP.md,259,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
+WRITEUP.md,259,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
+WRITEUP.md,259,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
+WRITEUP.md,261,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+WRITEUP.md,261,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,261,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+WRITEUP.md,261,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+WRITEUP.md,261,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
 results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
 results/missed-why.csv,2,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
