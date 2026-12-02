@@ -260,6 +260,24 @@ def make_cases(scratch):
           rc == 2 and "pricer.cpp.o byte for byte" in err and not out.exists())  # fmt: skip
     pricer_obj.write_bytes(kept)
 
+    unit = ["--unit", "src/pricer/pricer.cpp", "--unit-object", "CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o"]
+    out_unit = scratch / "make-out" / "unit.txt"
+    rc, so, err = run(*unit, "--build", str(build), "--root", str(root), "--commit", COMMIT, "--host", "host-a",
+                      "--binary", "bin/aadp_bench_simd", "--binary-sha256", sha, "--out", str(out_unit))  # fmt: skip
+    text = out_unit.read_text(encoding="utf-8") if out_unit.is_file() else ""
+    check("a unit of any build is recorded alone",
+          rc == 0 and rows_of(text, "unit_vectorised_loops").get("loop-1")
+          == ["aadp::pricer::detail::Accumulate", "estimate.hpp:77", "2"] and "unit: src/pricer/pricer.cpp" in text)
+    out_unit.unlink(missing_ok=True)
+    rc, so, err = run(*unit, "--build", str(build), "--root", str(root), "--commit", COMMIT, "--host", "host-a",
+                      "--binary", "bin/aadp_bench_simd", "--binary-sha256", "0" * 64, "--out", str(out_unit))  # fmt: skip
+    check("a unit whose binary is not the measured one is refused", rc == 2 and not out_unit.exists())
+    pricer_obj.write_bytes(b"another object")
+    rc, so, err = run(*unit, "--build", str(build), "--root", str(root), "--commit", COMMIT, "--host", "host-a",
+                      "--out", str(out_unit))  # fmt: skip
+    check("a unit whose object the second compile does not give is refused", rc == 2 and not out_unit.exists())
+    pricer_obj.write_bytes(kept)
+
     root3, build3, sha3 = tree(scratch, "make-novec", NEW, bench_record(novec_vectorised=True), pricer_record())
     rc, so, err = make(root3, build3, sha3, out)
     check("a build whose record shows a vectorised novec loop is refused", rc == 2 and not out.exists())

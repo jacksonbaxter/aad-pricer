@@ -13504,13 +13504,13 @@
     {
       "id": "vectorisation-record-pricer-object-unchecked",
       "kind": "check",
-      "covers": "the pricer's second compile reproduces its measured object byte for byte, scripts/simd_vectorisation_record.py",
-      "bug": "A second compile of src/pricer/pricer.cpp whose object differs from the measured one still gives its table.",
+      "covers": "a unit's second compile reproduces its measured object byte for byte (the pricer's, and --unit), scripts/simd_vectorisation_record.py",
+      "bug": "A second compile of a unit whose object differs from the measured one still gives its table of vectorised loops.",
       "edits": [
         {
           "file": "scripts/simd_vectorisation_record.py",
-          "find": "        if not pricer_measured.is_file() or pricer_obj.read_bytes() != pricer_measured.read_bytes():",
-          "replace": "        if not pricer_measured.is_file():"
+          "find": "    measured = build / object_rel\n    if not measured.is_file() or obj.read_bytes() != measured.read_bytes():",
+          "replace": "    measured = build / object_rel\n    if not measured.is_file():"
         }
       ],
       "preset": "release",

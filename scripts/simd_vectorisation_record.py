@@ -38,6 +38,17 @@ The file is report sections in the results-file syntax (scripts/report_summary.p
 results/<host>/records/simd-vectorisation-<UTC stamp>.txt; its header names the commit, the host,
 and the sha256 of the binary and of both objects.
 
+    python3 -I scripts/simd_vectorisation_record.py --unit <source> --unit-object <object>
+        --build <build dir> --commit <hash> --host <host label> [--binary <path>
+        --binary-sha256 <hex>] [--out <file>]
+
+does the same for one unit of any measured build, for any bench binary: <source> relative to the
+root, <object> relative to the build (as in compile_commands.json's output). It refuses unless
+the second compile's object is that object byte for byte (and, with --binary, unless the binary
+has the given sha256), and writes the table unit_vectorised_loops: every loop the unit's record
+reports vectorised, by function, source line and width, or the one row none. By default
+results/<host>/records/unit-vectorisation-<stem>-<UTC stamp>.txt.
+
     python3 -I scripts/simd_vectorisation_record.py --read <record.yaml> [--source <cpp>]
 
 prints the table from a record already made, compiling nothing.
@@ -78,6 +89,7 @@ class Refused(Exception):
 
 
 def report_summary():
+    sys.dont_write_bytecode = True  # importing leaves no scripts/__pycache__ in the tracked tree
     spec = importlib.util.spec_from_file_location("report_summary", ROOT / "scripts" / "report_summary.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -264,14 +276,60 @@ def vectorised_loops(yaml_path):
     return [(f, w, vf) for (f, w), vf in sorted(found.items())]
 
 
-def pricer_table_text(rs, rows):
+def loops_table_text(rs, rows, name, unit):
     columns = [("function", "text", "-"), ("source_line", "text", "-"), ("width", "integer", "lanes")]
     if rows:
         cells = [(f"loop-{i + 1}", [rs.text_cell(f[:64]), rs.text_cell(w[:64]), str(vf)]) for i, (f, w, vf) in enumerate(rows)]
     else:
         cells = [("none", [rs.text_cell("none"), rs.text_cell("none"), "0"])]
-    title = "Loops of src/pricer/pricer.cpp the record reports vectorised (row none: no such loop)"
-    return rs.table("pricer_vectorised_loops", title, columns, cells)
+    title = f"Loops of {unit} the record reports vectorised (row none: no such loop)"
+    return rs.table(name, title, columns, cells)
+
+
+def unit_loops(build, root, work, rel, object_rel):
+    """A unit's second compile, refused unless its object is the measured one byte for byte; then
+    every loop its record reports vectorised. Returns (rows, compiler, the object's sha256)."""
+    obj, record, compiler = compile_record(build, root, work, rel)
+    measured = build / object_rel
+    if not measured.is_file() or obj.read_bytes() != measured.read_bytes():
+        raise Refused(f"the second compile's object is not {object_rel} byte for byte; no record is made")
+    return vectorised_loops(record), compiler, sha256(measured)
+
+
+def make_unit(args):
+    """--unit mode: one unit of any measured build, for any bench binary."""
+    rs = report_summary()
+    root = Path(args.root).resolve()
+    build = Path(args.build).resolve()
+    if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
+        raise Refused("--commit is not a full commit hash")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.host):
+        raise Refused("--host is not a host label")
+    header = [("summary", "unit_vectorisation 1"), ("summary_tool", "scripts/simd_vectorisation_record.py"),
+              ("commit", args.commit), ("host_label", args.host), ("build_dir", build.name), ("unit", args.unit),
+              ("unit_sha256", sha256(root / args.unit))]  # fmt: skip
+    if args.binary or args.binary_sha256:
+        if not (args.binary and args.binary_sha256) or not re.fullmatch(r"[0-9a-f]{64}", args.binary_sha256):
+            raise Refused("--binary and --binary-sha256 (64 lowercase hex digits) go together")
+        if not (build / args.binary).is_file() or sha256(build / args.binary) != args.binary_sha256:
+            raise Refused(f"{args.binary}: its sha256 is not the measured binary's {args.binary_sha256}")
+        header += [("binary", args.binary), ("binary_sha256", args.binary_sha256)]
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    default = root / "results" / args.host / "records" / f"unit-vectorisation-{Path(args.unit).stem}-{stamp}.txt"
+    out = Path(args.out or default).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work = out.parent / (out.name + ".work")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    try:
+        rows, compiler, object_sha = unit_loops(build, root, work, args.unit, args.unit_object)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    header += [("compiler", os.path.basename(compiler)), ("record_arguments", RECORD_ARGS.format(file="<file>")),
+               ("object", args.unit_object), ("object_sha256", object_sha)]  # fmt: skip
+    out.write_text(rs.summary_file(header, [loops_table_text(rs, rows, "unit_vectorised_loops", args.unit)]),
+                   encoding="utf-8")  # fmt: skip
+    print(f"simd_vectorisation_record: wrote {out.name}: {len(rows)} vectorised loops; object as measured")
 
 
 def table_text(rs, rows):
@@ -337,19 +395,16 @@ def make(args):
             raise Refused(f"the second compile's object is not {OBJECT} byte for byte; no record is made")
         source_text = (root / SOURCE).read_text(encoding="utf-8")
         rows = read_record(record, source_text)
-        pricer_obj, pricer_record, _ = compile_record(build, root, work, PRICER)
-        pricer_measured = build / PRICER_OBJECT
-        if not pricer_measured.is_file() or pricer_obj.read_bytes() != pricer_measured.read_bytes():
-            raise Refused(f"the second compile's object is not {PRICER_OBJECT} byte for byte; no record is made")
-        pricer_rows = vectorised_loops(pricer_record)
+        pricer_rows, _, pricer_sha = unit_loops(build, root, work, PRICER, PRICER_OBJECT)
         header = [("summary", "simd_vectorisation 1"), ("summary_tool", "scripts/simd_vectorisation_record.py"),
                   ("registration", "docs/REGISTERED-RUNS.md, 5"), ("commit", args.commit),
                   ("host_label", args.host), ("build_dir", build.name), ("compiler", os.path.basename(compiler)),
                   ("record_arguments", RECORD_ARGS.format(file="<file>")),
                   ("source_sha256", hashlib.sha256(source_text.encode()).hexdigest()),
                   ("object_sha256", sha256(measured)), ("binary_sha256", args.binary_sha256),
-                  ("pricer_object_sha256", sha256(pricer_measured))]  # fmt: skip
-        text = rs.summary_file(header, [table_text(rs, rows), pricer_table_text(rs, pricer_rows)])
+                  ("pricer_object_sha256", pricer_sha)]  # fmt: skip
+        tables = [table_text(rs, rows), loops_table_text(rs, pricer_rows, "pricer_vectorised_loops", PRICER)]
+        text = rs.summary_file(header, tables)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     out.write_text(text, encoding="utf-8")
@@ -358,11 +413,17 @@ def make(args):
 
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    for name in ("--build", "--binary-sha256", "--commit", "--host", "--out", "--read", "--source"):
+    for name in ("--build", "--binary-sha256", "--commit", "--host", "--out", "--read", "--source", "--unit",
+                 "--unit-object", "--binary"):  # fmt: skip
         p.add_argument(name)
     p.add_argument("--root", default=str(ROOT))
     args = p.parse_args(argv)
     try:
+        if args.unit or args.unit_object:
+            if not (args.unit and args.unit_object and args.build and args.commit and args.host):
+                p.error("--unit needs --unit-object, --build, --commit and --host")
+            make_unit(args)
+            return 0
         if args.read:
             rs = report_summary()
             source = Path(args.source or Path(args.root) / SOURCE)
