@@ -239,7 +239,7 @@ The figure counts something besides the code under test: a scalar tape over a la
 |---|---|---|---|---|
 | barrier, general tape, single thread: multiple below 3.0 (AAD-1) | fastest primal: scalar tape: "the scalar tape 3.41, missed ... Against the fastest primal" | - | - | The scalar tape is divided by the AVX2 build's 4-lane pricing; like for like, scalar over scalar gives 2.20 and lanes over lanes 2.39. |
 | arithmetic Asian: multiple 2.8 (AAD-4) | fastest primal: scalar tape: "the scalar tape 3.06 at 12 fixings, missed ... Against the fastest primal" | - | - | The scalar tape is divided by the AVX2 build's 4-lane pricing; like for like, scalar over scalar gives 1.85 and lanes over lanes 2.09. |
-| peak memory at most 1.9 MB with a per-path tape, n = 10, and 7.1 MB at n = 222 (MEM-3) | "(`release`): missed" | "(`release`): missed" | - | Peaks 3.83 to 3.88 MB, by 1.93 to 1.98, on linux-zen1; 2.47 to 2.51, by 0.57 to 0.61, on mac-m4max. The bar is a run's peak, these a process's: idle, it peaks at 3.39 MB or more, and 2.10. |
+| peak memory at most 1.9 MB with a per-path tape, n = 10, and 7.1 MB at n = 222 (MEM-3) | "(`release`): missed" | "(`release`): missed" | - | Peaks 3.83 to 3.88 MB, by 1.93 to 1.98, on linux-zen1; 2.47 to 2.51, by 0.57 to 0.61, on mac-m4max. The bar is a run's peak, these a process's: idle, 3.39 MB or more on linux-zen1, 2.10 on mac-m4max. |
 | inverse normal: accuracy 6.0e-16 maximum relative error (RNG-3) | - | - | "Measured: missed" | The worst error, 8.39e-16 or 1.4 times the bar, lies far below the probabilities Wichura tested; a run over his range would say whether the kernel meets the bar there. |
 
 ### Open
@@ -248,7 +248,7 @@ No published run establishes the cause of this row; the reason says what iterati
 
 | target | Zen 1 | M4 Max | by a test | why |
 |---|---|---|---|---|
-| market-quote sensitivities through calibration (SVI-10) | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | - | Worst 28.76 and 20.03 times tolerance, on 24 and 20 of 3,420 comparisons; no published run shows why. Expected, from iteration runs: floored path-steps kinking barrier prices; C-library differences for linux-zen1's parameters, which full listings with host-independent functions would settle. |
+| market-quote sensitivities through calibration (SVI-10) | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | registered bump-and-recalibrate check: "FAIL, so the registered check is missed ... the bump-and-recalibrate check as registered" | - | Worst 28.76 and 20.03 times tolerance, on 24 and 20 of 3,420 comparisons; no published run shows why. Expected: floored path-steps kink barrier prices (a finer-h check, decided against, would settle it); C-library differences fail linux-zen1's parameters (host-independent listings would). |
 
 <!-- END GENERATED: missed targets -->
 
