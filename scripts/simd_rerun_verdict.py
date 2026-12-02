@@ -19,13 +19,32 @@ option the summary is printed; --write writes it; --check recomputes it and exit
 one differs in any byte, and passes with a line saying so in capitals when there is no file of the
 run and no summary.
 
-The run: the 29 steps of the entry, each once, unless the step record says the step was
+The run: the 32 steps of the entry, each once, unless the step record says the step was
 withdrawn: then its file is absent and its rows are reported withdrawn with the step's reason, not
-judged. Each file: the host's, reportable, the entry's batches and 5 repetitions, every check line
-passed, the novec and plain bit checks present. The step record: the binary's sha256 the same
-before the first step and after the last, every step in order, a step that ran with exit 0 and its
-file stamped within it, on linux-zen1 no step that ran with the measured core's sibling more than
-2% busy. Anything else is refused: exit 2, one line, nothing written.
+judged. 29 are of the first build; the last 3 (<workload>-scalar-vectorisers-off) are of the second
+build, the same commit and preset with both vectorisers off, each timing its workload's scalar row
+alone. The header has no build-name key: the files' cxx_flags tell the builds apart. Every first-build
+file has the same cxx_flags F, without -fno-vectorize or -fno-slp-vectorize; every second-build file
+F followed by " -fno-vectorize -fno-slp-vectorize"; every file the first build's compiler_id,
+compiler_version, build_type, simd_cmake_target, simd_target, commit and host_label. Each file: the
+host's, reportable, the entry's batches and 5 repetitions, every check line passed, the novec and
+plain bit checks present. The step record: 32 steps; the binary's sha256 the same before the first
+step and after the last, and the second build's binary (second_binary, second_binary_sha256_before,
+second_binary_sha256_after) the same and not the first's; every step in order, a step that ran with
+exit 0 and its file stamped within it, on linux-zen1 no step that ran with the measured core's
+sibling more than 2% busy. Anything else is refused: exit 2, one line, nothing written.
+
+The second build's record: the one records/unit-vectorisation-pricer-<stamp>.txt of the run's commit
+whose binary sha256 is the step record's second; two refused. Its three rows are published only if it
+is there, of the host, and shows no vectorised loop (unit_vectorised_loops: the one row none) and no
+straight-line site (unit_slp: the one row site.0); otherwise they are not published and every figure
+that reads one is not judged, with the reason. They are judged against the first build's scalar rows
+with the pair band, on the gap over the larger: equal, or slower (gap beyond the band), with the
+expected size of the slowdown (vectorisers-off over as-built less 1) reported inside or outside, not
+judged. SIMD-1's pricing ratios: the first build's scalar mean over its widest lanes' mean, from one
+file (as built), and the second build's scalar mean over the same lanes' mean (two binaries). The
+records' straight-line tables (simd_slp, pricer_slp, unit_slp) are read and printed; nothing is
+judged from them but the second build's publication.
 
 Figures, unrounded until printed (4 significant digits): cycles a value (or byte) of a per-kernel
 file, perf_cycles / (repetitions x batches x values or bytes a call); a row's manual time, the
@@ -87,7 +106,22 @@ TARGETS = {"RNG-4": ("inverse-normal", 47.0), "RNG-1": ("philox", 3.6)}
 SEEN_COLUMNS = {"novec": "c_scalar_inline", "plain": "c_direct", "indirect": "c_indirect"}
 # What the entry says the second compile's record showed ("Seen before this entry"), per host:
 # loop: {column: value}. The measured build's record is compared with it, loop by loop.
-INVERSE_NORMAL_HELPER = "inverse_normal_detail::SelectForm"
+INVERSE_NORMAL_HELPER = "aadp::math::inverse_normal_detail::SelectForm"
+# The second build: the same commit and preset with both vectorisers off; its three steps time each
+# pricing workload's scalar row alone. Its files carry the first build's cxx_flags followed by these.
+SECOND_SUFFIX = "-scalar-vectorisers-off"
+OFF_FLAGS = ("-fno-vectorize", "-fno-slp-vectorize")
+SAME_KEYS = ("compiler_id", "compiler_version", "build_type", "simd_cmake_target", "simd_target", "commit", "host_label")
+PRICING = ("simd-european", "simd-asian252", "simd-barrier-onestep")
+SECOND_STEMS = [f"{w}{SECOND_SUFFIX}" for w in PRICING]
+UNIT = "src/pricer/pricer.cpp"
+# The entry's predictions for the second build's scalar row against the first build's, per host:
+# workload: (equal | slower | none, the expected size of slower as (low, high) or None).
+SECOND_PREDICTIONS = {
+    "mac-m4max": {"simd-european": ("equal", None), "simd-asian252": ("equal", None), "simd-barrier-onestep": ("none", None)},
+    "linux-zen1": {"simd-european": ("equal", None), "simd-asian252": ("slower", (0.05, 0.20)),
+                   "simd-barrier-onestep": ("slower", (0.03, 0.20))},
+}  # fmt: skip
 
 
 def as_registered(lanes, host):
@@ -98,8 +132,9 @@ def as_registered(lanes, host):
     for f in ("novec", "plain"):
         expected[f"normal-cdf-{f}"]["inlined"] = "no"
         expected[f"inverse-normal-{f}"].update(inlined="no", out_of_line=INVERSE_NORMAL_HELPER)
-    expected["philox-novec"] = {"vectorised": "no"}
+    expected["philox-novec"] = {"vectorised": "no", "inlined": "yes"}
     expected["philox-plain"] = {"vectorised": "yes", "width": "4"} if host == "linux-zen1" else {"vectorised": "no"}
+    expected["philox-plain"]["inlined"] = "yes"
     return expected
 
 
@@ -109,6 +144,7 @@ STAMP = r"(?P<stamp>\d{8}T\d{6}Z)"
 RUN_FILE = re.compile(r"^(?P<stem>simd-[a-z0-9-]+?)-" + STAMP + r"\.txt$")
 STEPS_FILE = re.compile(r"^simd-rerun-steps-" + STAMP + r"\.txt$")
 RECORD_FILE = re.compile(r"^simd-vectorisation-" + STAMP + r"\.txt$")
+UNIT_RECORD_FILE = re.compile(r"^unit-vectorisation-pricer-" + STAMP + r"\.txt$")
 
 
 def load_shared():
@@ -123,21 +159,28 @@ rs = load_shared()
 Refused = rs.Refused
 
 
-def stems(lanes):
-    """The entry's 29 steps, in order."""
+def first_stems(lanes):
+    """The entry's 29 steps of the first build, in order."""
     wide = f"lanes-{lanes}"
     kernels = [f"simd-math-{k}-{v}" for k in KERNELS for v in (*FORMS, "lanes-1", wide)]
     rng = [f"simd-math-philox-{v}" for v in ("novec", "plain", "lanes-1", wide)] + ["simd-math-xoshiro256pp-scalar"]
     return list(WORKLOADS) + kernels + rng
 
 
+def stems(lanes):
+    """The entry's 32 steps, in order: the first build's 29, then the second build's 3."""
+    return first_stems(lanes) + SECOND_STEMS
+
+
 def workload_of(stem):
+    if stem in SECOND_STEMS:
+        return stem[: -len(SECOND_SUFFIX)]
     return stem if stem in WORKLOADS else "simd-math"
 
 
 def variant_of(stem):
-    """A per-kernel file's one variant, or None for a workload's whole file."""
-    return None if stem in WORKLOADS else stem[len("simd-math-"):]
+    """A per-kernel file's one variant, or None for a workload's file (whole, or the second build's)."""
+    return None if stem in WORKLOADS or stem in SECOND_STEMS else stem[len("simd-math-"):]
 
 
 def cell(value):
@@ -204,7 +247,10 @@ def stamped(path, host, commit, published):
         variant = name[len(prefix):]
         rows[variant] = {"mean": rs.aggregate(runs, name, "mean", where), "cv": rs.aggregate(runs, name, "cv", where)}
     variant = variant_of(stem)
-    figures = {"file": path.name, "path": path, "stem": stem, "rows": rows, "cycles": None, "unit": None}
+    figures = {"file": path.name, "path": path, "stem": stem, "rows": rows, "cycles": None, "unit": None,
+               "header": header}  # fmt: skip
+    if stem in SECOND_STEMS and set(rows) != {"scalar"}:
+        raise Refused(f"{where}: times {sorted(rows)}, not {workload}.scalar alone")
     if variant is not None:
         if set(rows) != {variant}:
             raise Refused(f"{where}: times {sorted(rows)}, not {variant} alone")
@@ -275,6 +321,15 @@ def step_record(path, host, commit, lanes):
         raise Refused(f"{where}: no binary_sha256_before")
     if before != after:
         raise Refused(f"{where}: the binary's sha256 changed during the run")
+    second_before, second_after = header.get("second_binary_sha256_before"), header.get("second_binary_sha256_after")
+    if not second_before or not re.fullmatch(r"[0-9a-f]{64}", second_before) or not header.get("second_binary"):
+        raise Refused(f"{where}: no second_binary or second_binary_sha256_before")
+    if second_before != second_after:
+        raise Refused(f"{where}: the second build's binary's sha256 changed during its steps")
+    if second_before == before:
+        raise Refused(f"{where}: the second build's binary is the first build's")
+    if header.get("steps") != str(len(stems(lanes))):
+        raise Refused(f"{where}: steps {header.get('steps')}, not {len(stems(lanes))}")
     rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
     if list(rows) != stems(lanes):
         raise Refused(f"{where}: its steps are not the entry's {len(stems(lanes))}, in order")
@@ -297,7 +352,37 @@ def step_record(path, host, commit, lanes):
         elif status != "withdrawn" or not reason or reason == "none":
             raise Refused(f"{where}: {stem}: status {status}, reason {reason}")
         steps[stem] = {"status": status, "reason": reason, "file": file}
-    return {"sha256": before, "steps": steps}
+    return {"sha256": before, "second_sha256": second_before, "steps": steps}
+
+
+def two_builds(files):
+    """The first build's cxx_flags F, from its files; refused unless every first-build file has F
+    without the vectorisers-off flags, every second-build file F followed by them, and every file
+    the first build's other keys. The header has no build-name key: cxx_flags tells them apart."""
+    first = [f for stem, f in sorted(files.items()) if stem not in SECOND_STEMS]
+    if not first:
+        raise Refused("no file of the first build")
+    for f in first:
+        flags = f["header"].get("cxx_flags") or ""
+        for flag in OFF_FLAGS:
+            if flag in flags.split():
+                raise Refused(f"{f['file']}: a step of the first build, but its cxx_flags has {flag}")
+    reference = first[0]["header"]
+    flags = reference.get("cxx_flags")
+    if not flags:
+        raise Refused(f"{first[0]['file']}: no cxx_flags")
+    for f in first:
+        if f["header"].get("cxx_flags") != flags:
+            raise Refused(f"{f['file']}: cxx_flags {f['header'].get('cxx_flags')}, not the first build's {flags}")
+    off = " ".join((flags, *OFF_FLAGS))
+    for stem in SECOND_STEMS:
+        if stem in files and files[stem]["header"].get("cxx_flags") != off:
+            raise Refused(f"{files[stem]['file']}: cxx_flags is not the first build's followed by {' '.join(OFF_FLAGS)}")
+    for f in files.values():
+        for key in SAME_KEYS:
+            if f["header"].get(key) != reference.get(key):
+                raise Refused(f"{f['file']}: {key} {f['header'].get(key)}, not the first build's {reference.get(key)}")
+    return flags
 
 
 def one_step_record(records, commit):
@@ -311,9 +396,24 @@ def one_step_record(records, commit):
     return found[0]
 
 
+def slp_sites(table, where):
+    """A straight-line table's rows by key prefix: {prefix: [(function, source_line)]}, [] for the
+    one row `<prefix>.0 none none`."""
+    sites = {}
+    for key, row in table.items():
+        prefix, _, n = key.rpartition(".")
+        if not prefix or not n.isdigit() or set(row) != {"function", "source_line"}:
+            raise Refused(f"{where}: a straight-line row {key} not <name>.<n> with function and source_line")
+        sites.setdefault(prefix, [])
+        if n != "0":
+            sites[prefix].append((row["function"], row["source_line"]))
+    return sites
+
+
 def vectorisation_record(records, sha256, host, commit):
-    """(status, reason, path, loops, pricer): status used, none or refused. The record is the one
-    whose binary sha256 is the step record's: of a binary not measured, it is not this run's."""
+    """(status, reason, path, loops, pricer, slp, pricer_slp): status used, none or refused. The
+    record is the one whose binary sha256 is the step record's: of a binary not measured, it is not
+    this run's."""
     found = []
     if records.is_dir():
         for path in sorted(records.iterdir()):
@@ -322,20 +422,58 @@ def vectorisation_record(records, sha256, host, commit):
     if len(found) > 1:
         raise Refused(f"2 vectorisation records or more of the binary {sha256}")
     if not found:
-        return "none", "no-record-of-the-binary", None, None, None
+        return "none", "no-record-of-the-binary", None, None, None, None, None
     path = found[0]
     header, _ = header_of(path)
     text = path.read_text(encoding="utf-8")
     loops = rs.read_table(text, "simd_vectorisation")
     pricer = rs.read_table(text, "pricer_vectorised_loops")
+    slp = slp_sites(rs.read_table(text, "simd_slp"), path.name)
+    pricer_slp = slp_sites(rs.read_table(text, "pricer_slp"), path.name).get("site", [])
     if any(loop not in loops for loop in LOOPS) or any(set(row) != set(RECORD_COLUMNS) for row in loops.values()):
         raise Refused(f"{path.name}: not the 15 loops of the run with columns {', '.join(RECORD_COLUMNS)}")
+    if set(slp) != set(LOOPS):
+        raise Refused(f"{path.name}: its straight-line table is not of the 15 loops of the run")
+    record = path, loops, pricer, slp, pricer_slp
     if header.get("host_label") != host or header.get("commit") != commit:
-        return "refused", "record-of-another-host-or-commit", path, loops, pricer
+        return "refused", "record-of-another-host-or-commit", *record
     for loop in LOOPS:
         if loop.endswith("-novec") and loops[loop]["vectorised"] != "no":
-            return "refused", f"novec-vectorised:{loop[: -len('-novec')]}", path, loops, pricer
-    return "used", "none", path, loops, pricer
+            return "refused", f"novec-vectorised:{loop[: -len('-novec')]}", *record
+    return "used", "none", *record
+
+
+def unit_record(records, sha256, host, commit):
+    """The second build's record of the pricer's unit: (status, reason, path, loops, sites), status
+    used, none or refused, chosen by the second binary's sha256 and the run's commit. The three
+    rows are published only when it is used and shows no vectorised loop and no straight-line site."""
+    found = []
+    if records.is_dir():
+        for path in sorted(records.iterdir()):
+            header = header_of(path)[0] if UNIT_RECORD_FILE.match(path.name) else {}
+            if header.get("binary_sha256") == sha256 and header.get("commit") == commit:
+                found.append(path)
+    if len(found) > 1:
+        raise Refused(f"2 unit records or more of the second binary {sha256}")
+    if not found:
+        return "none", "no-record", None, None, None
+    path = found[0]
+    header, _ = header_of(path)
+    text = path.read_text(encoding="utf-8")
+    if header.get("summary") != "unit_vectorisation 1" or header.get("unit") != UNIT:
+        raise Refused(f"{path.name}: not a record of {UNIT}")
+    loops = rs.read_table(text, "unit_vectorised_loops")
+    sites = slp_sites(rs.read_table(text, "unit_slp"), path.name)
+    if set(sites) != {"site"}:
+        raise Refused(f"{path.name}: its straight-line rows are not site.<n>")
+    sites = sites["site"]
+    if header.get("host_label") != host:
+        return "refused", "record-of-another-host", path, loops, sites
+    if list(loops) != ["none"]:
+        return "refused", "record-shows-a-vectorised-loop", path, loops, sites
+    if sites:
+        return "refused", "record-shows-straight-line-packing", path, loops, sites
+    return "used", "none", path, loops, sites
 
 
 def band_of(cv):
@@ -349,14 +487,21 @@ def row_key(stem, variant):
 
 
 class Run:
-    def __init__(self, host, lanes, files, published, steps, record, seen):
+    def __init__(self, host, lanes, files, published, steps, record, unit, seen):
         self.host, self.lanes, self.files, self.published = host, lanes, files, published
         self.steps, self.seen = steps, seen
-        self.record_status, self.record_reason, self.record_path, self.loops, self.pricer = record
+        (self.record_status, self.record_reason, self.record_path, self.loops, self.pricer, self.slp,
+         self.pricer_slp) = record  # fmt: skip
+        self.unit_status, self.unit_reason, self.unit_path, self.unit_loops, self.unit_sites = unit
 
     @property
     def has_record(self):
         return self.record_status == "used"
+
+    @property
+    def second_published(self):
+        """Whether the second build's rows are published: its record used, no loop, no site."""
+        return self.unit_status == "used"
 
     def withdrawn(self, stem):
         step = self.steps["steps"][stem]
@@ -376,7 +521,7 @@ class Run:
 
 def unchanged_table(r):
     rows = []
-    for stem in stems(r.lanes):
+    for stem in first_stems(r.lanes):
         variant = variant_of(stem)
         if variant in CHANGED:
             continue
@@ -445,6 +590,10 @@ def rows_table(r):
             needs_record = variant.endswith(("-novec", "-plain"))
             published = "not-published-no-record" if needs_record and not r.has_record else "yes"
             reason_cell = r.record_reason if published != "yes" else "none"
+            if stem in SECOND_STEMS:
+                loop = "pricer-vectorisers-off"
+                published = "yes" if r.second_published else "not-published"
+                reason_cell = "none" if r.second_published else r.unit_reason
             rows.append((row_key(stem, variant), [
                 figures["file"], cell(row["mean"]), cell(row["cv"]), "yes" if row["cv"] >= UNSTEADY else "no",
                 cell(figures["cycles"]) if per_kernel else "none", figures["unit"] if per_kernel else "none",
@@ -539,7 +688,9 @@ def predicted_table(r):
                 rows.append(pair(r, f"{kernel}-plain-equals-novec", f"{kernel}-plain", f"{kernel}-novec", "equal"))
     if r.host == "linux-zen1":
         rows.append(pair(r, "philox-novec-above-plain", "philox-novec", "philox-plain", "above"))
-    elif r.has_record and r.loops["philox-plain"]["vectorised"] == "no":
+    elif (r.has_record and r.loops["philox-plain"]["vectorised"] == "no"
+          and all(r.loops[loop]["inlined"] == "yes" for loop in ("philox-novec", "philox-plain"))):  # fmt: skip
+        # Equal only when both loops do the same work one block at a time, the generator inlined in both.
         rows.append(pair(r, "philox-plain-equals-novec", "philox-plain", "philox-novec", "equal"))
     else:
         rows.append(pair(r, "philox-plain-and-novec", "philox-plain", "philox-novec",
@@ -568,15 +719,20 @@ def verdicts_table(r):
         else:
             verdict = sides[0]
         vectorised = r.loops[f"{base}-plain"]["vectorised"] if r.loops else "no-record"
+        line = r.loops[f"{base}-novec"] if r.loops else {}
+        sites = [str(len(r.slp[f"{base}-{f}"])) if r.slp else "no-record" for f in ("novec", "plain")]
         rows.append((target, [cell(bound), unit, maybe(novec and novec[0]), maybe(plain and plain[0]), vectorised,
                               maybe(novec and novec[1]), maybe(plain and plain[1]), unsteady, sides[0] or "none",
-                              sides[1] or "none", straddle, verdict]))  # fmt: skip
+                              sides[1] or "none", straddle, verdict, line.get("inlined", "no-record"),
+                              line.get("out_of_line", "no-record"), *sites]))  # fmt: skip
     return rs.table(
         "rerun_verdicts", "RNG-4 and RNG-1 on novec's cycles, plain beside; on both sides of the target, novec's",
         [("target", "text", "none"), ("unit", "text", "none"), ("novec", "text", "none"), ("plain", "text", "none"),
          ("plain_vectorised", "text", "none"), ("cv_novec", "text", "none"), ("cv_plain", "text", "none"),
          ("unsteady", "text", "none"), ("novec_side", "text", "none"), ("plain_side", "text", "none"),
-         ("straddle", "text", "none"), ("verdict", "text", "none")],
+         ("straddle", "text", "none"), ("verdict", "text", "none"), ("novec_inlined", "text", "none"),
+         ("novec_out_of_line", "text", "none"), ("novec_straight_line_sites", "text", "none"),
+         ("plain_straight_line_sites", "text", "none")],
         rows)  # fmt: skip
 
 
@@ -614,24 +770,120 @@ def record_tables(r):
         [("file", "text", "none"), ("status", "text", "none"), ("reason", "text", "none"),
          ("binary_sha256", "text", "none")],
         [("record", [r.record_path.name if r.record_path else "none", r.record_status, r.record_reason,
-                     r.steps["sha256"]])])  # fmt: skip
+                     r.steps["sha256"]]),
+         ("unit-record", [r.unit_path.name if r.unit_path else "none", r.unit_status, r.unit_reason,
+                          r.steps["second_sha256"]])])  # fmt: skip
     rows = []
     for loop in LOOPS if r.loops else []:
         line = r.loops[loop]
         stated = expected.get(loop)
         same = "not-stated" if not stated else "same" if all(line[k] == v for k, v in stated.items()) else "differs"
-        rows.append((loop, [line[c] for c in RECORD_COLUMNS] + [same]))
+        rows.append((loop, [line[c] for c in RECORD_COLUMNS] + [same, str(len(r.slp[loop]))]))
     loops = rs.table(
-        "rerun_record", "Each timed loop as the record reads, and whether that is what the entry says was seen",
-        [(c, "text", "none") for c in RECORD_COLUMNS] + [("as_registered", "text", "none")],
-        rows or [("none", ["none"] * 5)])  # fmt: skip
-    pricer = [(key, [row.get("function", "none"), row.get("source_line", "none"), row.get("width", "none")])
-              for key, row in (r.pricer or {}).items()]  # fmt: skip
+        "rerun_record", "Each timed loop as the record reads, whether that is what the entry says was seen, its straight-line sites",
+        [(c, "text", "none") for c in RECORD_COLUMNS] + [("as_registered", "text", "none"),
+                                                          ("straight_line_sites", "text", "none")],
+        rows or [("none", ["none"] * 6)])  # fmt: skip
+    pricer = [(f"as-built.{key}", [row.get("function", "none"), row.get("source_line", "none"), row.get("width", "none")])
+              for key, row in (r.pricer or {"no-record": {}}).items()]  # fmt: skip
+    pricer += [(f"vectorisers-off.{key}", [row.get("function", "none"), row.get("source_line", "none"),
+                                            row.get("width", "none")])
+               for key, row in (r.unit_loops or {"no-record": {}}).items()]  # fmt: skip
     pricer_table = rs.table(
-        "rerun_record_pricer", "The scalar pricer's unit: every loop the record reports vectorised, or none",
+        "rerun_record_pricer", "The scalar pricer's unit in each build: every loop its record reports vectorised, or none",
         [("function", "text", "none"), ("source_line", "text", "none"), ("width", "text", "none")],
-        pricer or [("none", ["none", "none", "none"])])  # fmt: skip
-    return [status, loops, pricer_table]
+        pricer)  # fmt: skip
+    sites = []
+    for name, found in [*((loop, r.slp[loop]) for loop in LOOPS if r.slp),
+                        ("pricer.as-built", r.pricer_slp), ("pricer.vectorisers-off", r.unit_sites)]:  # fmt: skip
+        if found is None:
+            sites.append((f"{name}.no-record", ["none", "none"]))
+        else:
+            sites += [(f"{name}.{n}", [f, w]) for n, (f, w) in enumerate(found, 1)] or [(f"{name}.0", ["none", "none"])]
+    slp_table = rs.table(
+        "rerun_record_slp",
+        "Where each record's straight-line vectoriser combined operations: each timed loop, the pricer in each build (.0: nowhere)",
+        [("function", "text", "none"), ("source_line", "text", "none")],
+        sites)  # fmt: skip
+    return [status, loops, pricer_table, slp_table]
+
+
+def second_table(r):
+    """The second build's scalar row of each pricing workload against the first build's."""
+    rows = []
+    for workload in PRICING:
+        stem = f"{workload}{SECOND_SUFFIX}"
+        predicted, size = SECOND_PREDICTIONS[r.host][workload]
+        size_cell = f"{cell(size[0])}-{cell(size[1])}" if size else "none"
+        withdrawn = r.withdrawn(workload) or r.withdrawn(stem)
+        if withdrawn:
+            rows.append((workload, ["none"] * 8 + [predicted, size_cell, "none", "not-judged-withdrawn", "none",
+                                                   "withdrawn", withdrawn]))  # fmt: skip
+            continue
+        built, off = r.files[workload]["rows"]["scalar"], r.files[stem]["rows"]["scalar"]
+        difference = off["mean"] / built["mean"] - 1.0
+        larger = max(off["mean"], built["mean"])
+        gap = (off["mean"] - built["mean"]) / larger
+        band = max(PREDICTED_BAND, 2.0 * max(off["cv"], built["cv"]))
+        inside = "none"
+        if size:
+            inside = "inside" if size[0] <= difference <= size[1] else "outside-below" if difference < size[0] else "outside-above"
+        if not r.second_published:
+            result = "not-judged"
+        elif predicted == "equal":
+            result = "met" if abs(gap) < band else "missed"
+        elif predicted == "slower":
+            result = "met" if gap > band else "missed"
+        else:
+            result = "no-prediction"
+        unsteady = "+".join(n for n, x in (("as-built", built), ("vectorisers-off", off)) if x["cv"] >= UNSTEADY) or "none"
+        rows.append((workload, [cell(built["mean"]), cell(built["cv"]), cell(off["mean"]), cell(off["cv"]), cell(difference),
+                                cell(gap), cell(band), r.files[stem]["file"], predicted, size_cell, inside, result,
+                                unsteady, "yes" if r.second_published else "not-published",
+                                "none" if r.second_published else r.unit_reason]))  # fmt: skip
+    return rs.table(
+        "rerun_vectorisers_off",
+        "The scalar row with the vectorisers off against the scalar row as built: difference off over built less 1, gap over the larger",
+        [("as_built", "text", "ns/call"), ("cv_as_built", "text", "none"), ("vectorisers_off", "text", "ns/call"),
+         ("cv_vectorisers_off", "text", "none"), ("difference", "text", "none"), ("gap", "text", "none"),
+         ("band", "text", "none"), ("file", "text", "none"), ("predicted", "text", "none"),
+         ("expected_size", "text", "none"), ("size", "text", "none"), ("result", "text", "none"),
+         ("unsteady", "text", "none"), ("published", "text", "none"), ("reason", "text", "none")],
+        rows)  # fmt: skip
+
+
+def simd1_pricing_table(r):
+    """SIMD-1's pricing ratios: over the scalar as built (one file), over the scalar with the
+    vectorisers off (that row over the first build's widest lanes: two binaries of one commit)."""
+    wide = f"lanes-{r.lanes}"
+    rows = []
+    for workload in PRICING:
+        stem = f"{workload}{SECOND_SUFFIX}"
+        reason = r.withdrawn(workload)
+        if reason:
+            rows.append((workload, ["not-judged-withdrawn"] * 3 + ["none"] * 7 + [reason]))
+            continue
+        means = r.files[workload]["rows"]
+        top = means[wide]["mean"]
+        off_reason = r.withdrawn(stem) and "withdrawn"
+        off_reason = off_reason or (None if r.second_published else r.unit_reason)
+        off = None if off_reason else r.files[stem]["rows"]["scalar"]
+        over_off = cell(off["mean"] / top) if off else "not-judged"
+        read = [("scalar", means["scalar"]), ("lanes-1", means["lanes-1"]), (wide, means[wide])]
+        unsteady = [n for n, x in read if x["cv"] >= UNSTEADY] + (["vectorisers-off"] if off and off["cv"] >= UNSTEADY else [])
+        rows.append((workload, [cell(means["scalar"]["mean"] / top), over_off, cell(means["lanes-1"]["mean"] / top),
+                                cell(means["scalar"]["cv"]), maybe(off and off["cv"]), cell(means["lanes-1"]["cv"]),
+                                cell(means[wide]["cv"]), "+".join(unsteady) or "none", r.files[workload]["file"],
+                                r.files[stem]["file"] if off else "none", off_reason or "none"]))  # fmt: skip
+    return rs.table(
+        "rerun_simd1_pricing",
+        "SIMD-1 pricing: scalar as built over the widest lanes (one file); scalar with the vectorisers off over the same lanes (two binaries)",
+        [("over_scalar_as_built", "text", "none"), ("over_scalar_vectorisers_off", "text", "none"),
+         ("over_lanes_1", "text", "none"), ("cv_scalar_as_built", "text", "none"),
+         ("cv_scalar_vectorisers_off", "text", "none"), ("cv_lanes_1", "text", "none"), ("cv_widest", "text", "none"),
+         ("unsteady", "text", "none"), ("file", "text", "none"), ("second_file", "text", "none"),
+         ("reason", "text", "none")],
+        rows)  # fmt: skip
 
 
 def inputs_digest(paths):
@@ -655,29 +907,34 @@ def summary(args):
             raise Refused(f"{stem}: the step was withdrawn but its file {found[stem].name} is here")
     files = {stem: stamped(path, host, commit, False) for stem, path in found.items()}
     if "simd-math" in files:
-        wanted = {variant_of(stem) for stem in stems(lanes) if variant_of(stem)}
+        wanted = {variant_of(stem) for stem in first_stems(lanes) if variant_of(stem)}
         if set(files["simd-math"]["rows"]) != wanted:
             raise Refused(f"{found['simd-math'].name}: its rows are not the 25 of the corrected bench")
+    flags = two_builds(files)
     published = published_files(args.published, args.run, host)
-    for stem in ("simd-european", "simd-asian252", "simd-barrier-onestep"):
+    for stem in PRICING:
         if stem in files and stem in published and set(files[stem]["rows"]) != set(published[stem]["rows"]):
             raise Refused(f"{found[stem].name}: its rows are not the published file's, every pricing row is compared")
     record = vectorisation_record(args.records, steps["sha256"], host, commit)
+    unit = unit_record(args.records, steps["second_sha256"], host, commit)
     seen = args.seen if host == "linux-zen1" else None
-    r = Run(host, lanes, files, published, steps, record, seen)
+    r = Run(host, lanes, files, published, steps, record, unit, seen)
     tables = [unchanged_table(r), rows_table(r)]
     if seen is not None:
         if not seen.is_file():
             raise Refused(f"{seen}: no summary of the figures seen")
         tables.append(seen_table(r))
-    tables += [predicted_table(r), verdicts_table(r), simd1_table(r), *record_tables(r)]
+    tables += [predicted_table(r), verdicts_table(r), simd1_table(r), second_table(r), simd1_pricing_table(r),
+               *record_tables(r)]  # fmt: skip
     inputs = [*sorted(found.values(), key=lambda p: p.name),
               *sorted((f["path"] for f in published.values()), key=lambda p: p.name),
-              steps_path, *([r.record_path] if r.record_path else []), *([seen] if seen else [])]  # fmt: skip
+              steps_path, *([r.record_path] if r.record_path else []), *([r.unit_path] if r.unit_path else []),
+              *([seen] if seen else [])]  # fmt: skip
     header = [("summary", "simd_rerun_verdict 1"), ("summary_tool", "scripts/simd_rerun_verdict.py"),
               ("registration", "docs/REGISTERED-RUNS.md, 5"), ("host_label", host), ("run_commit", commit),
-              ("binary_sha256", steps["sha256"]), ("inputs", f"{len(inputs)} files"),
-              ("inputs_sha256", inputs_digest(inputs))]  # fmt: skip
+              ("binary_sha256", steps["sha256"]), ("second_binary_sha256", steps["second_sha256"]),
+              ("cxx_flags_as_built", flags), ("cxx_flags_vectorisers_off", " ".join((flags, *OFF_FLAGS))),
+              ("inputs", f"{len(inputs)} files"), ("inputs_sha256", inputs_digest(inputs))]  # fmt: skip
     return rs.summary_file(header, tables)
 
 

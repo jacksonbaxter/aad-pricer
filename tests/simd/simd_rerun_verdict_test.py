@@ -4,9 +4,10 @@
     python3 -I tests/simd/simd_rerun_verdict_test.py <scratch-dir> [<aadp_report_cell>]
 
 For each host the test writes, under the scratch directory, a complete synthetic run of
-registration 5 (29 stamped files of one commit), the published files of 8bb2116 (some moved to
-replaced/, some left at the top level), a step record, vectorisation records and, for linux-zen1,
-the diagnosis's summary of figures seen. The numbers are made up so that every figure can be
+registration 5 (32 stamped files of one commit: 29 of the first build, 3 of the second, told apart
+by cxx_flags), the published files of 8bb2116 (some moved to replaced/, some left at the top level),
+a step record, vectorisation records with their straight-line tables, the second build's unit record
+and, for linux-zen1, the diagnosis's summary of figures seen. The numbers are made up so that every figure can be
 worked by hand: 1,024 values (or 4,096 bytes) a call and 5 x 50 calls a file, so a per-kernel
 file's cycles a value is perf_cycles / 256,000; a row's mean manual time is 1,000 ns per cycle of
 its figure, so a time and a cycles difference are the same. Every refusal, band case, prediction,
@@ -29,6 +30,15 @@ OTHER_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
 PUBLISHED_COMMIT = "8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c"
 BINARY = "ab" * 32
 OLD_BINARY = "cd" * 32
+SECOND_BINARY = "be" * 32
+FLAGS = {"linux-zen1": "-ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -march=x86-64-v3 -maes -mpclmul -O3 -DNDEBUG",
+         "mac-m4max": "-ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG"}  # fmt: skip
+OFF = " -fno-vectorize -fno-slp-vectorize"
+PRICING = ("simd-european", "simd-asian252", "simd-barrier-onestep")
+SECOND = [f"{w}-scalar-vectorisers-off" for w in PRICING]
+# The second build's scalar mean as a multiple of the first build's (1.01e6 ns a call).
+SECOND_NEW = {"linux-zen1": {"simd-european": 1.01, "simd-asian252": 1.10, "simd-barrier-onestep": 1.25},
+              "mac-m4max": {"simd-european": 1.0, "simd-asian252": 1.05, "simd-barrier-onestep": 0.9}}  # fmt: skip
 VALUES = 1024
 BYTES = 4096
 CALLS = 5 * 50
@@ -111,7 +121,7 @@ def stems(host):
     wide = f"lanes-{LANES[host]}"
     kernel = [f"simd-math-{k}-{v}" for k in KERNELS for v in ("novec", "plain", "indirect", "lanes-1", wide)]
     rng = [f"simd-math-philox-{v}" for v in ("novec", "plain", "lanes-1", wide)] + ["simd-math-xoshiro256pp-scalar"]
-    return list(WORKLOADS) + kernel + rng
+    return list(WORKLOADS) + kernel + rng + SECOND
 
 
 def math_rows(host, published):
@@ -119,7 +129,7 @@ def math_rows(host, published):
         wide = f"lanes-{LANES[host]}"
         names = [f"{k}-{v}" for k in KERNELS for v in ("scalar", "lanes-1", wide)]
         return names + ["philox-scalar", "philox-lanes-1", f"philox-{wide}", "xoshiro256pp-scalar"]
-    return [s[len("simd-math-"):] for s in stems(host)[4:]]
+    return [s[len("simd-math-"):] for s in stems(host)[4:29]]
 
 
 def section(workload, host, check_lines=None):
@@ -155,7 +165,10 @@ def stamped(path, header, workload, rows, host, check_lines=None):
 
 
 def header(host, commit, workload, cycles=1000):
-    return {"claim": "result", "reportable": "yes", "host_label": host, "simd_double_lanes": LANES[host],
+    return {"claim": "result", "reportable": "yes", "host_label": host, "compiler_id": "Clang",
+            "compiler_version": "23.1.4", "cxx_flags": FLAGS[host], "build_type": "Release",
+            "simd_cmake_target": "avx2" if host == "linux-zen1" else "baseline",
+            "simd_target": "AVX2" if host == "linux-zen1" else "NEON", "simd_double_lanes": LANES[host],
             "repetitions": 5, "batches_per_repetition": WORKLOADS[workload], "commit": commit,
             "simd_check": "pass", "perf_cycles": cycles}  # fmt: skip
 
@@ -166,9 +179,13 @@ def units(variant):
 
 def new_file(directory, host, stem, stamp, overrides=None):
     o = overrides or {}
-    workload = stem if stem in WORKLOADS else "simd-math"
+    second = stem in SECOND
+    workload = stem.split("-scalar-")[0] if second else stem if stem in WORKLOADS else "simd-math"
     h = header(host, o.get("commit", RUN_COMMIT), workload)
-    if workload == "simd-math" and stem != "simd-math":
+    if second:
+        h["cxx_flags"] += OFF
+        rows = [("scalar", 1.01e6 * SECOND_NEW[host][workload], 0.002)]
+    elif workload == "simd-math" and stem != "simd-math":
         variant = stem[len("simd-math-"):]
         h["perf_cycles"] = round(NEW[host][variant] * CALLS * units(variant))
         rows = [(variant, NEW[host][variant] * 1000.0, NEW_CV[host].get(variant, 0.002))]
@@ -206,11 +223,12 @@ def step_stamp(i, second):
 
 
 def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, start_second=0,
-                commit=RUN_COMMIT, name="simd-rerun-steps-20261202T100000Z.txt"):  # fmt: skip
+                commit=RUN_COMMIT, name="simd-rerun-steps-20261202T100000Z.txt", second_after=SECOND_BINARY):  # fmt: skip
     lines = ["aadp-results 1", "record: simd-rerun-steps 1", f"host_label: {host}", f"commit: {commit}",
              "binary: build/release/bin/aadp_bench_simd", f"binary_sha256_before: {BINARY}",
-             f"binary_sha256_after: {sha_after}", "started_at: 2026-12-02T10:00:00Z",
-             "ended_at: 2026-12-02T10:30:00Z", "steps: 29"]  # fmt: skip
+             f"binary_sha256_after: {sha_after}", "second_binary: build/release-vectorisers-off/bin/aadp_bench_simd",
+             f"second_binary_sha256_before: {SECOND_BINARY}", f"second_binary_sha256_after: {second_after}",
+             "started_at: 2026-12-02T10:00:00Z", "ended_at: 2026-12-02T10:40:00Z", "steps: 32"]  # fmt: skip
     linux = host == "linux-zen1"
     if linux:
         lines += ["measured_cpu: 4", "sibling_cpu: 5", "withdrawal_rule: sibling busy share above 0.02 in the step"]
@@ -234,17 +252,32 @@ def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, 
     (directory / name).write_text("\n".join(lines) + "\n\n" + table, encoding="utf-8")
 
 
-def record(directory, host, sha=BINARY, novec_vectorised=(), name="simd-vectorisation-20261202T110000Z.txt"):
+LOOPS = [f"{k}-{f}" for k in KERNELS for f in ("novec", "plain", "indirect")] + [
+    "philox-novec", "philox-plain", "xoshiro256pp-scalar"]  # fmt: skip
+# The straight-line sites of the draft's records: the normal CDF in both its loops, and on
+# linux-zen1 the copy of each Philox block's words in philox-novec.
+SLP = {"normal-cdf-novec": [("aadp::pricer::NormalCdf", "common.hpp:40"), ("aadp::pricer::NormalCdf", "exp.hpp:99")],
+       "normal-cdf-plain": [("aadp::pricer::NormalCdf", "common.hpp:40"), ("aadp::pricer::NormalCdf", "exp.hpp:99")]}  # fmt: skip
+SITES = [("function", "text", "-"), ("source_line", "text", "-")]
+
+
+def slp_rows(sites, key):
+    return [(f"{key}.{n}", [f, w]) for n, (f, w) in enumerate(sites, 1)] or [(f"{key}.0", ["none", "none"])]
+
+
+def record(directory, host, sha=BINARY, novec_vectorised=(), name="simd-vectorisation-20261202T110000Z.txt",
+           philox_novec_inlined="yes"):  # fmt: skip
     wide = LANES[host]
     vectorised = {"exp-plain", "log-plain"} | ({"philox-plain"} if host == "linux-zen1" else set())
     vectorised |= set(novec_vectorised)
-    out = {"normal-cdf": "aadp::normal_cdf", "inverse-normal": "inverse_normal_detail::SelectForm"}
+    out = {"normal-cdf": "aadp::pricer::NormalCdf", "inverse-normal": "aadp::math::inverse_normal_detail::SelectForm"}
     rows = []
-    for loop in [f"{k}-{f}" for k in KERNELS for f in ("novec", "plain", "indirect")] + [
-            "philox-novec", "philox-plain", "xoshiro256pp-scalar"]:  # fmt: skip
+    for loop in LOOPS:
         kernel = loop.rsplit("-", 1)[0]
         if loop.endswith("indirect"):
             inlined, callee = "none", "through_a_pointer"
+        elif loop == "philox-novec" and philox_novec_inlined != "yes":
+            inlined, callee = "no", "aadp::Philox4x32_10"
         else:
             inlined, callee = ("no", out[kernel]) if kernel in out else ("yes", "none")
         yes = loop in vectorised
@@ -252,13 +285,30 @@ def record(directory, host, sha=BINARY, novec_vectorised=(), name="simd-vectoris
     columns = [("vectorised", "text", "none"), ("width", "integer", "lanes"), ("inlined", "text", "none"),
                ("out_of_line", "text", "none")]  # fmt: skip
     table = rs.table("simd_vectorisation", "Each loop as the compiler's record gives it", columns, rows)
+    slp = dict(SLP, **({"philox-novec": [("anon::PhiloxNovec", "constexpr_c_functions.h:227")]} if host == "linux-zen1" else {}))
+    slp_table = rs.table("simd_slp", "Straight-line sites", SITES, [x for loop in LOOPS for x in slp_rows(slp.get(loop, []), loop)])
     pricer = rs.table("pricer_vectorised_loops", "The pricer's vectorised loops",
                       [("function", "text", "none"), ("source_line", "text", "none"), ("width", "integer", "lanes")],
                       [("none", ["none", "none", "0"])])  # fmt: skip
+    pricer_slp = rs.table("pricer_slp", "Straight-line sites", SITES, slp_rows([("aadp::pricer::NormalCdf", "exp.hpp:99")], "site"))
     lines = ["aadp-results 1", "summary: simd_vectorisation 1", "summary_tool: scripts/simd_vectorisation_record.py",
              "registration: docs/REGISTERED-RUNS.md, 5", f"commit: {RUN_COMMIT}", f"host_label: {host}",
              f"binary_sha256: {sha}", f"object_sha256: {'ef' * 32}"]  # fmt: skip
-    (directory / name).write_text("\n".join(lines) + "\n\n" + table + pricer, encoding="utf-8")
+    (directory / name).write_text("\n".join(lines) + "\n\n" + table + slp_table + pricer + pricer_slp, encoding="utf-8")
+
+
+def unit_record(directory, host, loops=(), sites=(), sha=SECOND_BINARY, name="unit-vectorisation-pricer-20261202T111000Z.txt"):
+    """The second build's record of the pricer's unit: loops [(function, line, width)], sites [(function, line)]."""
+    columns = [("function", "text", "-"), ("source_line", "text", "-"), ("width", "integer", "lanes")]
+    rows = [(f"loop-{n}", [f, w, str(v)]) for n, (f, w, v) in enumerate(loops, 1)] or [("none", ["none", "none", "0"])]
+    lines = ["aadp-results 1", "summary: unit_vectorisation 1", "summary_tool: scripts/simd_vectorisation_record.py",
+             f"commit: {RUN_COMMIT}", f"host_label: {host}", "build_dir: release-vectorisers-off",
+             "unit: src/pricer/pricer.cpp", f"unit_sha256: {'aa' * 32}", "binary: bin/aadp_bench_simd",
+             f"binary_sha256: {sha}"]  # fmt: skip
+    text = rs.summary_file([tuple(line.split(": ", 1)) for line in lines[1:]],
+                           [rs.table("unit_vectorised_loops", "Loops", columns, rows),
+                            rs.table("unit_slp", "Straight-line sites", SITES, slp_rows(list(sites), "site"))])  # fmt: skip
+    (directory / name).write_text(text, encoding="utf-8")
 
 
 def seen(path):
@@ -269,7 +319,7 @@ def seen(path):
     path.write_text(text, encoding="utf-8")
 
 
-def fixture(root, host, withdrawn=None, skip_record=False, **step_options):
+def fixture(root, host, withdrawn=None, skip_record=False, skip_unit=False, **step_options):
     if root.exists():
         shutil.rmtree(root)
     run_dir, replaced, records = root / "run", root / "run" / "replaced", root / "run" / "records"
@@ -288,6 +338,8 @@ def fixture(root, host, withdrawn=None, skip_record=False, **step_options):
     record(records, host, sha=OLD_BINARY, name="simd-vectorisation-20261117T120000Z.txt")
     if not skip_record:
         record(records, host)
+    if not skip_unit:
+        unit_record(records, host)
     seen(root / "seen.txt")
     return root
 
@@ -341,7 +393,10 @@ def linux(scratch, reader):
     check("normal-cdf-lanes-1 cv 7% is unsteady", row.get("cv_new") == "0.07" and row.get("unsteady") == "yes")
     r = cells(out, "rerun_rows")
     check("every row of the run is listed with its cv",
-          len(r) == 25 + 25 + 3 * 4 and r.get("simd-math.normal-cdf-lanes-1", {}).get("unsteady") == "yes")
+          len(r) == 25 + 25 + 3 * 4 + 3 and r.get("simd-math.normal-cdf-lanes-1", {}).get("unsteady") == "yes")
+    row = r.get("simd-asian252-scalar-vectorisers-off", {})
+    check("the second build's row is listed, published with its record",
+          row.get("record_line") == "pricer-vectorisers-off" and row.get("published") == "yes" and row.get("mean") == "1.111e+06")
     check("novec rows are published with a record", r.get("simd-math-exp-novec", {}).get("published") == "yes")
     f = cells(out, "rerun_forms_seen")
     check("exp novec 33 against seen 30: +10% outside the 5% band",
@@ -354,11 +409,40 @@ def linux(scratch, reader):
     rec = cells(out, "rerun_record")
     check("the record's line for exp-plain: vectorised 4 wide, as seen",
           rec.get("exp-plain") == {"vectorised": "yes", "width": "4", "inlined": "yes", "out_of_line": "none",
-                                   "as_registered": "same"})  # fmt: skip
-    check("the inverse normal's helper out of line, as seen",
+                                   "as_registered": "same", "straight_line_sites": "0"})  # fmt: skip
+    check("the inverse normal's helper out of line, spelt as the record script spells it, as seen",
           rec.get("inverse-normal-novec", {}).get("as_registered") == "same")
     check("philox-plain vectorised 4 wide on linux-zen1, as seen", rec.get("philox-plain", {}).get("as_registered") == "same")
-    check("the pricer's table: none vectorised", cells(out, "rerun_record_pricer").get("none", {}).get("width") == "0")
+    check("philox-novec: the generator inlined, as seen", rec.get("philox-novec", {}).get("as_registered") == "same")
+    check("the normal CDF's loops: two straight-line sites each", rec.get("normal-cdf-novec", {}).get("straight_line_sites") == "2")
+    pricer = cells(out, "rerun_record_pricer")
+    check("the pricer's table: none vectorised in either build",
+          pricer.get("as-built.none", {}).get("width") == "0" and pricer.get("vectorisers-off.none", {}).get("width") == "0")
+    slp = cells(out, "rerun_record_slp")
+    check("the straight-line table: each loop's sites by function and line, the pricer in each build",
+          slp.get("normal-cdf-novec.2") == {"function": "aadp::pricer::NormalCdf", "source_line": "exp.hpp:99"}
+          and slp.get("philox-novec.1", {}).get("source_line") == "constexpr_c_functions.h:227"
+          and slp.get("exp-novec.0") == {"function": "none", "source_line": "none"}
+          and slp.get("pricer.as-built.1", {}).get("source_line") == "exp.hpp:99"
+          and slp.get("pricer.vectorisers-off.0") == {"function": "none", "source_line": "none"})  # fmt: skip
+    off = cells(out, "rerun_vectorisers_off")
+    row = off.get("simd-european", {})
+    check("linux-zen1 european: vectorisers off 1% slower, equal within the 3% band, met",
+          (row.get("difference"), row.get("band"), row.get("predicted"), row.get("result")) == ("0.01", "0.03", "equal", "met"))
+    row = off.get("simd-asian252", {})
+    check("linux-zen1 asian252: 10% slower, slower met, inside the expected 5% to 20%",
+          (row.get("difference"), row.get("predicted"), row.get("expected_size"), row.get("size"), row.get("result"))
+          == ("0.1", "slower", "0.05-0.2", "inside", "met"))  # fmt: skip
+    row = off.get("simd-barrier-onestep", {})
+    check("linux-zen1 barrier: 25% slower, met, outside the expected size above it (not a miss)",
+          (row.get("size"), row.get("result"), row.get("gap")) == ("outside-above", "met", "0.2"))
+    p1 = cells(out, "rerun_simd1_pricing").get("simd-asian252", {})
+    check("SIMD-1 pricing: over the scalar as built from one file, over the scalar with the vectorisers off over the same lanes",
+          (p1.get("over_scalar_as_built"), p1.get("over_scalar_vectorisers_off"), p1.get("over_lanes_1"))
+          == ("1", "1.1", "1") and p1.get("second_file", "").startswith("simd-asian252-scalar-vectorisers-off-"))  # fmt: skip
+    status = cells(out, "rerun_record_status").get("unit-record", {})
+    check("the second record is chosen by the second binary's sha256",
+          status.get("status") == "used" and status.get("binary_sha256") == SECOND_BINARY)
     v = cells(out, "rerun_verdicts")
     rng4 = v.get("RNG-4", {})
     check("RNG-4: novec 48 and plain 46 straddle 47, the verdict is novec's",
@@ -375,7 +459,12 @@ def linux(scratch, reader):
           s.get("inverse-normal", {}).get("over_plain") == "not-vectorised")
     check("SIMD-1 normal CDF names the unsteady row it reads", s.get("normal-cdf", {}).get("unsteady") == "lanes-1")
     check("the summary's header counts every input",
-          f"inputs: {29 + 20 + 1 + 1 + 1} files" in out and "run_commit: " + RUN_COMMIT in out)
+          f"inputs: {32 + 20 + 1 + 1 + 1 + 1} files" in out and "run_commit: " + RUN_COMMIT in out
+          and f"cxx_flags_vectorisers_off: {FLAGS['linux-zen1']}{OFF}\n" in out)  # fmt: skip
+    rng1 = cells(out, "rerun_verdicts").get("RNG-1", {})
+    check("RNG-1's line: philox-novec's generator inlined, its one straight-line site, plain's none",
+          (rng1.get("novec_inlined"), rng1.get("novec_out_of_line"), rng1.get("novec_straight_line_sites"),
+           rng1.get("plain_straight_line_sites")) == ("yes", "none", "1", "0"))  # fmt: skip
     if reader:
         path = scratch / "linux-summary.txt"
         path.write_text(out, encoding="utf-8")
@@ -416,6 +505,24 @@ def mac(scratch):
     check("no seen table on mac-m4max", not cells(out, "rerun_forms_seen"))
     v = cells(out, "rerun_verdicts").get("RNG-4", {})
     check("RNG-4 on mac-m4max: novec 25 met, no straddle", v.get("verdict") == "met" and v.get("straddle") == "no")
+    off = cells(out, "rerun_vectorisers_off")
+    check("mac-m4max european: equal, met", off.get("simd-european", {}).get("result") == "met")
+    row = off.get("simd-asian252", {})
+    check("mac-m4max asian252: 5% slower against equal, beyond the 3% band: missed",
+          (row.get("difference"), row.get("predicted"), row.get("result"), row.get("size")) == ("0.05", "equal", "missed", "none"))
+    row = off.get("simd-barrier-onestep", {})
+    check("mac-m4max barrier: no prediction, both figures and the difference printed",
+          (row.get("predicted"), row.get("result"), row.get("difference")) == ("none", "no-prediction", "-0.1"))
+
+    record(root / "run" / "records", "mac-m4max", philox_novec_inlined="no")
+    code, out, _ = run(root, "mac-m4max")
+    p = cells(out, "rerun_forms_predicted")
+    check("Philox on mac-m4max with the generator out of line in philox-novec: no prediction",
+          code == 0 and "philox-plain-equals-novec" not in p
+          and p.get("philox-plain-and-novec", {}).get("result") == "not-predicted")  # fmt: skip
+    v = cells(out, "rerun_verdicts").get("RNG-1", {})
+    check("RNG-1's line says the generator was not inlined into philox-novec",
+          v.get("novec_inlined") == "no" and v.get("novec_out_of_line") == "aadp::Philox4x32_10")
 
 
 def variants(scratch):
@@ -444,6 +551,31 @@ def variants(scratch):
     check("no record: SIMD-1's ratio over novec not judged",
           cells(out, "rerun_simd1").get("exp", {}).get("over_novec") == "not-judged-no-record")
 
+    for name, options, reason in (
+            ("nounit", {}, "no-record"),
+            ("unitloop", {"loops": [("aadp::pricer::Price", "runner.hpp:103", 2)]}, "record-shows-a-vectorised-loop"),
+            ("unitslp", {"sites": [("aadp::pricer::NormalCdf", "exp.hpp:99")]}, "record-shows-straight-line-packing")):  # fmt: skip
+        root = fixture(scratch / name, "linux-zen1", skip_unit=True)
+        if options:
+            unit_record(root / "run" / "records", "linux-zen1", **options)
+        code, out, err = run(root, "linux-zen1")
+        rows = cells(out, "rerun_rows").get("simd-european-scalar-vectorisers-off", {})
+        off = cells(out, "rerun_vectorisers_off").get("simd-asian252", {})
+        p1 = cells(out, "rerun_simd1_pricing").get("simd-asian252", {})
+        check(f"second record {reason}: its rows not published, their comparisons and ratio not judged, the as-built ratio given",
+              code == 0 and (rows.get("published"), rows.get("reason")) == ("not-published", reason)
+              and (off.get("result"), off.get("reason")) == ("not-judged", reason)
+              and (p1.get("over_scalar_vectorisers_off"), p1.get("over_scalar_as_built"), p1.get("reason"))
+              == ("not-judged", "1", reason))  # fmt: skip
+        if code != 0:
+            print(err)
+    SECOND_NEW["linux-zen1"]["simd-barrier-onestep"] = 0.9
+    root = fixture(scratch / "faster", "linux-zen1")
+    SECOND_NEW["linux-zen1"]["simd-barrier-onestep"] = 1.25
+    code, out, _ = run(root, "linux-zen1")
+    row = cells(out, "rerun_vectorisers_off").get("simd-barrier-onestep", {})
+    check("linux-zen1 barrier 10% faster with the vectorisers off, slower predicted: missed, below the expected size",
+          code == 0 and (row.get("result"), row.get("size")) == ("missed", "outside-below"))
     root = fixture(scratch / "novec", "linux-zen1")
     record(root / "run" / "records", "linux-zen1", novec_vectorised=("log-novec",))
     code, out, _ = run(root, "linux-zen1")
@@ -550,6 +682,39 @@ def refusals(scratch):
         step_record(root / "run" / "records", "linux-zen1", {"simd-math-exp-lanes-1": "exit-9"})
 
     refused(scratch, "a withdrawn step's file present", withdrawn_present, "withdrawn but its file")
+
+    def edit(stem, old, new):
+        def mutate(root):
+            path = first(root, stem)
+            text = path.read_text(encoding="utf-8")
+            if old not in text:
+                raise SystemExit(f"test fixture: {old!r} not in {path.name}")
+            path.write_text(text.replace(old, new), encoding="utf-8")
+
+        return mutate
+
+    refused(scratch, "a second-build file whose cxx_flags lacks -fno-slp-vectorize",
+            edit("simd-asian252-scalar-vectorisers-off", " -fno-slp-vectorize\n", "\n"),
+            "cxx_flags is not the first build's followed by -fno-vectorize -fno-slp-vectorize")  # fmt: skip
+    refused(scratch, "a second-build file with the first build's flags",
+            edit("simd-european-scalar-vectorisers-off", OFF + "\n", "\n"), "cxx_flags is not the first build's followed by")
+    refused(scratch, "a first-build file carrying the vectorisers-off flags",
+            edit("simd-math-log-plain", "-DNDEBUG\n", "-DNDEBUG" + OFF + "\n"),
+            "a step of the first build, but its cxx_flags has -fno-vectorize")  # fmt: skip
+    refused(scratch, "a first-build file with other flags", edit("simd-math-log-plain", " -maes", ""),
+            "not the first build's -ffp-contract=off")  # fmt: skip
+    refused(scratch, "a second-build file of another compiler version",
+            edit("simd-barrier-onestep-scalar-vectorisers-off", "compiler_version: 23.1.4", "compiler_version: 23.1.5"),
+            "compiler_version 23.1.5, not the first build's 23.1.4")  # fmt: skip
+    refused(scratch, "a second-build file timing another row",
+            edit("simd-asian252-scalar-vectorisers-off", "simd-asian252.scalar/", "simd-asian252.lanes-1/"),
+            "not simd-asian252.scalar alone")  # fmt: skip
+    refused(scratch, "the second build's binary changed during its steps",
+            lambda root: step_record(root / "run" / "records", "linux-zen1", second_after=OLD_BINARY),
+            "the second build's binary's sha256 changed")  # fmt: skip
+    refused(scratch, "two unit records of the second binary",
+            lambda root: unit_record(root / "run" / "records", "linux-zen1", name="unit-vectorisation-pricer-20261203T111000Z.txt"),
+            "2 unit records")  # fmt: skip
 
 
 def check_mode(scratch):
