@@ -3215,7 +3215,7 @@ std::string row_marks(const VerdictRow& row, const HostNote& note) {
   return out.empty() ? out : out + ")";
 }
 
-// Ruling of the pending class: a source measured again has a note rule; every printed row of its
+// The rule of the pending class: a source measured again has a note rule; every printed row of its
 // binary on a host that waits carries a mark; a host that does not wait has a file of the new
 // commit.
 std::expected<void, std::string> check_pending(const std::vector<SourceRow>& sources,
