@@ -17664,6 +17664,139 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "run-note-figure-accepted",
+      "kind": "check",
+      "covers": "a verdict row citing a file of registered run 5 holds no number in its note",
+      "bug": "A hand figure in the note of a row citing the run's files stands beside the generated ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (host == hosts.end() || count_numbers(row.note) == 0) {",
+          "replace": "    if (host == hosts.end() || count_numbers(row.note) != 99) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ANoteOnARowCitingTheRunHoldsNoFigure(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-note-other-file-refused",
+      "kind": "check",
+      "covers": "only a row citing a file of registered run 5 is held to a note in words",
+      "bug": "A figure in the note of any row citing a results file is refused, the earlier runs' rows among them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (e != host.results.end() && is_corrected_simd(e->file)) {",
+          "replace": "    if (e != host.results.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ANoteOnARowCitingTheRunHoldsNoFigure(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-figures-dropped",
+      "kind": "check",
+      "covers": "the summary's figures of a target it judges stand beside the row it judges",
+      "bug": "The judged row carries its word and no figure of the run.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  out.figures[&row] = figures;",
+          "replace": "  out.figures[&row] = figures.substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-figures-dropped",
+      "kind": "check",
+      "covers": "SIMD-1's row citing the run's files carries the summary's ratios",
+      "bug": "SIMD-1's row cites the run's files and shows none of its ratios.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      runs.figures[&row] = *figures;",
+          "replace": "      runs.figures[&row] = figures->substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-reason-dropped",
+      "kind": "check",
+      "covers": "a ratio the summary does not judge is given with its mark and reason",
+      "bug": "A ratio not judged shows its mark without the summary's reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  } else if (!reason.empty() && reason != \"none\") {",
+          "replace": "  } else if (reason == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-unvectorised-printed-as-figure",
+      "kind": "check",
+      "covers": "over plain is not given where the plain loop is not vectorised",
+      "bug": "The summary's word not-vectorised is printed in the place of a ratio.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (value == \"not-vectorised\") {",
+          "replace": "  if (value == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-tables-optional",
+      "kind": "check",
+      "covers": "a summary without SIMD-1's tables is refused when SIMD-1's row cites the run",
+      "bug": "SIMD-1's row cites the run's files and the summary has no SIMD-1 table: the row shows an empty list.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"no table rerun_simd1 and rerun_simd1_pricing\");",
+          "replace": "    return out;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

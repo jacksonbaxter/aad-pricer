@@ -244,7 +244,7 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "14 held: the generator's own text (headings, sentences, links, this section)\n";
+    "16 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -3309,13 +3309,29 @@ std::string run_step_record(std::string_view rows) {
 }
 
 std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
-                         std::string_view commit = testing::kCommit) {
+                         std::string_view commit = testing::kCommit, std::string_view more = "") {
   return "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: " + std::string(label) +
          "\nrun_commit: " + std::string(commit) + "\nbinary_sha256: " + std::string(kRunBinary) +
          "\n\n" +
-         record_table("rerun_verdicts", "column verdict text none\n",
-                      "row RNG-4 " + std::string(verdict) + "\n");
+         record_table("rerun_verdicts",
+                      "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+                      "column plain_vectorised text none\ncolumn verdict text none\n",
+                      "row RNG-4 cycles 52.1 48.3 yes " + std::string(verdict) + "\n") +
+         std::string(more);
 }
+
+// SIMD-1's two tables of a summary: exp's ratios, log's withdrawn, and one pricing workload whose
+// second build is not published.
+constexpr std::string_view kSimd1Tables =
+    "@section report_rerun_simd1\ntype table\ntitle A table\ntargets none\ntiming no\n"
+    "uses_chain no\ncolumn over_novec text none\ncolumn over_plain text none\n"
+    "column over_lanes_1 text none\ncolumn file text none\n"
+    "row exp 2.1 not-vectorised 1.2 simd-math-1.txt\n"
+    "row log not-judged-withdrawn not-judged-withdrawn not-judged-withdrawn cpu5-busy\n"
+    "@section report_rerun_simd1_pricing\ntype table\ntitle A table\ntargets none\n"
+    "timing no\nuses_chain no\ncolumn over_scalar_as_built text none\n"
+    "column over_scalar_vectorisers_off text none\ncolumn over_lanes_1 text none\n"
+    "column reason text none\nrow simd-european 2.39 not-judged 1.1 unit-loop\n";
 
 // judged_inputs() with a host's run: the inverse normal's novec, plain and widest lanes files, the
 // step record and the summary, RNG-4's 47-scalar row (`scalar`) and its stretch row (lanes only).
@@ -3369,6 +3385,11 @@ TEST(RunSummary, TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBe
   const std::string both = run_files({kNovec, kPlain});
   const auto docs = render_docs(summary_inputs("missed", both));
   ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "registered run 5's summary ([simd-rerun-summary.txt](" +
+                                        std::string(kSummary) +
+                                        ")): novec 52.1 cycles, plain 48.3 cycles (its loop "
+                                        "vectorised: yes) |\n"))
+      << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "\nThe step record of the run at `0123456` on this host "
                   "([simd-rerun-steps-1.txt](results/linux-zen1/records/simd-rerun-steps-1.txt)) "
@@ -3430,6 +3451,52 @@ TEST(RunSummary, ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy) {
   expect_refused(filed, "results/linux-zen1/" + std::string(kNovec) +
                             " is a file of step simd-math-inverse-normal-novec, which "
                             "results/linux-zen1/records/simd-rerun-steps-1.txt says was withdrawn");
+}
+
+// A row citing a file of the run holds words only in its note; the figures beside it are the
+// summary's.
+TEST(RunSummary, ANoteOnARowCitingTheRunHoldsNoFigure) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string lanes = "linux-zen1/" + std::string(kLanes) + ",,,,";
+  DocsInputs figure = summary_inputs("missed", both);
+  figure.verdicts = swapped(figure.verdicts, lanes, lanes + "missed by 50 cycles");
+  expect_refused(figure,
+                 "results/verdicts.csv: RNG-4 on linux-zen1 (stretch): its note holds a "
+                 "figure, and it cites " +
+                     std::string(kLanes) + ", a file of registered run 5");
+  DocsInputs words = summary_inputs("missed", both);
+  words.verdicts = swapped(words.verdicts, lanes, lanes + "in double against single precision");
+  // A row citing no file of the run may hold figures in its note.
+  const std::string other = "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,";
+  words.verdicts = swapped(words.verdicts, other, other + "at 2 seeds");
+  const auto docs = render_docs(words);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+// SIMD-1's row citing a file of the run carries the summary's ratios, each one the summary does
+// not judge with its mark and reason; a summary without SIMD-1's tables is refused.
+TEST(RunSummary, SimdOnesRowCitingTheRunCarriesTheSummarysRatios) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### SIMD-1: lanes\n";
+  state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
+  in.verdicts +=
+      "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, kSimd1Tables);
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "registered run 5's summary ([simd-rerun-summary.txt](" + std::string(kSummary) +
+                      ")), each over the widest lanes: exp: novec 2.1, plain not given (the plain "
+                      "loop is not vectorised), one lane 1.2; log: novec not judged "
+                      "(not-judged-withdrawn: cpu5-busy), plain not judged (not-judged-withdrawn: "
+                      "cpu5-busy), one lane not judged (not-judged-withdrawn: cpu5-busy); "
+                      "simd-european: the scalar as built 2.39, the scalar with the vectorisers "
+                      "off (two binaries of one commit) not judged (not-judged: unit-loop), one "
+                      "lane 1.1 |\n"))
+      << docs->results_md;
+  in.run_records[std::string(kSummary)] = summary_text("missed");
+  expect_refused(in, std::string(kSummary) + ": no table rerun_simd1 and rerun_simd1_pricing");
 }
 
 // A summary is its host's, of the run whose files the host has, beside its step record.
