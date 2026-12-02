@@ -427,17 +427,19 @@ WRITEUP.md,257,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_
 WRITEUP.md,257,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
 WRITEUP.md,257,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,257,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,259,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-WRITEUP.md,259,261,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-WRITEUP.md,259,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
-WRITEUP.md,259,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
-WRITEUP.md,259,11,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+WRITEUP.md,259,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,259,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+WRITEUP.md,259,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
 results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
 results/missed-why.csv,2,2.39,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape-lanes;aad1-barrier.price-lanes
 results/missed-why.csv,3,"1,000",literal,,"another author's figure: Savine's ms, BENCHMARKS.md AAD-3 ""Source measured"" line"
 results/missed-why.csv,3,575,literal,,"another author's figure: Savine's ms, BENCHMARKS.md AAD-3 ""Source measured"" line"
 results/missed-why.csv,3,4,field,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt;lane_count
+results/missed-why.csv,3,2.54,ratio,results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt,aad3-barrier-mt.tape;aad3-barrier-mt.price
+results/missed-why.csv,3,0.90,literal,,"aad3-barrier-mt.tape over .price, less the stretch 1.64 of BENCHMARKS.md AAD-3 heading, results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt"
 results/missed-why.csv,3,5.8,literal,,"percent: cv of aad3-barrier-mt.tape, results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt"
 results/missed-why.csv,4,4,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;lane_count
 results/missed-why.csv,4,1.85,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape;aad4-asian12.price
@@ -448,8 +450,20 @@ results/missed-why.csv,5,1.75,ratio,results/mac-m4max/aad4-asian12-20261118T0421
 results/missed-why.csv,5,1.82,ratio,results/mac-m4max/mc-asian252-20261118T042341Z.txt,mc-asian252.tape-record;mc-asian252.hand
 results/missed-why.csv,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
 results/missed-why.csv,5,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps
+results/missed-why.csv,6,3.83,literal,,"MB: the min of ""peak_rss tape"" over results/linux-zen1/aad1-barrier-20261117T070836Z.txt, results/linux-zen1/aad4-asian12-20261117T074943Z.txt, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+results/missed-why.csv,6,3.88,literal,,"MB: the max of ""peak_rss tape"" over results/linux-zen1/aad1-barrier-20261117T070836Z.txt, results/linux-zen1/aad4-asian12-20261117T074943Z.txt, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
+results/missed-why.csv,6,1.93,literal,,"MB: the min of ""peak_rss tape"" over results/linux-zen1/aad1-barrier-20261117T070836Z.txt, results/linux-zen1/aad4-asian12-20261117T074943Z.txt, results/linux-zen1/mc-asian252-20261117T075630Z.txt, less the 1.9 MB of BENCHMARKS.md MEM-3 heading"
+results/missed-why.csv,6,1.98,literal,,"MB: the max of ""peak_rss tape"" over results/linux-zen1/aad1-barrier-20261117T070836Z.txt, results/linux-zen1/aad4-asian12-20261117T074943Z.txt, results/linux-zen1/mc-asian252-20261117T075630Z.txt, less the 1.9 MB of BENCHMARKS.md MEM-3 heading"
+results/missed-why.csv,6,2.47,literal,,"MB: the min of ""peak_rss tape"" over results/mac-m4max/aad1-barrier-20261118T040001Z.txt, results/mac-m4max/aad4-asian12-20261118T042112Z.txt, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+results/missed-why.csv,6,2.51,literal,,"MB: the max of ""peak_rss tape"" over results/mac-m4max/aad1-barrier-20261118T040001Z.txt, results/mac-m4max/aad4-asian12-20261118T042112Z.txt, results/mac-m4max/mc-asian252-20261118T042341Z.txt"
+results/missed-why.csv,6,0.57,literal,,"MB: the min of ""peak_rss tape"" over results/mac-m4max/aad1-barrier-20261118T040001Z.txt, results/mac-m4max/aad4-asian12-20261118T042112Z.txt, results/mac-m4max/mc-asian252-20261118T042341Z.txt, less the 1.9 MB of BENCHMARKS.md MEM-3 heading"
+results/missed-why.csv,6,0.61,literal,,"MB: the max of ""peak_rss tape"" over results/mac-m4max/aad1-barrier-20261118T040001Z.txt, results/mac-m4max/aad4-asian12-20261118T042112Z.txt, results/mac-m4max/mc-asian252-20261118T042341Z.txt, less the 1.9 MB of BENCHMARKS.md MEM-3 heading"
 results/missed-why.csv,6,3.39,literal,,"MB: the smallest and largest ""peak_rss idle"" of the release-build AAD-bench files of linux-zen1: results/linux-zen1/aad1-barrier-20261117T070836Z.txt results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt results/linux-zen1/aad4-asian12-20261117T074943Z.txt results/linux-zen1/aad8-asian12-20261117T104204Z.txt results/linux-zen1/aad8-barrier-20261117T133751Z.txt results/linux-zen1/mc-asian252-20261117T075630Z.txt results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt results/linux-zen1/lw-worst-20261117T083521Z.txt results/linux-zen1/lw-worst-20261201T222458Z.txt"
 results/missed-why.csv,6,2.10,literal,,"MB: ""peak_rss idle"" of results/mac-m4max/aad1-barrier-20261118T040001Z.txt"
+results/missed-why.csv,7,1.62,literal,,"peak_rss tape over peak_rss price, results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt"
+results/missed-why.csv,7,1.63,literal,,"peak_rss tape over peak_rss price, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+results/missed-why.csv,7,0.53,literal,,"peak_rss tape over peak_rss price, less the 1.09 of BENCHMARKS.md MEM-5 heading, results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt"
+results/missed-why.csv,7,0.54,literal,,"peak_rss tape over peak_rss price, less the 1.09 of BENCHMARKS.md MEM-5 heading, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
 results/missed-why.csv,7,"172,032",field,results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt,aad3-barrier-mt;tape_allocated_bytes
 results/missed-why.csv,7,"344,064",literal,,"2 x tape_allocated_bytes, results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
 results/missed-why.csv,7,"565,248",literal,,"peak_rss tape - peak_rss price, results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt"
@@ -462,6 +476,8 @@ results/missed-why.csv,9,1.28,literal,,"0.127e6 over mc-asian252.tape paths/s, r
 results/missed-why.csv,10,4.0,literal,,"0.197e6 over mc-asian252.tape paths/s, results/linux-zen1/mc-asian252-20261117T075630Z.txt"
 results/missed-why.csv,10,1.70,literal,,"1.245e6 over mc3-asian252-mt.tape paths/s, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
 results/missed-why.csv,10,1.60,literal,,"1.245e6 over mc3-asian252-mt.tape-lanes paths/s, results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt"
+results/missed-why.csv,13,8.39e-16,literal,,"the maximum relative error, BENCHMARKS.md RNG-3 ""Measured"" line (a test, no results file)"
+results/missed-why.csv,13,1.4,literal,,"8.39e-16 (BENCHMARKS.md RNG-3 ""Measured"" line) over the 6.0e-16 of its heading"
 results/missed-why.csv,16,"3,000",literal,,"the fit's budget, src/svi/fit.hpp"
 results/missed-why.csv,16,100,literal,,"another author's figure: the steps of the cited fit, BENCHMARKS.md SVI-7"
 results/missed-why.csv,17,28.76,cell,results/linux-zen1/qs-check-20261117T224419Z.txt,qs_check_tallies;prices.through-parity.exact;worst_ratio
@@ -469,8 +485,12 @@ results/missed-why.csv,17,20.03,cell,results/mac-m4max/qs-check-20261118T054606Z
 results/missed-why.csv,17,24,literal,,"failed summed over the required rows of qs_check_tallies, results/linux-zen1/qs-check-20261117T224419Z.txt"
 results/missed-why.csv,17,20,literal,,"failed summed over the required rows, results/mac-m4max/qs-check-20261118T054606Z.txt"
 results/missed-why.csv,17,"3,420",literal,,"comparisons summed over the required rows, results/linux-zen1/qs-check-20261117T224419Z.txt"
-README.md,25,214,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-README.md,25,261,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-README.md,25,149,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
-README.md,25,101,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
-README.md,25,11,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
+results/missed-why.csv,18,0.958,cell,results/mac-m4max/svi-fit-report-20261118T053339Z.txt,svi_fit_error;202411;svi11
+results/missed-why.csv,18,1.397,cell,results/mac-m4max/svi-fit-report-20261118T053339Z.txt,svi_fit_error;202412;svi11
+results/missed-why.csv,18,0.228,literal,,"svi_fit_error 202411 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
+results/missed-why.csv,18,0.667,literal,,"svi_fit_error 202412 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
+README.md,25,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+README.md,25,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+README.md,25,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+README.md,25,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"

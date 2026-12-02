@@ -88,7 +88,7 @@ WRITEUP.md,76,16,found,,"find('src/ad/tape.hpp', 'static_assert(sizeof(Real) == 
 WRITEUP.md,76,8,unheld,,a type's size
 WRITEUP.md,76,4,computed,,"quotient(number('src/ad/tape.hpp', 'using Index = std::uint{}_t;'), 8)"
 WRITEUP.md,76,1,found,,"find('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'Real 16 B, statement {} B, operand 12 B')"
-WRITEUP.md,76,8,unheld,,a type's size
+WRITEUP.md,76,8,found,,"find('src/ad/tape.hpp', 'operand     12 bytes: an {}-byte partial in one array')"
 WRITEUP.md,76,4,computed,,"quotient(number('src/ad/tape.hpp', 'using Index = std::uint{}_t;'), 8)"
 WRITEUP.md,76,12,found,,"find('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'Real 16 B, statement 1 B, operand {} B')"
 WRITEUP.md,76,"1,743",computed,,"sum(field('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape_bytes_per_path'), field('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape_adjoint_bytes_per_path'))"
@@ -229,16 +229,29 @@ WRITEUP.md,257,11.30,computed,,"csvcell('references/measured_results_run2.csv', 
 WRITEUP.md,257,11.32,computed,,"csvcell('references/measured_results_run2.csv', 'P3.CB.d12.rho', 'se')"
 WRITEUP.md,257,8.16,computed,,"csvcell('references/comparison_plan.csv', 'P3.DB.d12.rho', 'se_ceiling')"
 WRITEUP.md,257,7.23,computed,,"csvcell('references/comparison_plan.csv', 'P3.CB.d12.rho', 'se_ceiling')"
-WRITEUP.md,259,214,computed,,tablecount('computed')
-WRITEUP.md,259,261,computed,,tablecount('literal')
-WRITEUP.md,259,149,computed,,recipecount('computed')
-WRITEUP.md,259,101,computed,,recipecount('found')
-WRITEUP.md,259,11,computed,,recipecount('unheld')
+WRITEUP.md,259,217,computed,,tablecount('computed')
+WRITEUP.md,259,278,computed,,tablecount('literal')
+WRITEUP.md,259,165,computed,,recipecount('computed')
+WRITEUP.md,259,103,computed,,recipecount('found')
+WRITEUP.md,259,10,computed,,recipecount('unheld')
 results/missed-why.csv,3,"1,000",found,,"find('BENCHMARKS.md', 'Multiple derived: {} / 350 = 2.86')"
 results/missed-why.csv,3,575,found,,"find('BENCHMARKS.md', 'with Chapter 15, {} / 350 = 1.64')"
+results/missed-why.csv,3,0.90,computed,,"difference(quotient(mean('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt.tape'), mean('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt.price')), number('BENCHMARKS.md', '### AAD-3: barrier, multi-threaded: multiple 2.86, stretch {}'))"
 results/missed-why.csv,3,5.8,computed,,"cv('results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt', 'aad3-barrier-mt.tape')"
+results/missed-why.csv,6,3.83,computed,,"quotient(min(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6)"
+results/missed-why.csv,6,3.88,computed,,"quotient(max(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6)"
+results/missed-why.csv,6,1.93,computed,,"difference(quotient(min(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6), number('BENCHMARKS.md', '### MEM-3: peak memory at most {} MB with a per-path tape'))"
+results/missed-why.csv,6,1.98,computed,,"difference(quotient(max(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6), number('BENCHMARKS.md', '### MEM-3: peak memory at most {} MB with a per-path tape'))"
+results/missed-why.csv,6,2.47,computed,,"quotient(min(rss('results/mac-m4max/aad1-barrier-20261118T040001Z.txt', 'aad1-barrier;tape'), rss('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12;tape'), rss('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252;tape')), 1e6)"
+results/missed-why.csv,6,2.51,computed,,"quotient(max(rss('results/mac-m4max/aad1-barrier-20261118T040001Z.txt', 'aad1-barrier;tape'), rss('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12;tape'), rss('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252;tape')), 1e6)"
+results/missed-why.csv,6,0.57,computed,,"difference(quotient(min(rss('results/mac-m4max/aad1-barrier-20261118T040001Z.txt', 'aad1-barrier;tape'), rss('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12;tape'), rss('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252;tape')), 1e6), number('BENCHMARKS.md', '### MEM-3: peak memory at most {} MB with a per-path tape'))"
+results/missed-why.csv,6,0.61,computed,,"difference(quotient(max(rss('results/mac-m4max/aad1-barrier-20261118T040001Z.txt', 'aad1-barrier;tape'), rss('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12;tape'), rss('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252;tape')), 1e6), number('BENCHMARKS.md', '### MEM-3: peak memory at most {} MB with a per-path tape'))"
 results/missed-why.csv,6,3.39,computed,,"quotient(min(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;idle'), rss('results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt', 'aad3-barrier-mt;idle'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;idle'), rss('results/linux-zen1/aad8-asian12-20261117T104204Z.txt', 'aad8-asian12;idle'), rss('results/linux-zen1/aad8-barrier-20261117T133751Z.txt', 'aad8-barrier;idle'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;idle'), rss('results/linux-zen1/mc3-asian252-mt-20261117T091647Z.txt', 'mc3-asian252-mt;idle'), rss('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst;idle'), rss('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst;idle')), 1e6)"
 results/missed-why.csv,6,2.10,computed,,"quotient(rss('results/mac-m4max/aad1-barrier-20261118T040001Z.txt', 'aad1-barrier;idle'), 1e6)"
+results/missed-why.csv,7,1.62,computed,,"quotient(rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;tape'), rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;price'))"
+results/missed-why.csv,7,1.63,computed,,"quotient(rss('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;tape'), rss('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;price'))"
+results/missed-why.csv,7,0.53,computed,,"difference(quotient(rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;tape'), rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;price')), number('BENCHMARKS.md', '### MEM-5: peak RSS at most {} times the primal'))"
+results/missed-why.csv,7,0.54,computed,,"difference(quotient(rss('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;tape'), rss('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;price')), number('BENCHMARKS.md', '### MEM-5: peak RSS at most {} times the primal'))"
 results/missed-why.csv,7,"344,064",computed,,"product(2, field('results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt', 'aad3-barrier-mt;tape_allocated_bytes'))"
 results/missed-why.csv,7,"565,248",computed,,"difference(rss('results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt', 'aad3-barrier-mt;tape'), rss('results/linux-zen1/aad3-barrier-mt-20261117T083620Z.txt', 'aad3-barrier-mt;price'))"
 results/missed-why.csv,7,92,computed,,"share(product(8, field('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;tape_allocated_bytes')), difference(rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;tape'), rss('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt;price')))"
@@ -250,13 +263,17 @@ results/missed-why.csv,9,1.28,computed,,"quotient(product(number('BENCHMARKS.md'
 results/missed-why.csv,10,4.0,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-2: same, with five Greeks by tape: {} million paths/s'), 1e6), rate(field('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;paths'), mean('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252.tape')))"
 results/missed-why.csv,10,1.70,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-3: value and five Greeks, eight threads: {} million paths/s'), 1e6), rate(field('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;paths'), mean('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt.tape')))"
 results/missed-why.csv,10,1.60,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-3: value and five Greeks, eight threads: {} million paths/s'), 1e6), rate(field('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt;paths'), mean('results/mac-m4max/mc3-asian252-mt-20261118T043750Z.txt', 'mc3-asian252-mt.tape-lanes')))"
+results/missed-why.csv,13,8.39e-16,found,,"find('BENCHMARKS.md', 'Maximum relative error {} at p =')"
+results/missed-why.csv,13,1.4,computed,,"quotient(number('BENCHMARKS.md', 'Maximum relative error {} at p ='), number('BENCHMARKS.md', '### RNG-3: inverse normal: accuracy {} maximum relative error'))"
 results/missed-why.csv,16,"3,000",computed,,"product(number('src/svi/fit.hpp', 'then Nelder-Mead in (m, ln sigma) from the {}'), number('src/svi/fit.hpp', 'std::size_t max_evaluations_per_start = {};'))"
 results/missed-why.csv,16,100,found,,"find('BENCHMARKS.md', '| {} calculation steps |')"
 results/missed-why.csv,17,24,computed,,"sum(cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;failed'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.through-parity.exact;failed'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parity.through-parity.exact;failed'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.market-fixed.exact;failed'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.through-parity.exact;failed'))"
 results/missed-why.csv,17,20,computed,,"sum(cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parameters.through-parity.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;parity.through-parity.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;prices.market-fixed.exact;failed'), cell('results/mac-m4max/qs-check-20261118T054606Z.txt', 'qs_check_tallies;prices.through-parity.exact;failed'))"
 results/missed-why.csv,17,"3,420",computed,,"sum(cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parity.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.through-parity.exact;comparisons'))"
-README.md,25,214,computed,,tablecount('computed')
-README.md,25,261,computed,,tablecount('literal')
-README.md,25,149,computed,,recipecount('computed')
-README.md,25,101,computed,,recipecount('found')
-README.md,25,11,computed,,recipecount('unheld')
+results/missed-why.csv,18,0.228,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202411;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
+results/missed-why.csv,18,0.667,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202412;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
+README.md,25,217,computed,,tablecount('computed')
+README.md,25,278,computed,,tablecount('literal')
+README.md,25,165,computed,,recipecount('computed')
+README.md,25,103,computed,,recipecount('found')
+README.md,25,10,computed,,recipecount('unheld')
