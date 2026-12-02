@@ -3398,9 +3398,41 @@ std::string run_step_record(std::string_view rows) {
                       rows);
 }
 
+constexpr std::string_view kLoopRecord = "results/linux-zen1/records/simd-vectorisation-1.txt";
+
+// The compiler's record of the run's binary on linux-zen1 (its header, and one loop).
+std::string loop_record_text(std::string_view binary = kRunBinary) {
+  return "aadp-results 1\nsummary: simd_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
+         "\nhost_label: linux-zen1\nbinary_sha256: " + std::string(binary) + "\n\n" +
+         record_table("simd_vectorisation", "column vectorised text -\n", "row philox-novec no\n");
+}
+
+// The lines of the inverse normal's and philox's loops in that record, as a summary copies them:
+// each loop's line (rerun_record) and its straight-line sites (rerun_record_slp).
+constexpr std::string_view kLoopLines =
+    "row inverse-normal-novec no 1 no aadp::math::inverse_normal_detail::SelectForm\n"
+    "row inverse-normal-plain yes 4 no aadp::math::inverse_normal_detail::SelectForm+g\n"
+    "row philox-novec no 1 yes none\nrow philox-plain yes 4 yes none\n";
+constexpr std::string_view kLoopSites =
+    "row inverse-normal-novec.0 none none\nrow inverse-normal-plain.1 f inverse_normal.hpp:40\n"
+    "row inverse-normal-plain.2 g inverse_normal.hpp:52\nrow philox-novec.1 h philox.hpp:7\n"
+    "row philox-plain.0 none none\n";
+
+std::string loop_tables(std::string_view lines = kLoopLines, std::string_view sites = kLoopSites) {
+  return record_table("rerun_record_status", "column file text none\ncolumn status text none\n",
+                      "row record simd-vectorisation-1.txt used\n") +
+         record_table("rerun_record",
+                      "column vectorised text none\ncolumn width text none\n"
+                      "column inlined text none\ncolumn out_of_line text none\n",
+                      lines) +
+         record_table("rerun_record_slp",
+                      "column function text none\ncolumn source_line text none\n", sites);
+}
+
 std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
                          std::string_view commit = testing::kCommit, std::string_view more = "",
-                         std::string_view rng1 = "") {
+                         std::string_view rng1 = "", std::string_view plain = "48.3",
+                         const std::string& loops = loop_tables()) {
   return "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: " + std::string(label) +
          "\nrun_commit: " + std::string(commit) + "\nbinary_sha256: " + std::string(kRunBinary) +
          "\n\n" +
@@ -3408,10 +3440,10 @@ std::string summary_text(std::string_view verdict, std::string_view label = "lin
              "rerun_verdicts",
              "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
              "column plain_vectorised text none\ncolumn verdict text none\n",
-             "row RNG-4 cycles 52.1 48.3 yes " + std::string(verdict) + "\n" +
+             "row RNG-4 cycles 52.1 " + std::string(plain) + " yes " + std::string(verdict) + "\n" +
                  (rng1.empty() ? std::string()
                                : "row RNG-1 cycles/byte 3.1 1.2 yes " + std::string(rng1) + "\n")) +
-         std::string(more);
+         loops + std::string(more);
 }
 
 // SIMD-1's two tables of a summary: exp's ratios, log's withdrawn, and one pricing workload whose
@@ -3455,6 +3487,7 @@ DocsInputs summary_inputs(std::string_view verdict, std::string_view scalar,
       "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran none\n"
       "row simd-math-inverse-normal-lanes-4 ran none\n");
   in.run_records[std::string(kSummary)] = summary_text(verdict);
+  in.run_records[std::string(kLoopRecord)] = loop_record_text();
   literal_figures(in, "47 scalar, " + std::string(word), {"47"});
   if (word == "waiting") {
     literal_figures(in, "for the 47-scalar verdict", {"47"});
@@ -3483,10 +3516,17 @@ TEST(RunSummary, TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBe
   const std::string both = run_files({kNovec, kPlain});
   const auto docs = render_docs(summary_inputs("missed", both));
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->results_md, "registered run 5's summary ([simd-rerun-summary.txt](" +
-                                        std::string(kSummary) +
-                                        ")): novec 52.1 cycles, plain 48.3 cycles (its loop "
-                                        "vectorised: yes) |\n"))
+  EXPECT_TRUE(has(docs->results_md,
+                  "registered run 5's summary ([simd-rerun-summary.txt](" + std::string(kSummary) +
+                      ")) and the compiler's record ([simd-vectorisation-1.txt](" +
+                      std::string(kLoopRecord) +
+                      ")): novec 52.1 cycles (its loop not vectorised, the kernel not wholly "
+                      "inlined: `aadp::math::inverse_normal_detail::SelectForm` called out of "
+                      "line, no straight-line site), plain 48.3 cycles (its loop vectorised 4 "
+                      "wide, the kernel not wholly inlined: "
+                      "`aadp::math::inverse_normal_detail::SelectForm`, `g` called out of line, "
+                      "its straight-line sites: `f` at `inverse_normal.hpp:40`, `g` at "
+                      "`inverse_normal.hpp:52`) |\n"))
       << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "\nThe step record of the run at `0123456` on this host "
@@ -3646,7 +3686,11 @@ TEST(RunSummary, RngOneIsHeldToTheSummaryAsRngFourIs) {
   for (const std::string_view word : {"met", "missed"}) {
     const auto docs = render_docs(rng1_inputs(word, word));
     ASSERT_TRUE(docs.has_value()) << docs.error();
-    EXPECT_TRUE(has(docs->results_md, "novec 3.1 cycles/byte, plain 1.2 cycles/byte"))
+    EXPECT_TRUE(has(docs->results_md,
+                    "novec 3.1 cycles/byte (its loop not vectorised, the generator inlined into "
+                    "it, its straight-line sites: `h` at `philox.hpp:7`), plain 1.2 cycles/byte "
+                    "(its loop vectorised 4 wide, the generator inlined into it, no straight-line "
+                    "site)"))
         << docs->results_md;
   }
   const std::string at = "results/verdicts.csv: RNG-1 on linux-zen1: ";
@@ -3664,6 +3708,77 @@ TEST(RunSummary, RngOneIsHeldToTheSummaryAsRngFourIs) {
       << unrecorded->results_md;
   expect_refused(rng1_inputs("not-judged-no-record", "met"),
                  at + "the summary does not judge it (not-judged-no-record), and its row says met");
+}
+
+// The judged row's figures give each loop's line of the compiler's record in words, from the
+// summary's copy, beside a link to the record the summary names, which the records' folder
+// sentence counts as read; that record is in the host's records/ and of its binary, and a summary
+// that judges without its loops' lines is refused.
+TEST(RunSummary, TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord) {
+  const std::string both = run_files({kNovec, kPlain});
+  const auto with_loops = [&both](const std::string& loops) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.run_records[std::string(kSummary)] =
+        summary_text("missed", "linux-zen1", testing::kCommit, "", "", "48.3", loops);
+    return in;
+  };
+  DocsInputs read = with_loops(loop_tables());
+  read.folders_table += "records,the run's records,docs/R.md\n";
+  read.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = 3});
+  const auto docs = render_docs(read);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[simd-vectorisation-1.txt](" + std::string(kLoopRecord) +
+                                        "), for the lines of RNG-4's and RNG-1's loops beside "
+                                        "their judged rows, as the summary copies them"))
+      << docs->results_md;
+  const auto part = render_docs(
+      with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-plain yes 4 no",
+                                     "inverse-normal-plain in_part 4 none"))));
+  ASSERT_TRUE(part.has_value()) << part.error();
+  EXPECT_TRUE(has(part->results_md,
+                  "plain 48.3 cycles (its loop vectorised in part, up to 4 wide, the kernel called "
+                  "through a pointer, its straight-line sites"))
+      << part->results_md;
+
+  const std::string at = "results/linux-zen1/records/simd-rerun-summary.txt: ";
+  expect_refused(with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-novec no",
+                                                "inverse-normal-novec maybe"))),
+                 at + "rerun_record, inverse-normal-novec: vectorised is maybe");
+  expect_refused(
+      with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-novec no 1 no",
+                                     "inverse-normal-novec no 1 half"))),
+      at + "rerun_record, inverse-normal-novec: inlined is half");
+  expect_refused(with_loops(loop_tables(
+                     swapped(std::string(kLoopLines), "row inverse-normal-novec", "row other"))),
+                 at + "no cell vectorised of row inverse-normal-novec in rerun_record");
+  expect_refused(
+      with_loops(loop_tables(kLoopLines, swapped(std::string(kLoopSites),
+                                                 "row inverse-normal-novec.0", "row other.0"))),
+      at + "no row inverse-normal-novec.<n> in rerun_record_slp");
+  expect_refused(with_loops(""), at + "no cell file of row record in rerun_record_status");
+  DocsInputs absent = with_loops(loop_tables());
+  absent.run_records.erase(std::string(kLoopRecord));
+  expect_refused(absent, at + "it names the compiler's record simd-vectorisation-1.txt, which is "
+                              "not in results/linux-zen1/records/");
+  DocsInputs other = with_loops(loop_tables());
+  other.run_records[std::string(kLoopRecord)] = loop_record_text(kSecondBinary);
+  expect_refused(other, std::string(kLoopRecord) +
+                            " is not the compiler's record of linux-zen1's measured binary");
+
+  // The plain step withdrawn: "plain withdrawn", and plain's line is not read.
+  DocsInputs withdrawn = summary_inputs("missed", run_files({kNovec}));
+  withdrawn.files.erase(std::ranges::find(withdrawn.files, std::string(kPlain), &DocsFile::name));
+  withdrawn.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\n"
+      "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  withdrawn.run_records[std::string(kSummary)] = summary_text(
+      "missed", "linux-zen1", testing::kCommit, "", "", "none",
+      loop_tables(swapped(std::string(kLoopLines), "row inverse-normal-plain", "row other")));
+  const auto alone = render_docs(withdrawn);
+  ASSERT_TRUE(alone.has_value()) << alone.error();
+  EXPECT_TRUE(has(alone->results_md, "no straight-line site), plain withdrawn |\n"))
+      << alone->results_md;
 }
 
 // A row citing a file of the run holds words only in its note; the figures beside it are the

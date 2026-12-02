@@ -17654,8 +17654,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "         file == \"simd-rerun-summary.txt\")) {",
-          "replace": "         file == \"simd-rerun-summary.text\")) {"
+          "find": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.txt\")) {",
+          "replace": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.text\")) {"
         }
       ],
       "preset": "release",
@@ -18328,6 +18328,215 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.NoFigureOfTheRunReachesARowByHand(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-sites-unprinted",
+      "kind": "check",
+      "covers": "the judged row gives its loops' straight-line sites from the summary's copy of the compiler's record",
+      "bug": "Every loop reads as having no straight-line site, whatever the record lists.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    sites.push_back(\"`\" + site->at(\"function\") + \"` at `\" + site->at(\"source_line\") + \"`\");",
+          "replace": "    sites.clear();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-sites-unlisted-accepted",
+      "kind": "check",
+      "covers": "a summary that judges a target without its loop's rows of rerun_record_slp is refused",
+      "bug": "A loop the summary's straight-line table does not list reads as having no straight-line site.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!listed) {",
+          "replace": "  if (!listed && sites.size() > 99) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-generator-unnamed",
+      "kind": "check",
+      "covers": "RNG-1's judged row says whether the generator was inlined into its loop",
+      "bug": "RNG-1's row speaks of the kernel, not of the generator the registration names.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const std::string what = kernel == \"philox\" ? \"the generator\" : \"the kernel\";",
+          "replace": "  const std::string what = kernel == \"philox\" ? \"the kernel\" : \"the kernel\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOneIsHeldToTheSummaryAsRngFourIs(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-in-part-refused",
+      "kind": "check",
+      "covers": "a loop the record says is vectorised in part is given so, with its widest factor",
+      "bug": "A loop vectorised in part is refused as a word the record does not write.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  } else if (vectorised == \"in_part\") {",
+          "replace": "  } else if (vectorised == \"in-part\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-plain-line-dropped",
+      "kind": "check",
+      "covers": "the verdict is given with plain and its record line",
+      "bug": "Plain's figure stands without its loop's line of the record.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    plain = \"plain \" + c->at(\"plain\") + \" \" + unit + \" (\" + *line + \")\";",
+          "replace": "    plain = \"plain \" + c->at(\"plain\") + \" \" + unit;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-novec-line-of-plain",
+      "kind": "check",
+      "covers": "novec's figure carries novec's own loop's line of the record",
+      "bug": "Novec's figure carries plain's loop's line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto novec = loop_words(tables, kernel, \"novec\");",
+          "replace": "  const auto novec = loop_words(tables, kernel, \"plain\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-absent-linked",
+      "kind": "check",
+      "covers": "the compiler's record the summary names is in the host's records/ folder, or the tree is refused naming it",
+      "bug": "A record the summary names but the tree does not hold is linked unchecked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {",
+          "replace": "  if (text == inputs.run_records.end()) {\n    return path;\n  }\n  if (!name->starts_with(kVectorisationPrefix)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-other-binary-accepted",
+      "kind": "check",
+      "covers": "the compiler's record the summary names is of the summary's binary",
+      "bug": "A record of another binary is linked beside the run's figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file || file->value(\"binary_sha256\") != summary.value(\"binary_sha256\") ||",
+          "replace": "  if (!file || file->value(\"binary_sha256\") == std::nullopt || !summary.value(\"summary\") ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-read-uncounted",
+      "kind": "check",
+      "covers": "the records folder's sentence names the compiler's record the judged rows read",
+      "bug": "The folder sentence says no figure reads the record the judged rows link and quote.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  runs.reads[*record] =",
+          "replace": "  runs.reads[*record + \".unread\"] ="
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-read-when-not-judged",
+      "kind": "check",
+      "covers": "a summary that does not judge a target needs no record of its loops",
+      "bug": "A summary of a host with no vectorisation record is refused for the record's absence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const auto figures = verdict->starts_with(kNotJudged)",
+          "replace": "    const auto figures = verdict->starts_with(\"never\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-loop-record-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the compiler's records of the bench's loops from a host's records/ folder",
+      "bug": "The tool never reads the record a summary names, so every judged summary is refused.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.txt\")) {",
+          "replace": "         file == \"simd-rerun-summary.txt\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

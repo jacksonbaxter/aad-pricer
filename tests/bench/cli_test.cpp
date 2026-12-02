@@ -735,6 +735,31 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
                 "mac-m4max, not of linux-zen1");
   // With no step record the summary is refused, and with neither, the host's files of the run.
   std::ofstream(host / "records" / "simd-rerun-summary.txt") << summary;
+  // A summary that judges a target reads the compiler's record it names from the same folder.
+  std::ofstream(host / "records" / "simd-rerun-summary.txt")
+      << summary.substr(0, summary.find("row RNG-1")) +
+             "row RNG-1 cycles/byte 3.1 1.2 yes missed\n@section report_rerun_record_status" +
+             table + "column file text none\nrow record simd-vectorisation-1.txt\n" +
+             "@section report_rerun_record" + table +
+             "column vectorised text none\ncolumn width text none\ncolumn inlined text none\n"
+             "column out_of_line text none\nrow philox-novec no 1 yes none\n"
+             "row philox-plain no 1 yes none\n@section report_rerun_record_slp" +
+             table +
+             "column function text none\ncolumn source_line text none\n"
+             "row philox-novec.0 none none\nrow philox-plain.0 none none\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt: it names the compiler's record "
+                "simd-vectorisation-1.txt, which is not in results/linux-zen1/records/");
+  std::ofstream(host / "records" / "simd-vectorisation-1.txt")
+      << "aadp-results 1\nsummary: simd_vectorisation 1\nhost_label: linux-zen1\ncommit: " +
+             commit + "\nbinary_sha256: " + first + "\n\n@section report_simd_vectorisation" +
+             table + "column vectorised text -\nrow philox-novec no\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/verdicts.csv: RNG-1 on linux-zen1: the row says waiting, and the summary");
+  fs::remove(host / "records" / "simd-vectorisation-1.txt");
+  std::ofstream(host / "records" / "simd-rerun-summary.txt") << summary;
   fs::remove(host / "records" / "simd-rerun-steps-1.txt");
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
   expect_reason(dir,

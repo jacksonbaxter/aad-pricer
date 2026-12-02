@@ -3700,6 +3700,7 @@ constexpr std::string_view kScalarFormsKey = "simd_scalar_forms";
 constexpr std::string_view kVectorisersOff = " -fno-vectorize -fno-slp-vectorize";
 constexpr std::string_view kRecordsDir = "/records/";
 constexpr std::string_view kStepRecordPrefix = "simd-rerun-steps-";
+constexpr std::string_view kVectorisationPrefix = "simd-vectorisation-";
 constexpr std::string_view kUnitRecordPrefix = "unit-vectorisation-pricer-";
 
 enum class Build : std::uint8_t { kFirst, kSecond };
@@ -4538,22 +4539,111 @@ std::expected<std::map<std::string, std::string, std::less<>>, std::string> summ
   return out;
 }
 
-// The figures of a target the summary judges, beside its row: novec's and plain's, in its unit.
+// The straight-line sites the summary's rerun_record_slp gives for one loop ("<loop>.<n>", or the
+// one row "<loop>.0" for none), in words.
+std::expected<std::string, std::string> loop_sites(const std::vector<ReportTable>& tables,
+                                                   const std::string& loop) {
+  const auto slp = std::ranges::find(tables, "rerun_record_slp", &ReportTable::name);
+  std::vector<std::string> sites;
+  bool listed = false;
+  for (const ReportRow& row : slp == tables.end() ? std::vector<ReportRow>{} : slp->rows) {
+    if (!row.key.starts_with(loop + ".")) {
+      continue;
+    }
+    listed = true;
+    if (row.key == loop + ".0") {
+      continue;
+    }
+    const auto site =
+        summary_cells(tables, "rerun_record_slp", row.key, {"function", "source_line"});
+    if (!site) {
+      return std::unexpected(site.error());
+    }
+    sites.push_back("`" + site->at("function") + "` at `" + site->at("source_line") + "`");
+  }
+  if (!listed) {
+    return std::unexpected("no row " + loop + ".<n> in rerun_record_slp");
+  }
+  if (sites.empty()) {
+    return std::string("no straight-line site");
+  }
+  std::string out = "its straight-line sites: ";
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    out += (i == 0 ? "" : ", ") + sites[i];
+  }
+  return out;
+}
+
+// One loop's line of the compiler's record as the summary copies it (rerun_record), in words:
+// whether and how wide it was vectorised, whether the kernel (RNG-1: the generator) was inlined
+// into it, and its straight-line sites.
+std::expected<std::string, std::string> loop_words(const std::vector<ReportTable>& tables,
+                                                   std::string_view kernel, std::string_view form) {
+  const std::string loop = std::string(kernel) + "-" + std::string(form);
+  const auto c = summary_cells(tables, "rerun_record", loop,
+                               {"vectorised", "width", "inlined", "out_of_line"});
+  if (!c) {
+    return std::unexpected(c.error());
+  }
+  const std::string& vectorised = c->at("vectorised");
+  const std::string& inlined = c->at("inlined");
+  const std::string what = kernel == "philox" ? "the generator" : "the kernel";
+  std::string out = "its loop ";
+  if (vectorised == "yes") {
+    out += "vectorised " + c->at("width") + " wide";
+  } else if (vectorised == "in_part") {
+    out += "vectorised in part, up to " + c->at("width") + " wide";
+  } else if (vectorised == "no") {
+    out += "not vectorised";
+  } else {
+    return std::unexpected("rerun_record, " + loop + ": vectorised is " + vectorised);
+  }
+  if (inlined == "yes") {
+    out += ", " + what + " inlined into it";
+  } else if (inlined == "no") {
+    std::string calls;
+    for (const char ch : c->at("out_of_line")) {
+      calls += ch == '+' ? std::string("`, `") : std::string(1, ch);
+    }
+    out += ", " + what + " not wholly inlined: `" + calls + "` called out of line";
+  } else if (inlined == "none") {
+    out += ", " + what + " called through a pointer";
+  } else {
+    return std::unexpected("rerun_record, " + loop + ": inlined is " + inlined);
+  }
+  const auto sites = loop_sites(tables, loop);
+  if (!sites) {
+    return std::unexpected(sites.error());
+  }
+  return out + ", " + *sites;
+}
+
+// The figures of a target the summary judges, beside its row: novec's and plain's, in its unit,
+// each with its loop's line of the compiler's record (`record`, linked).
 std::expected<std::string, std::string> verdict_figures(const std::vector<ReportTable>& tables,
                                                         std::string_view target,
-                                                        const std::string& link) {
-  const auto c = summary_cells(tables, "rerun_verdicts", target,
-                               {"unit", "novec", "plain", "plain_vectorised"});
+                                                        std::string_view kernel,
+                                                        const std::string& link,
+                                                        const std::string& record) {
+  const auto c = summary_cells(tables, "rerun_verdicts", target, {"unit", "novec", "plain"});
   if (!c) {
     return std::unexpected(c.error());
   }
   const std::string& unit = c->at("unit");
-  const std::string plain = c->at("plain") == "none"
-                                ? std::string("plain withdrawn")
-                                : "plain " + c->at("plain") + " " + unit +
-                                      " (its loop vectorised: " + c->at("plain_vectorised") + ")";
-  return "registered run 5's summary (" + link + "): novec " + c->at("novec") + " " + unit + ", " +
-         plain;
+  const auto novec = loop_words(tables, kernel, "novec");
+  if (!novec) {
+    return std::unexpected(novec.error());
+  }
+  std::string plain = "plain withdrawn";
+  if (c->at("plain") != "none") {
+    const auto line = loop_words(tables, kernel, "plain");
+    if (!line) {
+      return std::unexpected(line.error());
+    }
+    plain = "plain " + c->at("plain") + " " + unit + " (" + *line + ")";
+  }
+  return "registered run 5's summary (" + link + ") and the compiler's record (" + record +
+         "): novec " + c->at("novec") + " " + unit + " (" + *novec + "), " + plain;
 }
 
 // SIMD-1's ratios from the summary, each over the widest lanes: each kernel's novec, plain and
@@ -4692,8 +4782,62 @@ std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std:
   return {};
 }
 
+// The compiler's record a host's summary read its loops from (rerun_record_status, row record,
+// column file): it is in the host's records/ and of the summary's host and binary.
+std::expected<std::string, std::string> summary_record(const DocsInputs& inputs,
+                                                       const std::string& label,
+                                                       const std::vector<ReportTable>& tables,
+                                                       const ResultsFile& summary) {
+  const std::string at = "results/" + label + std::string(kSummaryPath) + ": ";
+  const auto name = cell_of(tables, "rerun_record_status", "record", "file");
+  if (!name) {
+    return std::unexpected(at + name.error());
+  }
+  std::string path = "results/" + label + std::string(kRecordsDir) + *name;
+  const auto text = inputs.run_records.find(path);
+  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {
+    return std::unexpected(at + "it names the compiler's record " + *name +
+                           ", which is not in results/" + label + "/records/");
+  }
+  const auto file = parse_results_file(text->second);
+  if (!file || file->value("binary_sha256") != summary.value("binary_sha256") ||
+      file->value("host_label") != label) {
+    return std::unexpected(path + " is not the compiler's record of " + label +
+                           "'s measured binary, whose sha256 the summary gives");
+  }
+  return path;
+}
+
+// The figures beside the row of a target the summary judges met or missed, with its loops' lines
+// of the compiler's record, which the pages then read.
+std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
+                                                       const std::string& label,
+                                                       const std::vector<ReportTable>& tables,
+                                                       const ResultsFile& summary,
+                                                       std::string_view target,
+                                                       const std::string& link, RunRecords& runs) {
+  const auto kernel = summary_kernel(target);
+  if (!kernel) {
+    return std::string();  // hold_summary_verdict refuses the target
+  }
+  const auto record = summary_record(inputs, label, tables, summary);
+  if (!record) {
+    return std::unexpected(record.error());
+  }
+  const std::string name = record->substr(record->rfind('/') + 1);
+  auto figures = verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")");
+  if (!figures) {
+    return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
+  }
+  runs.reads[*record] =
+      "the lines of RNG-4's and RNG-1's loops beside their judged rows, as the summary copies "
+      "them";
+  return figures;
+}
+
 // A host's summary: each verdict of its rerun_verdicts table held against results/verdicts.csv.
-std::expected<void, std::string> hold_summary(const std::string& label, const HostFiles& host,
+std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const std::string& label,
+                                              const HostFiles& host,
                                               const std::vector<VerdictRow>& verdicts,
                                               const ResultsFile& summary, RunRecords& runs) {
   const std::string path = "results/" + label + std::string(kSummaryPath);
@@ -4709,9 +4853,11 @@ std::expected<void, std::string> hold_summary(const std::string& label, const Ho
     if (!verdict) {
       return std::unexpected(path + ": " + verdict.error());
     }
-    const auto figures = verdict_figures(*tables, row.key, link);
+    const auto figures = verdict->starts_with(kNotJudged)
+                             ? std::expected<std::string, std::string>()
+                             : judged_figures(inputs, label, *tables, summary, row.key, link, runs);
     if (!figures) {
-      return std::unexpected(path + ": " + figures.error());
+      return std::unexpected(figures.error());
     }
     if (auto held = hold_summary_verdict(label, host, verdicts, summary.required("run_commit"),
                                          row.key, *verdict, link, *figures, runs);
@@ -4746,7 +4892,7 @@ std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const
     if (!file) {
       continue;
     }
-    if (auto held = hold_summary(label, host, verdicts, *file, runs); !held) {
+    if (auto held = hold_summary(inputs, label, host, verdicts, *file, runs); !held) {
       return std::unexpected(held.error());
     }
   }
@@ -6476,7 +6622,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "in its withdrawn and rerun cells, and on a host with its summary the row of the condition "
       "the summary judges holds no number in its note whether or not it cites one; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
-      "each ratio it does not judge with its mark and reason. "
+      "each ratio it does not judge with its mark and reason, and a judged row's with its "
+      "loops' lines of the compiler's record as the summary copies them, beside a link to "
+      "that record, which the summary names and which is in the host's `records/` and of its "
+      "binary. "
       "Each \"Measured\" or \"Waiting\" line of BENCHMARKS.md for a target on a host where a "
       "row of the target cites a file of registered run 5 has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
