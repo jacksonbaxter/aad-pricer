@@ -1574,7 +1574,13 @@ struct HostFiles {
   std::vector<ResultsEntry> results;
   std::vector<FaultEntry> faults;
   std::vector<FolderNote> folders;
+  // The files of replaced/: a binary's files at the commit a registered run measured again, which
+  // no table shows (results/remeasure-notes.csv, form replaced); whether the folder is there.
+  std::vector<ResultsEntry> replaced;
+  bool replaced_folder = false;
 };
+
+constexpr std::string_view kReplacedFolder = "replaced";
 
 using Hosts = std::map<std::string, HostFiles, std::less<>>;
 
@@ -1603,9 +1609,17 @@ std::expected<std::vector<std::string>, std::string> benchmark_names(const Resul
   return names;
 }
 
-std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
-  const std::string where = in.host_dir + "/" + in.name;
+// A file of results/<host>/ to its host's results, or one of results/<host>/replaced/ to its
+// host's replaced files, which hold no fault report.
+std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts, bool replaced = false) {
+  const std::string where =
+      in.host_dir + "/" + (replaced ? std::string(kReplacedFolder) + "/" : std::string()) + in.name;
   HostFiles& host = hosts[in.host_dir];
+  if (replaced && std::string_view(in.text).starts_with(kFaultReportMagic)) {
+    return std::unexpected(where +
+                           ": a fault-injection report in replaced/, which holds only "
+                           "results files");
+  }
   if (std::string_view(in.text).starts_with(kFaultReportMagic)) {
     auto report = parse_fault_report(in.text);
     if (!report) {
@@ -1649,11 +1663,12 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
   if (!names) {
     return std::unexpected(where + ": " + names.error());
   }
-  host.results.push_back({.name = in.name,
-                          .file = std::move(*file),
-                          .workloads = std::move(*workloads),
-                          .reports = std::move(reports),
-                          .benchmarks = std::move(*names)});
+  (replaced ? host.replaced : host.results)
+      .push_back({.name = in.name,
+                  .file = std::move(*file),
+                  .workloads = std::move(*workloads),
+                  .reports = std::move(reports),
+                  .benchmarks = std::move(*names)});
   return {};
 }
 
@@ -2818,7 +2833,7 @@ struct NoteRule {
   std::string registration;
 };
 
-constexpr std::array<std::string_view, 3> kNoteForms = {"call", "other", "vectorised"};
+constexpr std::array<std::string_view, 4> kNoteForms = {"call", "other", "vectorised", "replaced"};
 
 // The paths the rows of the list read, for the docs tool to read beside it.
 std::vector<std::string> paths_read(std::string_view text) {
@@ -2849,7 +2864,7 @@ std::expected<NoteRule, std::string> parse_note_row(std::string_view line) {
     return std::unexpected(rule.host + " is not a host");
   }
   if (std::ranges::find(kNoteForms, rule.form) == kNoteForms.end()) {
-    return std::unexpected(rule.form + " is not a form: call, other or vectorised");
+    return std::unexpected(rule.form + " is not a form: call, other, vectorised or replaced");
   }
   if (rule.source != kSimdBenchSource) {
     return std::unexpected(rule.source + " is not the source of a binary the generator knows");
@@ -2866,6 +2881,12 @@ std::expected<NoteRule, std::string> parse_note_row(std::string_view line) {
     }
   }
   const bool every = rule.names.size() == 1 && rule.names.front() == "*";
+  if (rule.form == kReplacedFolder) {
+    if (!every || rule.reads != "-") {
+      return std::unexpected("a replaced row names \"*\" and reads nothing");
+    }
+    return rule;
+  }
   if (rule.names.empty() || (rule.form == "other") != every) {
     return std::unexpected("the form other, and it alone, names \"*\"");
   }
@@ -2915,6 +2936,7 @@ std::expected<std::vector<NoteRule>, std::string> parse_note_rules(std::string_v
 struct HostNote {
   std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> marks;
   std::map<std::string, std::string, std::less<>> texts;  // mark -> its words, once a host
+  std::string replaced;  // the sentence of the host's replaced row, or nothing
 };
 
 struct Remeasure {
@@ -3216,9 +3238,90 @@ std::string row_marks(const VerdictRow& row, const HostNote& note) {
   return out.empty() ? out : out + ")";
 }
 
-// The rule of the pending class: a source measured again has a note rule; every printed row of its
-// binary on a host that waits carries a mark; a host that does not wait has a file of the new
-// commit.
+// The host's replaced row of a source, or nullptr.
+const NoteRule* replaced_rule(const std::vector<NoteRule>& rules, std::string_view host,
+                              std::string_view source) {
+  const auto rule = std::ranges::find_if(rules, [&](const NoteRule& r) {
+    return r.host == host && r.source == source && r.form == kReplacedFolder;
+  });
+  return rule == rules.end() ? nullptr : &*rule;
+}
+
+// "; the run's files are of 215a7d3": the commit of every file of the binary on the host that is
+// not of the measured commit, when they all carry one; nothing otherwise.
+std::string run_commit_words(const HostFiles& host, const SourceRow& row) {
+  std::set<std::string, std::less<>> commits;
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.measured) {
+      commits.emplace(e.file.required("commit"));
+    }
+  }
+  return commits.size() == 1 ? "; the run's files are of " + short_commit(*commits.begin()) : "";
+}
+
+// A host that waits: every printed row of the binary's files at the measured commit carries a
+// mark, and the host has no replaced row and no replaced/ folder.
+std::expected<void, std::string> check_waiting_host(std::string_view label, const HostFiles& host,
+                                                    const SourceRow& row,
+                                                    const std::vector<NoteRule>& rules,
+                                                    const Remeasure& out, const std::string& at) {
+  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr) {
+    return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule->line) +
+                           ": " + std::string(label) + " waits for registered run " + row.run +
+                           ", and a replaced row is the row of a host whose new files are placed");
+  }
+  if (host.replaced_folder) {
+    return std::unexpected("results/" + std::string(label) + "/replaced/ is a folder of " +
+                           std::string(label) + ", which waits for registered run " + row.run);
+  }
+  const auto note = out.hosts.find(label);
+  for (const ResultsEntry& e : host.results) {
+    if (!is_simd_bench(e.file) || e.file.required("commit") != row.measured) {
+      continue;
+    }
+    const bool all = note != out.hosts.end() && note->second.marks.contains(e.name) &&
+                     note->second.marks.at(e.name).size() == e.benchmarks.size();
+    if (!all) {
+      return std::unexpected(at + std::string(label) + " waits, and a row of " + e.name +
+                             " carries no note");
+    }
+  }
+  return {};
+}
+
+// A host that does not wait: it has a file of the new commit, no file of the binary at the
+// measured commit among its results, and its replaced row.
+std::expected<void, std::string> check_placed_host(std::string_view label, const HostFiles& host,
+                                                   const SourceRow& row,
+                                                   const std::vector<NoteRule>& rules,
+                                                   const std::string& at) {
+  const bool has_new = std::ranges::any_of(host.results, [&row](const ResultsEntry& e) {
+    return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
+  });
+  if (!has_new) {
+    return std::unexpected(at + std::string(label) + " does not wait, and has no file of " +
+                           short_commit(row.pinned) + run_commit_words(host, row));
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == row.measured) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at " + short_commit(row.measured) +
+                             ", whose rows registered run " + row.run + " measured again on " +
+                             std::string(label) + ", which does not wait: it belongs in results/" +
+                             std::string(label) + "/replaced/");
+    }
+  }
+  if (replaced_rule(rules, label, row.path) == nullptr) {
+    return std::unexpected(at + std::string(label) +
+                           " does not wait, and results/remeasure-notes.csv has no replaced row "
+                           "of it");
+  }
+  return {};
+}
+
+// The rule of the pending class: a source measured again has a note rule; on a host that waits,
+// every printed row of its binary carries a mark; a host that does not wait has a file of the new
+// commit, its earlier files out of its results and its replaced row.
 std::expected<void, std::string> check_pending(const std::vector<SourceRow>& sources,
                                                const std::vector<NoteRule>& rules,
                                                const Hosts& hosts, const Remeasure& out) {
@@ -3233,26 +3336,117 @@ std::expected<void, std::string> check_pending(const std::vector<SourceRow>& sou
     }
     for (const auto& [label, host] : hosts) {
       const bool waits = std::ranges::find(row.waits, label) != row.waits.end();
-      const auto note = out.hosts.find(label);
-      for (const ResultsEntry& e : host.results) {
-        if (!waits || !is_simd_bench(e.file) || e.file.required("commit") != row.measured) {
-          continue;
-        }
-        const bool all = note != out.hosts.end() && note->second.marks.contains(e.name) &&
-                         note->second.marks.at(e.name).size() == e.benchmarks.size();
-        if (!all) {
-          return std::unexpected(at + label + " waits, and a row of " + e.name +
-                                 " carries no note");
-        }
+      if (!waits && host.results.empty()) {
+        continue;
       }
-      const bool has_new = std::ranges::any_of(host.results, [&row](const ResultsEntry& e) {
-        return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
-      });
-      if (!waits && !host.results.empty() && !has_new) {
-        return std::unexpected(at + label + " does not wait, and has no file of " +
-                               short_commit(row.pinned));
+      auto checked = waits ? check_waiting_host(label, host, row, rules, out, at)
+                           : check_placed_host(label, host, row, rules, at);
+      if (!checked) {
+        return std::unexpected(checked.error());
       }
     }
+  }
+  return {};
+}
+
+// The commit of a host's replaced files, whatever the class of their source's row: replaced/
+// holds at least one file, each of the binary and all of one commit, which no file of the binary
+// among the host's results is of; the host has a file of the pin, and while the row is pending
+// its replaced files are of the measured commit.
+std::expected<std::string, std::string> replaced_commit(std::string_view label,
+                                                        const HostFiles& host, const NoteRule& rule,
+                                                        const SourceRow& row) {
+  const std::string where = "results/" + std::string(label) + "/replaced/";
+  const std::string at = "results/remeasure-notes.csv: line " + std::to_string(rule.line) + ": " +
+                         std::string(label) + "'s replaced row: ";
+  if (host.replaced.empty()) {
+    return std::unexpected(at + where + " holds no file");
+  }
+  std::string commit = host.replaced.empty()
+                           ? std::string()
+                           : std::string(host.replaced.front().file.required("commit"));
+  for (const ResultsEntry& moved : host.replaced) {
+    if (!is_simd_bench(moved.file) || moved.file.required("commit") != commit) {
+      return std::unexpected(at + where + moved.name + " is not a file of " + rule.source + " at " +
+                             short_commit(commit) +
+                             ": replaced/ holds only the binary's files of one commit");
+    }
+  }
+  if (row.kind == kPending && commit != row.measured) {
+    return std::unexpected(at + where + " holds files of " + short_commit(commit) + ", and " +
+                           row.path + " was measured at " + short_commit(row.measured));
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == commit) {
+      std::string left = at + "results/" + std::string(label) + "/" + e.name + " is a file of " +
+                         short_commit(commit) + " among the results: it belongs in ";
+      left += where;
+      return std::unexpected(left);
+    }
+  }
+  if (std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {
+        return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
+      })) {
+    return std::unexpected(at + std::string(label) + " has no file of " + short_commit(row.pinned) +
+                           " to stand in the replaced rows' place");
+  }
+  return commit;
+}
+
+// Once on the host's page, under its files: that the binary's rows of the earlier commit were
+// measured again, under which registration, what stands in their place, and where the earlier
+// files are.
+std::string replaced_words(std::string_view label, const HostFiles& host, const NoteRule& rule,
+                           std::string_view earlier, std::string_view pinned) {
+  const std::string folder = "results/" + std::string(label) + "/replaced/";
+  std::string out = "\nThe rows of `";
+  out += rule.source;
+  out += "` at `";
+  out += short_commit(earlier);
+  out += "` on this host were measured again under registered run [";
+  out += rule.registration;
+  out += "](docs/REGISTERED-RUNS.md#";
+  out += anchor_of(rule.registration);
+  out += "), and this host's files of `";
+  out += short_commit(pinned);
+  out += "` stand in their place in the tables here. The ";
+  out += count_of(host.replaced.size(), "earlier file");
+  out += host.replaced.size() == 1 ? " is in [`" : " are in [`";
+  out += folder;
+  out += "`](";
+  out += folder;
+  out += host.replaced.size() == 1 ? "); no table, figure or verdict on these pages reads it.\n"
+                                   : "); no table, figure or verdict on these pages reads them.\n";
+  return out;
+}
+
+// Each replaced row's sentence on its host's page, from the files of its host's replaced/ folder;
+// a replaced/ folder with no replaced row of its host is refused.
+std::expected<void, std::string> replaced_notes(const std::vector<NoteRule>& rules,
+                                                const std::vector<SourceRow>& sources,
+                                                const Hosts& hosts, Remeasure& out) {
+  for (const auto& [label, host] : hosts) {
+    const bool rowed = std::ranges::any_of(rules, [&label](const NoteRule& r) {
+      return r.host == label && r.form == kReplacedFolder;
+    });
+    if (host.replaced_folder && !rowed) {
+      return std::unexpected("results/" + label +
+                             "/replaced/ is a folder of a host with no replaced row in "
+                             "results/remeasure-notes.csv");
+    }
+  }
+  for (const NoteRule& rule : rules) {
+    const auto host = hosts.find(rule.host);
+    const auto row = std::ranges::find(sources, rule.source, &SourceRow::path);
+    if (rule.form != kReplacedFolder || host == hosts.end() || row == sources.end()) {
+      continue;
+    }
+    const auto earlier = replaced_commit(rule.host, host->second, rule, *row);
+    if (!earlier) {
+      return std::unexpected(earlier.error());
+    }
+    out.hosts[rule.host].replaced =
+        replaced_words(rule.host, host->second, rule, *earlier, row->pinned);
   }
   return {};
 }
@@ -3302,6 +3496,9 @@ std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, 
   }
   if (auto pending = check_pending(*sources, *rules, hosts, out); !pending) {
     return std::unexpected(pending.error());
+  }
+  if (auto replaced = replaced_notes(*rules, *sources, hosts, out); !replaced) {
+    return std::unexpected(replaced.error());
   }
   return out;
 }
@@ -3711,7 +3908,8 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
                                                      const HostBuilds& builds) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
-                    files_table(label, host, conditions) + folders_note(label, host);
+                    files_table(label, host, conditions) + folders_note(label, host) +
+                    note.replaced;
   if (host.results.empty()) {
     return out;
   }
@@ -5298,8 +5496,11 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "and on no other row; each mark's words once under its table, their figures read from the "
       "committed summary or compiler record the note's row names; the counts' line of the "
       "targets being measured again; and, for a source measured again, a note for it, a mark on "
-      "every row of that binary on each host that waits, and a file of the new commit on each "
-      "host that does not. A file is that binary's when its header has the three keys "
+      "every row of that binary on each host that waits, and, on each host that does not, a file "
+      "of the new commit, no file of the binary at the earlier commit among its results, and "
+      "those files in its `replaced/` folder, which holds nothing else, with the sentence that "
+      "says so, from that host's replaced row. A file is that binary's when its header has the "
+      "three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
@@ -5413,6 +5614,11 @@ std::expected<std::vector<FolderRow>, std::string> parse_folders(std::string_vie
     if (std::ranges::find(rows, row.folder, &FolderRow::folder) != rows.end()) {
       return std::unexpected(at + "a second row for " + row.folder);
     }
+    if (row.folder == kReplacedFolder) {
+      return std::unexpected(at +
+                             "replaced/ is a host's by its replaced row of "
+                             "results/remeasure-notes.csv, and its sentence is generated");
+    }
     rows.push_back(std::move(row));
   }
   if (!header) {
@@ -5429,6 +5635,10 @@ std::expected<void, std::string> add_folders(const DocsInputs& inputs, Hosts& ho
     return std::unexpected(rows.error());
   }
   for (const DocsFolder& folder : inputs.folders) {
+    if (folder.name == kReplacedFolder) {
+      hosts[folder.host_dir].replaced_folder = true;  // described by its host's replaced row
+      continue;
+    }
     const auto row = std::ranges::find(*rows, folder.name, &FolderRow::folder);
     if (row == rows->end()) {
       return std::unexpected("results/" + folder.host_dir + "/" + folder.name +
@@ -5446,6 +5656,11 @@ std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
   Hosts hosts;
   for (const DocsFile& file : inputs.files) {
     if (auto added = add_file(file, hosts); !added) {
+      return std::unexpected(added.error());
+    }
+  }
+  for (const DocsFile& file : inputs.replaced) {
+    if (auto added = add_file(file, hosts, true); !added) {
       return std::unexpected(added.error());
     }
   }

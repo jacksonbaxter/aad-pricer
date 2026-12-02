@@ -16194,8 +16194,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        if (!all) {",
-          "replace": "        if (!all && row.measured.empty()) {"
+          "find": "    if (!all) {",
+          "replace": "    if (!all && row.measured.empty()) {"
         }
       ],
       "preset": "release",
@@ -16213,8 +16213,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (!waits && !host.results.empty() && !has_new) {",
-          "replace": "      if (!waits && host.results.empty() && !has_new) {"
+          "find": "  if (!has_new) {",
+          "replace": "  if (!has_new && host.results.empty()) {"
         }
       ],
       "preset": "release",
@@ -16902,6 +16902,311 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-left-among-results",
+      "kind": "check",
+      "covers": "a host that does not wait keeps no file of the binary at the measured commit among its results",
+      "bug": "A file of the measured commit left at the top level of a placed host passes, so its old rows stand beside the new.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-row-not-required",
+      "kind": "check",
+      "covers": "a host that does not wait has its replaced row in results/remeasure-notes.csv",
+      "bug": "A placed host with no replaced row passes, so its page never says where its earlier files went.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (replaced_rule(rules, label, row.path) == nullptr) {",
+          "replace": "  if (replaced_rule(rules, label, row.path) == nullptr && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-row-of-waiting-host",
+      "kind": "check",
+      "covers": "a host that waits has no replaced row",
+      "bug": "A replaced row of a host that still waits passes, so its page says rows were replaced before any new file is placed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr) {",
+          "replace": "  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folder-of-waiting-host",
+      "kind": "check",
+      "covers": "a host that waits has no replaced/ folder",
+      "bug": "A replaced/ folder of a host that waits passes unseen, files moved before the host's new files are placed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (host.replaced_folder) {",
+          "replace": "  if (host.replaced_folder && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-empty-accepted",
+      "kind": "check",
+      "covers": "a replaced row stands only with at least one file in its host's replaced/ folder",
+      "bug": "A replaced row with no earlier file passes, so the page names a folder that holds nothing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (host.replaced.empty()) {",
+          "replace": "  if (host.replaced.empty() && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-holds-other-files",
+      "kind": "check",
+      "covers": "replaced/ holds only the binary's files, all of one commit",
+      "bug": "Any results file passes in replaced/, so a file of the new run could be hidden there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_simd_bench(moved.file) || moved.file.required(\"commit\") != commit) {",
+          "replace": "    if (!is_simd_bench(moved.file)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folders-line-accepted",
+      "kind": "check",
+      "covers": "results/folders.csv has no replaced line: the folder's sentence is generated from the host's replaced row",
+      "bug": "A hand line for replaced/ in results/folders.csv passes beside the generated sentence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.folder == kReplacedFolder) {",
+          "replace": "    if (row.folder == kReplacedFolder && row.what.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-sentence-dropped",
+      "kind": "check",
+      "covers": "a placed host's page says once that its rows were measured again, what stands in their place and where the earlier files are",
+      "bug": "The sentence of the replaced row is never put on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        replaced_words(rule.host, host->second, rule, *earlier, row->pinned);",
+          "replace": "        replaced_words(rule.host, host->second, rule, *earlier, row->pinned).substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-shown-among-results",
+      "kind": "check",
+      "covers": "the files of replaced/ are kept apart from the host's results",
+      "bug": "The files of replaced/ join the host's results, so the earlier rows stand in the tables again.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  (replaced ? host.replaced : host.results)",
+          "replace": "  (replaced ? host.results : host.results)"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "placed-refusal-names-no-run-commit",
+      "kind": "check",
+      "covers": "the refusal of a host that does not wait with no file of the pinned commit names the commit its run's files are of",
+      "bug": "The refusal names the pin alone, so the placer is not told which commit the files carry.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return commits.size() == 1 ? \"; the run's files are of \" + short_commit(*commits.begin()) : \"\";",
+          "replace": "  return commits.size() == 7 ? \"; the run's files are of \" + short_commit(*commits.begin()) : \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-replaced-folder-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the files of a host's replaced/ folder",
+      "bug": "The tool looks for a folder no host has, so a placed host's replaced row finds no earlier file.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory() && entry.path().filename() == \"replaced\" &&",
+          "replace": "    if (entry.is_directory() && entry.path().filename() == \"replace\" &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsAHostsReplacedFolder \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "measured-sources-history-hash-unchecked",
+      "kind": "check",
+      "covers": "history refuses a row pinned to a commit where its file's sha256 is not the table's, as a re-pin to a commit with another bench file, scripts/check_measured_sources.py",
+      "bug": "history compares the line count alone, so a re-pin to a commit whose file changed with the same count passes.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        elif (lines, sha) != (int(row[\"lines\"]), row[\"sha256\"]):",
+          "replace": "        elif lines != int(row[\"lines\"]):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/measured_sources_test.py", "build/fault-measured-sources"],
+      "detect": "test",
+      "reason": "^FAIL history: a re-pin to a commit where the file's hash differs is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "replaced-commit-not-measured",
+      "kind": "check",
+      "covers": "while its source's row is pending, a host's replaced files are of the measured commit",
+      "bug": "replaced/ may hold files of any one commit, so the sentence names a commit the rows measured again were never of.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.kind == kPending && commit != row.measured) {",
+          "replace": "  if (row.kind == kPending && commit.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-commit-left-among-results",
+      "kind": "check",
+      "covers": "with no host waiting, no file of the replaced files' commit stays among the host's results",
+      "bug": "Once the row is timed, a file of the earlier commit left at the top level passes, and its rows stand beside the new.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == commit) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == commit && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-no-file-of-pin",
+      "kind": "check",
+      "covers": "a host with a replaced row has a file of the pinned commit to stand in the replaced rows' place",
+      "bug": "Once the row is timed, a replaced row passes with no file of the pin, so the page says new rows stand where there are none.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {",
+          "replace": "  if (label.empty() && std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folder-without-row",
+      "kind": "check",
+      "covers": "a host's replaced/ folder stands only with that host's replaced row, whatever its source's class",
+      "bug": "A replaced/ folder with no replaced row passes, and no page says what it holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (host.replaced_folder && !rowed) {",
+          "replace": "    if (host.replaced_folder && !rowed && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
       "timeout_s": 300
     }
   ]

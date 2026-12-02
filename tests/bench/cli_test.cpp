@@ -703,6 +703,43 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
       << without;
 }
 
+// A host's replaced/ folder is read: its files of the measured commit are the earlier files its
+// replaced row names, and anything in it but a .txt file is refused.
+TEST(Table, DocsReadsAHostsReplacedFolder) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const fs::path host = repo / "results" / "linux-zen1";
+  const std::string run_commit(40, '5');
+  results::ResultsFile later =
+      results::parse_results_file(corrected_simd_file("-O3", "2026-01-02T03:04:07Z")).value();
+  set_field(later, "commit", run_commit);
+  std::ofstream(host / "n.txt") << text_of(later);
+  fs::create_directories(host / "replaced");
+  std::ofstream(host / "replaced" / "s.txt") << corrected_simd_file("-O3", "2026-01-02T03:04:08Z");
+  std::ofstream(repo / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,2,the one run,nothing stopped\n";
+  fs::create_directories(repo / "docs");
+  std::ofstream(repo / "docs" / "REGISTERED-RUNS.md") << "# Registered runs\n\n## 5. Again\n";
+  std::ofstream(repo / "results" / "remeasure-notes.csv")
+      << "host,form,source,names,reads,registration\n"
+         "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
+  std::ofstream(repo / "scripts" / "measured_sources.csv")
+      << "path,class,measured,pinned,rule,lines,sha256,why\nbench/simd_bench.cpp,remeasure-"
+         "pending," +
+             std::string(kCommit) + "," + run_commit +
+             ",c,1,0,registered run 5; waits for: mac-m4max\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_NE(page.find("The 1 earlier file is in [`results/linux-zen1/replaced/`]"),
+            std::string::npos)
+      << page;
+  std::ofstream(host / "replaced" / "notes.md") << "not a results file\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/linux-zen1/replaced/notes.md is not a results file");
+}
+
 TEST(Table, DocsReadsTheTestsUnderTests) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");

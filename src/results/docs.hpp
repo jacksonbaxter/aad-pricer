@@ -335,6 +335,10 @@ struct DocsInputs {
   // step record (simd-rerun-steps-<stamp>.txt) and each record of the second build's pricer unit
   // (unit-vectorisation-pricer-<stamp>.txt).
   std::map<std::string, std::string, std::less<>> run_records;
+  // The files of each host's replaced/ folder: a binary's files at the commit a registered run
+  // measured again, moved there when that host's new files were placed (results/
+  // remeasure-notes.csv, form replaced). No row of a table shows them.
+  std::vector<DocsFile> replaced;
 };
 
 // The paths of the committed files that the rows of results/remeasure-notes.csv read, for the

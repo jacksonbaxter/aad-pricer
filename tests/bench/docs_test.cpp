@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -2746,6 +2747,152 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
   ASSERT_FALSE(measured_here.has_value());
   EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
       << measured_here.error();
+}
+
+constexpr std::string_view kRunCommit = "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e";
+
+std::string placed_sources(std::string_view pinned, std::string_view waits) {
+  return "path,class,measured,pinned,rule,lines,sha256,why\nbench/"
+         "simd_bench.cpp,remeasure-pending," +
+         std::string(testing::kCommit) + "," + std::string(pinned) +
+         ",c,1,0,registered run 5; waits for: " + std::string(waits) + "\n";
+}
+
+// remeasured_inputs() with linux-zen1 placed: its file of the measured commit, s.txt, in
+// replaced/, a file of the run's commit, n.txt, cited in its place, and its one replaced row; the
+// source waits for mac-m4max alone.
+DocsInputs placed_inputs() {
+  DocsInputs in = remeasured_inputs();
+  in.measured_sources = placed_sources(kRunCommit, "mac-m4max");
+  const auto s = std::ranges::find(in.files, std::string("s.txt"), &DocsFile::name);
+  in.replaced.push_back(*s);
+  in.files.erase(s);
+  in.files.push_back(
+      simd_file("n.txt", {"simd-math.exp-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", kRunCommit); }));
+  in.verdicts = swapped(in.verdicts, "results/linux-zen1/s.txt", "results/linux-zen1/n.txt");
+  in.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  in.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
+  return in;
+}
+
+// A host placed has a file of the new commit, none of the binary at the measured commit among its
+// results, those in replaced/, which holds nothing else, and one replaced row, whose sentence its
+// page gives once; a host that waits has no replaced row and no replaced/ folder.
+TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
+  const auto docs = render_docs(placed_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page,
+                  "\nThe rows of `bench/simd_bench.cpp` at `0123456` on this host were measured "
+                  "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), and "
+                  "this host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
+                  "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
+                  "replaced/); no table, figure or verdict on these pages reads it.\n"))
+      << page;
+  EXPECT_FALSE(has(page, "s.txt")) << page;
+  EXPECT_FALSE(has(page, "(R5")) << page;
+
+  const auto refused = [](const DocsInputs& in, std::string_view why) {
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << why;
+    EXPECT_TRUE(has(docs.error(), why)) << docs.error();
+  };
+  DocsInputs left = placed_inputs();
+  left.files.push_back(left.replaced.front());
+  refused(left,
+          "results/linux-zen1/s.txt is a file of bench/simd_bench.cpp at 0123456, whose rows "
+          "registered run 5 measured again on linux-zen1, which does not wait: it belongs in "
+          "results/linux-zen1/replaced/");
+  DocsInputs unrowed = placed_inputs();
+  unrowed.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "mac-m4max,other,bench/simd_bench.cpp,*,-,5. Again\n";
+  refused(unrowed,
+          "linux-zen1 does not wait, and results/remeasure-notes.csv has no replaced row of it");
+  DocsInputs empty = placed_inputs();
+  empty.replaced.clear();
+  refused(empty,
+          "results/remeasure-notes.csv: line 2: linux-zen1's replaced row: "
+          "results/linux-zen1/replaced/ holds no file");
+  const auto at = [](std::string_view name, std::string_view commit) {
+    return simd_file(name, {"simd-math.exp-novec"}, 3, "linux-zen1",
+                     [commit](ResultsFile& raw) { testing::set_field(raw, "commit", commit); });
+  };
+  DocsInputs other = placed_inputs();
+  other.replaced.push_back(at("x.txt", kRunCommit));
+  refused(other,
+          "results/linux-zen1/replaced/x.txt is not a file of bench/simd_bench.cpp at 0123456: "
+          "replaced/ holds only the binary's files of one commit");
+  DocsInputs stale = placed_inputs();
+  stale.replaced = {at("x.txt", std::string(40, 'a'))};
+  refused(stale,
+          "results/linux-zen1/replaced/ holds files of aaaaaaa, and bench/simd_bench.cpp was "
+          "measured at 0123456");
+  // When no host waits, the row is timed at the run's commit, and the replaced row still holds.
+  const std::string timed =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  DocsInputs done = placed_inputs();
+  done.measured_sources = timed;
+  const auto all_placed = render_docs(done);
+  ASSERT_TRUE(all_placed.has_value()) << all_placed.error();
+  EXPECT_TRUE(has(all_placed->results_md,
+                  "\nThe rows of `bench/simd_bench.cpp` at `0123456` on this host were measured "
+                  "again under registered run [5. Again]"))
+      << all_placed->results_md;
+  DocsInputs done_left = done;
+  done_left.files.push_back(done_left.replaced.front());
+  refused(done_left,
+          "linux-zen1's replaced row: results/linux-zen1/s.txt is a file of 0123456 among the "
+          "results: it belongs in results/linux-zen1/replaced/");
+  DocsInputs done_unrun = done;
+  done_unrun.measured_sources =
+      swapped(timed, std::string(kRunCommit) + ",c", std::string(40, 'f') + ",c");
+  refused(done_unrun,
+          "linux-zen1's replaced row: linux-zen1 has no file of fffffff to stand in the replaced "
+          "rows' place");
+  DocsInputs unrowed_folder = remeasured_inputs();
+  unrowed_folder.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  refused(unrowed_folder,
+          "results/linux-zen1/replaced/ is a folder of a host with no replaced row in "
+          "results/remeasure-notes.csv");
+  DocsInputs early = placed_inputs();
+  early.measured_sources = placed_sources(kRunCommit, "linux-zen1 mac-m4max");
+  refused(early,
+          "results/remeasure-notes.csv: line 2: linux-zen1 waits for registered run 5, and a "
+          "replaced row is the row of a host whose new files are placed");
+  DocsInputs folder = remeasured_inputs();
+  folder.measured_sources = placed_sources("fedcba9", "linux-zen1");
+  folder.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  refused(folder,
+          "results/linux-zen1/replaced/ is a folder of linux-zen1, which waits for registered "
+          "run 5");
+  DocsInputs lined = placed_inputs();
+  lined.folders_table += "replaced,the earlier files,docs/REGISTERED-RUNS.md\n";
+  refused(lined,
+          "replaced/ is a host's by its replaced row of results/remeasure-notes.csv, and its "
+          "sentence is generated");
+  DocsInputs named = placed_inputs();
+  named.remeasure_notes +=
+      "mac-m4max,replaced,bench/simd_bench.cpp,simd-math.exp-scalar,-,5. Again\n";
+  refused(named, "a replaced row names \"*\" and reads nothing");
+}
+
+// A host that does not wait with no file of the pinned commit is refused with the commit its run's
+// files carry, when they all carry one.
+TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
+  DocsInputs in = placed_inputs();
+  in.measured_sources = placed_sources("fedcba9876543210fedcba9876543210fedcba98", "mac-m4max");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "linux-zen1 does not wait, and has no file of fedcba9; the run's files are of "
+                  "5e5e5e5"))
+      << docs.error();
 }
 
 // --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---

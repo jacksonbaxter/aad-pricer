@@ -383,6 +383,30 @@ def pending_history_cases(scratch):
     table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, change, why=WHY)])
     expect("history: the pending row pinned to its change passes",
            run("history", "--root", root)[0] == 0)
+
+    # The placing of a host re-pins the row to the run's commit: one where the file is the one
+    # pinned passes; one where it has changed again fails on its hash.
+    write(os.path.join(root, "README.md"), "hand text\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "hand text only")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, git(root, "rev-parse", "HEAD"),
+                     why=WHY)])
+    expect("history: a re-pin to a later commit with the same file passes",
+           run("history", "--root", root)[0] == 0)
+    pinned_row = row(root, "src/ad/a.hpp", cms.PENDING, measured, "", why=WHY)
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 3;  // changed again\n")
+    git(root, "commit", "-q", "-am", "changed again")
+    later = git(root, "rev-parse", "HEAD")
+    pinned_row[3] = later
+    table(root, [pinned_row])
+    code, out = run("history", "--root", root)
+    expect("history: a re-pin to a commit where the file's hash differs is refused",
+           code == 1 and f"FAIL src/ad/a.hpp at {later[:7]}: gives 1 lines and " in out
+           and f", the table 1 and {pinned_row[6][:12]}" in out)
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 2;  // the change\n")
+    git(root, "commit", "-q", "-am", "back")
+    table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, git(root, "rev-parse", "HEAD"),
+                     why=WHY)])
     write(os.path.join(root, cms.REGISTRATIONS), PAGE.replace("`src/ad/a.hpp`", "the file"))
     code, out = run("history", "--root", root)
     expect("history: it refuses the row too when the registration does not name the file",

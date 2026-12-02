@@ -122,14 +122,40 @@ void read_run_records(const fs::path& folder, const std::string& host,
   }
 }
 
+// A host's replaced/ folder: its .txt files, each read for the pages to hold what it is
+// (DocsInputs::replaced); anything else in it is refused.
+bool read_replaced(const fs::path& folder, const std::string& host,
+                   aadp::results::DocsInputs& inputs) {
+  std::vector<fs::path> files;
+  for (const auto& entry : fs::directory_iterator(folder)) {
+    files.push_back(entry.path());
+  }
+  std::ranges::sort(files);
+  for (const fs::path& file : files) {
+    if (!fs::is_regular_file(file) || file.extension() != ".txt") {
+      std::cerr << "results_table: results/" << host << "/replaced/" << file.filename().string()
+                << " is not a results file\n";
+      return false;
+    }
+    inputs.replaced.push_back(
+        {.host_dir = host, .name = file.filename().string(), .text = slurp(file)});
+  }
+  return true;
+}
+
 // One host's directory: its .txt files are read, each folder in it is counted and none of the
-// folder's files is read but registered run 5's records, and anything else is refused.
+// folder's files is read but registered run 5's records and the files of replaced/, and anything
+// else is refused.
 bool read_host_directory(const fs::path& path, const std::string& name,
                          aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> files;
   for (const auto& entry : fs::directory_iterator(path)) {
     if (entry.is_directory() && entry.path().filename() == "records") {
       read_run_records(entry.path(), name, inputs);
+    }
+    if (entry.is_directory() && entry.path().filename() == "replaced" &&
+        !read_replaced(entry.path(), name, inputs)) {
+      return false;
     }
     if (entry.is_directory()) {
       // A folder of a host is counted and described, and none of its files is read.
