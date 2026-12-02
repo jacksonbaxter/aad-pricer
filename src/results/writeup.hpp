@@ -1,0 +1,103 @@
+// WRITEUP.md's generated blocks and its figures check. The docs tool fills two blocks of the
+// hand-written page and checks every number of its hand-written text:
+//
+//   <!-- GENERATED: scoreboard -->       every target's counts by machine, from verdicts.csv
+//   <!-- GENERATED: missed targets -->   one row for each target with a missed row in
+//                                        verdicts.csv, grouped as results/missed-why.csv says
+//
+// Each marker is the block's start; the tool writes the block after it and an
+// "<!-- END GENERATED: <name> -->" line, and --check compares what is there with a fresh
+// generation. The rest of the page is the writer's, which the tool never writes.
+//
+//   results/missed-groups.csv   group,name,sentence: at most five groups, each with its heading
+//                               and a paragraph of at most 60 words, in the page's order
+//   results/missed-why.csv      target,group,shown_linux_zen1,shown_mac_m4max,shown_any,why:
+//                               one row for each target with a missed row; shown_<machine> is
+//                               the condition, as verdicts.csv has it, of the row the block shows
+//                               for that machine ("(none)" for the empty condition, empty where
+//                               the target is missed on no row there); why is at most 40 words
+//   results/writeup-figures.csv page,line,text,kind,file,cells: a figure of a page, on line
+//                               `line` of `page`, as written (`text`, which must be on that line),
+//                               with what it is read from (see the kinds below). `page` is
+//                               WRITEUP.md, README.md, results/missed-why.csv (its why cells) or
+//                               results/missed-groups.csv (names and paragraphs). Every number of
+//                               every hand-written line of the three but README.md must be in the
+//                               text of a row of its line; a README.md row is checked where it is.
+#ifndef AADP_RESULTS_WRITEUP_HPP_
+#define AADP_RESULTS_WRITEUP_HPP_
+
+#include <cstddef>
+#include <expected>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "results/docs.hpp"
+
+namespace aadp::results {
+
+inline constexpr std::string_view kWhyHeader =
+    "target,group,shown_linux_zen1,shown_mac_m4max,shown_any,why";
+inline constexpr std::string_view kGroupsHeader = "group,name,sentence";
+inline constexpr std::string_view kFiguresHeader = "page,line,text,kind,file,cells";
+inline constexpr std::size_t kMinWords = 2500;
+inline constexpr std::size_t kMaxWords = 4000;
+
+// A figure's kinds, by what `cells` names in `file`:
+//   ratio    "<benchmark>;<benchmark>": the two mean real times' quotient
+//   time_ms  "<benchmark>": its mean real time in ms
+//   cell     "<report table>;<row key>;<column>": the cell as the file holds it
+//   field    "<header key>", or "<aad workload>;<key>": the value as the file holds it
+//   heading  file BENCHMARKS.md, cells a target id: a number of that target's heading
+//   literal  no file; `cells` says why the number is not read from one (a year, a count of
+//            the page's own rows, a figure of another author)
+// A computed value is rounded to the decimals `text` has, with its thousands commas if it has
+// them, and must then read as `text`. A file may be under a folder of a host's directory.
+struct WriteupInputs {
+  std::string page;        // WRITEUP.md
+  std::string why;         // results/missed-why.csv
+  std::string groups;      // results/missed-groups.csv
+  std::string figures;     // results/writeup-figures.csv
+  std::string verdicts;    // results/verdicts.csv
+  std::string stated;      // results/stated.csv
+  std::string benchmarks;  // BENCHMARKS.md
+  std::string readme;      // README.md: a figure may be on one of its hand-written lines
+  Docs docs;               // the generated pages: the scoreboard line and the headline figures
+  // Every results file the figures may read, by its path from the root ("results/<host>/...",
+  // including the folders under a host that the pages do not read).
+  std::map<std::string, std::string, std::less<>> files;
+};
+
+// The readable words of the page: prose outside tables, markers, comments and slots; headings;
+// the why cells; the group paragraphs. A word is a whitespace token with a letter or a digit,
+// after link targets, markers and comments are removed.
+struct WordCounts {
+  std::size_t prose = 0;
+  std::size_t headings = 0;
+  std::size_t why = 0;
+  std::size_t paragraphs = 0;
+  [[nodiscard]] std::size_t total() const { return prose + headings + why + paragraphs; }
+};
+
+struct Writeup {
+  std::string page;
+  WordCounts words;
+  // "<target> on <machine>": a shown row the check could not compare with the target's other
+  // misses there, so that it is the largest is not held.
+  std::vector<std::string> largest_not_held;
+};
+
+// WRITEUP.md with its two blocks generated, or why it cannot be.
+std::expected<Writeup, std::string> render_writeup(const WriteupInputs& inputs);
+
+// The words of a text as the length rule counts them.
+std::size_t word_count(std::string_view text);
+
+// The first unfilled "{{slot:...}}" or "{{check:...}}" of a committed page, or empty: a slot
+// waits for a figure, a check marker for the writer's words; nothing fills either.
+std::string unfilled_slot(std::string_view page);
+
+}  // namespace aadp::results
+
+#endif  // AADP_RESULTS_WRITEUP_HPP_

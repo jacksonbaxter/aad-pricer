@@ -4,7 +4,11 @@
 //   results/headline.csv   which result answers which target, the target's threshold, and the
 //                          oracle runs RESULTS.md shows side by side
 //   results/verdicts.csv   every verdict BENCHMARKS.md's "Measured" lines state, one row each
-//   BENCHMARKS.md          each target's heading, quoted as the target's name, and its
+//   results/run_conditions.csv   the conditions of each run that no file's header records
+//   results/stated.csv     for each met or missed verdict row, the words of its line that state it
+//   results/folders.csv    for each folder under results/<host>/, what it holds and where that is
+//                          explained; the pages read no file in such a folder
+//   BENCHMARKS.md         each target's heading, quoted as the target's name, and its
 //                          "Measured" lines, which verdicts.csv must answer row for row
 //   results/<host>/*.txt   the stamped results files, benchmark or report, and fault-injection
 //                          reports
@@ -31,7 +35,8 @@ inline constexpr std::string_view kHeadlineBegin =
     "<!-- BEGIN GENERATED HEADLINE: aadp_results_table --docs . --write; do not edit -->";
 inline constexpr std::string_view kHeadlineEnd = "<!-- END GENERATED HEADLINE -->";
 inline constexpr std::string_view kHeadlineSpecHeader =
-    "kind,id,host,source,detail,target,target_text,better,scale,unit,label";
+    "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,"
+    "bar_source,screen";
 inline constexpr std::string_view kMeasuredRunHeader = "id,estimate,reference,se,bound,verdict";
 inline constexpr std::string_view kFaultReportMagic = "aadp-fault-injection 1";
 inline constexpr std::string_view kVerdictsHeader =
@@ -65,6 +70,13 @@ struct HeadlineRow {
   double scale = 1.0;
   std::string unit;
   std::string label;
+  // What the row measures in plain words, with no target id: the README's first screen shows
+  // it. A row whose text begins "The same" is the row above it on another host.
+  std::string reader_text;
+  std::string bar_source;  // whose bar: words of the target's "Source:" line in BENCHMARKS.md
+  // Its row on the README's first screen, from 1, or 0 for RESULTS.md only: one row a place,
+  // all of one machine.
+  std::size_t screen = 0;
 };
 
 struct HeadlineSpec {
@@ -182,9 +194,61 @@ struct MeasuredLine {
   bool not_counted = false;
   bool waiting = false;
   bool negated = false;  // a verdict word just after "not" or "never", which render_docs refuses
+  std::string text;      // the line from "Measured" or "Waiting" on
 };
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks);
+
+// One line of results/stated.csv: the words of BENCHMARKS.md that state a met or missed row of
+// results/verdicts.csv, keyed by the row's target, host and condition, which hold no comma.
+// `quotes` is the rest of the line split at " ... ", each a piece of text copied from a counted
+// "Measured" line of the target that names the host (or names none, for a row on `any`).
+// render_docs refuses: a quote no such line holds; a quote with a verdict word of the other
+// outcome; quotes with no verdict word; a word (a run of letters and digits) of the condition
+// that is no word of the quotes; a verdict word of those lines that no quote of a row of the
+// same target and host covers; and a row here without its met or missed row, or the reverse.
+// So a verdict swapped between two conditions of one target, or a row added beside them, is
+// refused by its words, not only by the target and host.
+inline constexpr std::string_view kStatedHeader = "target,host,condition,stated";
+inline constexpr std::string_view kQuoteSeparator = " ... ";
+
+struct StatedRow {
+  std::string target;
+  std::string host;
+  std::string condition;
+  std::vector<std::string> quotes;
+};
+
+// Empty text, or text of comments alone, is no row.
+std::expected<std::vector<StatedRow>, std::string> parse_stated(std::string_view text);
+
+// The gtest names, "Suite.Name", of the lines of one test source file that begin "TEST(" or
+// "TEST_F(" with two identifiers.
+std::vector<std::string> test_names(std::string_view source);
+
+// One line of results/run_conditions.csv: the conditions one run of a host's steps ran under,
+// which no results file's header records (what else on the machine was suspended, stopped or
+// left running). The run is every results file of `host` whose run_started_at lies in
+// [from, to], both UTC times of the form 2026-11-26T08:00:12Z, and `files` is how many there
+// are, so a span that loses or gains a file is refused. `run` names the run, with no comma; the
+// conditions are the rest of the line, commas and all, with no `|`. Spans of one host do not
+// overlap and their names differ. Every results file in a row's span carries the row's run and
+// conditions wherever its figures appear: the host's files table, each verdict row that cites
+// it, and each headline row it answers. A file in no row says that its run's conditions are not
+// recorded.
+inline constexpr std::string_view kRunConditionsHeader = "host,from,to,files,run,conditions";
+
+struct RunConditions {
+  std::string host;
+  std::string from;
+  std::string to;
+  std::size_t files = 0;
+  std::string run;
+  std::string conditions;
+};
+
+// Empty text, or text of comments alone, is no row.
+std::expected<std::vector<RunConditions>, std::string> parse_run_conditions(std::string_view text);
 
 // The README with the text between its two marker lines replaced by `block`. Refuses a README
 // without exactly one of each marker, in order.
@@ -198,20 +262,75 @@ struct DocsFile {
   std::string text;
 };
 
+// A folder under results/<host>/: the pages read none of its files, and say what it holds.
+struct DocsFolder {
+  std::string host_dir;
+  std::string name;
+  std::size_t files = 0;  // regular files in it, at any depth
+};
+
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
+  std::string run_conditions;           // results/run_conditions.csv
+  std::string stated;                   // results/stated.csv
+  std::vector<std::string> tests;       // test_names of every source file under tests/
+  std::vector<std::string> references;  // "references/<name>", every file under references/
+  std::string folders_table;            // results/folders.csv
+  std::vector<DocsFolder> folders;
   std::string benchmarks;
   std::vector<DocsFile> files;
   std::map<std::string, std::string, std::less<>> measured_runs;  // spec path -> text
 };
 
+// One kind of number on the generated pages: how many there are, and whether a check holds
+// them (recomputes them from a committed results or reference file, or ties them to the words of
+// BENCHMARKS.md) or none does (they are copied from a hand-written table). A number is a run of
+// digits, joined across a '.' or ',' between digits and an exponent "e6" or "e-6", with no
+// letter, digit or '_' on either side and no "<letter>-" before it, so an id like AAD-1, a
+// commit like 8bb2116 and a stamp like 20261117T070836Z are not numbers.
+struct InventoryRow {
+  std::string kind;
+  bool held = false;
+  std::string by;  // what holds them, or why none does
+  std::size_t numbers = 0;
+};
+
+// The numbers of a text as written, in order, and how many there are.
+std::vector<std::string> numbers_of(std::string_view text);
+std::size_t count_numbers(std::string_view text);
+
+// A headline row's computed figure, for the write-up's missed rows: its target, host and key
+// (verdicts.csv's `headline` column), kind and direction, its cells as RESULTS.md prints them,
+// and the figure and bar as numbers.
+struct HeadlineFigure {
+  std::string target;
+  std::string host;
+  std::string key;
+  std::string kind;
+  std::string better;
+  std::string measured;
+  std::string bar;
+  std::string verdict;
+  double value = 0.0;
+  double target_value = 0.0;
+};
+
 struct Docs {
   std::string headline;    // the README block with the verdict counts, ending in a newline
   std::string results_md;  // the whole of RESULTS.md
+  // Every number of headline and results_md by kind; the last row is the generator's own text,
+  // what no other row counts, so the rows add up to every number on both.
+  std::vector<InventoryRow> inventory;
+  std::string counts;                   // the line of every target's counts by machine
+  std::vector<HeadlineFigure> figures;  // every computed headline row
 };
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs);
+
+// The README's first screen, its link targets left out, holds no clock reading (07:08,
+// 20261117T070836Z), no bare hash (8bb2116) and no target id but in brackets after its words.
+std::expected<void, std::string> check_first_screen(std::string_view text);
 
 // The first line, counted from 1, where two texts differ, or 0 if they are equal.
 std::size_t first_difference_line(std::string_view a, std::string_view b);

@@ -2,8 +2,13 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
+#include <ios>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -193,6 +198,7 @@ TEST(Stamp, AcceptsATwoCpuPinThatMeasureReportedOn) {
   StampCase test_case;
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "pinned_cpus", "4,6");
+  raw.sections.push_back({.name = "aad_two", .body = "threads 2\n"});
   test_case.raw = testing::text_of(raw);
   test_case.captured = two_cpu_capture("4,6");
   const auto out = test_case.run();
@@ -209,6 +215,7 @@ TEST(Stamp, RefusesASecondPinnedCpuOutsideWhatMeasureReportedOn) {
   StampCase test_case;
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "pinned_cpus", "4,6");
+  raw.sections.push_back({.name = "aad_two", .body = "threads 2\n"});
   test_case.raw = testing::text_of(raw);
   test_case.captured = two_cpu_capture("4");
   expect_refused(test_case, StampError::kPinMismatch);
@@ -218,9 +225,14 @@ TEST(Stamp, RefusesAPinToThreeCpus) {
   StampCase test_case;
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "pinned_cpus", "4,6-7");
+  // Three threads, so that only the rule of at most two CPUs refuses it.
+  raw.sections.push_back({.name = "aad_three", .body = "threads 3\n"});
   test_case.raw = testing::text_of(raw);
   test_case.captured = two_cpu_capture("4,6-7");
-  expect_refused(test_case, StampError::kPinTooWide);
+  const auto out = test_case.run();
+  ASSERT_FALSE(out.has_value());
+  EXPECT_EQ(out.error().error, StampError::kPinTooWide);
+  EXPECT_EQ(out.error().detail, "pinned to 3 CPUs, at most 2");
 }
 
 TEST(Stamp, RefusesAZen1RunThatNamesNoIdleCpu) {
@@ -552,5 +564,89 @@ TEST(Validate, RefusesAFileEditedIntoReportable) {
   EXPECT_FALSE(validate_stamped(*file).has_value());
 }
 
+// One thread on two CPUs can move between them, so a two-CPU pin needs a run that says it ran
+// two threads: a section line "threads 2", or a report's run line.
+TEST(Stamp, RefusesATwoCpuPinOfARunThatRecordsOneThread) {
+  StampCase test_case;
+  ResultsFile raw = testing::raw_file();
+  testing::set_field(raw, "pinned_cpus", "4,6");
+  raw.sections.push_back({.name = "aad_one", .body = "threads 1\n"});
+  test_case.raw = testing::text_of(raw);
+  test_case.captured = two_cpu_capture("4,6");
+  const auto out = test_case.run();
+  ASSERT_FALSE(out.has_value());
+  EXPECT_EQ(out.error().error, StampError::kPinTooWide);
+  EXPECT_EQ(out.error().detail, "pinned to 2 CPUs, and the run records at most 1 thread");
+
+  ResultsFile report = testing::raw_report_file();
+  testing::set_field(report, "pinned_cpus", "4,6");
+  testing::set_field(report, "barrier_bias_run", "seed 1, paths 64, threads 2; a call");
+  test_case.raw = testing::text_of(report);
+  const auto stamped = test_case.run();
+  EXPECT_TRUE(stamped.has_value()) << stamped.error().detail;
+}
+
+// The rules of the stamp that read only the stamped file's own fields hold when the file is read
+// back: an edit after stamping is refused.
+TEST(Validate, TheStampsRulesAreReadBackFromTheStampedFile) {
+  StampCase test_case;
+  const auto out = test_case.run();
+  ASSERT_TRUE(out.has_value()) << out.error().detail;
+  const auto good = parse_results_file(*out);
+  ASSERT_TRUE(good.has_value()) << good.error();
+  EXPECT_TRUE(check_stamped_rules(*good).has_value());
+  const std::initializer_list<std::pair<std::pair<std::string_view, std::string_view>, StampError>>
+      edits = {{{"build_type", "Debug"}, StampError::kNotRelease},
+               {{"process_nice", "5"}, StampError::kNiced},
+               {{"run_started_at", "2026-01-02T04:00:00Z"}, StampError::kStaleCapture},
+               {{"pinning_state", "not pinned"}, StampError::kNotPinned},
+               {{"tree_state", "dirty"}, StampError::kDirtyTree},
+               {{"pinned_cpus", "4,6"}, StampError::kPinTooWide},
+               {{"pinned_cpus", "5"}, StampError::kIdleCpuPinned}};
+  // A file stamped before the stamp asked for the idle CPUs names none, and is read without that
+  // rule; the stamp still refuses a new run that names none.
+  ResultsFile older = *good;
+  std::erase_if(older.header, [](const HeaderField& f) { return f.key == "meant_idle_cpus"; });
+  EXPECT_TRUE(check_stamped_rules(older).has_value());
+  for (const auto& [edit, error] : edits) {
+    ResultsFile file = *good;
+    testing::set_field(file, edit.first, edit.second);
+    EXPECT_TRUE(validate_stamped(file).has_value() || edit.first == "tree_state") << edit.first;
+    const auto rules = check_stamped_rules(file);
+    ASSERT_FALSE(rules.has_value()) << edit.first;
+    EXPECT_EQ(rules.error().error, error) << edit.first << ": " << rules.error().detail;
+  }
+}
+
+// Every reportable file committed under results/<host>/ passes the stamp's rules as it stands, so
+// the stamp, which only refuses more, would write each of them as it is.
+TEST(Validate, EveryCommittedReportableFilePassesTheStampsRules) {
+  namespace fs = std::filesystem;
+  std::size_t reportable = 0;
+  for (const char* host : {"linux-zen1", "mac-m4max"}) {
+    for (const auto& entry :
+         fs::directory_iterator(fs::path(AADP_SOURCE_ROOT) / "results" / host)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".txt") {
+        continue;
+      }
+      const std::ifstream in(entry.path(), std::ios::binary);
+      std::ostringstream text;
+      text << in.rdbuf();
+      if (text.str().starts_with("aadp-fault-injection")) {
+        continue;
+      }
+      const auto file = parse_results_file(text.str());
+      ASSERT_TRUE(file.has_value()) << entry.path().filename() << ": " << file.error();
+      if (file->value("reportable") != "yes") {
+        continue;
+      }
+      ++reportable;
+      const auto rules = check_stamped_rules(*file);
+      EXPECT_TRUE(rules.has_value())
+          << entry.path().filename() << ": " << (rules ? "" : rules.error().detail);
+    }
+  }
+  EXPECT_GT(reportable, 0U);
+}
 }  // namespace
 }  // namespace aadp::results

@@ -4,7 +4,9 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,16 +20,21 @@ namespace {
 
 constexpr std::string_view kSpec =
     "# a comment\n"
-    "kind,id,host,source,detail,target,target_text,better,scale,unit,label\n"
-    "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,\n"
-    "multiple,AAD-1,linux-zen1,w,tape/price,3.0,below 3.0,below,1,,times one pricing\n"
-    "multiple,AAD-5,linux-zen1,w,tape/hand,1.25,within 1.25,at_most,1,,times the hand adjoint\n"
-    "paths_per_second,MC-1,linux-zen1,w,price,1.044e6,1.044 million,at_least,1,paths/s,\n"
-    "largest,MEM-4,linux-zen1,tape_allocated_bytes,,50,below 50 MB,below,1e6,MB,of tape\n"
-    "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,\n";
+    "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,bar_source,"
+    "screen\n"
+    "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,,,,\n"
+    "multiple,AAD-1,linux-zen1,w,tape/price,3.0,below 3.0,below,1,,times one pricing,plain "
+    "words,Savine,1\n"
+    "multiple,AAD-5,linux-zen1,w,tape/hand,1.25,within 1.25,at_most,1,,times the hand "
+    "adjoint,plain words,,\n"
+    "paths_per_second,MC-1,linux-zen1,w,price,1.044e6,1.044 million,at_least,1,paths/s,,plain "
+    "words,,\n"
+    "largest,MEM-4,linux-zen1,tape_allocated_bytes,,50,below 50 MB,below,1e6,MB,of tape,plain "
+    "words,,\n"
+    "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,,reference comparisons that pass,,\n";
 
 constexpr std::string_view kBenchmarks =
-    "# BENCHMARKS\n\n### AAD-1: barrier: multiple below 3.0\n\n"
+    "# BENCHMARKS\n\n### AAD-1: barrier: multiple below 3.0\n- Source: Savine, a book.\n\n"
     "### AAD-5: within 1.25 times a hand-written adjoint\n\n"
     "### MC-1: Asian: 1.044 million paths/s, single thread\n\n"
     "### MEM-4: per-path tape below 50 MB in the worst case\n";
@@ -40,6 +47,28 @@ constexpr std::string_view kVerdicts =
     "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt,w tape/hand,,,\n"
     "MC-1,linux-zen1,,missed,files,results/linux-zen1/a.txt,w price,,,\n"
     "MEM-4,linux-zen1,,met,files,results/linux-zen1/a.txt,tape_allocated_bytes,,,\n";
+
+// The words of inputs()'s lines that state each met or missed row of kVerdicts.
+constexpr std::string_view kStated =
+    "# a comment\n"
+    "target,host,condition,stated\n"
+    "AAD-1,linux-zen1,,met\n"
+    "AAD-5,linux-zen1,,missed\n"
+    "MC-1,linux-zen1,,missed\n"
+    "MEM-4,linux-zen1,,met\n";
+
+// Sets the quotes of the stated row of `key` ("<target>,<host>,<condition>"), adding the row if
+// there is none; empty quotes remove it.
+void quote(DocsInputs& in, std::string_view key, std::string_view quotes) {
+  const std::string start = "\n" + std::string(key) + ",";
+  const std::size_t at = in.stated.find(start);
+  if (at != std::string::npos) {
+    in.stated.erase(at + 1, in.stated.find('\n', at + 1) - at);
+  }
+  if (!quotes.empty()) {
+    in.stated += std::string(key) + "," + std::string(quotes) + "\n";
+  }
+}
 
 // Puts a "Measured" line just under the target's heading.
 void state(std::string& benchmarks, std::string_view id, std::string_view text) {
@@ -58,9 +87,20 @@ std::string stated_benchmarks(std::string_view aad1 = "met") {
 }
 
 // AAD-1 judged missed: its "Measured" line and its row.
+// Every verdicts row that cites `from` cites `to`, as after a rerun brought up to date.
+void recite(DocsInputs& in, std::string_view from, std::string_view to) {
+  const std::string old = "results/linux-zen1/" + std::string(from);
+  const std::string now = "results/linux-zen1/" + std::string(to);
+  for (std::size_t at = in.verdicts.find(old); at != std::string::npos;
+       at = in.verdicts.find(old, at + now.size())) {
+    in.verdicts.replace(at, old.size(), now);
+  }
+}
+
 void judge_aad1_missed(DocsInputs& in) {
   in.benchmarks = stated_benchmarks("missed");
   in.verdicts.replace(in.verdicts.find("AAD-1,linux-zen1,,met,"), 22, "AAD-1,linux-zen1,,missed,");
+  quote(in, "AAD-1,linux-zen1,", "missed");
 }
 
 constexpr std::string_view kRun =
@@ -94,12 +134,13 @@ std::string section(std::string_view targets = "AAD-1, AAD-5, MC-1", bool valid 
 
 std::string benchmark_json(std::string_view price_ns) {
   std::string entries = R"({"run_name": "harness_selftest/manual_time", "aggregate_name": "mean", )"
-                        R"("real_time": 4100.5})";
+                        R"("time_unit": "ns", "real_time": 4100.5})";
   const std::vector<std::pair<std::string_view, std::string_view>> times = {
       {"w.price", price_ns}, {"w.tape", "4e6"}, {"w.hand", "2.5e6"}};
   for (const auto& [name, ns] : times) {
     entries += R"(, {"run_name": ")" + std::string(name) +
-               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", "real_time": )" +
+               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "mean", )"
+               R"("time_unit": "ns", "real_time": )" +
                std::string(ns) + "}";
   }
   return "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n  \"benchmarks\": [" +
@@ -136,6 +177,8 @@ DocsInputs inputs() {
   DocsInputs in;
   in.spec = kSpec;
   in.verdicts = kVerdicts;
+  in.stated = kStated;
+  in.folders_table = "folder,what,explained\n";
   in.benchmarks = stated_benchmarks();
   in.files.push_back(
       {.host_dir = "linux-zen1", .name = "a.txt", .text = results_text("linux-zen1", section())});
@@ -148,11 +191,23 @@ DocsInputs inputs() {
 
 bool has(const std::string& text, std::string_view part) { return text.contains(part); }
 
+// judged_inputs()'s numbers by kind, as TheInventoryCountsEveryNumberOnThePagesByKind finds them.
+constexpr std::string_view kInventoryCounts =
+    "112 held: figures, verdicts, bars, counts, commits and times computed from results and "
+    "reference files\n"
+    "25 held: verdict counts\n"
+    "0 held: met or missed rows' conditions\n"
+    "0 not held: other rows' conditions\n"
+    "0 not held: withdrawn and rerun figures\n"
+    "0 not held: verdict rows' notes\n"
+    "0 not held: runs' conditions in words, wherever shown\n"
+    "12 held: the generator's own text (headings, sentences, links, this section)\n";
+
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  const std::string& h = docs->headline;
-  EXPECT_TRUE(has(h, "| target | measured | host | verdict |\n")) << h;
+  const std::string& h = docs->results_md;
+  EXPECT_TRUE(has(h, "| target | measured | host | verdict | computed as |\n")) << h;
   EXPECT_TRUE(has(h,
                   "| AAD-1: barrier: multiple below 3.0 | 2 times one pricing | "
                   "[linux-zen1](results/linux-zen1/a.txt), Linux | met, by 1.00 |"))
@@ -179,10 +234,12 @@ TEST(Docs, TheHeadlineComesFromTheFiles) {
 TEST(Docs, EachRowSaysTheCommitItsSourceFileGives) {
   const auto docs = render_docs(inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline,
-                  " Each row's commit, as its source file says: `0123456` for AAD-1, AAD-5, MC-1 "
-                  "and MEM-4; `89abcde` for the oracle plan's run 1.\n"))
-      << docs->headline;
+  EXPECT_TRUE(
+      has(docs->results_md,
+          " Each row's commit, as its source file says: `0123456` for AAD-1, AAD-5, MC-1 "
+          "and MEM-4; `89abcde` for the oracle plan's run 1. The oracle plan's run 1 is 2 of 3 "
+          "pass, counted from `references/r.csv` as committed"))
+      << docs->results_md;
 
   DocsInputs in = inputs();
   std::string& run = in.measured_runs["references/r.csv"];
@@ -203,7 +260,7 @@ TEST(Docs, ResultsMdHoldsEachHostApartAndTheRunsSideBySide) {
       {.host_dir = "mac-m4max", .name = "m.txt", .text = results_text("mac-m4max", section())});
   in.measured_runs["references/s.csv"] =
       "id,estimate,reference,se,bound,verdict\nA.value,1.5,1.0,0.1,0.5,pass\n";
-  in.spec += "measured_run,run 2,linux-zen1,references/s.csv,,,,,,,\n";
+  in.spec += "measured_run,run 2,linux-zen1,references/s.csv,,,,,,,,,,\n";
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
   const std::string& r = docs->results_md;
@@ -243,10 +300,12 @@ TEST(Docs, TheLatestRunOfAWorkloadAnswersItsTarget) {
        .name = "b.txt",
        .text = results_text("linux-zen1", section(), "2026-01-02T03:04:08Z", "1e6")});
   judge_aad1_missed(in);
+  recite(in, "a.txt", "b.txt");
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline, "| 4 times one pricing | [linux-zen1](results/linux-zen1/b.txt)"))
-      << docs->headline;
+  EXPECT_TRUE(
+      has(docs->results_md, "| 4 times one pricing | [linux-zen1](results/linux-zen1/b.txt)"))
+      << docs->results_md;
 }
 
 // a.txt is the baseline build's run; b.txt, later, is another build's. A row naming the baseline
@@ -274,10 +333,11 @@ TEST(Docs, AWorkloadRowCanNameItsBuild) {
   }
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline, "| 2 times one pricing | [linux-zen1](results/linux-zen1/a.txt)"))
-      << docs->headline;
-  EXPECT_TRUE(has(docs->headline, "| 500,000 paths/s | [linux-zen1](results/linux-zen1/a.txt)"))
-      << docs->headline;
+  EXPECT_TRUE(
+      has(docs->results_md, "| 2 times one pricing | [linux-zen1](results/linux-zen1/a.txt)"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "| 500,000 paths/s | [linux-zen1](results/linux-zen1/a.txt)"))
+      << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "mean time of `tape` over mean time of `price` on `w` in the `baseline` build "
                   "(SSE2), each the mean of"))
@@ -289,8 +349,8 @@ TEST(Docs, AWorkloadRowCanNameItsBuild) {
   const auto latest = render_docs(in);
   ASSERT_TRUE(latest.has_value()) << latest.error();
   EXPECT_TRUE(
-      has(latest->headline, "| 4 times one pricing | [linux-zen1](results/linux-zen1/b.txt)"))
-      << latest->headline;
+      has(latest->results_md, "| 4 times one pricing | [linux-zen1](results/linux-zen1/b.txt)"))
+      << latest->results_md;
 
   in.spec = replace_source("w@avx512");
   const auto none = render_docs(in);
@@ -327,8 +387,9 @@ TEST(Docs, RefusesAWorkloadThatDoesNotNameItsTarget) {
 TEST(Docs, MarksAWorkloadWhoseChecksFailedInvalid) {
   DocsInputs in = inputs();
   in.files[0].text = results_text("linux-zen1", section("AAD-1, AAD-5, MC-1", false));
-  in.spec = std::string(kSpec).substr(0, std::string(kSpec).find("largest")) +
-            "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,\n";
+  in.spec =
+      std::string(kSpec).substr(0, std::string(kSpec).find("largest")) +
+      "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,,reference comparisons that pass,,\n";
   // An INVALID run has no verdict: its lines state none and its rows say none.
   in.benchmarks = kBenchmarks;
   for (const std::string_view id : {"AAD-1", "AAD-5", "MC-1"}) {
@@ -340,17 +401,21 @@ TEST(Docs, MarksAWorkloadWhoseChecksFailedInvalid) {
                 "AAD-5,linux-zen1,,none,files,results/linux-zen1/a.txt,w tape/hand,,,\n"
                 "MC-1,linux-zen1,,none,files,results/linux-zen1/a.txt,w price,,,\n"
                 "MEM-4,linux-zen1,,met,files,results/linux-zen1/a.txt,,,,\n";
+  for (const std::string_view key :
+       {"AAD-1,linux-zen1,", "AAD-5,linux-zen1,", "MC-1,linux-zen1,"}) {
+    quote(in, key, "");
+  }
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline,
+  EXPECT_TRUE(has(docs->results_md,
                   "| INVALID | [linux-zen1](results/linux-zen1/a.txt), Linux | "
                   "INVALID: the run's in-run checks did not all pass |"))
-      << docs->headline;
-  EXPECT_FALSE(has(docs->headline, "met, by"));
-  EXPECT_TRUE(has(docs->headline,
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "met, by"));
+  EXPECT_TRUE(has(docs->results_md,
                   "Measured with no verdict stated: [AAD-1](BENCHMARKS.md#aad-1-barrier-multiple-"
                   "below-30), [AAD-5]"))
-      << docs->headline;
+      << docs->results_md;
 
   // A row that calls an INVALID run met disagrees with the headline.
   state(in.benchmarks, "AAD-1", "on `linux-zen1`: met.");
@@ -403,7 +468,8 @@ std::string report_text(std::string_view started = "2026-01-02T03:04:06Z",
 }
 
 constexpr std::string_view kReportRow =
-    "report_cell,SVI-6,linux-zen1,fit_error,s1/error,4,at most 4 bp,at_most,1,bp of F,on s1\n";
+    "report_cell,SVI-6,linux-zen1,fit_error,s1/error,4,at most 4 bp,at_most,1,bp of F,on s1,plain "
+    "words,,\n";
 constexpr std::string_view kReportHeading = "\n### SVI-6: fit error at most 4 bp of forward\n";
 
 constexpr std::string_view kReportVerdict =
@@ -417,23 +483,72 @@ DocsInputs report_inputs(std::string_view row = kReportRow,
   in.benchmarks += kReportHeading;
   in.benchmarks += "- Measured on `linux-zen1`: " + std::string(word) + ".\n";
   in.files.push_back({.host_dir = "linux-zen1", .name = "r1.txt", .text = report_text()});
+  if (word == "met" || word == "missed") {
+    quote(in, "SVI-6,linux-zen1,", word);
+  }
   return in;
+}
+
+// The registered barrier-bias report, in the form its sample has: two tables that name no
+// target, filed beside the published files.
+std::string barrier_bias_text() {
+  ResultsFile raw = testing::raw_report_file(
+      "type table\ntitle Bias of each barrier treatment\ntargets none\ntiming no\n"
+      "uses_chain no\ncolumn against text none\ncolumn value real none\n"
+      "column value_bias_over_se real none\ncolumn value_ok text none\n"
+      "row bridge continuous 4.3692 -0.8709 yes\nrow one-step-survival discrete 4.8834 -0.7559 "
+      "yes\n");
+  raw.sections.front().name = "report_barrier_bias";
+  raw.sections.push_back({.name = "report_barrier_bias_verdict",
+                          .body = "type table\ntitle Verdict: every expectation of the bias "
+                                  "table\ntargets none\ntiming no\nuses_chain no\n"
+                                  "column expectations integer count\ncolumn verdict text none\n"
+                                  "row all 9 every-expectation-holds\n"});
+  testing::set_field(raw, "barrier_bias_run", "seed 1, paths 65536, batches 64, threads 2; a call");
+  testing::StampCase test_case;
+  test_case.raw = testing::text_of(raw);
+  const auto stamped = test_case.run();
+  EXPECT_TRUE(stamped.has_value()) << stamped.error().detail;
+  return stamped.value_or("");
+}
+
+TEST(DocsReport, TheBarrierBiasReportRendersAsAReportAndChangesNoRow) {
+  DocsInputs in = inputs();
+  const auto before = render_docs(in);
+  ASSERT_TRUE(before.has_value()) << before.error();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "barrier-bias-20260102T030406Z.txt",
+                      .text = barrier_bias_text()});
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_EQ(docs->headline, before->headline);
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(has(r, "#### Bias of each barrier treatment")) << r;
+  EXPECT_TRUE(has(r, "#### Verdict: every expectation of the bias table")) << r;
+  EXPECT_TRUE(has(r,
+                  "[barrier-bias-20260102T030406Z.txt](results/linux-zen1/"
+                  "barrier-bias-20260102T030406Z.txt)"));
+  // Everything before the Files table is as it was: the headline, the verdicts, their counts.
+  const std::size_t files = r.find("\n### Files\n");
+  EXPECT_EQ(r.substr(0, r.find("\n## linux-zen1\n")),
+            before->results_md.substr(0, before->results_md.find("\n## linux-zen1\n")));
+  EXPECT_NE(files, std::string::npos);
 }
 
 TEST(DocsReport, AReportCellAnswersItsTarget) {
   const auto docs = render_docs(report_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline,
+  EXPECT_TRUE(has(docs->results_md,
                   "| SVI-6: fit error at most 4 bp of forward | 0.25 bp of F on s1 | "
                   "[linux-zen1](results/linux-zen1/r1.txt), Linux | met, by 3.75 bp of F |"))
-      << docs->headline;
+      << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "| `error` of row `s1` in report section `fit_error` of the latest result on "
                   "the host |"))
       << docs->results_md;
-  EXPECT_TRUE(has(docs->headline, "`0123456` for AAD-1, AAD-5, MC-1, MEM-4 and SVI-6;"))
-      << docs->headline;
-  EXPECT_FALSE(has(docs->headline, "NOTICE")) << docs->headline;
+  EXPECT_TRUE(has(docs->results_md, "`0123456` for AAD-1, AAD-5, MC-1, MEM-4 and SVI-6;"))
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "NOTICE")) << docs->results_md;
 }
 
 TEST(DocsReport, ResultsMdRendersTheReportUnderItsHost) {
@@ -468,10 +583,12 @@ TEST(DocsReport, TheLatestRunAnswersAndTiesAreRefused) {
   in.files.push_back({.host_dir = "linux-zen1",
                       .name = "r2.txt",
                       .text = report_text("2026-01-02T03:04:08Z", "1.5")});
+  recite(in, "r1.txt", "r2.txt");
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline, "| 1.5 bp of F on s1 | [linux-zen1](results/linux-zen1/r2.txt)"))
-      << docs->headline;
+  EXPECT_TRUE(
+      has(docs->results_md, "| 1.5 bp of F on s1 | [linux-zen1](results/linux-zen1/r2.txt)"))
+      << docs->results_md;
 
   // A tie between earlier runs, a1 and r0, read before the latest, does not stand in its way.
   DocsInputs earlier = in;
@@ -481,8 +598,8 @@ TEST(DocsReport, TheLatestRunAnswersAndTiesAreRefused) {
   const auto past_tie = render_docs(earlier);
   ASSERT_TRUE(past_tie.has_value()) << past_tie.error();
   EXPECT_TRUE(
-      has(past_tie->headline, "| 1.5 bp of F on s1 | [linux-zen1](results/linux-zen1/r2.txt)"))
-      << past_tie->headline;
+      has(past_tie->results_md, "| 1.5 bp of F on s1 | [linux-zen1](results/linux-zen1/r2.txt)"))
+      << past_tie->results_md;
 
   in.files.push_back({.host_dir = "linux-zen1",
                       .name = "r3.txt",
@@ -503,7 +620,7 @@ TEST(DocsReport, OnlyAResultAnswers) {
 
 TEST(DocsReport, RefusesACellThatIsMissingNotANumberOrNotForTheTarget) {
   const std::string head = "report_cell,SVI-6,linux-zen1,fit_error,";
-  const std::string tail = ",4,at most 4 bp,at_most,1,bp of F,\n";
+  const std::string tail = ",4,at most 4 bp,at_most,1,bp of F,,plain words,,\n";
   for (const auto& [detail, error] :
        std::initializer_list<std::pair<std::string_view, std::string_view>>{
            {"s9/error", "has no cell s9/error"},
@@ -517,15 +634,16 @@ TEST(DocsReport, RefusesACellThatIsMissingNotANumberOrNotForTheTarget) {
     ASSERT_FALSE(docs.has_value()) << detail;
     EXPECT_TRUE(has(docs.error(), error)) << docs.error();
   }
-  DocsInputs other =
-      report_inputs("report_cell,SVI-7,linux-zen1,fit_error,s1/error,15,15 ms,at_most,1,ms,\n");
+  DocsInputs other = report_inputs(
+      "report_cell,SVI-7,linux-zen1,fit_error,s1/error,15,15 ms,at_most,1,ms,,plain words,,\n");
   other.benchmarks += "\n### SVI-7: calibration time: 15 ms per slice\n";
   const auto docs = render_docs(other);
   ASSERT_FALSE(docs.has_value());
   EXPECT_TRUE(has(docs.error(), "report section fit_error's targets do not name SVI-7"))
       << docs.error();
-  const auto wrong_text = render_docs(report_inputs(
-      "report_cell,SVI-6,linux-zen1,fit_error,s1/error,4,at most 3 bp,at_most,1,bp of F,\n"));
+  const auto wrong_text =
+      render_docs(report_inputs("report_cell,SVI-6,linux-zen1,fit_error,s1/error,4,at most 3 "
+                                "bp,at_most,1,bp of F,,plain words,,\n"));
   ASSERT_FALSE(wrong_text.has_value());
   EXPECT_TRUE(has(wrong_text.error(), "the heading of SVI-6 does not say at most 3 bp"))
       << wrong_text.error();
@@ -533,14 +651,15 @@ TEST(DocsReport, RefusesACellThatIsMissingNotANumberOrNotForTheTarget) {
 
 TEST(DocsReport, AnIntegerCellAnswersAndScaleDivides) {
   const auto docs = render_docs(report_inputs(
-      "report_cell,SVI-6,linux-zen1,fit_error,s2W4/quotes,40,at most 4 bp,at_least,10,,\n",
+      "report_cell,SVI-6,linux-zen1,fit_error,s2W4/quotes,40,at most 4 bp,at_least,10,,,plain "
+      "words,,\n",
       "SVI-6,linux-zen1,,missed,files,results/linux-zen1/r1.txt,fit_error s2W4/quotes,,,\n",
       "missed"));
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline,
+  EXPECT_TRUE(has(docs->results_md,
                   "| 5.1 | [linux-zen1](results/linux-zen1/r1.txt), Linux | "
                   "missed, by 34.90 |"))
-      << docs->headline;
+      << docs->results_md;
   EXPECT_TRUE(has(docs->results_md, ", divided by 10 |")) << docs->results_md;
 }
 
@@ -549,7 +668,7 @@ TEST(DocsReport, ARowFromTheChainPointsToTheAttribution) {
   in.files.back().text = report_text("2026-01-02T03:04:06Z", "0.25", true);
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(has(docs->headline, "the attribution is in [NOTICE](NOTICE)")) << docs->headline;
+  EXPECT_TRUE(has(docs->results_md, "the attribution is in [NOTICE](NOTICE)")) << docs->results_md;
   EXPECT_TRUE(has(docs->results_md, "    A synthetic attribution.\n")) << docs->results_md;
 }
 
@@ -567,15 +686,16 @@ TEST(HeadlineSpec, RefusesAReportCellWithoutRowAndColumn) {
   const std::string header(kHeadlineSpecHeader);
   for (const std::string_view detail : {"s1", "s1/", "/error", "s1/error/x", ""}) {
     EXPECT_FALSE(parse_headline_spec(header + "\nreport_cell,SVI-6,linux-zen1,fit_error," +
-                                     std::string(detail) + ",4,4 bp,at_most,1,,\n")
+                                     std::string(detail) +
+                                     ",4,4 bp,at_most,1,,,plain words,Savine,1\n")
                      .has_value())
         << detail;
   }
   EXPECT_TRUE(parse_headline_spec(header + "\nreport_cell,SVI-6,linux-zen1,fit_error,s1/error,4,"
-                                           "4 bp,at_most,1,,\n")
+                                           "4 bp,at_most,1,,,plain words,Savine,1\n")
                   .has_value());
   EXPECT_FALSE(parse_headline_spec(header + "\nreport_cell,SVI-6,linux-zen1,Fit,s1/error,4,"
-                                            "4 bp,at_most,1,,\n")
+                                            "4 bp,at_most,1,,,plain words,Savine,1\n")
                    .has_value());
 }
 
@@ -583,40 +703,51 @@ TEST(HeadlineSpec, RefusesWhatIsNotASpec) {
   const std::string header(kHeadlineSpecHeader);
   EXPECT_FALSE(parse_headline_spec("kind,id\n").has_value());
   EXPECT_FALSE(parse_headline_spec(header + "\n").has_value());  // no rows
-  EXPECT_FALSE(parse_headline_spec(header + "\nbest,AAD-1,linux-zen1,w,tape/price,3,3,below,1,,\n")
-                   .has_value());
-  EXPECT_FALSE(parse_headline_spec(header + "\nmultiple,AAD-1,linux-zen1,w,tape,3,3,below,1,,\n")
-                   .has_value());
   EXPECT_FALSE(
-      parse_headline_spec(header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,3,3,under,1,,\n")
+      parse_headline_spec(
+          header + "\nbest,AAD-1,linux-zen1,w,tape/price,3,3,below,1,,,plain words,Savine,1\n")
           .has_value());
   EXPECT_FALSE(
-      parse_headline_spec(header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,x,3,below,1,,\n")
+      parse_headline_spec(header +
+                          "\nmultiple,AAD-1,linux-zen1,w,tape,3,3,below,1,,,plain words,Savine,1\n")
           .has_value());
   EXPECT_FALSE(
-      parse_headline_spec(header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,3,3,below,0,,\n")
+      parse_headline_spec(
+          header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,3,3,under,1,,,plain words,Savine,1\n")
+          .has_value());
+  EXPECT_FALSE(
+      parse_headline_spec(
+          header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,x,3,below,1,,,plain words,Savine,1\n")
+          .has_value());
+  EXPECT_FALSE(
+      parse_headline_spec(
+          header + "\nmultiple,AAD-1,linux-zen1,w,tape/price,3,3,below,0,,,plain words,Savine,1\n")
           .has_value());
   // A build only after a workload, and only for a workload's row.
   for (const std::string_view source : {"w@", "@baseline", "w@base@line", "w@Base"}) {
     EXPECT_FALSE(parse_headline_spec(header + "\nmultiple,AAD-1,linux-zen1," + std::string(source) +
-                                     ",tape/price,3,3,below,1,,\n")
+                                     ",tape/price,3,3,below,1,,,plain words,Savine,1\n")
                      .has_value())
         << source;
   }
-  EXPECT_TRUE(parse_headline_spec(
-                  header + "\nmultiple,AAD-1,linux-zen1,w@baseline,tape/price,3,3,below,1,,\n")
-                  .has_value());
-  EXPECT_FALSE(parse_headline_spec(header +
-                                   "\nlargest,MEM-4,linux-zen1,tape_allocated_bytes@baseline,,50,"
-                                   "below 50 MB,below,1e6,MB,\n")
-                   .has_value());
-  // An oracle run that is not also a measured run, and a path out of references/.
-  EXPECT_FALSE(
-      parse_headline_spec(header + "\noracle_run,run 1,linux-zen1,references/r.csv,,,,,,,\n")
+  EXPECT_TRUE(
+      parse_headline_spec(
+          header +
+          "\nmultiple,AAD-1,linux-zen1,w@baseline,tape/price,3,3,below,1,,,plain words,Savine,1\n")
           .has_value());
   EXPECT_FALSE(parse_headline_spec(header +
-                                   "\nmeasured_run,run 1,linux-zen1,references/../r.csv,,,,,,,\n"
-                                   "multiple,AAD-1,linux-zen1,w,tape/price,3,3,below,1,,\n")
+                                   "\nlargest,MEM-4,linux-zen1,tape_allocated_bytes@baseline,,50,"
+                                   "below 50 MB,below,1e6,MB,,plain words,Savine,1\n")
+                   .has_value());
+  // An oracle run that is not also a measured run, and a path out of references/.
+  EXPECT_FALSE(parse_headline_spec(
+                   header + "\noracle_run,run 1,linux-zen1,references/r.csv,,,,,,,,reference "
+                            "comparisons that pass,,1\n")
+                   .has_value());
+  EXPECT_FALSE(parse_headline_spec(
+                   header +
+                   "\nmeasured_run,run 1,linux-zen1,references/../r.csv,,,,,,,,,,\n"
+                   "multiple,AAD-1,linux-zen1,w,tape/price,3,3,below,1,,,plain words,Savine,1\n")
                    .has_value());
   const auto spec = parse_headline_spec(kSpec);
   ASSERT_TRUE(spec.has_value()) << spec.error();
@@ -697,7 +828,7 @@ DocsInputs judged_inputs() {
   in.benchmarks = kBenchmarks;
   in.benchmarks +=
       "\n### AAD-8: second order\n\n### RNG-3: accuracy\n- Measured: missed, by a test.\n";
-  state(in.benchmarks, "AAD-1", "on `linux-zen1`: 2, met; on lanes it misses.");
+  state(in.benchmarks, "AAD-1", "on `linux-zen1`: 2 on scalar code, met; on lanes it misses.");
   state(in.benchmarks, "AAD-5", "on `linux-zen1`: missed.");
   state(in.benchmarks, "MC-1", "on `linux-zen1`: missed.");
   state(in.benchmarks, "MEM-4", "on `linux-zen1`: met.");
@@ -707,14 +838,448 @@ DocsInputs judged_inputs() {
   in.verdicts +=
       "AAD-1,linux-zen1,lanes,missed,files,results/linux-zen1/a.txt,,,,\n"
       "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,\n"
-      "RNG-3,any,,missed,test,,,,,the test\n";
+      "RNG-3,any,,missed,test,MathInverseNormal.ProductionMatchesTheTable,,,,the test\n";
+  in.tests = {"MathInverseNormal.ProductionMatchesTheTable", "Other.Test"};
+  quote(in, "AAD-1,linux-zen1,", "");
+  quote(in, "AAD-1,linux-zen1,scalar", "2 on scalar code, met");
+  quote(in, "AAD-1,linux-zen1,lanes", "on lanes it misses");
+  quote(in, "RNG-3,any,", "Measured: missed");
   return in;
+}
+
+// judged_inputs() with MEM-5, two conditions on linux-zen1 and two outcomes on one line, each
+// row with the words of the line that state it.
+DocsInputs two_conditions() {
+  DocsInputs in = judged_inputs();
+  in.benchmarks +=
+      "\n### MEM-5: peak RSS\n- Measured on `linux-zen1`: 1.05 on one thread, met; "
+      "1.15 on two threads, missed.\n";
+  in.verdicts +=
+      "MEM-5,linux-zen1,one thread,met,files,results/linux-zen1/a.txt,,,,\n"
+      "MEM-5,linux-zen1,two threads,missed,files,results/linux-zen1/a.txt,,,,\n";
+  quote(in, "MEM-5,linux-zen1,one thread", "1.05 on one thread, met");
+  quote(in, "MEM-5,linux-zen1,two threads", "1.15 on two threads, missed");
+  return in;
+}
+
+std::string swapped(std::string text, std::string_view a, std::string_view b) {
+  const std::size_t at = text.find(a);
+  text.replace(at, a.size(), b);
+  return text;
+}
+
+TEST(Verdicts, TwoConditionsOfOneLineEachQuoteTheirWords) {
+  const auto docs = render_docs(two_conditions());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "| one thread | met |")) << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "| two threads | missed |"));
+  EXPECT_TRUE(has(docs->results_md, "[`results/stated.csv`](results/stated.csv)"));
+}
+
+// The verdicts of two conditions swapped: the union of a target's outcomes on its host is the
+// same, so only the words each row quotes can tell.
+TEST(Verdicts, RefusesVerdictsSwappedBetweenConditions) {
+  DocsInputs in = two_conditions();
+  in.verdicts = swapped(in.verdicts, "one thread,met", "one thread,missed");
+  in.verdicts = swapped(in.verdicts, "two threads,missed", "two threads,met");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/stated.csv: MEM-5 on linux-zen1 (one thread): "
+                  "\"1.05 on one thread, met\" holds met, and the row is missed"))
+      << docs.error();
+
+  // Swapping the quotes as well leaves each row's condition in none of its words.
+  quote(in, "MEM-5,linux-zen1,one thread", "1.15 on two threads, missed");
+  quote(in, "MEM-5,linux-zen1,two threads", "1.05 on one thread, met");
+  const auto both = render_docs(in);
+  ASSERT_FALSE(both.has_value());
+  EXPECT_TRUE(has(both.error(),
+                  "MEM-5 on linux-zen1 (one thread): the condition's word `one` "
+                  "is in none of its quotes"))
+      << both.error();
+}
+
+// A row beside the two, with a verdict the line states for another condition.
+TEST(Verdicts, RefusesARowNoWordsOfItsLineState) {
+  DocsInputs in = two_conditions();
+  in.verdicts += "MEM-5,linux-zen1,eight threads,met,files,results/linux-zen1/a.txt,,,,\n";
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/verdicts.csv: MEM-5 on linux-zen1 (eight threads) is "
+                  "met, and results/stated.csv has no row for it"))
+      << docs.error();
+  quote(in, "MEM-5,linux-zen1,eight threads", "eight threads, met");
+  const auto quoted = render_docs(in);
+  ASSERT_FALSE(quoted.has_value());
+  EXPECT_TRUE(has(quoted.error(),
+                  "MEM-5 on linux-zen1 (eight threads): \"eight threads, met\" is "
+                  "in no counted \"Measured\" line of MEM-5 that names linux-zen1"))
+      << quoted.error();
+}
+
+// A verdict a line states that no row's words cover: a third reading of the same target.
+TEST(Verdicts, RefusesAVerdictWordNoRowQuotes) {
+  DocsInputs in = two_conditions();
+  in.benchmarks =
+      swapped(in.benchmarks, "two threads, missed.", "two threads, missed; 1.2 on eight, missed.");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  ": `missed` in \"1.2 on eight, missed\" states a verdict of MEM-5 "
+                  "on linux-zen1 that no row of results/stated.csv quotes"))
+      << docs.error();
+}
+
+TEST(Verdicts, RefusesQuotesWithNoVerdictWordOrNoRow) {
+  DocsInputs in = two_conditions();
+  quote(in, "MEM-5,linux-zen1,one thread", "1.05 on one thread");
+  const auto bare = render_docs(in);
+  ASSERT_FALSE(bare.has_value());
+  EXPECT_TRUE(has(bare.error(), "MEM-5 on linux-zen1 (one thread): no quote holds a verdict word"))
+      << bare.error();
+
+  in = two_conditions();
+  quote(in, "MEM-5,linux-zen1,three threads", "1.05 on one thread, met");
+  const auto orphan = render_docs(in);
+  ASSERT_FALSE(orphan.has_value());
+  EXPECT_TRUE(has(orphan.error(),
+                  "results/stated.csv: MEM-5 on linux-zen1 (three threads) has no "
+                  "met or missed row in results/verdicts.csv"))
+      << orphan.error();
+}
+
+TEST(Docs, RefusesWhatIsNotAFoldersTable) {
+  DocsInputs in = inputs();
+  for (const auto& [table, reason] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"folder,what\n", "results/folders.csv: the header is not folder,what,explained"},
+           {"folder,what,explained\na/b,x,docs/R.md\n", "line 2: a/b is not a folder's name"},
+           {"folder,what,explained\na,,docs/R.md\n", "line 2: a folder needs a what and a page"},
+           {"folder,what,explained\na,x|y,docs/R.md\n", "line 2: the what holds a '|'"},
+           {"folder,what,explained\na,x,R.md\n", "line 2: R.md is not docs/<name>.md"},
+           {"folder,what,explained\na,x,docs/R.md\na,y,docs/R.md\n",
+            "line 3: a second row for a"}}) {
+    in.folders_table = std::string(table);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << table;
+    EXPECT_TRUE(has(docs.error(), reason)) << docs.error();
+  }
+  in.folders_table = "folder,what,explained\n# a comment\na,x,docs/R.md\n";
+  in.folders = {{.host_dir = "linux-zen1", .name = "a", .files = 1}};
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "`results/linux-zen1/a/` holds 1 file: x."));
+}
+
+// A rerun of a workload in the same build: the tables read the later file and the earlier one
+// stays in the Files table; a verdicts row that cites the earlier file, or a "Measured" line that
+// names it, is refused until the writer brings it up to date.
+TEST(Verdicts, ALaterRunOfAWorkloadIsReadAndWhatCitesTheEarlierOneIsRefused) {
+  DocsInputs in = judged_inputs();
+  const auto first = render_docs(in);
+  ASSERT_TRUE(first.has_value()) << first.error();
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "z-rerun.txt",
+                      .text = results_text("linux-zen1", section(), "2026-01-02T03:04:07Z")});
+  const auto refused = render_docs(in);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "on linux-zen1 cites a.txt, and z-rerun.txt is a later run of "
+                  "w in build baseline: the row is the writer's to bring up to "
+                  "date"))
+      << refused.error();
+
+  recite(in, "a.txt", "z-rerun.txt");
+  const std::string counted = in.benchmarks;
+  in.benchmarks = swapped(in.benchmarks, "on lanes it misses.", "on lanes it misses, in a.txt.");
+  const auto line = render_docs(in);
+  ASSERT_FALSE(line.has_value());
+  EXPECT_TRUE(has(line.error(),
+                  "a \"Measured\" line of AAD-1 names a.txt, and z-rerun.txt is a "
+                  "later run of w in build baseline: the line is the writer's to "
+                  "bring up to date"))
+      << line.error();
+
+  in.benchmarks = counted;
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[z-rerun.txt](results/linux-zen1/z-rerun.txt)"));
+  EXPECT_TRUE(has(docs->results_md, "[a.txt](results/linux-zen1/a.txt)"));
+  EXPECT_NE(docs->headline, first->headline);
+}
+
+// A reportable file is read back against the stamp's rules, so an edit after stamping that
+// breaks one keeps it off the pages.
+TEST(Docs, RefusesAReportableFileThatTheStampsRulesRefuse) {
+  DocsInputs in = inputs();
+  in.files.front().text =
+      swapped(in.files.front().text, "build_type: Release", "build_type: Debug");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "linux-zen1/a.txt: reportable, and the stamp's rules refuse it: "
+                  "build type is Debug"))
+      << docs.error();
+}
+
+// A test row names the tests that hold it, each a TEST line under tests/; a curated file under
+// references/ has a basis of its own, and is not shown as a test.
+TEST(Verdicts, ATestRowNamesItsTestsAndACuratedFileIsNoTest) {
+  DocsInputs in = judged_inputs();
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "| the test `MathInverseNormal.ProductionMatchesTheTable` |"))
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "| a test |"));
+
+  in.verdicts =
+      swapped(in.verdicts, ",test,MathInverseNormal.ProductionMatchesTheTable,", ",test,,");
+  const auto unnamed = render_docs(in);
+  ASSERT_FALSE(unnamed.has_value());
+  EXPECT_TRUE(has(unnamed.error(), "a files, test or reference row names what holds it"))
+      << unnamed.error();
+
+  in = judged_inputs();
+  in.tests = {"Other.Test"};
+  const auto renamed = render_docs(in);
+  ASSERT_FALSE(renamed.has_value());
+  EXPECT_TRUE(has(renamed.error(),
+                  "RNG-3 on any names the test "
+                  "MathInverseNormal.ProductionMatchesTheTable, which no TEST or "
+                  "TEST_F line under tests/ defines"))
+      << renamed.error();
+
+  in = judged_inputs();
+  in.benchmarks += "\n### QL-2: accuracy\n- Measured on `mac-m4max`: met, in a curated file.\n";
+  in.verdicts += "QL-2,mac-m4max,,met,reference,references/q.csv,,,,curated\n";
+  quote(in, "QL-2,mac-m4max,", "met, in a curated file");
+  in.references = {"references/q.csv"};
+  const auto curated = render_docs(in);
+  ASSERT_TRUE(curated.has_value()) << curated.error();
+  EXPECT_TRUE(has(curated->results_md,
+                  "| the curated file [references/q.csv](references/q.csv), "
+                  "rerun by no check |"))
+      << curated->results_md;
+  EXPECT_TRUE(has(curated->results_md, "`mac-m4max`, from a curated file: 1 target judged."));
+  in.references.clear();
+  const auto missing = render_docs(in);
+  ASSERT_FALSE(missing.has_value());
+  EXPECT_TRUE(has(missing.error(), "names references/q.csv, which is not a file under references/"))
+      << missing.error();
+}
+
+TEST(Verdicts, ReadsTheTestNamesOfASourceFile) {
+  EXPECT_EQ(test_names("#include <x>\nTEST(Suite, OneName) {\n  TEST(Not, AtTheStart);\n"
+                       "TEST_F(Fixture, Two) {}\nTEST_P(Param, Three) {}\nTEST(Bad name, X) {}\n"
+                       "TEST(Suite,Spaceless) {}\n"),
+            (std::vector<std::string>{"Suite.OneName", "Fixture.Two", "Suite.Spaceless"}));
+}
+
+// A number is a run of digits with its decimal point, thousands commas and exponent; an id, a
+// commit and a stamp are not numbers.
+TEST(Docs, CountsTheNumbersOfAText) {
+  EXPECT_EQ(count_numbers("AAD-1 2.18 8bb2116 20261117T070836Z 1,044,000 1e6 3.0e-6 x2 0.5."), 5U);
+  EXPECT_EQ(count_numbers("cpus 4,6; at 03:04:05; [a.txt](results/a.txt)"), 4U);
+  EXPECT_EQ(count_numbers(""), 0U);
+}
+
+// The pages say what --check holds and does not read, and count every number on them by kind:
+// the kinds add up to every number of both pages, and each count is the fixture's.
+TEST(Docs, TheInventoryCountsEveryNumberOnThePagesByKind) {
+  const auto docs = render_docs(judged_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  std::size_t all = 0;
+  std::size_t held = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  std::string counts;
+  for (const InventoryRow& row : docs->inventory) {
+    counts +=
+        std::to_string(row.numbers) + (row.held ? " held: " : " not held: ") + row.kind + "\n";
+  }
+  EXPECT_EQ(counts, kInventoryCounts) << counts;
+  EXPECT_TRUE(has(docs->results_md, "## What the check holds\n")) << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "Held by a check: " + std::to_string(held) +
+                                        "; held by none: " + std::to_string(all - held) + "."))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "It does not read: "));
+  EXPECT_TRUE(has(docs->results_md,
+                  "Of the 1 reportable results files, 1 were run from an "
+                  "exported tree"))
+      << docs->results_md;
+}
+
+// The verdicts section says which of its rows a check recomputes and which rest on quoted words.
+TEST(Docs, TheVerdictsSayWhatHoldsThem) {
+  const auto docs = render_docs(judged_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "Of the 6 met or missed rows, 4 name a headline row, whose verdict the generator "
+                  "computes from its file and its bar; the other "))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "and the withdrawn and rerun figures, are copied from "
+                  "`results/verdicts.csv`"));
+  EXPECT_FALSE(has(docs->results_md, "Every number here comes from a committed file"));
+}
+
+// The oracle row says that its file records one run, which no check reruns.
+TEST(Docs, TheOracleRowSaysNoCheckRerunsIt) {
+  const auto docs = render_docs(inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "counted from `references/r.csv` as committed, which records "
+                  "one run; no check reruns that run"))
+      << docs->results_md;
+}
+
+// The README's first screen: one machine named once above the table, then four columns: what,
+// the source's bar and whose, the figure linked to its file, the outcome; then one count line.
+TEST(Docs, TheFirstScreenShowsTheSpecsRowsInFourColumns) {
+  const auto docs = render_docs(inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(docs->headline.starts_with(
+      "Every figure in this table is from Zen 1, and each links its results file.\n\n"
+      "| what | the source's bar | measured | verdict |\n|---|---|---|---|\n"
+      "| plain words | below 3.0, Savine | [2](results/linux-zen1/a.txt) | met |\n\n"
+      "Every target, by machine: Zen 1, "))
+      << docs->headline;
+  EXPECT_TRUE(has(docs->headline, ". [Every verdict, with its file](RESULTS.md#verdicts).\n"));
+  EXPECT_FALSE(has(docs->headline, "AAD-"));
+  EXPECT_FALSE(has(docs->headline, "commit"));
+  // RESULTS.md keeps the whole table and the counts.
+  EXPECT_TRUE(has(docs->results_md, "| target | measured | host | verdict | computed as |"));
+  EXPECT_TRUE(has(docs->results_md, "AAD-5: within 1.25"));
+}
+
+// A place on the first screen holds one row of the spec, and every row there is of one machine.
+TEST(Docs, RefusesTwoRowsInOnePlaceOrTwoMachinesOnTheFirstScreen) {
+  DocsInputs in = inputs();
+  in.spec = swapped(in.spec, "times the hand adjoint,plain words,,",
+                    "times the hand adjoint,plain "
+                    "words,Savine,1");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "headline.csv: AAD-5 on linux-zen1 takes first-screen "
+                  "row 1, which AAD-1 on linux-zen1 has: a row there "
+                  "holds one figure"))
+      << render_docs(in).error();
+  in = inputs();
+  in.files.push_back(
+      {.host_dir = "mac-m4max", .name = "m.txt", .text = results_text("mac-m4max", section())});
+  in.spec = swapped(in.spec, "multiple,AAD-5,",
+                    "multiple,AAD-1,mac-m4max,w,tape/price,3.0,below "
+                    "3.0,below,1,,times one pricing,The same on the "
+                    "other host,Savine,2\nmultiple,AAD-5,");
+  in.verdicts += "AAD-1,mac-m4max,,met,files,results/mac-m4max/m.txt,w tape/price,,,\n";
+  in.benchmarks = swapped(in.benchmarks, "multiple below 3.0\n",
+                          "multiple below 3.0\n- Measured "
+                          "on `mac-m4max`: met.\n");
+  quote(in, "AAD-1,mac-m4max,", "met");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "headline.csv: the first screen holds linux-zen1's "
+                  "AAD-1 and mac-m4max's AAD-1: its rows are all of one "
+                  "machine"))
+      << render_docs(in).error();
+}
+
+TEST(Docs, RefusesAHeadlineRowWithoutReaderWordsOrWithAnIdInThem) {
+  DocsInputs in = inputs();
+  in.spec = swapped(in.spec, "times one pricing,plain words,", "times one pricing,,");
+  EXPECT_TRUE(has(render_docs(in).error(), "a headline row needs its reader text"));
+  in = inputs();
+  in.spec = swapped(in.spec, "times one pricing,plain words,", "times one pricing,AAD-1 barrier,");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "the reader text names AAD-1; the first screen keeps "
+                  "ids off its rows"))
+      << render_docs(in).error();
+  in = inputs();
+  in.spec = swapped(in.spec, "plain words,Savine,1", "plain words,Hogan,1");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "the bar source `Hogan` is not in the \"Source:\" line "
+                  "under AAD-1's heading"))
+      << render_docs(in).error();
+  in = inputs();
+  in.spec = swapped(in.spec, "plain words,Savine,1", "plain words,Savine,");
+  EXPECT_TRUE(has(render_docs(in).error(), "no row is on the README's first screen"));
+}
+
+// "The same" names the row above: it must be the same measurement on another host.
+TEST(Docs, RefusesTheSameUnlessTheRowAboveIsItOnAnotherHost) {
+  DocsInputs in = inputs();
+  in.spec = swapped(in.spec, "times the hand adjoint,plain words,",
+                    "times the hand adjoint,The "
+                    "same ratio,");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "AAD-5 on linux-zen1: \"The same ratio\" begins \"The "
+                  "same\", and the row above is not the same measurement "
+                  "on another host"))
+      << render_docs(in).error();
+  // The same measurement on the same host is not "the same" of another machine.
+  in = inputs();
+  in.spec = swapped(in.spec, "multiple,AAD-5,",
+                    "multiple,AAD-1,linux-zen1,w,tape/price,3.0,below 3.0,below,1,,times one "
+                    "pricing,The same on this host,,\nmultiple,AAD-5,");
+  EXPECT_TRUE(has(render_docs(in).error(),
+                  "AAD-1 on linux-zen1: \"The same on this host\" begins \"The same\", and the "
+                  "row above is not the same measurement on another host"))
+      << render_docs(in).error();
+  in = inputs();
+  in.files.push_back(
+      {.host_dir = "mac-m4max", .name = "m.txt", .text = results_text("mac-m4max", section())});
+  in.spec = swapped(in.spec, "multiple,AAD-5,",
+                    "multiple,AAD-1,mac-m4max,w,tape/price,3.0,below "
+                    "3.0,below,1,,times one pricing,The same on the "
+                    "other host,,\nmultiple,AAD-5,");
+  in.verdicts += "AAD-1,mac-m4max,,met,files,results/mac-m4max/m.txt,w tape/price,,,\n";
+  in.benchmarks = swapped(in.benchmarks, "multiple below 3.0\n",
+                          "multiple below 3.0\n- Measured "
+                          "on `mac-m4max`: met.\n");
+  quote(in, "AAD-1,mac-m4max,", "met");
+  const auto docs = render_docs(in);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+// No id but in brackets after its words, no clock reading and no bare hash on the first screen.
+TEST(Docs, TheFirstScreenHasNoClockReadingNoHashAndNoBareId) {
+  EXPECT_TRUE(check_first_screen("| plain words (AAD-1) | [2](results/a-20261117T070836Z.txt) |")
+                  .has_value());
+  EXPECT_EQ(check_first_screen("AAD-1 is met").error(),
+            "README.md's first screen names AAD-1 with no gloss before it; an id goes in brackets "
+            "after its words");
+  EXPECT_EQ(check_first_screen("run at 07:08").error(),
+            "README.md's first screen holds the clock reading 07:08");
+  EXPECT_EQ(check_first_screen("at 20261117T070836Z").error(),
+            "README.md's first screen holds the clock reading 20261117T070836Z");
+  EXPECT_EQ(check_first_screen("at commit 8bb2116").error(),
+            "README.md's first screen holds the bare hash 8bb2116");
+}
+
+TEST(Verdicts, RefusesWhatIsNotAStatedFile) {
+  EXPECT_TRUE(parse_stated("").has_value());
+  const auto rows = parse_stated("target,host,condition,stated\nA-1,linux-zen1,c d,x, y ... z\n");
+  ASSERT_TRUE(rows.has_value()) << rows.error();
+  ASSERT_EQ(rows->size(), 1U);
+  EXPECT_EQ((*rows)[0].condition, "c d");
+  EXPECT_EQ((*rows)[0].quotes, (std::vector<std::string>{"x, y", "z"}));
+  for (const std::string_view bad :
+       {"target,host,stated\n", "target,host,condition,stated\nA-1,linux-zen1,c\n",
+        "target,host,condition,stated\nA-1,nowhere,,x\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,x ...  ... y\n",
+        "target,host,condition,stated\nA-1,linux-zen1,,x\nA-1,linux-zen1,,y\n"}) {
+    EXPECT_FALSE(parse_stated(bad).has_value()) << bad;
+  }
 }
 
 TEST(Verdicts, TheCountsNameEveryTargetAndTheTableEveryRow) {
   const auto docs = render_docs(judged_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  const std::string& h = docs->headline;
+  const std::string& h = docs->results_md;
   EXPECT_TRUE(has(h, "a target with a missed row is never counted as met. A row is not counted,"))
       << h;
   EXPECT_TRUE(has(h,
@@ -731,18 +1296,24 @@ TEST(Verdicts, TheCountsNameEveryTargetAndTheTableEveryRow) {
                   "Missed, 1: [RNG-3](BENCHMARKS.md#rng-3-accuracy). Met in part, 0. Not counted, "
                   "0.\n"))
       << h;
-  EXPECT_TRUE(has(h, "[RESULTS.md](RESULTS.md#verdicts)")) << h;
+  // The README keeps one line of counts, which links the page.
+  EXPECT_TRUE(has(docs->headline,
+                  "Every target, by machine: Zen 1, 4 judged: 1 met, 2 missed, 1 met in part, "
+                  "0 waiting; by tests that name no machine, 1 judged: 0 met, 1 missed, 0 met "
+                  "in part, 0 waiting. [Every verdict, with its file](RESULTS.md#verdicts).\n"))
+      << docs->headline;
   const std::string& r = docs->results_md;
   EXPECT_TRUE(has(r, "\n## Verdicts\n\n")) << r;
   EXPECT_TRUE(
       has(r,
           "| [AAD-1](BENCHMARKS.md#aad-1-barrier-multiple-below-30) | linux-zen1 | scalar | "
-          "met | - | `w tape/price` | [a.txt](results/linux-zen1/a.txt) | a note, with a "
-          "comma |\n"))
+          "met | - | `w tape/price` | [a.txt](results/linux-zen1/a.txt) | not recorded for a.txt "
+          "| a note, with a comma |\n"))
       << r;
   EXPECT_TRUE(has(r,
-                  "| [RNG-3](BENCHMARKS.md#rng-3-accuracy) | any | - | missed | - | - | a test "
-                  "| the test |\n"))
+                  "| [RNG-3](BENCHMARKS.md#rng-3-accuracy) | any | - | missed | - | - | the test "
+                  "`MathInverseNormal.ProductionMatchesTheTable` "
+                  "| - | the test |\n"))
       << r;
   EXPECT_TRUE(has(r, "| linux-zen1 | - | none stated | - |")) << r;
 }
@@ -752,7 +1323,7 @@ TEST(Verdicts, RefusesAStatedVerdictLeftOut) {
   in.verdicts.erase(in.verdicts.find("AAD-1,linux-zen1,lanes"));
   in.verdicts +=
       "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,\n"
-      "RNG-3,any,,missed,test,,,,,the test\n";
+      "RNG-3,any,,missed,test,MathInverseNormal.ProductionMatchesTheTable,,,,the test\n";
   const auto missed = render_docs(in);
   ASSERT_FALSE(missed.has_value());
   EXPECT_TRUE(has(missed.error(),
@@ -797,7 +1368,7 @@ TEST(Verdicts, RefusesARowNoLineStates) {
       << met.error();
 
   in = judged_inputs();
-  in.verdicts += "MEM-4,mac-m4max,,met,test,,,,,\n";
+  in.verdicts += "MEM-4,mac-m4max,,met,test,Other.Test,,,,\n";
   const auto host = render_docs(in);
   ASSERT_FALSE(host.has_value());
   EXPECT_TRUE(has(host.error(), "MEM-4 on mac-m4max has no \"Measured\" line")) << host.error();
@@ -879,8 +1450,10 @@ TEST(Verdicts, RefusesWhatIsNotAVerdictsFile) {
   EXPECT_FALSE(parse_verdicts("target,host\n" + row + "\n").has_value());
   EXPECT_FALSE(parse_verdicts(header).has_value());
   const std::string two = "AAD-1,linux-zen1,lanes,met,files,results/linux-zen1/a.txt,,,,\n";
-  EXPECT_TRUE(parse_verdicts(header + two + "AAD-1,linux-zen1,scalar,met,test,,,,,\n").has_value());
-  EXPECT_TRUE(parse_verdicts(header + two + "AAD-1,mac-m4max,lanes,met,test,,,,,\n").has_value());
+  EXPECT_TRUE(
+      parse_verdicts(header + two + "AAD-1,linux-zen1,scalar,met,test,A.B,,,,\n").has_value());
+  EXPECT_TRUE(
+      parse_verdicts(header + two + "AAD-1,mac-m4max,lanes,met,test,A.B,,,,\n").has_value());
   const auto same = parse_verdicts(header + two + two);
   ASSERT_FALSE(same.has_value());
   EXPECT_TRUE(has(same.error(), "two rows of one condition")) << same.error();
@@ -905,10 +1478,37 @@ DocsInputs uncounted_inputs() {
   return in;
 }
 
+// The counts repeat, in brackets, a row's withdrawn and rerun figures and the condition of a row
+// with no verdict. Copied from results/verdicts.csv there too, they count with their kinds, held by
+// no check, and not as counts.
+TEST(Docs, TheInventoryCountsWhatTheVerdictCountsRepeatWithItsKind) {
+  DocsInputs in = uncounted_inputs();
+  in.verdicts.replace(in.verdicts.find("AAD-8,linux-zen1,reported,none,"), 31,
+                      "AAD-8,linux-zen1,reported 2 ways,none,");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[AAD-8](BENCHMARKS.md#aad-8-second-order) (reported 2 ways)"))
+      << docs->results_md;
+  EXPECT_TRUE(
+      has(docs->results_md, "(lanes: the withdrawn run met at 1.9, the rerun missed at 2.2)"))
+      << docs->results_md;
+  std::map<std::string, std::size_t, std::less<>> by_kind;
+  std::size_t all = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    by_kind[row.kind] = row.numbers;
+    all += row.numbers;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->results_md));
+  // 1.9, 2.2 and 3.1, each in the verdicts table and in the counts.
+  EXPECT_EQ(by_kind["withdrawn and rerun figures"], 6U);
+  // The 2 of "reported 2 ways", in the table and in the counts.
+  EXPECT_EQ(by_kind["other rows' conditions"], 2U);
+}
+
 TEST(Verdicts, ARowNotCountedGivesBothRunsAndCountsNeither) {
   const auto docs = render_docs(uncounted_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  const std::string& h = docs->headline;
+  const std::string& h = docs->results_md;
   EXPECT_TRUE(has(h, "such a row is listed as not counted and names no headline row. ")) << h;
   EXPECT_TRUE(
       has(h,
@@ -926,12 +1526,13 @@ TEST(Verdicts, ARowNotCountedGivesBothRunsAndCountsNeither) {
   EXPECT_TRUE(has(r,
                   "| [AAD-8](BENCHMARKS.md#aad-8-second-order) | linux-zen1 | lanes | not counted: "
                   "the runs differ | withdrawn run met at 1.9; rerun missed at 2.2 | - | "
-                  "[a.txt](results/linux-zen1/a.txt) | a rerun |\n"))
+                  "[a.txt](results/linux-zen1/a.txt) | not recorded for a.txt | a rerun |\n"))
       << r;
   EXPECT_TRUE(
       has(r,
           "| [RNG-4](BENCHMARKS.md#rng-4-per-kernel) | linux-zen1 | - | not counted: marked "
-          "| last run missed at 3.1 ns | - | [a.txt](results/linux-zen1/a.txt) | twice |\n"))
+          "| last run missed at 3.1 ns | - | [a.txt](results/linux-zen1/a.txt) | "
+          "not recorded for a.txt | twice |\n"))
       << r;
 }
 
@@ -999,7 +1600,7 @@ DocsInputs waiting_inputs() {
 TEST(Verdicts, AWaitingRowIsListedAfterTheCountsAndCountsNeither) {
   const auto docs = render_docs(waiting_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  const std::string& h = docs->headline;
+  const std::string& h = docs->results_md;
   EXPECT_TRUE(has(h,
                   "has a waiting row there, neither judged nor counted, listed after the "
                   "counts with what waits.\n\n"))
@@ -1016,7 +1617,7 @@ TEST(Verdicts, AWaitingRowIsListedAfterTheCountsAndCountsNeither) {
       << h;
   EXPECT_TRUE(has(docs->results_md,
                   "| [RNG-4](BENCHMARKS.md#rng-4-per-kernel) | linux-zen1 | cycles | waiting for a "
-                  "run | - | - | none yet | runs again |\n"))
+                  "run | - | - | none yet | - | runs again |\n"))
       << docs->results_md;
 }
 
@@ -1060,6 +1661,151 @@ TEST(Verdicts, RefusesAWaitingRowLeftOutInventedOrWithAFigure) {
        }) {
     EXPECT_FALSE(parse_verdicts(header + std::string(bad) + "\n").has_value()) << bad;
   }
+}
+
+// A file's AAD table names among its targets one that waits on the host for a run: the table is
+// still shown for the targets that cite the file, and says that no figure of the waiting one is
+// published from it.
+TEST(Verdicts, ATableAWaitingTargetNamesPublishesNoFigureOfIt) {
+  DocsInputs in = waiting_inputs();
+  in.files.front().text = results_text("linux-zen1", section("AAD-1, AAD-5, MC-1, RNG-4 (cycles)"));
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "##### w (AAD-1, AAD-5, MC-1, RNG-4 (cycles))\n\nNo figure of RNG-4 is published "
+                  "from this table: RNG-4 waits for a run on `linux-zen1` (cycles; see "
+                  "[Verdicts](#verdicts)). The table stands for AAD-1, AAD-5, MC-1, MEM-4 and "
+                  "AAD-8, whose verdict rows cite its file.\n\n"))
+      << docs->results_md;
+  // Without the waiting row the table carries no such line.
+  const auto plain = render_docs(judged_inputs());
+  ASSERT_TRUE(plain.has_value()) << plain.error();
+  EXPECT_FALSE(has(plain->results_md, "is published from this table")) << plain->results_md;
+}
+
+// --- results/run_conditions.csv ---
+
+constexpr std::string_view kQuietRun =
+    "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,the quiet run,two other long-running "
+    "processes of mine on the machine were suspended, and a daemon was held stopped\n";
+
+// judged_inputs() with the run of its one results file, a.txt, started 03:04:06Z.
+DocsInputs conditioned_inputs(std::string_view rows = kQuietRun) {
+  DocsInputs in = judged_inputs();
+  in.run_conditions = "# a comment\nhost,from,to,files,run,conditions\n" + std::string(rows);
+  return in;
+}
+
+TEST(RunConditions, EachFileVerdictAndHeadlineRowCarriesItsRunsConditions) {
+  const auto docs = render_docs(conditioned_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(
+      has(r,
+          "### Runs\n\n| run | files | first started (UTC) | last started (UTC) | "
+          "conditions |\n|---|---|---|---|---|\n| the quiet run | 1 | 2026-01-02T03:04:06Z "
+          "| 2026-01-02T03:04:06Z | two other long-running processes of mine on the machine "
+          "were suspended, and a daemon was held stopped |\n"))
+      << r;
+  EXPECT_TRUE(has(r, "| file | claim | commit | started (UTC) | run | OS | CPU | pinning |")) << r;
+  EXPECT_TRUE(has(r, "| 2026-01-02T03:04:06Z | the quiet run | Linux, synthetic |")) << r;
+  EXPECT_TRUE(has(r,
+                  "| `w tape/price` | [a.txt](results/linux-zen1/a.txt) | the quiet run: two other "
+                  "long-running processes of mine on the machine were suspended, and a daemon was "
+                  "held stopped | a note, with a comma |\n"))
+      << r;
+  EXPECT_TRUE(has(r, "| the test `MathInverseNormal.ProductionMatchesTheTable` | - | the test |\n"))
+      << r;  // a test has no run
+  EXPECT_FALSE(has(docs->headline, "run_conditions.csv")) << docs->headline;
+  for (const std::string& page : {r}) {
+    EXPECT_TRUE(has(page,
+                    " Each row's run and its conditions, from "
+                    "[`results/run_conditions.csv`](results/run_conditions.csv): the quiet run on "
+                    "`linux-zen1` (two other long-running processes of mine on the machine were "
+                    "suspended, and a daemon was held stopped) for AAD-1, AAD-5, MC-1 and MEM-4. "
+                    "Each row's commit"))
+        << page;
+  }
+}
+
+TEST(RunConditions, AFileInNoRowSaysItsConditionsAreNotRecorded) {
+  const auto docs = render_docs(conditioned_inputs(""));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  " No row of [`results/run_conditions.csv`](results/run_conditions.csv) covers "
+                  "the runs of AAD-1, AAD-5, MC-1 and MEM-4: what ran beside each is only what its "
+                  "file's header records. Each row's commit"))
+      << docs->results_md;
+  const std::string& r = docs->results_md;
+  EXPECT_TRUE(has(r, "| 2026-01-02T03:04:06Z | - | Linux, synthetic |")) << r;
+  EXPECT_TRUE(has(r, "| [a.txt](results/linux-zen1/a.txt) | not recorded for a.txt | a note,"))
+      << r;
+  EXPECT_TRUE(has(r, "No row of `results/run_conditions.csv` covers a file of this host")) << r;
+}
+
+TEST(RunConditions, RefusesARowWhoseSpanDoesNotHoldItsFiles) {
+  const auto empty = render_docs(conditioned_inputs(
+      "linux-zen1,2026-01-02T03:05:00Z,2026-01-02T04:00:00Z,1,the late run,quiet\n"));
+  ASSERT_FALSE(empty.has_value());
+  EXPECT_TRUE(has(empty.error(),
+                  "results/run_conditions.csv: the late run on linux-zen1 gives 1 file, and 0 "
+                  "results files of linux-zen1 started in its span"))
+      << empty.error();
+  // A row's end moved before its last file: the count no longer holds.
+  DocsInputs in = conditioned_inputs(
+      "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T03:04:07Z,2,the quiet run,quiet\n");
+  in.files.push_back({.host_dir = "linux-zen1",
+                      .name = "b.txt",
+                      .text = results_text("linux-zen1", section(), "2026-01-02T03:04:08Z")});
+  const auto short_end = render_docs(in);
+  ASSERT_FALSE(short_end.has_value());
+  EXPECT_TRUE(has(short_end.error(),
+                  "the quiet run on linux-zen1 gives 2 files, and 1 results file of linux-zen1 "
+                  "started in its span"))
+      << short_end.error();
+  in.run_conditions.replace(in.run_conditions.find("03:04:07Z"), 9, "04:00:00Z");
+  recite(in, "a.txt", "b.txt");
+  EXPECT_TRUE(render_docs(in).has_value());
+}
+
+TEST(RunConditions, RefusesWhatIsNotARunConditionsFile) {
+  const std::string ok = "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b\n";
+  ASSERT_TRUE(render_docs(conditioned_inputs(ok)).has_value());
+  for (const std::string_view bad : {
+           "linux,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b",         // not a host
+           "any,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b",           // not a host either
+           "linux-zen1,2026-01-02 03:00:00,2026-01-02T04:00:00Z,1,a,b",     // not UTC
+           "linux-zen1,2026-01-02T04:00:00Z,2026-01-02T03:00:00Z,1,a,b",    // ends before it starts
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,one,a,b",  // not a count
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,,b",     // no run name
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,",     // no conditions
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1,a,b | c",
+           "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T04:00:00Z,1",
+       }) {
+    const auto refused = render_docs(conditioned_inputs(std::string(bad) + "\n"));
+    EXPECT_FALSE(refused.has_value()) << bad;
+    if (!refused) {
+      EXPECT_TRUE(has(refused.error(), "run_conditions.csv: line 3")) << refused.error();
+    }
+  }
+  DocsInputs header = conditioned_inputs();
+  header.run_conditions = "host,from,to,run\n" + ok;
+  EXPECT_FALSE(render_docs(header).has_value());
+  // Two rows of one host whose spans meet, and two of one name.
+  const auto overlap = render_docs(
+      conditioned_inputs(ok + "linux-zen1,2026-01-02T04:00:00Z,2026-01-02T05:00:00Z,1,c,d\n"));
+  ASSERT_FALSE(overlap.has_value());
+  EXPECT_TRUE(has(overlap.error(), "c on linux-zen1 overlaps a on linux-zen1")) << overlap.error();
+  const auto named = render_docs(
+      conditioned_inputs(ok + "linux-zen1,2026-01-03T00:00:00Z,2026-01-03T01:00:00Z,1,a,d\n"));
+  ASSERT_FALSE(named.has_value());
+  EXPECT_TRUE(has(named.error(), "a second row named a on linux-zen1")) << named.error();
+  // Another host's span may meet this one's; it is held to its own host's files.
+  const auto other = render_docs(
+      conditioned_inputs(ok + "mac-m4max,2026-01-02T03:30:00Z,2026-01-02T05:00:00Z,1,c,d\n"));
+  ASSERT_FALSE(other.has_value());  // mac-m4max has no file in its span
+  EXPECT_TRUE(has(other.error(), "c on mac-m4max gives 1 file, and 0 results files of mac-m4max"))
+      << other.error();
 }
 
 TEST(Verdicts, MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor) {

@@ -1,0 +1,176 @@
+# The window of 2026-12-01 on linux-zen1, registered runs 1 to 4 (docs/REGISTERED-RUNS.md), all times UTC on 2026-12-01.
+# Table A: each step in the order it ran, its start and end, and the results file it wrote; every step exited 0.
+# Table B: a status check from another machine logged in to the host at these times; each time was written when the check returned,
+# so each login began a second or two before it. The registrations did not forbid logins, and no step was voided for one.
+# The window's first step began at 20:07:09Z and its last ended at 22:27:49Z: 124 steps, 122 files.
+# 2026-12-01T20:05:07Z timers paused: 11 system, 3 user
+# 2026-12-01T22:27:53Z timers resumed: 11 system, 3 user
+
+## Table A: steps
+start     end       file
+20:07:09Z 20:07:10Z (the harness's self-test, plain, registration 2's step 0; not reportable, no committed file)
+20:07:11Z 20:07:12Z (the harness's self-test, wrapped, registration 2's step 0; not reportable, no committed file)
+20:07:13Z 20:07:19Z results/linux-zen1/iteration/simd-call-exp-indirect-20261201T200713Z.txt
+20:07:21Z 20:07:25Z results/linux-zen1/iteration/simd-call-exp-direct-20261201T200721Z.txt
+20:07:26Z 20:07:32Z results/linux-zen1/iteration/simd-call-exp-scalar-inline-20261201T200726Z.txt
+20:07:34Z 20:07:38Z results/linux-zen1/iteration/simd-call-exp-libm-20261201T200734Z.txt
+20:07:40Z 20:07:48Z results/linux-zen1/iteration/simd-call-log-indirect-20261201T200740Z.txt
+20:07:49Z 20:07:54Z results/linux-zen1/iteration/simd-call-log-direct-20261201T200749Z.txt
+20:07:55Z 20:08:02Z results/linux-zen1/iteration/simd-call-log-scalar-inline-20261201T200755Z.txt
+20:08:04Z 20:08:11Z results/linux-zen1/iteration/simd-call-inverse-normal-indirect-20261201T200804Z.txt
+20:08:13Z 20:08:19Z results/linux-zen1/iteration/simd-call-inverse-normal-direct-20261201T200813Z.txt
+20:08:21Z 20:08:28Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-20261201T200821Z.txt
+20:08:29Z 20:08:36Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-sorted-20261201T200829Z.txt
+20:08:37Z 20:08:51Z results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T200837Z.txt
+20:08:52Z 20:09:06Z results/linux-zen1/iteration/simd-call-normal-cdf-direct-20261201T200852Z.txt
+20:09:07Z 20:09:21Z results/linux-zen1/iteration/simd-call-normal-cdf-scalar-inline-20261201T200907Z.txt
+20:09:22Z 20:09:33Z results/linux-zen1/iteration/simd-call-reference-loop-20261201T200922Z.txt
+20:09:34Z 20:09:41Z results/linux-zen1/iteration/simd-call-exp-indirect-20261201T200934Z.txt
+20:09:42Z 20:09:46Z results/linux-zen1/iteration/simd-call-exp-direct-20261201T200942Z.txt
+20:09:48Z 20:09:54Z results/linux-zen1/iteration/simd-call-exp-scalar-inline-20261201T200948Z.txt
+20:09:55Z 20:10:00Z results/linux-zen1/iteration/simd-call-exp-libm-20261201T200955Z.txt
+20:10:01Z 20:10:09Z results/linux-zen1/iteration/simd-call-log-indirect-20261201T201001Z.txt
+20:10:10Z 20:10:15Z results/linux-zen1/iteration/simd-call-log-direct-20261201T201010Z.txt
+20:10:17Z 20:10:24Z results/linux-zen1/iteration/simd-call-log-scalar-inline-20261201T201017Z.txt
+20:10:25Z 20:10:32Z results/linux-zen1/iteration/simd-call-inverse-normal-indirect-20261201T201025Z.txt
+20:10:34Z 20:10:41Z results/linux-zen1/iteration/simd-call-inverse-normal-direct-20261201T201034Z.txt
+20:10:42Z 20:10:49Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-20261201T201042Z.txt
+20:10:51Z 20:10:57Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-sorted-20261201T201051Z.txt
+20:10:59Z 20:11:12Z results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201059Z.txt
+20:11:14Z 20:11:27Z results/linux-zen1/iteration/simd-call-normal-cdf-direct-20261201T201114Z.txt
+20:11:29Z 20:11:42Z results/linux-zen1/iteration/simd-call-normal-cdf-scalar-inline-20261201T201129Z.txt
+20:11:44Z 20:11:54Z results/linux-zen1/iteration/simd-call-reference-loop-20261201T201144Z.txt
+20:11:56Z 20:12:02Z results/linux-zen1/iteration/simd-call-exp-indirect-20261201T201156Z.txt
+20:12:04Z 20:12:08Z results/linux-zen1/iteration/simd-call-exp-direct-20261201T201204Z.txt
+20:12:09Z 20:12:16Z results/linux-zen1/iteration/simd-call-exp-scalar-inline-20261201T201209Z.txt
+20:12:17Z 20:12:21Z results/linux-zen1/iteration/simd-call-exp-libm-20261201T201217Z.txt
+20:12:23Z 20:12:31Z results/linux-zen1/iteration/simd-call-log-indirect-20261201T201223Z.txt
+20:12:33Z 20:12:37Z results/linux-zen1/iteration/simd-call-log-direct-20261201T201233Z.txt
+20:12:38Z 20:12:46Z results/linux-zen1/iteration/simd-call-log-scalar-inline-20261201T201238Z.txt
+20:12:47Z 20:12:54Z results/linux-zen1/iteration/simd-call-inverse-normal-indirect-20261201T201247Z.txt
+20:12:56Z 20:13:03Z results/linux-zen1/iteration/simd-call-inverse-normal-direct-20261201T201256Z.txt
+20:13:05Z 20:13:12Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-20261201T201305Z.txt
+20:13:13Z 20:13:20Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-sorted-20261201T201313Z.txt
+20:13:21Z 20:13:35Z results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201321Z.txt
+20:13:37Z 20:13:50Z results/linux-zen1/iteration/simd-call-normal-cdf-direct-20261201T201337Z.txt
+20:13:51Z 20:14:05Z results/linux-zen1/iteration/simd-call-normal-cdf-scalar-inline-20261201T201351Z.txt
+20:14:06Z 20:14:17Z results/linux-zen1/iteration/simd-call-reference-loop-20261201T201406Z.txt
+20:14:18Z 20:14:25Z results/linux-zen1/iteration/simd-call-exp-indirect-20261201T201419Z.txt
+20:14:26Z 20:14:31Z results/linux-zen1/iteration/simd-call-exp-direct-20261201T201427Z.txt
+20:14:32Z 20:14:39Z results/linux-zen1/iteration/simd-call-exp-scalar-inline-20261201T201432Z.txt
+20:14:40Z 20:14:44Z results/linux-zen1/iteration/simd-call-exp-libm-20261201T201440Z.txt
+20:14:45Z 20:14:54Z results/linux-zen1/iteration/simd-call-log-indirect-20261201T201445Z.txt
+20:14:55Z 20:15:00Z results/linux-zen1/iteration/simd-call-log-direct-20261201T201455Z.txt
+20:15:01Z 20:15:08Z results/linux-zen1/iteration/simd-call-log-scalar-inline-20261201T201501Z.txt
+20:15:10Z 20:15:17Z results/linux-zen1/iteration/simd-call-inverse-normal-indirect-20261201T201510Z.txt
+20:15:19Z 20:15:26Z results/linux-zen1/iteration/simd-call-inverse-normal-direct-20261201T201519Z.txt
+20:15:27Z 20:15:34Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-20261201T201527Z.txt
+20:15:36Z 20:15:42Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-sorted-20261201T201536Z.txt
+20:15:44Z 20:15:58Z results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201544Z.txt
+20:15:59Z 20:16:12Z results/linux-zen1/iteration/simd-call-normal-cdf-direct-20261201T201559Z.txt
+20:16:14Z 20:16:27Z results/linux-zen1/iteration/simd-call-normal-cdf-scalar-inline-20261201T201614Z.txt
+20:16:29Z 20:16:40Z results/linux-zen1/iteration/simd-call-reference-loop-20261201T201629Z.txt
+20:16:41Z 20:16:48Z results/linux-zen1/iteration/simd-call-exp-indirect-20261201T201641Z.txt
+20:16:49Z 20:16:53Z results/linux-zen1/iteration/simd-call-exp-direct-20261201T201649Z.txt
+20:16:55Z 20:17:01Z results/linux-zen1/iteration/simd-call-exp-scalar-inline-20261201T201655Z.txt
+20:17:02Z 20:17:07Z results/linux-zen1/iteration/simd-call-exp-libm-20261201T201703Z.txt
+20:17:08Z 20:17:17Z results/linux-zen1/iteration/simd-call-log-indirect-20261201T201708Z.txt
+20:17:18Z 20:17:23Z results/linux-zen1/iteration/simd-call-log-direct-20261201T201718Z.txt
+20:17:24Z 20:17:31Z results/linux-zen1/iteration/simd-call-log-scalar-inline-20261201T201724Z.txt
+20:17:33Z 20:17:40Z results/linux-zen1/iteration/simd-call-inverse-normal-indirect-20261201T201733Z.txt
+20:17:42Z 20:17:49Z results/linux-zen1/iteration/simd-call-inverse-normal-direct-20261201T201742Z.txt
+20:17:50Z 20:17:57Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-20261201T201750Z.txt
+20:17:59Z 20:18:06Z results/linux-zen1/iteration/simd-call-inverse-normal-scalar-inline-sorted-20261201T201759Z.txt
+20:18:07Z 20:18:21Z results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201807Z.txt
+20:18:23Z 20:18:36Z results/linux-zen1/iteration/simd-call-normal-cdf-direct-20261201T201823Z.txt
+20:18:38Z 20:18:52Z results/linux-zen1/iteration/simd-call-normal-cdf-scalar-inline-20261201T201838Z.txt
+20:18:53Z 20:19:04Z results/linux-zen1/iteration/simd-call-reference-loop-20261201T201853Z.txt
+20:19:05Z 20:19:10Z results/linux-zen1/iteration/simd-call-count-inverse-normal-scalar-inline-r1-20261201T201905Z.txt
+20:19:11Z 20:19:15Z results/linux-zen1/iteration/simd-call-count-inverse-normal-scalar-inline-sorted-r1-20261201T201911Z.txt
+20:19:16Z 20:19:23Z results/linux-zen1/iteration/simd-call-count-inverse-normal-scalar-inline-r5-20261201T201916Z.txt
+20:19:25Z 20:19:32Z results/linux-zen1/iteration/simd-call-count-inverse-normal-scalar-inline-sorted-r5-20261201T201925Z.txt
+20:19:33Z 20:19:37Z results/linux-zen1/counters/br-inverse-normal-scalar-r1-20261201T201933Z.txt
+20:19:38Z 20:19:42Z results/linux-zen1/counters/br-inverse-normal-lanes-4-r1-20261201T201938Z.txt
+20:19:44Z 20:19:51Z results/linux-zen1/counters/br-inverse-normal-scalar-r5-20261201T201944Z.txt
+20:19:52Z 20:20:00Z results/linux-zen1/counters/br-inverse-normal-lanes-4-r5-20261201T201952Z.txt
+20:20:01Z 20:20:06Z results/linux-zen1/counters/br-simd-european-scalar-r1-20261201T202001Z.txt
+20:20:07Z 20:20:11Z results/linux-zen1/counters/br-simd-european-lanes-4-r1-20261201T202008Z.txt
+20:20:12Z 20:20:23Z results/linux-zen1/counters/br-simd-european-scalar-r5-20261201T202012Z.txt
+20:20:25Z 20:20:30Z results/linux-zen1/counters/br-simd-european-lanes-4-r5-20261201T202025Z.txt
+20:20:32Z 20:24:48Z results/linux-zen1/counters/br-simd-barrier-onestep-scalar-r1-20261201T202032Z.txt
+20:24:50Z 20:27:38Z results/linux-zen1/counters/br-simd-barrier-onestep-lanes-4-r1-20261201T202450Z.txt
+20:27:40Z 20:37:24Z results/linux-zen1/counters/br-simd-barrier-onestep-scalar-r5-20261201T202740Z.txt
+20:37:25Z 20:42:46Z results/linux-zen1/counters/br-simd-barrier-onestep-lanes-4-r5-20261201T203725Z.txt
+20:42:47Z 20:50:18Z results/linux-zen1/counters/br-aad1-barrier-price-r1-20261201T204247Z.txt
+20:50:19Z 20:58:22Z results/linux-zen1/counters/br-aad1-barrier-tape-record-r1-20261201T205019Z.txt
+20:58:23Z 21:06:39Z results/linux-zen1/counters/br-aad1-barrier-tape-r1-20261201T205823Z.txt
+21:06:41Z 21:16:18Z results/linux-zen1/counters/br-aad8-barrier-price-r1-20261201T210641Z.txt
+21:16:19Z 21:16:48Z results/linux-zen1/counters/br-aad4-asian12-price-r1-20261201T211619Z.txt
+21:16:49Z 21:17:21Z results/linux-zen1/counters/br-aad4-asian12-tape-record-r1-20261201T211649Z.txt
+21:17:22Z 21:17:56Z results/linux-zen1/counters/br-aad4-asian12-tape-r1-20261201T211722Z.txt
+21:17:58Z 21:18:27Z results/linux-zen1/counters/br-aad4-asian12-hand-r1-20261201T211758Z.txt
+21:18:28Z 21:26:36Z results/linux-zen1/counters/br-aad1-barrier-price-r3-20261201T211828Z.txt
+21:26:38Z 21:35:50Z results/linux-zen1/counters/br-aad1-barrier-tape-record-r3-20261201T212638Z.txt
+21:35:52Z 21:45:28Z results/linux-zen1/counters/br-aad1-barrier-tape-r3-20261201T213552Z.txt
+21:45:30Z 21:56:34Z results/linux-zen1/counters/br-aad8-barrier-price-r3-20261201T214530Z.txt
+21:56:35Z 21:57:11Z results/linux-zen1/counters/br-aad4-asian12-price-r3-20261201T215635Z.txt
+21:57:12Z 21:57:55Z results/linux-zen1/counters/br-aad4-asian12-tape-record-r3-20261201T215712Z.txt
+21:57:56Z 21:58:43Z results/linux-zen1/counters/br-aad4-asian12-tape-r3-20261201T215756Z.txt
+21:58:44Z 21:59:20Z results/linux-zen1/counters/br-aad4-asian12-hand-r3-20261201T215844Z.txt
+21:59:21Z 21:59:49Z results/linux-zen1/counters/br-aad4-asian12-avx2-price-r1-20261201T215922Z.txt
+21:59:50Z 22:00:20Z results/linux-zen1/counters/br-aad4-asian12-avx2-tape-record-r1-20261201T215950Z.txt
+22:00:22Z 22:00:54Z results/linux-zen1/counters/br-aad4-asian12-avx2-tape-r1-20261201T220022Z.txt
+22:00:55Z 22:01:23Z results/linux-zen1/counters/br-aad4-asian12-avx2-hand-r1-20261201T220055Z.txt
+22:01:24Z 22:01:58Z results/linux-zen1/counters/br-aad4-asian12-avx2-price-r3-20261201T220124Z.txt
+22:01:59Z 22:02:39Z results/linux-zen1/counters/br-aad4-asian12-avx2-tape-record-r3-20261201T220159Z.txt
+22:02:40Z 22:03:25Z results/linux-zen1/counters/br-aad4-asian12-avx2-tape-r3-20261201T220240Z.txt
+22:03:26Z 22:04:01Z results/linux-zen1/counters/br-aad4-asian12-avx2-hand-r3-20261201T220326Z.txt
+22:04:02Z 22:04:09Z results/linux-zen1/counters/br-plain-inverse-normal-scalar-r5-20261201T220402Z.txt
+22:04:11Z 22:13:55Z results/linux-zen1/counters/br-plain-simd-barrier-onestep-scalar-r5-20261201T220411Z.txt
+22:13:56Z 22:14:43Z results/linux-zen1/counters/br-plain-aad4-asian12-tape-r3-20261201T221356Z.txt
+22:14:44Z 22:24:21Z results/linux-zen1/counters/br-plain-aad1-barrier-tape-r3-20261201T221444Z.txt
+22:24:22Z 22:24:56Z results/linux-zen1/counters/br-plain-aad4-asian12-avx2-price-r3-20261201T222422Z.txt
+22:24:58Z 22:25:55Z results/linux-zen1/lw-worst-20261201T222458Z.txt
+22:25:57Z 22:27:49Z results/linux-zen1/barrier-bias-20261201T222557Z.txt
+
+## Table B: logins
+20:08:12Z
+20:09:12Z
+20:10:12Z
+20:11:12Z
+20:12:13Z
+20:13:13Z
+20:14:13Z
+20:15:13Z
+20:16:14Z
+20:17:14Z
+20:18:14Z
+20:19:14Z
+20:20:15Z
+20:21:15Z
+20:22:15Z
+20:23:16Z
+20:24:16Z
+20:25:16Z
+20:26:16Z
+20:27:17Z
+20:28:17Z
+20:29:17Z
+20:30:18Z
+20:31:18Z
+20:32:18Z
+20:33:18Z
+20:34:19Z
+20:35:19Z
+20:45:55Z
+20:55:56Z
+21:05:56Z
+21:15:56Z
+21:25:56Z
+21:35:57Z
+21:45:57Z
+21:55:57Z
+22:05:57Z
+22:15:58Z
+22:25:58Z
+22:35:58Z

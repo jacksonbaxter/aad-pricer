@@ -400,15 +400,26 @@ void docs_tree(const fs::path& root) {
   fs::create_directories(root / "references");
   std::ofstream(root / "results" / "linux-zen1" / "a.txt") << text_of(stamped_file("linux-zen1"));
   std::ofstream(root / "results" / "headline.csv")
-      << "kind,id,host,source,detail,target,target_text,better,scale,unit,label\n"
-         "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,\n"
-         "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,\n";
+      << "kind,id,host,source,detail,target,target_text,better,scale,unit,label,reader_text,bar_"
+         "source,screen\n"
+         "measured_run,run 1,linux-zen1,references/r.csv,,,,,,,,,,\n"
+         "oracle_run,run 1,linux-zen1,references/r.csv,,,,,,,,reference comparisons that pass,,1\n";
   std::ofstream(root / "references" / "r.csv")
       << "# Code run at commit 89abcde.\n"
          "id,estimate,reference,se,bound,verdict\nA,1,1,1,1,pass\nB,1,1,1,1,FAIL\n";
   std::ofstream(root / "results" / "verdicts.csv")
       << "target,host,condition,verdict,basis,files,headline,withdrawn,rerun,note\n"
-         "MEM-6,any,,met,test,,,,,a test\n";
+         "MEM-6,any,,met,test,TapeAllocation.NoHeapAllocationAfterWarmUp,,,,a test\n";
+  fs::create_directories(root / "tests" / "ad");
+  std::ofstream(root / "tests" / "ad" / "allocation_test.cpp")
+      << "TEST(TapeAllocation, NoHeapAllocationAfterWarmUp) {\n}\n";
+  std::ofstream(root / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,1,the one run,nothing stopped\n";
+  std::ofstream(root / "results" / "stated.csv")
+      << "target,host,condition,stated\nMEM-6,any,,Measured: met\n";
+  std::ofstream(root / "results" / "folders.csv")
+      << "folder,what,explained\ncounters,wrapped runs and their 2 plain twins,docs/RUNS.md\n";
   std::ofstream(root / "BENCHMARKS.md")
       << "# BENCHMARKS\n\n### MEM-6: no heap allocation\n\n- Measured: met, by a test.\n";
   std::ofstream(root / "README.md") << "# r\n\n<!-- BEGIN GENERATED HEADLINE: aadp_results_table "
@@ -431,7 +442,9 @@ TEST(Table, DocsWritesBothFilesAndThenFindsThemCurrent) {
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 0) << slurp(dir / "err.txt");
   const std::string readme = slurp(dir / "repo" / "README.md");
   EXPECT_NE(
-      readme.find("| 1 of 2 pass | [linux-zen1](references/r.csv), synthetic | 1 failed: B |"),
+      readme.find(
+          "| reference comparisons that pass | every comparison within its bound, set before the "
+          "run | [1 of 2 pass](references/r.csv) | 1 failed: B |"),
       std::string::npos)
       << readme;
   EXPECT_TRUE(readme.ends_with("<!-- END GENERATED HEADLINE -->\n\nrest\n")) << readme;
@@ -460,13 +473,209 @@ TEST(Table, DocsCountsTheVerdictsAndNeedsThem) {
   docs_tree(dir / "repo");
   ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
   const std::string readme = slurp(dir / "repo" / "README.md");
-  EXPECT_NE(readme.find("- By tests whose \"Measured\" line names no host: 1 target judged. Met, "
-                        "1: [MEM-6](BENCHMARKS.md#mem-6-no-heap-allocation)."),
+  EXPECT_NE(readme.find("Every target, by machine: by tests that name no machine, 1 judged: 1 "
+                        "met, 0 missed, 0 met in part, 0 waiting."),
             std::string::npos)
       << readme;
+  const std::string page = slurp(dir / "repo" / "RESULTS.md");
+  EXPECT_NE(page.find("- By tests whose \"Measured\" line names no host: 1 target judged. Met, "
+                      "1: [MEM-6](BENCHMARKS.md#mem-6-no-heap-allocation)."),
+            std::string::npos)
+      << page;
   fs::remove(dir / "repo" / "results" / "verdicts.csv");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
   expect_reason(dir, "verdicts.csv: no rows");
+}
+
+TEST(Table, DocsReadsTheRunConditionsAndNeedsThem) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string results = slurp(dir / "repo" / "RESULTS.md");
+  EXPECT_NE(results.find("| the one run | 1 | 2026-01-02T03:04:06Z | 2026-01-02T03:04:06Z | "
+                         "nothing stopped |"),
+            std::string::npos)
+      << results;
+  fs::remove(dir / "repo" / "results" / "run_conditions.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/run_conditions.csv is missing");
+}
+
+TEST(Table, DocsReadsTheTestsUnderTests) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(dir / "repo" / "tests" / "ad" / "allocation_test.cpp")
+      << "TEST(TapeAllocation, Renamed) {\n}\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "names the test TapeAllocation.NoHeapAllocationAfterWarmUp, which no TEST");
+}
+
+TEST(Table, DocsReadsTheStatedQuotesAndNeedsThem) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(dir / "repo" / "results" / "stated.csv")
+      << "target,host,condition,stated\nMEM-6,any,,Measured: missed\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/stated.csv: MEM-6 on any (): \"Measured: missed\" is in no counted");
+  fs::remove(dir / "repo" / "results" / "stated.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "results/stated.csv is missing");
+}
+
+// A file the stamp left not reportable, with a later start than the published one.
+results::ResultsFile unpublished_file() {
+  results::ResultsFile file = stamped_file("linux-zen1");
+  set_field(file, "reportable", "no");
+  set_field(file, "reportable_reason", "a registered diagnosis run");
+  set_field(file, "run_started_at", "2026-01-03T00:00:00Z");
+  return file;
+}
+
+// A folder under a host's directory is left out by rule: it changes no row, figure or verdict,
+// a file in it is never read, and the page says in one line what the folder holds.
+TEST(Table, DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string before = slurp(repo / "RESULTS.md");
+  const std::string readme = slurp(repo / "README.md");
+
+  const fs::path folder = repo / "results" / "linux-zen1" / "counters";
+  fs::create_directories(folder / "deeper");
+  std::ofstream(folder / "b.txt") << text_of(unpublished_file());
+  std::ofstream(folder / "summary.txt") << "not a results file\n";
+  std::ofstream(folder / "deeper" / "c.txt") << "nor this\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "RESULTS.md differs from a fresh generation");
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string after = slurp(repo / "RESULTS.md");
+  const std::string line =
+      "\n`results/linux-zen1/counters/` holds 3 files: wrapped runs and their 2 plain twins. No "
+      "table, figure or verdict on these pages reads them, and no time in them is a published "
+      "timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n";
+  const std::size_t at = after.find(line);
+  ASSERT_NE(at, std::string::npos) << after;
+  // Above the inventory, which counts the line's numbers too, nothing else changes.
+  const std::string inventory = "\n## What the check holds";
+  const std::string rest = after.substr(0, at) + after.substr(at + line.size());
+  EXPECT_EQ(rest.substr(0, rest.find(inventory)), before.substr(0, before.find(inventory)));
+  EXPECT_NE(before.find(inventory), std::string::npos);
+  EXPECT_EQ(slurp(repo / "README.md"), readme);
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
+
+  // The same file one level up is read, and refused.
+  fs::rename(folder / "b.txt", repo / "results" / "linux-zen1" / "b.txt");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "not reportable: a registered diagnosis run");
+  fs::remove(repo / "results" / "linux-zen1" / "b.txt");
+
+  // A folder results/folders.csv does not describe is refused.
+  fs::create_directories(repo / "results" / "linux-zen1" / "other");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/other/ is a folder that results/folders.csv does not "
+                "describe");
+}
+
+TEST(Table, DocsNeedsTheFoldersTable) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  fs::remove(dir / "repo" / "results" / "folders.csv");
+  EXPECT_EQ(run(docs_command(dir / "repo", "--write", dir)), 1);
+  expect_reason(dir, "results/folders.csv is missing");
+}
+
+// Table mode on a host's directory leaves its folders out, and says so; named directly, a
+// folder's files are read as any others.
+TEST(Table, ToolLeavesOutAFolderOfAHostDirectoryAndSaysSo) {
+  const fs::path dir = fresh_dir();
+  fs::create_directories(dir / "in" / "linux-zen1" / "iteration");
+  std::ofstream(dir / "in" / "linux-zen1" / "a.txt") << text_of(stamped_file("linux-zen1"));
+  std::ofstream(dir / "in" / "linux-zen1" / "iteration" / "summary.txt") << "plain text\n";
+  ASSERT_EQ(run(std::string(AADP_TABLE_BIN) + " " + quoted(dir / "in" / "linux-zen1") + " > " +
+                quoted(dir / "table.md") + stderr_to_file(dir)),
+            0)
+      << slurp(dir / "err.txt");
+  EXPECT_NE(slurp(dir / "table.md").find("### linux-zen1"), std::string::npos);
+  expect_reason(dir,
+                "left out linux-zen1/iteration/: a folder of a host's directory, which the "
+                "tables do not read");
+  EXPECT_EQ(
+      run(std::string(AADP_TABLE_BIN) + " " + quoted(dir / "in" / "linux-zen1" / "iteration") +
+          " >/dev/null" + stderr_to_file(dir)),
+      1);
+  expect_reason(dir, "first line is not the results magic");
+}
+
+TEST(Table, DocsPrintsTheInventoryOfNumbers) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(std::string(AADP_TABLE_BIN) + " --docs " + quoted(dir / "repo") +
+                " --inventory > " + quoted(dir / "out.txt") + stderr_to_file(dir)),
+            0)
+      << slurp(dir / "err.txt");
+  const std::string out = slurp(dir / "out.txt");
+  EXPECT_TRUE(out.starts_with("numbers\theld\tkind\n")) << out;
+  EXPECT_TRUE(out.contains("\tno\tverdict rows' notes\n")) << out;
+  EXPECT_TRUE(out.contains("\ntotal\t")) << out;
+}
+
+// With WRITEUP.md in the tree the tool fills its two blocks, prints its word counts and needs its
+// three tables; without it, none of that is read.
+TEST(Table, DocsWritesTheWriteupWhenItIsThereAndNeedsItsTables) {
+  const fs::path dir = fresh_dir();
+  const fs::path root = dir / "repo";
+  docs_tree(root);
+  std::string words;
+  for (int i = 0; i < 2500; ++i) {
+    words += i == 0 ? "word" : " word";
+  }
+  std::ofstream(root / "WRITEUP.md") << "# W\n\n"
+                                     << words
+                                     << "\n\n<!-- GENERATED: scoreboard -->\n\n"
+                                        "<!-- GENERATED: missed targets -->\n";
+  std::ofstream(root / "results" / "missed-why.csv")
+      << "target,group,shown_linux_zen1,shown_mac_m4max,shown_any,why\n";
+  std::ofstream(root / "results" / "missed-groups.csv") << "group,name,sentence\n";
+  std::ofstream(root / "results" / "writeup-figures.csv") << "page,line,text,kind,file,cells\n";
+  const std::string write = std::string(AADP_TABLE_BIN) + " --docs " + quoted(root) +
+                            " --write > " + quoted(dir / "out.txt") + stderr_to_file(dir);
+  ASSERT_EQ(run(write), 0) << slurp(dir / "err.txt");
+  EXPECT_NE(slurp(dir / "out.txt")
+                .find("results_table: WRITEUP.md: 2501 readable words: prose "
+                      "2500, headings 1, why cells 0, group paragraphs 0\n"),
+            std::string::npos)
+      << slurp(dir / "out.txt");
+  const std::string page = slurp(root / "WRITEUP.md");
+  EXPECT_NE(page.find("<!-- GENERATED: scoreboard -->\n\nEvery target, by machine:"),
+            std::string::npos)
+      << page;
+  EXPECT_NE(page.find("<!-- END GENERATED: missed targets -->"), std::string::npos) << page;
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 0) << slurp(dir / "err.txt");
+  fs::remove(root / "results" / "missed-why.csv");
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 1);
+  expect_reason(dir, "results/missed-why.csv is missing, and WRITEUP.md is there");
+  fs::remove(root / "WRITEUP.md");
+  EXPECT_EQ(run(docs_command(root, "--check", dir)), 0) << slurp(dir / "err.txt");
+}
+
+// An unfilled slot is refused on every Markdown page of the tree.
+TEST(Table, DocsRefusesAnUnfilledSlotOnAnyPage) {
+  const fs::path dir = fresh_dir();
+  docs_tree(dir / "repo");
+  ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
+  fs::create_directories(dir / "repo" / "docs");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs {{slot:cost}}.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "docs/KNOWN.md: an unfilled {{slot:cost}}");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs {{check:cost}}.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
+  expect_reason(dir, "docs/KNOWN.md: an unfilled {{check:cost}}");
+  std::ofstream(dir / "repo" / "docs" / "KNOWN.md") << "# K\n\nIt costs 3 cycles.\n";
+  EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 0) << slurp(dir / "err.txt");
 }
 
 TEST(Table, DocsRefusesAnythingElseUnderResults) {

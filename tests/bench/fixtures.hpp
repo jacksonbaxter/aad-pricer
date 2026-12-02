@@ -77,7 +77,8 @@ inline results::ResultsFile raw_file() {
                "\",\n    \"load_avg\": [0.31, 0.2, 0.1]\n  },\n"
                "  \"benchmarks\": [\n    {\"name\": \"harness_selftest/mean\", "
                "\"run_name\": \"harness_selftest/manual_time\", "
-               "\"aggregate_name\": \"mean\", \"real_time\": 4100.5}\n  ]\n}\n"});
+               "\"aggregate_name\": \"mean\", \"time_unit\": \"ns\", \"real_time\": 4100.5}\n  "
+               "]\n}\n"});
   file.sections.push_back(
       {.name = "histogram_harness_selftest",
        .body = "unit ns\nbatches 60000\ngate_ns 200.0\np50 4100\np99 4300\nmax 90000\n"});

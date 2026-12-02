@@ -1,0 +1,82 @@
+aadp-results 1
+summary: simd_call_verdict 2
+summary_tool: scripts/simd_call_verdict.py
+registration: docs/REGISTERED-RUNS.md, 1, with its additions
+rule: |delta| <= 2 s, s = max(published cv, (max - min) / median of the indirect runs)
+inputs: 79 files of this folder
+inputs_sha256: ed1a7dd4589582d65f638242fb8ae557038b4917f7279c259cff4fd518565c34
+
+@section report_simd_call_kernels
+type table
+title Per kernel, cycles a value of each form, the published row, delta and the spread
+targets none
+timing no
+uses_chain no
+column c_indirect real cycles/value
+column c_direct real cycles/value
+column c_scalar_inline real cycles/value
+column c_published real cycles/value
+column drift real none
+column delta real none
+column published_cv real none
+column indirect_range real none
+column spread real none
+column bound_by text none
+column within text none
+column bits text none
+column published_file text none
+row exp 44.612530982971194 19.154303150177 42.284883178710935 44.74328304290771 -0.002922272373512058 0.052174753437520344 0.00685692088866784 0.008903677825998506 0.008903677825998506 indirect-range no pass simd-math-exp-scalar-20261117T103946Z.txt
+row log 62.79579926300049 24.080029750823975 52.03310624694824 63.96106839752197 -0.018218412601854306 0.17139192656782798 0.0011453009151740229 0.0025171521595586813 0.0025171521595586813 indirect-range no pass simd-math-log-scalar-20261117T215619Z.txt
+row inverse-normal 56.29841157531738 50.65794835662842 50.77978043746948 55.658164009094236 0.011503210312839851 0.0980246330833853 0.00805295053584674 0.030266330968280825 0.030266330968280825 indirect-range no pass simd-math-inverse-normal-scalar-20261117T104027Z.txt
+row normal-cdf 126.9790644416809 123.46759870147704 123.67705564117432 127.2552520866394 -0.0021703437809423853 0.026004356033219437 0.002133470795208324 0.023324828822703127 0.023324828822703127 indirect-range yes pass simd-math-normal-cdf-scalar-20261117T104104Z.txt
+@section report_simd_call_verdict
+type table
+title The verdict on the indirect call
+targets none
+timing no
+uses_chain no
+column valid text none
+column outside integer count
+column outside_kernels text none
+column verdict text none
+row all yes 3 exp+log+inverse-normal outside-the-spread-the-bench-is-corrected
+@section report_simd_call_sorted
+type table
+title The inverse normal's scalar-inline loop scrambled against sorted: S cycles and M misses a value
+targets none
+timing no
+uses_chain no
+column c_scrambled real cycles/value
+column c_sorted real cycles/value
+column s real cycles/value
+column misses_scrambled real count/value
+column misses_sorted real count/value
+column m real count/value
+column floor real count/value
+column cycles_per_miss text cycles
+column multiset text none
+row inverse-normal 50.77978043746948 47.604035369873046 3.175745067596438 0.05730951309204101 -3.7059783935546874e-05 0.05734657287597656 0.05 55.37811430274346 pass
+@section report_simd_call_libm
+type table
+title exp: the C library's std::exp in the scalar-inline loop beside the kernel's own
+targets none
+timing no
+uses_chain no
+column c_kernel real cycles/value
+column c_libm real cycles/value
+column largest_ulps integer ULP
+column bound_ulps integer ULP
+column check text none
+row exp 42.284883178710935 18.468732696533202 1 2 pass
+@section report_simd_call_reference_loop
+type table
+title Another author's Asian loop rebuilt from its description: cycles a path step and its price check
+targets none
+timing no
+uses_chain no
+column cycles real cycles/path-step
+column paths integer count
+column price real none
+column se real none
+column check text none
+row asian252 23.264271921309213 16384 5.363294 0.060667 pass

@@ -5,6 +5,8 @@
 #define AADP_RESULTS_TABLE_HPP_
 
 #include <expected>
+#include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -21,6 +23,8 @@ struct TableOptions {
   bool iteration = false;
   // A `### <host>` line first. RESULTS.md puts the table under its own host heading.
   bool host_heading = true;
+  // A paragraph under the heading of each AAD workload named here, in every file that has it.
+  std::map<std::string, std::string, std::less<>> workload_notes;
 };
 
 // One table. Refuses files from more than one host, and any file that is not reportable unless
@@ -40,8 +44,11 @@ std::expected<std::string, std::string> render_report_tables(std::span<const Res
 std::expected<std::string, std::string> render_tables(std::span<const ResultsFile> files,
                                                       const TableOptions& options = {});
 
-// Google Benchmark's mean real time of `name` across repetitions, or the single run's.
-std::optional<std::string> benchmark_mean_time(const JsonValue& root, std::string_view name);
+// Google Benchmark's mean real time of `name` in ns: its mean aggregate, or the run's own time
+// when there is one run and no aggregate. Refuses an entry whose time_unit is not "ns", and
+// several runs with no mean aggregate.
+std::expected<std::string, std::string> benchmark_mean_time(const JsonValue& root,
+                                                            std::string_view name);
 
 }  // namespace aadp::results
 

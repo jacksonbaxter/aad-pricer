@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
@@ -124,9 +126,43 @@ std::expected<void, StampRefusal> check_idle(const ResultsFile& run, std::span<c
   return {};
 }
 
+// The most threads the run says it ran: N of a section line "threads N", or of the words
+// "threads N" in a header value (a report's run line, "threads 2;"). Zero when it says none.
+std::size_t recorded_threads(const ResultsFile& run) {
+  std::size_t most = 0;
+  const auto scan = [&most](std::string_view text) {
+    std::string_view previous;
+    while (!text.empty()) {
+      const std::size_t end = text.find_first_of(" \n");
+      std::string_view word = text.substr(0, end);
+      text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
+      while (word.ends_with(';') || word.ends_with(',')) {
+        word.remove_suffix(1);
+      }
+      if (previous == "threads" && !word.empty() && word.size() < 4 &&
+          std::ranges::all_of(word, [](char c) { return c >= '0' && c <= '9'; })) {
+        most = std::max(most, static_cast<std::size_t>(std::stoul(std::string(word))));
+      }
+      previous = word;
+    }
+  };
+  for (const HeaderField& field : run.header) {
+    scan(field.value);
+  }
+  for (const ResultsSection& section : run.sections) {
+    scan(section.body);
+  }
+  return most;
+}
+
 // Every CPU of the mask the process read back must be one measure.sh reported its governor and
-// frequency on. A two-CPU pin is checked CPU by CPU.
-std::expected<void, StampRefusal> check_pinning(const ResultsFile& run, const MeasureLine& start) {
+// frequency on. A two-CPU pin is checked CPU by CPU, and only a run that says it ran as many
+// threads may have one: one thread on two CPUs can move between them. A linux-zen1 run must
+// name its idle CPUs when `idle_named` is required; otherwise the rule is held where it names them.
+enum class IdleNamed : std::uint8_t { kRequired, kIfNamed };
+
+std::expected<void, StampRefusal> check_pinning(const ResultsFile& run, const MeasureLine& start,
+                                                IdleNamed idle_named) {
   const std::string_view pinning = run.required("pinning_state");
   const bool zen1 = run.required("host_label") == "linux-zen1";
   if (zen1 && pinning != "pinned") {
@@ -144,10 +180,18 @@ std::expected<void, StampRefusal> check_pinning(const ResultsFile& run, const Me
     return refuse(StampError::kPinTooWide, "pinned to " + std::to_string(pinned->size()) +
                                                " CPUs, at most " + std::to_string(kMaxPinnedCpus));
   }
-  if (zen1) {
+  const bool named = run.value(kMeantIdleCpusKey).has_value();
+  if (zen1 && (named || idle_named == IdleNamed::kRequired)) {
     if (auto idle = check_idle(run, *pinned); !idle) {
       return idle;
     }
+  }
+  if (const std::size_t threads = recorded_threads(run);
+      pinned->size() > threads && pinned->size() > 1) {
+    return refuse(StampError::kPinTooWide, "pinned to " + std::to_string(pinned->size()) +
+                                               " CPUs, and the run records at most " +
+                                               std::to_string(threads) +
+                                               (threads == 1 ? " thread" : " threads"));
   }
   if (!start.cpus) {
     return {};
@@ -165,6 +209,22 @@ std::expected<void, StampRefusal> check_pinning(const ResultsFile& run, const Me
   }
   return {};
 }
+
+}  // namespace
+
+std::expected<void, StampRefusal> check_stamped_rules(const ResultsFile& file) {
+  const auto start = parse_measure_line(file.required("measure_start"));
+  const auto end = parse_measure_line(file.required("measure_end"));
+  if (!start || !end) {
+    return refuse(StampError::kBadMeasureLine, "a measure line of the stamped file is malformed");
+  }
+  if (auto build = check_build(file, *start, *end); !build) {
+    return build;
+  }
+  return check_pinning(file, *start, IdleNamed::kIfNamed);
+}
+
+namespace {
 
 // The checks that only a reportable run has to pass. The start and end lines are returned to
 // the caller through the scan.
@@ -185,7 +245,7 @@ std::expected<void, StampRefusal> check_reportable(const ResultsFile& run, const
   if (auto build = check_build(run, start, end); !build) {
     return build;
   }
-  return check_pinning(run, start);
+  return check_pinning(run, start, IdleNamed::kRequired);
 }
 
 std::optional<std::string> clean_benchmark_json(std::string_view body, std::string& error) {
