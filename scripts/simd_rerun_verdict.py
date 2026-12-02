@@ -124,6 +124,51 @@ SECOND_PREDICTIONS = {
 }  # fmt: skip
 
 
+# Each prediction of the entry, by host: blind, or not blind (it follows from committed rows seen
+# before the entry). Outcomes are reported in these two groups, never as one total. (id, host,
+# group, table, row keys or "*" for every row); "-" for an id the script computes nothing for.
+LIN, MAC = ("linux-zen1",), ("mac-m4max",)
+BOTH = LIN + MAC
+PREDICTION_GROUPS = [
+    ("lin-indirect-seen", LIN, "not-blind", "rerun_forms_seen", tuple(f"{k}-indirect" for k in KERNELS)),
+    ("lin-plain-seen", LIN, "not-blind", "rerun_forms_seen", tuple(f"{k}-plain" for k in KERNELS)),
+    ("lin-novec-seen", LIN, "not-blind", "rerun_forms_seen", tuple(f"{k}-novec" for k in KERNELS)),
+    ("lin-diagnosis-loops", LIN, "not-blind", "-", ()),
+    ("mac-indirect-published", MAC, "not-blind", "rerun_forms_predicted",
+     tuple(f"{k}-indirect-vs-published" for k in ("exp", "inverse-normal", "normal-cdf"))),
+    ("mac-novec-below-indirect", MAC, "blind", "rerun_forms_predicted",
+     tuple(f"{k}-novec-below-indirect" for k in ("exp", "log", "inverse-normal"))),
+    # The record decides which of the two a kernel's plain row is predicted to be; both are blind.
+    # With no record the row is <k>-plain-and-novec, not judged: counted with the first.
+    ("mac-plain-below-novec", MAC, "blind", "rerun_forms_predicted",
+     tuple(f"{k}-plain-{p}" for k in KERNELS for p in ("below-novec", "and-novec"))),
+    ("mac-plain-equals-novec", MAC, "blind", "rerun_forms_predicted", tuple(f"{k}-plain-equals-novec" for k in KERNELS)),
+    ("lin-philox-novec-above-plain", LIN, "blind", "rerun_forms_predicted", ("philox-novec-above-plain",)),
+    ("mac-philox-plain-equals-novec", MAC, "blind", "rerun_forms_predicted",
+     ("philox-plain-equals-novec", "philox-plain-and-novec")),
+    ("mac-voff-european", MAC, "blind", "rerun_vectorisers_off", ("simd-european",)),
+    ("mac-voff-asian252", MAC, "blind", "rerun_vectorisers_off", ("simd-asian252",)),
+    ("lin-voff-european", LIN, "blind", "rerun_vectorisers_off", ("simd-european",)),
+    ("lin-voff-asian252", LIN, "blind", "rerun_vectorisers_off", ("simd-asian252",)),
+    ("lin-voff-barrier", LIN, "blind", "rerun_vectorisers_off", ("simd-barrier-onestep",)),
+    ("unchanged-rows", BOTH, "not-blind", "rerun_unchanged", "*"),
+    ("record-as-registered", BOTH, "not-blind", "rerun_record", "*"),
+    ("lin-rng4", LIN, "not-blind", "rerun_verdicts", ("RNG-4",)),
+    ("mac-rng4", MAC, "not-blind", "rerun_verdicts", ("RNG-4",)),
+    ("mac-rng1", MAC, "not-blind", "rerun_verdicts", ("RNG-1",)),
+    ("lin-rng1", LIN, "blind", "rerun_verdicts", ("RNG-1",)),
+    ("lin-simd1-kernels", LIN, "not-blind", "rerun_simd1", KERNELS),
+]  # fmt: skip
+GROUPS = ("blind", "not-blind")
+# Each table that holds predictions: the column of its outcome (None: ratios, reported, no outcome).
+OUTCOME_COLUMN = {"rerun_forms_seen": "result", "rerun_forms_predicted": "result", "rerun_vectorisers_off": "result",
+                  "rerun_unchanged": "result", "rerun_record": "as_registered", "rerun_verdicts": "verdict",
+                  "rerun_simd1": None}  # fmt: skip
+MET, MISSED = {"met", "inside", "same"}, {"missed", "outside", "differs"}
+# Rows of prediction tables that are not predictions: the entry predicts nothing for them.
+NOT_PREDICTED = {"not-predicted", "no-prediction"}
+
+
 def as_registered(lanes, host):
     expected = {f"{k}-novec": {"vectorised": "no"} for k in KERNELS}
     for k in KERNELS:
@@ -886,6 +931,44 @@ def simd1_pricing_table(r):
         rows)  # fmt: skip
 
 
+def group_tables(host, text):
+    """The predictions' outcomes in two groups, blind and not blind, from the summary's own tables:
+    one row a prediction of this host, then one row a group. No row adds the two groups."""
+    mine = [g for g in PREDICTION_GROUPS if host in g[1]]
+    tables = {name: rs.read_table(text, name) for name in OUTCOME_COLUMN if f"@section report_{name}\n" in text}
+    covered = {(table, key) for _, _, _, table, keys in mine if keys != "*" for key in keys}
+    for name in ("rerun_forms_seen", "rerun_forms_predicted", "rerun_vectorisers_off", "rerun_verdicts"):
+        for key, row in tables.get(name, {}).items():
+            if row.get("predicted") == "none" or row.get(OUTCOME_COLUMN[name]) in NOT_PREDICTED:
+                continue  # the entry predicts nothing for this row
+            if (name, key) not in covered:
+                raise Refused(f"the prediction {name}:{key} on {host} has no group, blind or not blind")
+    rows, totals = [], {g: [0, 0, 0, 0] for g in GROUPS}
+    for ident, _, group, table, keys in mine:
+        if group not in GROUPS:
+            raise Refused(f"the prediction {ident}: group {group}, not blind or not-blind")
+        found = tables.get(table, {})
+        read = list(found.values()) if keys == "*" else [found[k] for k in keys if k in found]
+        column = OUTCOME_COLUMN.get(table)
+        outcomes = [row.get(column, "none") for row in read] if column else ["reported"] * len(read)
+        counts = [sum(o in MET for o in outcomes), sum(o in MISSED for o in outcomes)]
+        counts.append(len(outcomes) - sum(counts))
+        for i, n in enumerate([1, *counts]):
+            totals[group][i] += n
+        rows.append((ident, [group, table if table != "-" else "none", str(len(outcomes)), *map(str, counts)]))
+    by_prediction = rs.table(
+        "rerun_prediction_groups", "Each prediction of the entry on this host, its group and its rows' outcomes",
+        [("group", "text", "none"), ("table", "text", "none"), ("rows", "integer", "none"), ("met", "integer", "none"),
+         ("missed", "integer", "none"), ("other", "integer", "none")],
+        rows)  # fmt: skip
+    by_group = rs.table(
+        "rerun_group_outcomes", "The outcomes of each group apart, blind and not blind: never one total",
+        [("predictions", "integer", "none"), ("met", "integer", "none"), ("missed", "integer", "none"),
+         ("other", "integer", "none")],
+        [(g, [str(n) for n in totals[g]]) for g in GROUPS])  # fmt: skip
+    return [by_prediction, by_group]
+
+
 def inputs_digest(paths):
     digest = hashlib.sha256()
     for path in paths:
@@ -935,7 +1018,7 @@ def summary(args):
               ("binary_sha256", steps["sha256"]), ("second_binary_sha256", steps["second_sha256"]),
               ("cxx_flags_as_built", flags), ("cxx_flags_vectorisers_off", " ".join((flags, *OFF_FLAGS))),
               ("inputs", f"{len(inputs)} files"), ("inputs_sha256", inputs_digest(inputs))]  # fmt: skip
-    return rs.summary_file(header, tables)
+    return rs.summary_file(header, tables + group_tables(host, rs.summary_file(header, tables)))
 
 
 def main(argv):

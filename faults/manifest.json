@@ -13605,6 +13605,81 @@
       "reason": "FAILED: the inverse normal's helper out of line, spelt as the record script spells it",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-group-missing",
+      "kind": "check",
+      "covers": "registration 5's summary puts every prediction of a host in a group, blind or not blind",
+      "bug": "RNG-1 on linux-zen1 has lost its group, so its outcome would be counted in neither.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    (\"lin-rng1\", LIN, \"blind\", \"rerun_verdicts\", (\"RNG-1\",)),",
+          "replace": "    # lin-rng1"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: linux-zen1: a complete run gives a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-ungrouped-accepted",
+      "kind": "check",
+      "covers": "registration 5's summary refuses a prediction with no group",
+      "bug": "A prediction that belongs to no group is passed over in silence instead of refused.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if (name, key) not in covered:",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a prediction of no group: refused",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-groups-one-total",
+      "kind": "check",
+      "covers": "registration 5's predictions' outcomes are given in two groups apart, never as one total",
+      "bug": "The blind and not-blind outcomes are added into one total row.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        [(g, [str(n) for n in totals[g]]) for g in GROUPS])  # fmt: skip",
+          "replace": "        [(\"total\", [str(sum(totals[g][i] for g in GROUPS)) for i in range(4)])])  # fmt: skip"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: linux-zen1: the outcomes in two groups apart",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

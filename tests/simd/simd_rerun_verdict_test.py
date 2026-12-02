@@ -461,6 +461,16 @@ def linux(scratch, reader):
     check("the summary's header counts every input",
           f"inputs: {32 + 20 + 1 + 1 + 1 + 1} files" in out and "run_commit: " + RUN_COMMIT in out
           and f"cxx_flags_vectorisers_off: {FLAGS['linux-zen1']}{OFF}\n" in out)  # fmt: skip
+    groups = cells(out, "rerun_group_outcomes")
+    check("linux-zen1: the outcomes in two groups apart, blind 5 predictions (4 met, RNG-1 missed), not blind 8",
+          set(groups) == {"blind", "not-blind"}
+          and groups["blind"] == {"predictions": "5", "met": "4", "missed": "1", "other": "0"}
+          and groups["not-blind"].get("predictions") == "8")  # fmt: skip
+    check("no line gives one total of the two groups", not re.search(r"^row (total|all)\b", out, re.MULTILINE))
+    by = cells(out, "rerun_prediction_groups")
+    check("each prediction with its group: the second build's rows blind, RNG-1 blind on linux-zen1",
+          by.get("lin-voff-asian252", {}).get("group") == "blind" and by.get("lin-rng1", {}).get("group") == "blind"
+          and by.get("lin-rng4", {}).get("group") == "not-blind" and "mac-rng1" not in by)  # fmt: skip
     rng1 = cells(out, "rerun_verdicts").get("RNG-1", {})
     check("RNG-1's line: philox-novec's generator inlined, its one straight-line site, plain's none",
           (rng1.get("novec_inlined"), rng1.get("novec_out_of_line"), rng1.get("novec_straight_line_sites"),
@@ -505,6 +515,10 @@ def mac(scratch):
     check("no seen table on mac-m4max", not cells(out, "rerun_forms_seen"))
     v = cells(out, "rerun_verdicts").get("RNG-4", {})
     check("RNG-4 on mac-m4max: novec 25 met, no straddle", v.get("verdict") == "met" and v.get("straddle") == "no")
+    groups = cells(out, "rerun_group_outcomes")
+    check("mac-m4max: blind 6 predictions, not blind 5, RNG-1 not blind here",
+          groups.get("blind", {}).get("predictions") == "6" and groups.get("not-blind", {}).get("predictions") == "5"
+          and cells(out, "rerun_prediction_groups").get("mac-rng1", {}).get("group") == "not-blind")  # fmt: skip
     off = cells(out, "rerun_vectorisers_off")
     check("mac-m4max european: equal, met", off.get("simd-european", {}).get("result") == "met")
     row = off.get("simd-asian252", {})
@@ -717,6 +731,24 @@ def refusals(scratch):
             "2 unit records")  # fmt: skip
 
 
+def ungrouped(scratch):
+    """A prediction with no group is refused: the summary's own group_tables on a table with one."""
+    spec = importlib.util.spec_from_file_location("simd_rerun_verdict", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    columns = [("predicted", "text", "none"), ("result", "text", "none")]
+    for name, rows, refused in (("a prediction of no group", [("exp-novec-above-log", ["above", "met"])], True),
+                                ("a row the entry predicts nothing for", [("normal-cdf-novec-and-indirect",
+                                                                          ["none", "not-predicted"])], False)):  # fmt: skip
+        text = rs.summary_file([("summary", "x")], [rs.table("rerun_forms_predicted", "Predictions", columns, rows)])
+        try:
+            module.group_tables("mac-m4max", text)
+            outcome = False
+        except module.Refused as error:
+            outcome = "has no group" in str(error)
+        check(f"{name}: {'refused' if refused else 'not refused'}", outcome == refused)
+
+
 def check_mode(scratch):
     root = fixture(scratch / "check", "mac-m4max")
     summary = root / "run" / "records" / "simd-rerun-summary.txt"
@@ -754,6 +786,7 @@ def main():
     mac(scratch)
     variants(scratch)
     refusals(scratch)
+    ungrouped(scratch)
     check_mode(scratch)
     if failures:
         print(f"simd_rerun_verdict_test: {len(failures)} FAILED")
