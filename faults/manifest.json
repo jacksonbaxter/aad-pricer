@@ -18756,8 +18756,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (!off.starts_with(\"not-judged\")) {",
-          "replace": "      if (off.empty()) {"
+          "find": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\")) {  // whatever `built` says",
+          "replace": "    if (!unpublished.empty() && off.empty()) {"
         }
       ],
       "preset": "release",
@@ -18955,6 +18955,44 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unstepped-host-not-refused",
+      "kind": "check",
+      "covers": "a host with a file of the second build and no step record of its run is refused as its summary's check refuses it",
+      "bug": "The summary's refusal is not given where the second build's record is sought.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(summary ? no_step_record(label, commit) : summary.error());",
+          "replace": "    return std::string(\"no step record\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.AStepRecordOfAnotherCommitOrHostIsRefusedWithTheSecondBuildsWords(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-withdrawn-figure-over-withheld-rows",
+      "kind": "check",
+      "covers": "where the page withholds the second build's rows, a ratio over them given as a number is refused whatever the first cell says",
+      "bug": "A workload withdrawn in the first build lets a figure of withheld rows onto the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\")) {  // whatever `built` says",
+          "replace": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\") && !built.starts_with(\"not-judged\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

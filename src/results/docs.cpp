@@ -4710,18 +4710,18 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
     const std::string& reason = c->at("reason");
     std::string part = row.key + ": ";
     std::string refused = "rerun_simd1_pricing, " + row.key + ": ";
+    if (!unpublished.empty() && !off.starts_with("not-judged")) {  // whatever `built` says
+      refused += "the ratio over the scalar with the vectorisers off is ";
+      refused += off;
+      refused += ", a figure of the second build's rows, which are not published: ";
+      refused += unpublished;
+      return std::unexpected(refused);
+    }
     if (built.starts_with("not-judged")) {  // the workload's step withdrawn in the first build
       part += ratio_words("the scalar as built", built, reason);
       part += ", ";
       part += ratio_words(kOffRatio, off, reason);
     } else if (!unpublished.empty()) {
-      if (!off.starts_with("not-judged")) {
-        refused += "the ratio over the scalar with the vectorisers off is ";
-        refused += off;
-        refused += ", a figure of the second build's rows, which are not published: ";
-        refused += unpublished;
-        return std::unexpected(refused);
-      }
       part += "the scalar as built ";
       part += built;
       part += " alone (the second build's rows are not published: ";

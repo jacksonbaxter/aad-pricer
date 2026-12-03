@@ -3269,6 +3269,25 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
   EXPECT_TRUE(has(two.error(), "are both the record of linux-zen1's second build")) << two.error();
 }
 
+// A host with a file of the second build whose records/ holds a step record of another commit,
+// or of another host, and none of its run, is refused with the second build's own words.
+TEST(TwoBuilds, AStepRecordOfAnotherCommitOrHostIsRefusedWithTheSecondBuildsWords) {
+  const std::string refusal = std::string(kSummary) + ": the step record of its run (commit " +
+                              std::string(testing::kCommit.substr(0, 7)) +
+                              ", its binary_sha256) is not in results/linux-zen1/records/";
+  const std::string other_commit = "\ncommit: " + std::string(40, 'e');
+  const std::string this_commit = "\ncommit: " + std::string(testing::kCommit);
+  for (const auto& [from, to] : {std::pair<std::string, std::string>{this_commit, other_commit},
+                                 {"host_label: linux-zen1", "host_label: mac-m4max"}}) {
+    DocsInputs in = two_build_inputs();
+    in.verdicts = citing({}).verdicts + std::string(kWaitingRng1);
+    in.run_records[std::string(kStepRecord)] = swapped(step_record_text(), from, to);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << to;
+    EXPECT_EQ(docs.error(), refusal) << to;
+  }
+}
+
 // A file of the second build is never a later run of a file of the first, nor the reverse: the
 // build is the file's simd_cmake_target and its cxx_flags.
 TEST(TwoBuilds, ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse) {
@@ -3914,6 +3933,24 @@ TEST(RunSummary, SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuil
       pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
   expect_part(in, "the scalar as built 2.39 alone (the second build's rows are not published: " +
                       why + "), one lane 1.1");
+  // A workload withdrawn in the first build: over withheld rows, a number in the ratio over the
+  // scalar with the vectorisers off is refused, and a mark keeps its words.
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european not-judged-withdrawn 2.6 not-judged-withdrawn cpu5-busy\n");
+  expect_refused(in, at +
+                         "the ratio over the scalar with the vectorisers off is 2.6, a figure of "
+                         "the second build's rows, which are not published: " +
+                         why);
+  in.run_records[std::string(kSummary)] = pricing(
+      "row simd-european not-judged-withdrawn not-judged-withdrawn not-judged-withdrawn "
+      "cpu5-busy\n");
+  expect_part(in,
+              "the scalar as built not judged (not-judged-withdrawn: cpu5-busy), the scalar "
+              "with the vectorisers off (two binaries of one commit) not judged "
+              "(not-judged-withdrawn: cpu5-busy), one lane not judged (not-judged-withdrawn: "
+              "cpu5-busy)");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
   // The page says what the check holds of it, and that it does not read the summary's reason.
   const auto words = render_docs(in);
   ASSERT_TRUE(words.has_value()) << words.error();
