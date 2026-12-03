@@ -16468,6 +16468,26 @@
       "mutated_exit": 1
     },
     {
+      "id": "fault-injection-missing-row-log-unguarded",
+      "kind": "check",
+      "covers": "faults/test_fault_injection.py: a log that cannot be read is named and does not hide a missing row, held by faults/test_fault_injection.py",
+      "bug": "Reading the project's logs for a missing row is not guarded, so a log that cannot be read, such as a directory or a broken link, raises its own error and the missing row and the runner's output are never shown.",
+      "edits": [
+        {
+          "file": "faults/test_fault_injection.py",
+          "find": "    except Exception as error:\n        why = ",
+          "replace": "    except ZeroDivisionError as error:\n        why = "
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "faults/test_fault_injection.py", "MissingRows"],
+      "detect": "test",
+      "reason": "^FAIL: test_a_log_that_cannot_be_read_is_named_and_the_others_still_shown \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "simd-bench-novec-tail",
       "kind": "check",
       "covers": "in-run check of the novec loops against the scalar kernels, RNG-4, SIMD-1",

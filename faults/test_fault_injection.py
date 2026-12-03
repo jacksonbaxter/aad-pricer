@@ -97,7 +97,31 @@ def swap(find, replace, file="main.cpp"):
 
 LOGS = Path("build/fault/logs")  # The runner's log folder in a project, as the runner lays it out.
 LOG_LINES = 40  # The last lines of each log that a missing row shows,
-LOG_FILES = 12  # of the newest logs, at most this many.
+LOG_FILES = 12  # of the newest logs, at most this many,
+LOG_WIDTH = 400  # and of each line its first this many characters.
+
+
+def modified(log):
+    try:
+        return log.lstat().st_mtime
+    except OSError:  # Gone since the listing: read_lines says so.
+        return 0.0
+
+
+def read_lines(log, root):
+    """The lines of a log, or one line saying why it could not be read: an error here must not
+    hide the failure the logs are shown for."""
+    try:
+        return log.read_text(errors="replace").splitlines()
+    except Exception as error:
+        why = str(error).replace(f"{root}/", "").replace(str(Path.home()), "<home>")
+        return [f"could not be read: {type(error).__name__}: {why}"]
+
+
+def cut_line(line):
+    if len(line) <= LOG_WIDTH:
+        return line
+    return f"{line[:LOG_WIDTH]} ..., its first {LOG_WIDTH} of {len(line)} characters"
 
 
 def log_tails(root):
@@ -105,10 +129,7 @@ def log_tails(root):
     path in the project. A run that stopped early names its log, which a CI machine throws away."""
     if root is None:
         return ""
-    logs = sorted(
-        (log for log in (root / LOGS).glob("*") if log.is_file()),
-        key=lambda log: (log.stat().st_mtime, log.name),
-    )
+    logs = sorted((root / LOGS).glob("*"), key=lambda log: (modified(log), log.name))
     if not logs:
         return f"\nno log in {LOGS}"
     text = ""
@@ -116,9 +137,10 @@ def log_tails(root):
         text += f"\n{len(logs) - LOG_FILES} older logs of {LOGS} not shown"
         logs = logs[-LOG_FILES:]
     for log in logs:
-        lines = log.read_text(errors="replace").splitlines()
+        lines = read_lines(log, root)
         cut = f", its last {LOG_LINES} of {len(lines)} lines" if len(lines) > LOG_LINES else ""
-        text += f"\n--- {log.relative_to(root)}{cut}:\n" + "\n".join(lines[-LOG_LINES:])
+        tail = "\n".join(cut_line(line) for line in lines[-LOG_LINES:])
+        text += f"\n--- {log.relative_to(root)}{cut}:\n" + tail
     return text
 
 
@@ -225,6 +247,54 @@ class MissingRows(unittest.TestCase):
         self.assertIn(long[-1], message)
         self.assertNotIn(long[4], message)
         self.assertNotIn(str(project.root), message)
+
+    def missing_row_message(self, project):
+        """The message of the error that reading a missing row raises, which must be the test's
+        failure and not another error that hides it."""
+        with self.assertRaises(Exception) as caught:
+            Project.rows(project, "fault_injection: could not run: CannotRun('x')\n")["built"]
+        self.assertIsInstance(caught.exception, AssertionError, repr(caught.exception))
+        return str(caught.exception)
+
+    def test_a_log_that_cannot_be_read_is_named_and_the_others_still_shown(self):
+        project = self.made_up("missing-row-unreadable")
+        logs = project.root / LOGS
+        logs.mkdir(parents=True)
+        (logs / "a-directory").mkdir()
+        (logs / "a-broken-link.txt").symlink_to(logs / "nowhere.txt")
+        (logs / "configure-release.txt").write_text("CMake Error: the last line\n")
+        message = self.missing_row_message(project)
+        self.assertIn(f"--- {LOGS}/a-directory:\ncould not be read: IsADirectoryError: ", message)
+        self.assertIn(
+            f"--- {LOGS}/a-broken-link.txt:\ncould not be read: FileNotFoundError: ", message
+        )
+        self.assertIn(f"--- {LOGS}/configure-release.txt:\nCMake Error: the last line", message)
+        self.assertNotIn(str(project.root), message)
+
+    def test_only_the_newest_logs_are_shown_and_the_others_counted(self):
+        project = self.made_up("missing-row-many")
+        logs = project.root / LOGS
+        logs.mkdir(parents=True)
+        for n in range(LOG_FILES + 1):
+            log = logs / f"log-{n:02d}.txt"
+            log.write_text(f"line of log {n:02d}\n")
+            os.utime(log, (1_000_000 + n, 1_000_000 + n))
+        message = self.missing_row_message(project)
+        self.assertIn(f"\n1 older logs of {LOGS} not shown\n", message)
+        self.assertNotIn("log-00.txt", message)
+        for n in range(1, LOG_FILES + 1):
+            self.assertIn(f"--- {LOGS}/log-{n:02d}.txt:\nline of log {n:02d}", message)
+
+    def test_a_long_line_is_cut_and_says_so(self):
+        project = self.made_up("missing-row-wide")
+        logs = project.root / LOGS
+        logs.mkdir(parents=True)
+        wide = "x" * LOG_WIDTH + "y" * 100
+        (logs / "configure-release.txt").write_text(f"short\n{wide}\n")
+        message = self.missing_row_message(project)
+        cut = f"{'x' * LOG_WIDTH} ..., its first {LOG_WIDTH} of {len(wide)} characters"
+        self.assertIn(f"--- {LOGS}/configure-release.txt:\nshort\n{cut}", message)
+        self.assertNotIn("y", message.split(f"{LOGS}/configure-release.txt", 1)[1])
 
 
 class Verdicts(unittest.TestCase):
