@@ -5,9 +5,10 @@ on: most of `src/`, `bench/`, the measured tools under `tools/`, the bench prese
 `scripts/run_bench.sh`. If it changes, every figure resting on it is measured again under a
 prediction committed first. So where a defect there changes no published figure, I chose to leave
 the code alone; the defect is stated here, with what shows which figures it can reach and what
-would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Two
+would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Three
 entries are not of measured code: one is of the build's input, a third-party archive the build
-fetches, and one is of a sentence the results tool writes, which is being corrected, not left.
+fetches, one is of a sentence the results tool writes, which is being corrected, not left, and
+one is of a test of the fault runner that failed once in the hosted CI, its cause not established.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
 figures were measured at. It does not hold comments, or the files it does not list that are
 cited here: the build files, the fuzz target and the tests.
@@ -374,6 +375,41 @@ Each figure read from those files stands beside the file's name or its registere
 *Fix:* the tool records each file it reads for a page and writes the sentence from that record,
 naming the files read and what each is read for. That change is written and is not in this
 tree: it waits for the review of the commits it comes with.
+
+## A test that failed once in the hosted CI
+
+### The fault runner's own test found no row in the macOS sanitizer job at 7ad6845
+
+On 2026-12-02, in the hosted CI's macOS job that builds with the address and undefined-behaviour
+sanitizers, at commit 7ad6845 (CI run 46986602179 of this repository), one test of 1041 failed:
+the fault runner's own tests, `faults/test_fault_injection.py`, in
+`Systems.test_the_mark_is_checked_against_the_build_not_trusted`, the half that stands in for
+Darwin, with `KeyError: 'built'`. The other 22 jobs of the run passed. The job was not run again.
+
+*What is established:* 7ad6845 and its parent bf38532 change two pages and two tables
+(`WRITEUP.md`, `docs/TASKS.md`, `results/writeup-figures.csv`, `scripts/writeup_recipes.csv`),
+none of which the test reads: it builds a made-up project from `scripts/fault_injection.py` and
+`scripts/git_environment.py`. The test reads the report's rows by fault id, and the runner
+prints a row only inside its fault loop, in `run_all`, so the runner had stopped before that
+loop: in `run_all`, at its scrubber and header (`Scrubber`, `header_lines`), its export
+(`export_pristine`), its copy (`sync_copy`), its configure (`configure`) or its reading of the
+build's targets (`built_targets`); or earlier in `main`, at `source_commit`,
+`read_manifest_text`, `parse_manifest`, `select_faults`, `Layout`, its log folder or its lock.
+`main` then prints one "fault_injection: could not run: ..." line and returns 2
+(`scripts/fault_injection.py:1173-1175` at 7ad6845), and the test as it stood threw that line
+away by indexing the row first (`faults/test_fault_injection.py:1043` at 7ad6845).
+
+*What is not established:* why the runner stopped. Repeating the test on `mac-m4max` did not
+bring the failure back, in about two thousand rounds: alone, beside the whole test file, and
+with the CI job's environment variables. No record of those rounds is committed. Stand-ins that
+make one of the tools the runner starts fail give the same error; that shows what such a stop
+looks like, not that it was one.
+
+*What changed since:* 23bc240, a114f4e and ec11228. A missing row now fails the test with the
+runner's whole output and the end of the made-up project's log files, with tests (`MissingRows`,
+and a case of `Static`) and three faults (`fault-injection-missing-row-output-dropped`,
+`fault-injection-missing-row-log-dropped`, `fault-injection-missing-row-log-unguarded`), so a
+recurrence names its cause. Until one does, this entry stands.
 
 ## What changed in the measured binaries since the measured commit
 
