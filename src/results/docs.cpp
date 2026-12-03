@@ -4782,13 +4782,14 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
 
 constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
 
-// A bullet of BENCHMARKS.md, at any depth, in a `### <id>:` target's section or under a top-level
-// `- B<n>.` bar item (the places measured_lines reads), whatever its first word: its line, its
-// target, the host labels it names, its text from after "- ", and whether the line after it
-// continues it (a line that is neither blank, a heading nor a bullet of its own).
+// A list item of BENCHMARKS.md ("- ", "* ", "+ " or "N. "), at any depth, in a `### <id>:`
+// target's section or under a top-level `- B<n>.` bar item (the places measured_lines reads),
+// whatever its first word: its line, its target, the host labels it names, its text from after
+// its marker, and the line that continues it, or 0: a line that is neither a heading nor a list
+// item of its own, next after it, or indented after it and blank lines.
 struct TargetBullet {
   MeasuredLine line;
-  bool continued = false;
+  std::size_t continued = 0;
 };
 
 bool is_list_item(std::string_view body) {
@@ -4799,19 +4800,56 @@ bool is_list_item(std::string_view body) {
   return digits > 0 && digits != std::string_view::npos && body.substr(digits).starts_with(". ");
 }
 
+// A list item's text after its marker, or nullopt for a line that is not a list item.
+std::optional<std::string_view> item_text(std::string_view body) {
+  if (!is_list_item(body)) {
+    return std::nullopt;
+  }
+  return body.substr(body.find(' ') + 1);
+}
+
+// Whether `text` holds `label` as a word of its own outside backticks: not in a code span, and
+// with no letter, digit, '-', '_' or '/' on either side.
+bool bare_label(std::string_view text, std::string_view label) {
+  const auto word = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+           c == '_' || c == '/';
+  };
+  bool code = false;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '`') {
+      code = !code;
+      continue;
+    }
+    const std::size_t end = i + label.size();
+    if (!code && text.substr(i).starts_with(label) && (i == 0 || !word(text[i - 1])) &&
+        (end == text.size() || !word(text[end]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
   std::vector<TargetBullet> out;
   std::string target;
   bool in_target_section = false;
   std::size_t number = 0;
   bool after_bullet = false;
+  bool blank_after_bullet = false;
   for (const std::string_view line : lines(benchmarks)) {
     ++number;
-    std::string_view body = line.substr(std::min(line.find_first_not_of(' '), line.size()));
-    if (after_bullet && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {
-      out.back().continued = true;
+    const std::string_view body = line.substr(std::min(line.find_first_not_of(' '), line.size()));
+    if (after_bullet && body.empty()) {
+      blank_after_bullet = true;  // an indented line after blank lines stays in the item
+      continue;
+    }
+    const bool in_item = !blank_after_bullet || line.starts_with(' ');
+    if (after_bullet && in_item && !line.starts_with('#') && !is_list_item(body)) {
+      out.back().continued = number;
     }
     after_bullet = false;
+    blank_after_bullet = false;
     if (line.starts_with('#')) {
       const std::string_view text = heading_text(line);
       const std::size_t colon = text.find(':');
@@ -4823,9 +4861,9 @@ std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
     if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
       target = bar_item(line).value_or(std::string());
     }
-    if (!target.empty() && body.starts_with("- ")) {
-      body.remove_prefix(2);
-      out.push_back({.line = read_measured_line(body, number, target, ""), .continued = false});
+    const auto text = item_text(body);
+    if (!target.empty() && text) {
+      out.push_back({.line = read_measured_line(*text, number, target, ""), .continued = 0});
       after_bullet = true;
     }
   }
@@ -4840,6 +4878,13 @@ struct RunLines {
   std::map<std::size_t, std::string> lines;
   std::string first;
 };
+
+std::string bare_host_refusal(const TargetBullet& b, std::string_view host) {
+  return "BENCHMARKS.md: line " + std::to_string(b.line.line) + " names " + std::string(host) +
+         " outside backticks, in the section of " + b.line.target + ", whose figures on " +
+         std::string(host) +
+         " results/benchmarks-figures.csv covers: a host is written in backticks";
+}
 
 std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs,
                                                         const std::vector<VerdictRow>& verdicts,
@@ -4865,14 +4910,19 @@ std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs
     }
   }
   for (const TargetBullet& b : target_bullets(inputs.benchmarks)) {
+    for (const auto& [target, host] : covered) {
+      if (target == b.line.target && bare_label(b.line.text, host)) {
+        return std::unexpected(bare_host_refusal(b, host));
+      }
+    }
     const bool on = std::ranges::any_of(b.line.hosts, [&](const std::string& host) {
       return covered.contains({b.line.target, host});
     });
     if (!on) {
       continue;
     }
-    if (b.continued) {
-      return std::unexpected("BENCHMARKS.md: line " + std::to_string(b.line.line + 1) +
+    if (b.continued != 0) {
+      return std::unexpected("BENCHMARKS.md: line " + std::to_string(b.continued) +
                              " continues the bullet of line " + std::to_string(b.line.line) +
                              ", whose figures results/benchmarks-figures.csv covers: a covered "
                              "bullet is one line");
@@ -6798,7 +6848,9 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "the run, or the target is RNG-4 or RNG-1 and the host has its summary), is one line, and "
       "has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
-      "a literal with its reason, counted below as held by none. "
+      "a literal with its reason, counted below as held by none; a list item of such a "
+      "section that writes that host's label outside backticks is refused, a host being "
+      "named in backticks. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
       "by the system a fault is marked for, and each fault-injection report's counts, from its "
       "lines, the faults for another system counted apart from those run. "

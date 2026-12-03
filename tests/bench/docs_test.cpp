@@ -4093,6 +4093,60 @@ TEST(BenchmarksFigures, EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneL
   expect_rendered(nested);
 }
 
+// Every list item of a covered section that names the host is read or refused: an item marked
+// "* ", "+ " or "1. " is covered as a "- " item is; the host's label outside backticks in an
+// item there is refused, and rendered in a section that is not covered; an indented line after
+// a covered bullet and blank lines is refused as a continuation, and a first-column paragraph
+// after the blank line is prose.
+TEST(BenchmarksFigures, EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused) {
+  const auto on = [](std::string_view item) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += item;
+    return in;
+  };
+  for (const std::string_view marker : {"* ", "+ ", "1. "}) {
+    DocsInputs item = on(std::string(marker) + "On `linux-zen1`, novec 41.2 cycles a value.\n");
+    expect_refused(item, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(item.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+    literal_figures(item, "novec 41.2", {"41.2"});
+    expect_rendered(item);
+  }
+
+  const std::string bare = "- On linux-zen1, novec 41.2 cycles a value.\n";
+  const DocsInputs unquoted = on(bare);
+  expect_refused(unquoted, "BENCHMARKS.md: line " +
+                               std::to_string(line_number(unquoted.benchmarks, "novec 41.2")) +
+                               " names linux-zen1 outside backticks, in the section of RNG-4, "
+                               "whose figures on linux-zen1 results/benchmarks-figures.csv "
+                               "covers: a host is written in backticks");
+  DocsInputs uncovered = summary_inputs("missed", run_files({kNovec, kPlain}));
+  uncovered.benchmarks =
+      swapped(uncovered.benchmarks, "### RNG-3: accuracy\n", "### RNG-3: accuracy\n" + bare);
+  // The line pushes RNG-4's covered lines down: their literal row follows.
+  uncovered.benchmarks_figures.reset();
+  literal_figures(uncovered, "47 scalar, missed", {"47"});
+  expect_rendered(uncovered);
+  const auto docs = render_docs(uncovered);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "a list item of such a section that writes that host's label outside "
+                  "backticks is refused, a host being named in backticks. "))
+      << docs->results_md;
+
+  for (const std::string_view blanks : {"\n", "\n\n"}) {
+    const DocsInputs after = on("- On `linux-zen1`, novec in words\n" + std::string(blanks) +
+                                "  41.2 cycles a value.\n");
+    expect_refused(after, "BENCHMARKS.md: line " +
+                              std::to_string(line_number(after.benchmarks, "41.2 cycles")) +
+                              " continues the bullet of line " +
+                              std::to_string(line_number(after.benchmarks, "novec in words")) +
+                              ", whose figures results/benchmarks-figures.csv covers: a "
+                              "covered bullet is one line");
+  }
+  expect_rendered(on("- On `linux-zen1`, novec in words\n\n41.2 cycles a value.\n"));
+}
+
 // A summary is its host's, of the run whose files the host has, beside its step record.
 TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
   const std::string both = run_files({kNovec, kPlain});

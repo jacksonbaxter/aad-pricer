@@ -18566,8 +18566,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (!target.empty() && body.starts_with(\"- \")) {",
-          "replace": "    if (!target.empty() && (body.starts_with(\"- Measured\") || body.starts_with(\"- Waiting\"))) {"
+          "find": "    if (!target.empty() && text) {",
+          "replace": "    if (!target.empty() && text && (text->starts_with(\"Measured\") || text->starts_with(\"Waiting\"))) {"
         }
       ],
       "preset": "release",
@@ -18585,8 +18585,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (b.continued) {",
-          "replace": "    if (b.continued && b.line.line == 0) {"
+          "find": "    if (b.continued != 0) {",
+          "replace": "    if (b.continued != 0 && b.line.line == 0) {"
         }
       ],
       "preset": "release",
@@ -18604,8 +18604,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (after_bullet && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {",
-          "replace": "    if (after_bullet && line.starts_with(' ') && !body.empty() && !line.starts_with('#') && !is_list_item(body)) {"
+          "find": "    if (after_bullet && in_item && !line.starts_with('#') && !is_list_item(body)) {",
+          "replace": "    if (after_bullet && in_item && line.starts_with(' ') && !line.starts_with('#') && !is_list_item(body)) {"
         }
       ],
       "preset": "release",
@@ -18879,6 +18879,82 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-item-marker-unread",
+      "kind": "check",
+      "covers": "a list item of a covered section marked \"* \", \"+ \" or \"N. \" that names the host is covered as a \"- \" item is",
+      "bug": "An item written with another marker carries figures of the run that no row holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!is_list_item(body)) {",
+          "replace": "  if (!body.starts_with(\"- \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bare-host-accepted",
+      "kind": "check",
+      "covers": "a list item of a covered section that writes the covered host's label outside backticks is refused",
+      "bug": "A host named without backticks escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (target == b.line.target && bare_label(b.line.text, host)) {",
+          "replace": "      if (target == b.line.target && bare_label(b.line.text, host) && host.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-blank-continuation-accepted",
+      "kind": "check",
+      "covers": "an indented line after a covered bullet and blank lines is refused as a continuation",
+      "bug": "A paragraph a renderer keeps in the item escapes the coverage after a blank line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool in_item = !blank_after_bullet || line.starts_with(' ');",
+          "replace": "    const bool in_item = !blank_after_bullet;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-bare-host-unsaid",
+      "kind": "check",
+      "covers": "the page says what the check holds of a covered host's label outside backticks",
+      "bug": "The page leaves out the refusal of a host named without backticks.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"section that writes that host's label outside backticks is refused, a host being \"",
+          "replace": "      \"section \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
