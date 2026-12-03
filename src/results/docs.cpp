@@ -3727,6 +3727,7 @@ struct HostBuilds {
   std::map<std::string, Build, std::less<>> builds;  // file name -> its build
   std::set<std::string, std::less<>> unpublished;    // second-build files whose rows are absent
   std::string paragraph;                             // under the host's benchmark table
+  std::string why;       // why the second build's rows are not published, or empty
   std::string row_line;  // on each published second-build row: the unit record and its finding
   // The run's records the pages take words from, by path -> what on the pages reads it.
   std::map<std::string, std::string, std::less<>> reads;
@@ -3825,11 +3826,19 @@ std::vector<std::string> record_rows(const std::vector<ReportTable>& tables, std
   return out;
 }
 
+std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsInputs& inputs,
+                                                                    std::string_view label,
+                                                                    const HostFiles& host);
+
+std::string no_step_record(std::string_view label, std::string_view commit);
+
 // Why the second build's rows are not published, or empty when its pricer unit's record, the one
 // of its commit whose binary is the step record's second binary, shows no vectorised loop and no
-// straight-line packing; `link` is that record's link. The records it reads go to `reads`.
+// straight-line packing; `link` is that record's link. The records it reads go to `reads`. A
+// host with no step record of that commit is refused as host_summary refuses it.
 std::expected<std::string, std::string> second_build_refusal(
-    const DocsInputs& inputs, std::string_view label, std::string_view commit, std::string& link,
+    const DocsInputs& inputs, std::string_view label, const HostFiles& host,
+    std::string_view commit, std::string& link,
     std::map<std::string, std::string, std::less<>>& reads) {
   const auto steps =
       one_record(inputs, label, kStepRecordPrefix,
@@ -3838,10 +3847,14 @@ std::expected<std::string, std::string> second_build_refusal(
     return std::unexpected(steps.error());
   }
   if (!*steps) {
-    return "no step record of its run at `" + short_commit(commit) + "` is in the tree";
+    // A file of the second build is of the host's run commit (run_commit_of), so host_summary
+    // requires a step record of that commit and host, the one sought here: its refusal.
+    const auto summary = host_summary(inputs, label, host);
+    return std::unexpected(summary ? no_step_record(label, commit) : summary.error());
   }
-  reads[steps.value()->first] = "which record is the second build's";
-  const std::string binary(steps.value()->second.required("second_binary_sha256_before"));
+  const auto& [steps_path, steps_file] = **steps;
+  reads[steps_path] = "which record is the second build's";
+  const std::string binary(steps_file.required("second_binary_sha256_before"));
   const auto unit = one_record(inputs, label, kUnitRecordPrefix,
                                {{"summary", "unit_vectorisation 1"},
                                 {"commit", std::string(commit)},
@@ -3891,8 +3904,12 @@ std::string named_rows(const std::vector<std::string>& workloads, std::string_vi
 std::expected<HostBuilds, std::string> second_build(
     const DocsInputs& inputs, std::string_view label, const HostFiles& host,
     std::map<std::string, Build, std::less<>> builds) {
-  HostBuilds out{
-      .builds = std::move(builds), .unpublished = {}, .paragraph = {}, .row_line = {}, .reads = {}};
+  HostBuilds out{.builds = std::move(builds),
+                 .unpublished = {},
+                 .paragraph = {},
+                 .why = {},
+                 .row_line = {},
+                 .reads = {}};
   std::set<std::string, std::less<>> commits;
   std::vector<std::string> workloads;
   for (const ResultsEntry& e : host.results) {
@@ -3921,7 +3938,7 @@ std::expected<HostBuilds, std::string> second_build(
   std::string link;
   std::string why = "no file of it is in the tree";
   if (!commits.empty()) {
-    auto refused = second_build_refusal(inputs, label, *commits.begin(), link, out.reads);
+    auto refused = second_build_refusal(inputs, label, host, *commits.begin(), link, out.reads);
     if (!refused) {
       return std::unexpected(refused.error());
     }
@@ -3933,6 +3950,7 @@ std::expected<HostBuilds, std::string> second_build(
   if (!why.empty()) {
     out.paragraph += "The second build's rows, " + off + ", are not published: " + why +
                      ". No figure of them is on these pages, and no verdict rests on them.\n";
+    out.why = std::move(why);
     return out;
   }
   out.unpublished.clear();
@@ -4027,6 +4045,13 @@ std::expected<Builds, std::string> two_builds(const DocsInputs& inputs, const Ho
 
 constexpr std::string_view kSummaryPath = "/records/simd-rerun-summary.txt";
 constexpr std::string_view kSummaryKind = "simd_rerun_verdict 1";
+
+// host_summary's refusal of a host whose summary has no step record of its run beside it.
+std::string no_step_record(std::string_view label, std::string_view commit) {
+  return "results/" + std::string(label) + std::string(kSummaryPath) +
+         ": the step record of its run (commit " + short_commit(commit) +
+         ", its binary_sha256) is not in results/" + std::string(label) + "/records/";
+}
 constexpr std::string_view kNotJudged = "not-judged-";
 
 // What the pages take from a host's step records and summary.
@@ -4217,9 +4242,7 @@ std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsIn
            f->value("binary_sha256_before") == file->value("binary_sha256");
   });
   if (!stepped) {
-    return std::unexpected(path + ": the step record of its run (commit " + short_commit(commit) +
-                           ", its binary_sha256) is not in results/" + std::string(label) +
-                           "/records/");
+    return std::unexpected(no_step_record(label, commit));
   }
   return std::optional<ResultsFile>(std::move(*file));
 }
@@ -4646,11 +4669,18 @@ std::expected<std::string, std::string> verdict_figures(const std::vector<Report
          "): novec " + c->at("novec") + " " + unit + " (" + *novec + "), " + plain;
 }
 
+constexpr std::string_view kOffRatio =
+    "the scalar with the vectorisers off (two binaries of one commit)";
+
 // SIMD-1's ratios from the summary, each over the widest lanes: each kernel's novec, plain and
 // one lane, and each pricing workload's scalar as built, scalar with the vectorisers off and one
-// lane. A ratio the summary does not judge is given with its mark and reason.
+// lane. A ratio the summary does not judge is given with its mark and reason; but where the
+// page does not publish the second build's rows (`unpublished` is the page's why), the ratio
+// as built stands alone with that why, and a summary that gives the ratio over them, or does
+// not judge it for its unit record's reason while the page publishes them, is refused.
 std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTable>& tables,
-                                                      const std::string& link) {
+                                                      const std::string& link,
+                                                      std::string_view unpublished) {
   std::string out = "registered run 5's summary (" + link + "), each over the widest lanes: ";
   const auto kernels = std::ranges::find(tables, "rerun_simd1", &ReportTable::name);
   const auto pricing = std::ranges::find(tables, "rerun_simd1_pricing", &ReportTable::name);
@@ -4675,12 +4705,48 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
     if (!c) {
       return std::unexpected(c.error());
     }
-    parts.push_back(
-        row.key + ": " +
-        ratio_words("the scalar as built", c->at("over_scalar_as_built"), c->at("reason")) + ", " +
-        ratio_words("the scalar with the vectorisers off (two binaries of one commit)",
-                    c->at("over_scalar_vectorisers_off"), c->at("reason")) +
-        ", " + ratio_words("one lane", c->at("over_lanes_1"), c->at("reason")));
+    const std::string& built = c->at("over_scalar_as_built");
+    const std::string& off = c->at("over_scalar_vectorisers_off");
+    const std::string& reason = c->at("reason");
+    std::string part = row.key + ": ";
+    std::string refused = "rerun_simd1_pricing, " + row.key + ": ";
+    if (built.starts_with("not-judged")) {  // the workload's step withdrawn in the first build
+      part += ratio_words("the scalar as built", built, reason);
+      part += ", ";
+      part += ratio_words(kOffRatio, off, reason);
+    } else if (!unpublished.empty()) {
+      if (!off.starts_with("not-judged")) {
+        refused += "the ratio over the scalar with the vectorisers off is ";
+        refused += off;
+        refused += ", a figure of the second build's rows, which are not published: ";
+        refused += unpublished;
+        return std::unexpected(refused);
+      }
+      part += "the scalar as built ";
+      part += built;
+      part += " alone (the second build's rows are not published: ";
+      part += unpublished;
+      part += ')';
+    } else if (off == "not-judged" && reason == "withdrawn") {
+      part += "the scalar as built ";
+      part += built;
+      part += ", the scalar with the vectorisers off not given (its step was withdrawn)";
+    } else if (off.starts_with("not-judged")) {
+      refused += "the ratio over the scalar with the vectorisers off is not judged (";
+      refused += reason;
+      refused += "), and the second build's rows are published";
+      return std::unexpected(refused);
+    } else {
+      part += "the scalar as built ";
+      part += built;
+      part += ", ";
+      part += kOffRatio;
+      part += ' ';
+      part += off;
+    }
+    part += ", ";
+    part += ratio_words("one lane", c->at("over_lanes_1"), reason);
+    parts.push_back(std::move(part));
   }
   for (std::size_t i = 0; i < parts.size(); ++i) {
     out += (i == 0 ? "" : "; ") + parts[i];
@@ -4692,14 +4758,15 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
 std::expected<void, std::string> simd1_rows(const std::string& label, const HostFiles& host,
                                             const std::vector<VerdictRow>& verdicts,
                                             const std::vector<ReportTable>& tables,
-                                            const std::string& link, RunRecords& runs) {
+                                            const std::string& link, const HostBuilds& builds,
+                                            RunRecords& runs) {
   const auto cites = [&](const VerdictRow& row) {
     return row.target == "SIMD-1" && row.host == label && run_file_cited(row, host);
   };
   if (std::ranges::none_of(verdicts, cites)) {
     return {};
   }
-  const auto figures = simd1_figures(tables, link);
+  const auto figures = simd1_figures(tables, link, builds.why);
   if (!figures) {
     return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
   }
@@ -4916,7 +4983,8 @@ std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
 std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const std::string& label,
                                               const HostFiles& host,
                                               const std::vector<VerdictRow>& verdicts,
-                                              const ResultsFile& summary, RunRecords& runs) {
+                                              const ResultsFile& summary, const HostBuilds& builds,
+                                              RunRecords& runs) {
   const std::string path = "results/" + label + std::string(kSummaryPath);
   const std::string link = "[" + path.substr(path.rfind('/') + 1) + "](" + path + ")";
   const auto tables = read_report(summary);
@@ -4945,13 +5013,14 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
   runs.reads[path] =
       "the verdicts it holds the rows of RNG-4 and RNG-1 to, and the figures beside "
       "the rows that cite the run's files";
-  return simd1_rows(label, host, verdicts, *tables, link, runs);
+  return simd1_rows(label, host, verdicts, *tables, link, builds, runs);
 }
 
 // Each host's step records and summary: the withdrawn steps' sentence, and the summary's verdicts
 // held against results/verdicts.csv.
 std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const Hosts& hosts,
-                                                 const std::vector<VerdictRow>& verdicts) {
+                                                 const std::vector<VerdictRow>& verdicts,
+                                                 const Builds& builds) {
   if (auto notes = check_run_notes(inputs, verdicts, hosts); !notes) {
     return std::unexpected(notes.error());
   }
@@ -4969,7 +5038,8 @@ std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const
     if (!file) {
       continue;
     }
-    if (auto held = hold_summary(inputs, label, host, verdicts, *file, runs); !held) {
+    if (auto held = hold_summary(inputs, label, host, verdicts, *file, builds.at(label), runs);
+        !held) {
       return std::unexpected(held.error());
     }
   }
@@ -6713,7 +6783,13 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "in its withdrawn and rerun cells, and on a host with its summary the row of the condition "
       "the summary judges holds no number in its note whether or not it cites one; the figures "
       "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
-      "each ratio it does not judge with its mark and reason, and a judged row's with its "
+      "each ratio it does not judge with its mark and reason, but a pricing workload's ratio "
+      "over the scalar with the vectorisers off where the page does not publish the second "
+      "build's rows: there the ratio over the first build's scalar stands alone with the "
+      "page's why, and the "
+      "summary does not give that ratio as a number, nor, where the page publishes those "
+      "rows, leave it unjudged for the record of the second build's pricer unit; and a "
+      "judged row's with its "
       "loops' lines of the compiler's record as the summary copies them, beside a link to "
       "that record, which the summary names and which is in the host's `records/` and of its "
       "binary. "
@@ -6734,7 +6810,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
       "figures and verdicts of a host's summary of registered run 5, which it takes as written "
       "(`scripts/simd_rerun_verdict.py --check` recomputes them from the run's files under "
-      "ctest); the "
+      "ctest), and the summary's reason for not judging the ratio over the second build's "
+      "rows where the page gives its own why; the "
       "words of a note on a row citing a file of registered run 5; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
       "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers, "
@@ -7048,7 +7125,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!builds) {
     return std::unexpected(builds.error());
   }
-  const auto recorded = run_records(inputs, hosts, *verdicts);
+  const auto recorded = run_records(inputs, hosts, *verdicts, *builds);
   const auto figures = recorded.and_then(
       [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
   if (!figures) {

@@ -3206,7 +3206,8 @@ TEST(TwoBuilds, EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsReco
 
 // The second build's rows are absent, with the reason under the table, when the record of its
 // pricer unit shows a vectorised loop or straight-line packing, or there is no such record of
-// the step record's second binary, or no step record, or no file of the second build.
+// the step record's second binary, or no file of the second build. A host with no step record
+// of its run is refused as its summary's check refuses it.
 TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean) {
   const auto absent = [](const DocsInputs& in, std::string_view why) {
     const auto docs = render_docs(in);
@@ -3248,6 +3249,11 @@ TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean)
   absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
   in = uncited();
   in.run_records.erase(std::string(kStepRecord));
+  const auto unstepped = render_docs(in);
+  ASSERT_FALSE(unstepped.has_value());
+  EXPECT_EQ(unstepped.error(), std::string(kSummary) + ": the step record of its run (commit " +
+                                   std::string(testing::kCommit).substr(0, 7) +
+                                   ", its binary_sha256) is not in results/linux-zen1/records/");
   in.run_records.erase(std::string(kSummary));
   const auto unrecorded = render_docs(in);
   ASSERT_FALSE(unrecorded.has_value());
@@ -3843,14 +3849,18 @@ TEST(RunSummary, NoFigureOfTheRunReachesARowByHand) {
                                "summary judges on a host with its summary");
 }
 
-// SIMD-1's row citing a file of the run carries the summary's ratios, each one the summary does
-// not judge with its mark and reason; a summary without SIMD-1's tables is refused.
+// SIMD-1's row citing a file of the run carries the summary's ratios, a kernel's the summary
+// does not judge with its mark and reason, and the pricing ratio as built alone where the
+// second build's rows are not published; a summary without SIMD-1's tables is refused.
 TEST(RunSummary, SimdOnesRowCitingTheRunCarriesTheSummarysRatios) {
   DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
   in.benchmarks += "\n### SIMD-1: lanes\n";
   state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
   in.verdicts +=
       "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  // The workload's first build, and no file of its second.
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
   in.run_records[std::string(kSummary)] =
       summary_text("missed", "linux-zen1", testing::kCommit, kSimd1Tables);
   const auto docs = render_docs(in);
@@ -3861,12 +3871,82 @@ TEST(RunSummary, SimdOnesRowCitingTheRunCarriesTheSummarysRatios) {
                       "loop is not vectorised), one lane 1.2; log: novec not judged "
                       "(not-judged-withdrawn: cpu5-busy), plain not judged (not-judged-withdrawn: "
                       "cpu5-busy), one lane not judged (not-judged-withdrawn: cpu5-busy); "
-                      "simd-european: the scalar as built 2.39, the scalar with the vectorisers "
-                      "off (two binaries of one commit) not judged (not-judged: unit-loop), one "
-                      "lane 1.1 |\n"))
+                      "simd-european: the scalar as built 2.39 alone (the second build's rows "
+                      "are not published: no file of it is in the tree), one lane 1.1 |\n"))
       << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "not-judged: ")) << docs->results_md;
   in.run_records[std::string(kSummary)] = summary_text("missed");
   expect_refused(in, std::string(kSummary) + ": no table rerun_simd1 and rerun_simd1_pricing");
+}
+
+// SIMD-1's pricing ratio as built stands alone with the page's own why where the page does not
+// publish the second build's rows; where it publishes them, the ratio over the scalar with the
+// vectorisers off is given, or said not given when that workload's step was withdrawn. A summary
+// that gives that ratio over rows the page does not publish, or does not judge it for its unit
+// record's reason over rows the page publishes, is refused.
+TEST(RunSummary, SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### SIMD-1: lanes\n";
+  state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
+  in.verdicts +=
+      "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 aadp::pricer::RunBatches draws.hpp:39 4\n");
+  const std::string summary = summary_text("missed", "linux-zen1", testing::kCommit, kSimd1Tables);
+  const auto pricing = [&summary](std::string_view row) {
+    return swapped(summary, "row simd-european 2.39 not-judged 1.1 unit-loop\n", row);
+  };
+  const auto expect_part = [](const DocsInputs& inputs, std::string_view part) {
+    const auto docs = render_docs(inputs);
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    EXPECT_TRUE(has(docs->results_md, "; simd-european: " + std::string(part) + " |\n"))
+        << docs->results_md;
+  };
+  const std::string at = std::string(kSummary) + ": rerun_simd1_pricing, simd-european: ";
+  const std::string why =
+      "the compiler's record of its pricer unit ([unit-vectorisation-pricer-1.txt](results/"
+      "linux-zen1/records/unit-vectorisation-pricer-1.txt)) shows a vectorised loop: "
+      "`aadp::pricer::RunBatches` at draws.hpp:39, 4 lanes; no straight-line packing";
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
+  expect_part(in, "the scalar as built 2.39 alone (the second build's rows are not published: " +
+                      why + "), one lane 1.1");
+  // The page says what the check holds of it, and that it does not read the summary's reason.
+  const auto words = render_docs(in);
+  ASSERT_TRUE(words.has_value()) << words.error();
+  EXPECT_TRUE(
+      has(words->results_md,
+          "there the ratio over the first build's scalar stands alone with the page's why, "
+          "and the summary does "
+          "not give that ratio as a number, nor, where the page publishes those rows, leave "
+          "it unjudged for the record of the second build's pricer unit"))
+      << words->results_md;
+  EXPECT_TRUE(has(words->results_md,
+                  "and the summary's reason for not judging the ratio over the second build's rows "
+                  "where the page gives its own why"))
+      << words->results_md;
+  in.run_records[std::string(kSummary)] = pricing("row simd-european 2.39 2.6 1.1 none\n");
+  expect_refused(in, at +
+                         "the ratio over the scalar with the vectorisers off is 2.6, a figure of "
+                         "the second build's rows, which are not published: " +
+                         why);
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  expect_part(in,
+              "the scalar as built 2.39, the scalar with the vectorisers off (two binaries of "
+              "one commit) 2.6, one lane 1.1");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 withdrawn\n");
+  expect_part(in,
+              "the scalar as built 2.39, the scalar with the vectorisers off not given (its "
+              "step was withdrawn), one lane 1.1");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
+  expect_refused(in, at + "the ratio over the scalar with the vectorisers off is not judged "
+                          "(record-shows-a-vectorised-loop), and the second build's rows are "
+                          "published");
 }
 
 // --- BENCHMARKS.md's figures of registered run 5 (results/benchmarks-figures.csv) ---

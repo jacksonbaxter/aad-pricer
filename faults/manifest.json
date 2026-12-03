@@ -18728,6 +18728,158 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unpublished-both-ratios",
+      "kind": "check",
+      "covers": "where the page does not publish the second build's rows, SIMD-1's pricing ratio as built stands alone with the page's why",
+      "bug": "The page's why is ignored: the summary's mark and key stand on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (!unpublished.empty()) {",
+          "replace": "    } else if (unpublished.size() > 4096) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unpublished-figure-accepted",
+      "kind": "check",
+      "covers": "a summary giving the ratio over the second build's rows where the page does not publish them is refused",
+      "bug": "A figure of rows the page says none of is on it is accepted and dropped silently.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!off.starts_with(\"not-judged\")) {",
+          "replace": "      if (off.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unjudged-published-accepted",
+      "kind": "check",
+      "covers": "a summary leaving the ratio over the second build's rows unjudged for its unit record where the page publishes them is refused",
+      "bug": "The summary and the page disagree on the second build and the tree passes.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (off.starts_with(\"not-judged\")) {",
+          "replace": "    } else if (off.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-withdrawn-off-step-refused",
+      "kind": "check",
+      "covers": "where the page publishes the second build's rows and the workload's second-build step was withdrawn, the ratio is said not given",
+      "bug": "A withdrawn second-build step refuses a correct tree.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (off == \"not-judged\" && reason == \"withdrawn\") {",
+          "replace": "    } else if (off == \"not-judged\" && reason == \"withdrawn-\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "host-builds-why-unkept",
+      "kind": "check",
+      "covers": "the page's why for the second build's rows is kept for SIMD-1's pricing ratio",
+      "bug": "The why stays in the paragraph only; the ratio takes the rows as published.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out.why = std::move(why);",
+          "replace": "    out.why.clear();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-why-unpassed",
+      "kind": "check",
+      "covers": "SIMD-1's ratios are given with the host's second build as the page has it",
+      "bug": "The host's second build does not reach SIMD-1's ratios.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto figures = simd1_figures(tables, link, builds.why);",
+          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-pricing-ratio-hold-unsaid",
+      "kind": "check",
+      "covers": "the page says what the check holds of SIMD-1's pricing ratio where the second build's rows are not published",
+      "bug": "The page leaves out the rule on the ratio over the second build's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"build's rows: there the ratio over the first build's scalar stands alone with the \"",
+          "replace": "      \"build's rows: \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-pricing-reason-unread-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read names the summary's reason where the page gives its own why",
+      "bug": "The page lets a reader think the summary's reason is held to the page's why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"ctest), and the summary's reason for not judging the ratio over the second build's \"",
+          "replace": "      \"ctest), and the summary's \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }
