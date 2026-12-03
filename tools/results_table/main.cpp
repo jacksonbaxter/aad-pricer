@@ -258,19 +258,26 @@ bool settle(const fs::path& path, std::string_view label, const std::string& wan
   return true;
 }
 
-// Every number of the generated pages by kind, one line each, and the total: what RESULTS.md's
-// "What the check holds" shows.
-void print_inventory(const std::vector<aadp::results::InventoryRow>& rows) {
-  std::size_t all = 0;
-  std::size_t held = 0;
+// Every number of the generated pages by kind, one line each, and their total; then, apart, the
+// numbers of BENCHMARKS.md's covered lines and their total: what RESULTS.md's "What the check
+// holds" shows.
+void print_inventory(const std::vector<aadp::results::InventoryRow>& rows,
+                     const std::vector<aadp::results::InventoryRow>& hand) {
+  const auto print = [](const std::vector<aadp::results::InventoryRow>& kinds,
+                        std::string_view total) {
+    std::size_t all = 0;
+    std::size_t held = 0;
+    for (const aadp::results::InventoryRow& row : kinds) {
+      std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
+      all += row.numbers;
+      held += row.held ? row.numbers : 0;
+    }
+    std::cout << total << "\t" << all << "\t" << held << " held by a check, " << all - held
+              << " by none\n";
+  };
   std::cout << "numbers\theld\tkind\n";
-  for (const aadp::results::InventoryRow& row : rows) {
-    std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
-    all += row.numbers;
-    held += row.held ? row.numbers : 0;
-  }
-  std::cout << "total\t" << all << "\t" << held << " held by a check, " << all - held
-            << " by none\n";
+  print(rows, "total");
+  print(hand, "BENCHMARKS.md covered lines");
 }
 
 // The first unfilled slot of a Markdown page of the tree, build and dot folders left out, as
@@ -425,7 +432,7 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   if (inventory) {
-    print_inventory(docs->inventory);
+    print_inventory(docs->inventory, docs->hand_inventory);
     return 0;
   }
   const fs::path readme_path = root / "README.md";

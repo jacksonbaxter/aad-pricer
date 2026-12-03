@@ -947,6 +947,11 @@ TEST(Table, DocsPrintsTheInventoryOfNumbers) {
   EXPECT_TRUE(out.starts_with("numbers\theld\tkind\n")) << out;
   EXPECT_TRUE(out.contains("\tno\tverdict rows' notes\n")) << out;
   EXPECT_TRUE(out.contains("\ntotal\t")) << out;
+  // BENCHMARKS.md's covered lines, a page by hand, after the total of the generated pages.
+  const std::size_t hand =
+      out.find("\nBENCHMARKS.md covered lines\t0\t0 held by a check, 0 by none\n");
+  EXPECT_NE(hand, std::string::npos) << out;
+  EXPECT_GT(hand, out.find("\ntotal\t")) << out;
 }
 
 // With WRITEUP.md in the tree the tool fills its two blocks, prints its word counts and needs its

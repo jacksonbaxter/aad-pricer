@@ -6400,13 +6400,15 @@ SecondBuildWords second_build_words(const VerdictRow& row, const Builds& builds)
           .note = "no verdict rests on the second build's rows (" + std::string(kOffWords) + ")"};
 }
 
-// The figures printed from registered run 5's summaries, among those computed from the files.
-void add_run_figures(std::vector<std::string>& computed, const HostRuns& runs) {
+// The figures printed from registered run 5's summaries, which the tool copies as written.
+std::vector<std::string> run_figures(const HostRuns& runs) {
+  std::vector<std::string> out;
   for (const auto& [label, run] : runs) {
     for (const auto& [row, figures] : run.figures) {
-      computed.push_back(figures);
+      out.push_back(figures);
     }
   }
+  return out;
 }
 
 // What the summary of a row's host says beside the row (`words`: why, or figures), or empty.
@@ -6561,10 +6563,12 @@ Repeated repeated_in_counts(const std::vector<VerdictRow>& rows,
 
 // Every number of the pages by kind. `computed` holds the pieces made from results and reference
 // files alone, but for the runs' conditions in words, which are counted apart wherever they are.
+// `copied` holds the figures printed from registered run 5's summaries, counted apart.
 std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::string>& computed,
+                                       const std::vector<std::string>& copied,
                                        const std::vector<std::string>& counts,
                                        const std::vector<VerdictRow>& rows,
-                                       const Conditions& conditions, const FigureCounts& figures) {
+                                       const Conditions& conditions) {
   std::vector<std::string> judged;
   std::vector<std::string> other;
   std::vector<std::string> runs;
@@ -6613,6 +6617,11 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
                  .held = true,
                  .by = "counted from faults/manifest.json by kind and by system",
                  .numbers = count_numbers(docs.fault_count)});
+  out.push_back(tally("registered run 5's figures, copied from each host's summary", true,
+                      "copied as written from `records/simd-rerun-summary.txt`, which "
+                      "`scripts/simd_rerun_verdict.py --check` recomputes from the run's files "
+                      "under ctest; this tool recomputes none of them",
+                      copied));
   std::size_t counted = 0;
   for (const InventoryRow& row : out) {
     counted += row.numbers;
@@ -6623,19 +6632,24 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
                  .held = true,
                  .by = "written by the code, compared by --check",
                  .numbers = all > counted ? all - counted : 0});
-  out.push_back({.kind = "BENCHMARKS.md's figures of registered run 5, read from results files",
-                 .held = true,
-                 .by = "each read as written by its row of results/benchmarks-figures.csv",
-                 .numbers = figures.read});
-  out.push_back({.kind = "BENCHMARKS.md's figures of registered run 5, given as literals",
-                 .held = false,
-                 .by = "results/benchmarks-figures.csv gives each one's reason; no file is read",
-                 .numbers = figures.literal});
   return out;
 }
 
+// The numbers of BENCHMARKS.md's covered lines, a page by hand, by kind.
+std::vector<InventoryRow> hand_inventory_of(const FigureCounts& figures) {
+  return {{.kind = "BENCHMARKS.md's figures of registered run 5, read from results files",
+           .held = true,
+           .by = "each read as written by its row of results/benchmarks-figures.csv",
+           .numbers = figures.read},
+          {.kind = "BENCHMARKS.md's figures of registered run 5, given as literals",
+           .held = false,
+           .by = "results/benchmarks-figures.csv gives each one's reason; no file is read",
+           .numbers = figures.literal}};
+}
+
 // RESULTS.md's last section: what --check holds and does not read, and the inventory of numbers.
-std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& inventory) {
+std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& inventory,
+                          const std::vector<InventoryRow>& hand) {
   std::size_t reportable = 0;
   std::size_t exported = 0;
   for (const auto& [label, host] : hosts) {
@@ -6718,9 +6732,19 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
       "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
       "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
+      "figures and verdicts of a host's summary of registered run 5, which it takes as written "
+      "(`scripts/simd_rerun_verdict.py --check` recomputes them from the run's files under "
+      "ctest); the "
       "words of a note on a row citing a file of registered run 5; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
-      "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers; "
+      "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers, "
+      "so neither a bullet of a covered section that names no host nor any text outside those "
+      "sections; the reason a `literal` row of that table gives, which it does not judge (a "
+      "literal is a figure that no file holds); whether the file a read row of that table names "
+      "is the file its sentence is about (the row is held to the file it names); a figure of "
+      "registered run 5 written in words, since the check counts numbers in digits; a figure of "
+      "the run in the note of a row that cites no file of the run, but for the row a summary "
+      "judges on a host with its summary; "
       "what a test row's tests assert, or whether they "
       "pass, which ctest checks; a curated file's figures against the run they came from; and "
       "whether an exported tree's contents are those of the commit it names. Of the " +
@@ -6728,17 +6752,29 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       " were run from an exported tree (`tree_state: exported`), whose commit the stamp takes "
       "from the tree's `COMMIT` file.\n\n"
       "Every number on the two generated pages, by kind (`aadp_results_table --docs . "
-      "--inventory` prints the same):\n\n"
-      "| numbers | kind | held by a check | how |\n|---|---|---|---|\n";
+      "--inventory` prints the same):\n\n";
   std::size_t held = 0;
   std::size_t unheld = 0;
-  for (const InventoryRow& row : inventory) {
-    (row.held ? held : unheld) += row.numbers;
-    out += "| " + std::to_string(row.numbers) + " | " + row.kind + " | " +
-           (row.held ? "yes" : "no") + " | " + row.by + " |\n";
-  }
-  return out + "\nHeld by a check: " + std::to_string(held) +
-         "; held by none: " + std::to_string(unheld) + ".\n";
+  const auto table = [&out](const std::vector<InventoryRow>& rows, std::size_t& yes,
+                            std::size_t& no) {
+    out += "| numbers | kind | held by a check | how |\n|---|---|---|---|\n";
+    for (const InventoryRow& row : rows) {
+      (row.held ? yes : no) += row.numbers;
+      out += "| " + std::to_string(row.numbers) + " | " + row.kind + " | " +
+             (row.held ? "yes" : "no") + " | " + row.by + " |\n";
+    }
+  };
+  table(inventory, held, unheld);
+  out += "\nHeld by a check: " + std::to_string(held) +
+         "; held by none: " + std::to_string(unheld) +
+         ".\n\nThe numbers of a page by hand, BENCHMARKS.md, on the lines "
+         "`results/benchmarks-figures.csv` covers, are on neither generated page and are counted "
+         "apart:\n\n";
+  std::size_t read = 0;
+  std::size_t literal = 0;
+  table(hand, read, literal);
+  return out + "\nOn BENCHMARKS.md's covered lines, read from a file: " + std::to_string(read) +
+         "; given as literals, held by none: " + std::to_string(literal) + ".\n";
 }
 
 std::expected<Runs, std::string> read_runs(const HeadlineSpec& spec, const DocsInputs& inputs) {
@@ -7041,10 +7077,11 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
                           "\n## Verdicts\n\n" + page_counts + "\n" + table + table_notes + "\n" +
                           oracle_runs,
             .inventory = {},
+            .hand_inventory = hand_inventory_of(*figures),
             .counts = readme_counts,
             .figures = headline_figures(spec->rows, cells)};
   std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs, table_notes};
-  add_run_figures(computed, *recorded);
+  const std::vector<std::string> copied = run_figures(*recorded);
   const auto sections =
       host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds, *recorded);
   if (!sections) {
@@ -7059,10 +7096,12 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::vector<std::string> counts = {readme_counts, page_counts};
   Docs whole = docs;
   for (int pass = 0; pass < 2; ++pass) {
-    whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
-    whole.inventory = inventory_of(whole, computed, counts, *verdicts, *conditions, *figures);
+    whole.results_md =
+        docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
+    whole.inventory = inventory_of(whole, computed, copied, counts, *verdicts, *conditions);
   }
-  whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
+  whole.results_md =
+      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
   if (auto screen = check_first_screen(whole.headline); !screen) {
     return std::unexpected(screen.error());
   }

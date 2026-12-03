@@ -14521,8 +14521,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "    print_inventory(docs->inventory);",
-          "replace": "    print_inventory({});"
+          "find": "    print_inventory(docs->inventory, docs->hand_inventory);",
+          "replace": "    print_inventory({}, {});"
         }
       ],
       "preset": "release",
@@ -18632,6 +18632,101 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "inventory-summary-figures-uncounted",
+      "kind": "check",
+      "covers": "the figures printed from registered run 5's summary are counted on a row of their own, as copied",
+      "bug": "The summary's figures fall into the generator's own text, counted as written by the code.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                      copied));",
+          "replace": "                      std::vector<std::string>(copied.begin(), copied.begin())));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "inventory-hand-page-uncounted",
+      "kind": "check",
+      "covers": "BENCHMARKS.md's numbers on its covered lines are counted apart, read and literal",
+      "bug": "The hand page's numbers are counted nowhere.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "            .hand_inventory = hand_inventory_of(*figures),",
+          "replace": "            .hand_inventory = hand_inventory_of({}),"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-summary-as-written-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read says that the tool takes the summary's figures and verdicts as written",
+      "bug": "The page lets a reader think the tool recomputes the summary's figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"figures and verdicts of a host's summary of registered run 5, which it takes as written \"",
+          "replace": "      \"figures and verdicts of a host's summary of registered run 5 \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-unheld-figures-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read names a figure of the run in words and one in the note of a row citing no file of the run",
+      "bug": "The page says nothing of the run's figures that no rule can see.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"registered run 5 written in words, since the check counts numbers in digits; a figure of \"",
+          "replace": "      \"registered run 5; a figure of \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-hand-inventory-unprinted",
+      "kind": "check",
+      "covers": "--inventory prints BENCHMARKS.md's covered lines' numbers apart, after the generated pages' total",
+      "bug": "--inventory leaves out the hand page's numbers.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  print(hand, \"BENCHMARKS.md covered lines\");",
+          "replace": "  (void)hand;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

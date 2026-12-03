@@ -392,6 +392,9 @@ struct Docs {
   // Every number of headline, fault_count and results_md by kind; the last row is the
   // generator's own text, what no other row counts, so the rows add up to every number on them.
   std::vector<InventoryRow> inventory;
+  // The numbers of BENCHMARKS.md, a page by hand, on the lines results/benchmarks-figures.csv
+  // covers: on neither generated page, so counted apart from them.
+  std::vector<InventoryRow> hand_inventory;
   std::string counts;                   // the line of every target's counts by machine
   std::vector<HeadlineFigure> figures;  // every computed headline row
 };

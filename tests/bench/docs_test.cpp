@@ -258,9 +258,8 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "22 held: the generator's own text (headings, sentences, links, this section)\n"
-    "0 held: BENCHMARKS.md's figures of registered run 5, read from results files\n"
-    "0 not held: BENCHMARKS.md's figures of registered run 5, given as literals\n";
+    "0 held: registered run 5's figures, copied from each host's summary\n"
+    "28 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -3727,6 +3726,21 @@ TEST(RunSummary, TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord) {
   read.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = 3});
   const auto docs = render_docs(read);
   ASSERT_TRUE(docs.has_value()) << docs.error();
+  // The summary's figures are counted on a row of their own, as copied, and the page says that
+  // the tool takes them as written.
+  const std::string& page = docs->results_md;
+  const std::size_t from = page.find("registered run 5's summary ([");
+  ASSERT_NE(from, std::string::npos) << page;
+  const auto copied = std::ranges::find(
+      docs->inventory, "registered run 5's figures, copied from each host's summary",
+      &InventoryRow::kind);
+  ASSERT_NE(copied, docs->inventory.end());
+  EXPECT_EQ(copied->numbers, count_numbers(page.substr(from, page.find(" |\n", from) - from)));
+  EXPECT_TRUE(copied->by.contains("this tool recomputes none of them")) << copied->by;
+  EXPECT_TRUE(has(page,
+                  "the figures and verdicts of a host's summary of registered run 5, which it "
+                  "takes as written"))
+      << page;
   EXPECT_TRUE(has(docs->results_md, "[simd-vectorisation-1.txt](" + std::string(kLoopRecord) +
                                         "), for the lines of RNG-4's and RNG-1's loops beside "
                                         "their judged rows, as the summary copies them"))
@@ -3806,7 +3820,7 @@ TEST(RunSummary, ANoteOnARowCitingTheRunHoldsNoFigure) {
 TEST(RunSummary, NoFigureOfTheRunReachesARowByHand) {
   const std::string both = run_files({kNovec, kPlain});
   const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1 (47 scalar): ";
-  // The reviewer's first case: the runs cells of the judged row, which cites the run's files.
+  // A figure in the runs cells of the judged row, which cites the run's files.
   DocsInputs runs = summary_inputs("missed", both);
   const std::string judged = "47 scalar,missed,files," + both + ",,,,";
   runs.verdicts = swapped(runs.verdicts, judged,
@@ -3814,7 +3828,7 @@ TEST(RunSummary, NoFigureOfTheRunReachesARowByHand) {
   expect_refused(runs, at + "it cites " + std::string(kNovec) +
                            ", a file of registered run 5, and its withdrawn or rerun cell is not "
                            "empty");
-  // The second: the judged row waiting, citing no file, with a figure in its note.
+  // The judged row waiting, citing no file, with a figure in its note.
   DocsInputs waiting = summary_inputs("not-judged-withdrawn", run_files({kPlain}), "waiting");
   waiting.files.erase(std::ranges::find(waiting.files, std::string(kNovec), &DocsFile::name));
   waiting.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
@@ -3880,25 +3894,55 @@ DocsInputs figure_inputs(std::string_view rows) {
 
 constexpr std::string_view kBarRow = "BENCHMARKS.md,<line>,47,literal,,the target's bar\n";
 
-std::size_t inventory_numbers(const Docs& docs, std::string_view kind) {
-  const auto row = std::ranges::find(docs.inventory, kind, &InventoryRow::kind);
-  return row == docs.inventory.end() ? 0 : row->numbers;
+std::size_t inventory_numbers(const std::vector<InventoryRow>& rows, std::string_view kind) {
+  const auto row = std::ranges::find(rows, kind, &InventoryRow::kind);
+  return row == rows.end() ? 0 : row->numbers;
 }
 
 // Each number of a line stating a row that cites the run is in a row of the table: read as written
-// from the file it names, or a literal with its reason, counted as held by none.
+// from the file it names, or a literal with its reason, counted as held by none, apart from the
+// generated pages' numbers.
 TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
   const std::string summary(kSummary);
   const auto docs =
       render_docs(figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
                                 ",rerun_verdicts;RNG-4;novec\n"));
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_EQ(inventory_numbers(
-                *docs, "BENCHMARKS.md's figures of registered run 5, read from results files"),
-            1U);
   EXPECT_EQ(
-      inventory_numbers(*docs, "BENCHMARKS.md's figures of registered run 5, given as literals"),
+      inventory_numbers(docs->hand_inventory,
+                        "BENCHMARKS.md's figures of registered run 5, read from results files"),
       1U);
+  EXPECT_EQ(inventory_numbers(docs->hand_inventory,
+                              "BENCHMARKS.md's figures of registered run 5, given as literals"),
+            1U);
+  // The generated pages' rows and totals count the generated pages only.
+  std::size_t all = 0;
+  std::size_t held = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    EXPECT_FALSE(row.kind.starts_with("BENCHMARKS.md")) << row.kind;
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->fault_count) +
+                     count_numbers(docs->results_md));
+  EXPECT_TRUE(has(docs->results_md, "Held by a check: " + std::to_string(held) +
+                                        "; held by none: " + std::to_string(all - held) + ".\n"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "\nOn BENCHMARKS.md's covered lines, read from a file: 1; given as literals, "
+                  "held by none: 1.\n"))
+      << docs->results_md;
+  // What the table and the note rule do not hold, the page's list of what it does not read says.
+  for (const std::string_view unread :
+       {"so neither a bullet of a covered section that names no host nor any text outside those "
+        "sections; ",
+        "the reason a `literal` row of that table gives, which it does not judge",
+        "whether the file a read row of that table names is the file its sentence is about",
+        "a figure of registered run 5 written in words, since the check counts numbers in digits",
+        "a figure of the run in the note of a row that cites no file of the run, but for the row "
+        "a summary judges on a host with its summary; "}) {
+    EXPECT_TRUE(has(docs->results_md, unread)) << unread;
+  }
 
   const DocsInputs in = figure_inputs(kBarRow);
   const std::string line = std::to_string(line_number(in.benchmarks, "at 52.1 cycles"));
@@ -3930,7 +3974,7 @@ void expect_rendered(const DocsInputs& in) {
 
 TEST(BenchmarksFigures, EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine) {
   const std::string waiting = "- Waiting on `linux-zen1` for RNG-1.\n";
-  // The reviewer's case: RNG-1 not judged, its row waiting with no file, a figure on its line.
+  // RNG-1 not judged, its row waiting with no file, a figure on its line.
   DocsInputs unjudged = rng1_inputs("not-judged-withdrawn", "waiting");
   expect_rendered(unjudged);
   unjudged.benchmarks = swapped(unjudged.benchmarks, waiting,
@@ -4007,7 +4051,7 @@ TEST(RunSummary, TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy) {
     return in;
   };
   const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
-  // The reviewer's case: the widest step withdrawn, the stretch row on the one-lane file.
+  // The widest step withdrawn, the stretch row on the one-lane file.
   DocsInputs narrower = without_widest("withdrawn cpu5-busy");
   narrower.files.push_back(corrected_file(kLanes1, kOld, {"simd-math.inverse-normal-lanes-1"}));
   narrower.verdicts =
