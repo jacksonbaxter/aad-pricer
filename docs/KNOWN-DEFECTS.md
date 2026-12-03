@@ -409,7 +409,8 @@ looks like, not that it was one.
 runner's whole output and the end of the made-up project's log files, with tests (`MissingRows`,
 and a case of `Static`) and three faults (`fault-injection-missing-row-output-dropped`,
 `fault-injection-missing-row-log-dropped`, `fault-injection-missing-row-log-unguarded`), so a
-recurrence names its cause. Until one does, this entry stands.
+recurrence shows where the runner stopped, with what error, and the end of its logs. Until the
+cause is established, this entry stands.
 
 ## What changed in the measured binaries since the measured commit
 
