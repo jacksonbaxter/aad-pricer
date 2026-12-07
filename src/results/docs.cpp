@@ -4782,14 +4782,21 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
 
 constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
 
-// A list item of BENCHMARKS.md ("- ", "* ", "+ " or "N. "), at any depth, in a `### <id>:`
-// target's section or under a top-level `- B<n>.` bar item (the places measured_lines reads),
-// whatever its first word: its line, its target, the host labels it names, its text from after
-// its marker, and the line that continues it, or 0: a line that is neither a heading nor a list
-// item of its own, next after it, or indented after it and blank lines.
+// A line of BENCHMARKS.md, not blank, in a `### <id>:` target's section (from that heading to the
+// next heading of level 3 or higher: a deeper heading is a line of it) or under a top-level
+// `- B<n>.` bar item (the places measured_lines reads). A list item ("- ", "* ", "+ " or "N. ", at
+// any depth, outside a code fence), whatever its first word: its line, its target, the host
+// labels it names in backticks of their own, its text from after its marker, and the line that
+// continues it, or 0: a line that is neither a heading nor a list item of its own, next after
+// it, or indented after it and blank lines. Any other line: its line, its target and its text,
+// and whether it is exempt: a paragraph line (in the first column, a letter, a backtick or '['
+// first, next under a blank line, a heading or a paragraph line) or a table row ('|' first but
+// spaces), neither in a code fence.
 struct TargetBullet {
   MeasuredLine line;
   std::size_t continued = 0;
+  bool item = true;
+  bool exempt = false;
 };
 
 bool is_list_item(std::string_view body) {
@@ -4808,26 +4815,121 @@ std::optional<std::string_view> item_text(std::string_view body) {
   return body.substr(body.find(' ') + 1);
 }
 
-// Whether `text` holds `label` as a word of its own outside backticks: not in a code span, and
-// with no letter, digit, '-', '_' or '/' on either side.
+// Whether `label` is at `at` in `text` as a word of its own: no letter or digit on either side,
+// so beside '/', '-' or any other mark.
+bool label_at(std::string_view text, std::string_view label, std::size_t at) {
+  const std::size_t end = at + label.size();
+  return text.substr(at).starts_with(label) && (at == 0 || !is_alnum(text[at - 1])) &&
+         (end == text.size() || !is_alnum(text[end]));
+}
+
+// Whether `text` names `label`: holds it as a word of its own, in backticks or not.
+bool names_label(std::string_view text, std::string_view label) {
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (label_at(text, label, i)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether `text` holds `label` as a word of its own outside backticks: not in a code span.
 bool bare_label(std::string_view text, std::string_view label) {
-  const auto word = [](char c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
-           c == '_' || c == '/';
-  };
   bool code = false;
   for (std::size_t i = 0; i < text.size(); ++i) {
     if (text[i] == '`') {
       code = !code;
       continue;
     }
-    const std::size_t end = i + label.size();
-    if (!code && text.substr(i).starts_with(label) && (i == 0 || !word(text[i - 1])) &&
-        (end == text.size() || !word(text[end]))) {
+    if (!code && label_at(text, label, i)) {
       return true;
     }
   }
   return false;
+}
+
+// The first code span of `text` that holds `label` as a word of its own but is neither the label
+// alone nor a path of the repository under its folder, results/<label>/ with no space; or nullopt.
+std::optional<std::string_view> mixed_span(std::string_view text, std::string_view label) {
+  const std::string folder = "results/" + std::string(label) + "/";
+  for (std::size_t open = text.find('`'); open != std::string_view::npos;) {
+    const std::size_t close = text.find('`', open + 1);
+    if (close == std::string_view::npos) {
+      break;
+    }
+    const std::string_view span = text.substr(open + 1, close - open - 1);
+    const bool path = span.starts_with(folder) && !span.contains(' ');
+    if (span != label && !path && names_label(span, label)) {
+      return span;
+    }
+    open = text.find('`', close + 1);
+  }
+  return std::nullopt;
+}
+
+// `text` with the destination of each inline link (inline_link) that holds no space left out,
+// its text and brackets kept: such a destination is not read for a host's label, as no
+// destination is for numbers.
+std::string without_destinations(std::string_view text) {
+  std::string out;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const InlineLink link = text[at] == '[' ? inline_link(text, at, false) : InlineLink{};
+    if (link.end != std::string_view::npos) {
+      out += text.substr(at, link.close + 2 - at);
+      at = link.end;
+      continue;
+    }
+    out += text[at];
+    ++at;
+  }
+  return out;
+}
+
+// A code fence's opening run of three or more '`' or '~' at the start of `body`, or empty.
+std::string_view fence_run(std::string_view body) {
+  if (!body.starts_with("```") && !body.starts_with("~~~")) {
+    return {};
+  }
+  return body.substr(0, std::min(body.find_first_not_of(body.front()), body.size()));
+}
+
+// Whether each line of a page, taken in turn, is in a code fence, its opening and closing lines
+// among them: a run of three or more '`' or '~', closed by a run of the same character at least
+// as long with nothing after it but spaces, or by the page's end.
+struct Fences {
+  std::string_view open;  // the open fence's run, or empty
+
+  bool fenced(std::string_view body) {
+    const std::string_view run = fence_run(body);
+    const bool in = !open.empty() || !run.empty();
+    if (open.empty()) {
+      open = run;
+    } else if (run.starts_with(open) &&
+               body.substr(run.size()).find_first_not_of(' ') == std::string_view::npos) {
+      open = {};
+    }
+    return in;
+  }
+};
+
+// A heading moves the section: a "### <id>:" heading opens its target's; any other heading of
+// level 3 or higher ends a section; a deeper heading is a line of the section it is in.
+void enter_heading(std::string_view line, bool& in_target_section, std::string& target) {
+  const std::string_view text = heading_text(line);
+  const std::size_t colon = text.find(':');
+  const bool opens = line.starts_with("### ") && colon != std::string_view::npos &&
+                     is_target_id(text.substr(0, colon));
+  if (opens || !in_target_section || !line.starts_with("####")) {
+    in_target_section = opens;
+    target = opens ? std::string(text.substr(0, colon)) : std::string();
+  }
+}
+
+// Whether a line may open a paragraph by its first character: a letter, a backtick or '[' in the
+// first column.
+bool paragraph_first(std::string_view line) {
+  return !line.empty() && (is_letter(line.front()) || line.front() == '`' || line.front() == '[');
 }
 
 std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
@@ -4837,9 +4939,14 @@ std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
   std::size_t number = 0;
   bool after_bullet = false;
   bool blank_after_bullet = false;
+  Fences fences;
+  bool may_start = true;  // the line above is blank, a heading or a paragraph line
   for (const std::string_view line : lines(benchmarks)) {
     ++number;
     const std::string_view body = line.substr(std::min(line.find_first_not_of(' '), line.size()));
+    const bool fenced = fences.fenced(body);
+    const bool after_break = may_start;
+    may_start = body.empty();
     if (after_bullet && body.empty()) {
       blank_after_bullet = true;  // an indented line after blank lines stays in the item
       continue;
@@ -4850,40 +4957,105 @@ std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
     }
     after_bullet = false;
     blank_after_bullet = false;
-    if (line.starts_with('#')) {
-      const std::string_view text = heading_text(line);
-      const std::size_t colon = text.find(':');
-      in_target_section = line.starts_with("### ") && colon != std::string_view::npos &&
-                          is_target_id(text.substr(0, colon));
-      target = in_target_section ? std::string(text.substr(0, colon)) : std::string();
-      continue;
-    }
-    if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
+    const bool heading = !fenced && line.starts_with('#');
+    if (heading) {
+      enter_heading(line, in_target_section, target);
+    } else if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
       target = bar_item(line).value_or(std::string());
     }
-    const auto text = item_text(body);
+    const auto text = fenced ? std::nullopt : item_text(body);
     if (!target.empty() && text) {
-      out.push_back({.line = read_measured_line(*text, number, target, ""), .continued = 0});
+      out.push_back({.line = read_measured_line(*text, number, target, ""),
+                     .continued = 0,
+                     .item = true,
+                     .exempt = false});
       after_bullet = true;
+      continue;
+    }
+    const bool paragraph = !fenced && after_break && paragraph_first(line);
+    may_start = may_start || heading || paragraph;
+    if (!target.empty() && !body.empty()) {
+      out.push_back({.line = read_measured_line(line, number, target, ""),
+                     .continued = 0,
+                     .item = false,
+                     .exempt = paragraph || (!fenced && body.starts_with('|'))});
     }
   }
   return out;
 }
 
 // The lines of BENCHMARKS.md that results/benchmarks-figures.csv covers, by line number: each
-// bullet of a target's section that names a host on which the target's figures are registered
-// run 5's (a row of the target there cites a file of the run, or the target is one the host's
-// summary judges), and why the first such target and host are covered.
+// list item of a target's section that names in backticks a host on which the target's figures
+// are registered run 5's (a row of the target there cites a file of the run, or the target is one
+// the host's summary judges), and why the first such target and host are covered. Any other line
+// of the section naming that host is refused but a paragraph line or a table row.
 struct RunLines {
   std::map<std::size_t, std::string> lines;
   std::string first;
 };
 
-std::string bare_host_refusal(const TargetBullet& b, std::string_view host) {
+// The refusal of line `b`, which names `host` (`how`), in a section whose figures on the host
+// results/benchmarks-figures.csv covers, by the rule it breaks.
+std::string covered_line_refusal(const TargetBullet& b, std::string_view host, std::string_view how,
+                                 std::string_view rule) {
   return "BENCHMARKS.md: line " + std::to_string(b.line.line) + " names " + std::string(host) +
-         " outside backticks, in the section of " + b.line.target + ", whose figures on " +
-         std::string(host) +
-         " results/benchmarks-figures.csv covers: a host is written in backticks";
+         std::string(how) + ", in the section of " + b.line.target + ", whose figures on " +
+         std::string(host) + " results/benchmarks-figures.csv covers: " + std::string(rule);
+}
+
+std::string bare_host_refusal(const TargetBullet& b, std::string_view host) {
+  return covered_line_refusal(b, host, " outside backticks", "a host is written in backticks");
+}
+
+// Why a line of a covered section that names a covered host is refused, or nullopt for a list
+// item read whole (one line, naming the host in backticks of its own, every other occurrence of
+// the label in a path under its folder) and for an exempt line. `shown` is the line's text
+// without its links' destinations.
+std::optional<std::string> named_line_refusal(const TargetBullet& b, std::string_view shown,
+                                              const std::string& host) {
+  if (b.exempt) {
+    return std::nullopt;
+  }
+  if (!b.item) {
+    return covered_line_refusal(
+        b, host, "",
+        "a line there that names a covered host is a list item (\"- \", \"* \", \"+ \" or "
+        "\"N. \"), a paragraph line (a letter, a backtick or '[' in the first column, under a "
+        "blank line, a heading or a paragraph line) or a table row");
+  }
+  if (std::ranges::count(b.line.text, '`') % 2 != 0) {
+    return covered_line_refusal(b, host, " on a line with an odd number of backticks",
+                                "a code span is closed on its line");
+  }
+  if (bare_label(shown, host)) {
+    return bare_host_refusal(b, host);
+  }
+  if (const auto span = mixed_span(shown, host)) {
+    return covered_line_refusal(b, host, " in `" + std::string(*span) + "`",
+                                "a host is written in backticks of its own, or in a path under "
+                                "results/" +
+                                    host + "/");
+  }
+  if (!std::ranges::contains(b.line.hosts, host)) {
+    return covered_line_refusal(b, host, " only in a path",
+                                "a list item there names the host in backticks of its own");
+  }
+  return std::nullopt;
+}
+
+// Why line `b` is refused for a covered (target, host) whose host it names, or nullopt.
+std::optional<std::string> covered_hosts_refusal(
+    const TargetBullet& b, const std::set<std::pair<std::string, std::string>>& covered) {
+  const std::string shown = without_destinations(b.line.text);
+  for (const auto& [target, host] : covered) {
+    if (target != b.line.target || !names_label(shown, host)) {
+      continue;
+    }
+    if (auto refusal = named_line_refusal(b, shown, host)) {
+      return refusal;
+    }
+  }
+  return std::nullopt;
 }
 
 std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs,
@@ -4910,10 +5082,11 @@ std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs
     }
   }
   for (const TargetBullet& b : target_bullets(inputs.benchmarks)) {
-    for (const auto& [target, host] : covered) {
-      if (target == b.line.target && bare_label(b.line.text, host)) {
-        return std::unexpected(bare_host_refusal(b, host));
-      }
+    if (auto refusal = covered_hosts_refusal(b, covered)) {
+      return std::unexpected(std::move(*refusal));
+    }
+    if (!b.item) {
+      continue;
     }
     const bool on = std::ranges::any_of(b.line.hosts, [&](const std::string& host) {
       return covered.contains({b.line.target, host});
@@ -6843,14 +7016,22 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "loops' lines of the compiler's record as the summary copies them, beside a link to "
       "that record, which the summary names and which is in the host's `records/` and of its "
       "binary. "
-      "Each bullet of BENCHMARKS.md that names a host, in the section of a target whose "
-      "figures on that host are registered run 5's (a row of the target there cites a file of "
-      "the run, or the target is RNG-4 or RNG-1 and the host has its summary), is one line, and "
+      "In BENCHMARKS.md, in the section of a target whose figures on a host are registered run "
+      "5's (a row of the target there cites a file of the run, or the target is RNG-4 or RNG-1 "
+      "and the host has its summary), from the target's `###` heading to the next `#`, `##` "
+      "or `###` heading, each line that names the host, in backticks or not, beside \"/\" or "
+      "any other mark, is read, not read or refused. A list item (\"- \", \"* \", \"+ \" or "
+      "\"N. \", at any depth) of one line naming the host in backticks of its own is read: it "
       "has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
-      "a literal with its reason, counted below as held by none; a list item of such a "
+      "a literal with its reason, counted below as held by none. A paragraph line (in the first "
+      "column, beginning with a letter, a backtick or \"[\", under a blank line, a heading or "
+      "another paragraph line) or a table row is not read. Every other line naming the host "
+      "there is refused: a line under a list item, indented or not, a line in a code fence or a "
+      "quote, a heading, an item with another marker. A list item of such a "
       "section that writes that host's label outside backticks is refused, a host being "
-      "named in backticks. "
+      "named in backticks of its own or in a path under the host's `results/` folder, and so "
+      "is one with an odd number of backticks. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
       "by the system a fault is marked for, and each fault-injection report's counts, from its "
       "lines, the faults for another system counted apart from those run. "
@@ -6867,8 +7048,11 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "words of a note on a row citing a file of registered run 5; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
       "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers, "
-      "so neither a bullet of a covered section that names no host nor any text outside those "
-      "sections; the reason a `literal` row of that table gives, which it does not judge (a "
+      "so neither a line of a covered section that names no host, nor a paragraph line or a "
+      "table row there that names one, nor any text outside those sections; the destination of "
+      "a link in those sections, from \"](\" to the next \")\", which is not read for numbers "
+      "and, holding no space, not for a host's name; the reason a `literal` "
+      "row of that table gives, which it does not judge (a "
       "literal is a figure that no file holds); whether the file a read row of that table names "
       "is the file its sentence is about (the row is held to the file it names); a figure of "
       "registered run 5 written in words, since the check counts numbers in digits; a figure of "

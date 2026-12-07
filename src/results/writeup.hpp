@@ -87,6 +87,18 @@ struct FigureCounts {
   std::size_t literal = 0;
 };
 
+// An inline link whose text opens at `at` ('['): `close`, the first ']' after it, which "("
+// follows, and `end`, the next ')', which ends the link's destination, holding no space unless
+// `spaces`. Both are npos where `at` opens no such link. A destination is read neither for
+// numbers nor for words (spaces or not), nor, in a covered section of BENCHMARKS.md, for a host's
+// label (with no space).
+struct InlineLink {
+  std::size_t close = std::string_view::npos;
+  std::size_t end = std::string_view::npos;
+};
+
+InlineLink inline_link(std::string_view text, std::size_t at, bool spaces);
+
 std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
     std::string_view benchmarks);

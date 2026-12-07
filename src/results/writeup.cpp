@@ -481,11 +481,9 @@ std::string readable(std::string_view text) {
       continue;
     }
     if (text[at] == '[') {
-      const std::size_t close = text.find(']', at + 1);
-      const std::size_t target_end =
-          close == std::string_view::npos || close + 1 >= text.size() || text[close + 1] != '('
-              ? std::string_view::npos
-              : text.find(')', close + 2);
+      const InlineLink link = inline_link(text, at, true);
+      const std::size_t close = link.close;
+      const std::size_t target_end = link.end;
       if (target_end != std::string_view::npos) {
         out += text.substr(at + 1, close - at - 1);
         at = target_end + 1;
@@ -815,6 +813,19 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
 }
 
 }  // namespace
+
+InlineLink inline_link(std::string_view text, std::size_t at, bool spaces) {
+  const std::size_t close = text.find(']', at + 1);
+  if (close == std::string_view::npos || !text.substr(close).starts_with("](")) {
+    return {};
+  }
+  const std::size_t end = text.find(')', close + 2);
+  if (end == std::string_view::npos ||
+      (!spaces && text.substr(close + 2, end - close - 2).contains(' '))) {
+    return {};
+  }
+  return {.close = close, .end = end};
+}
 
 std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,

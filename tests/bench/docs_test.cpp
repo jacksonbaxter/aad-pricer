@@ -4051,8 +4051,8 @@ TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
       << docs->results_md;
   // What the table and the note rule do not hold, the page's list of what it does not read says.
   for (const std::string_view unread :
-       {"so neither a bullet of a covered section that names no host nor any text outside those "
-        "sections; ",
+       {"so neither a line of a covered section that names no host, nor a paragraph line or a "
+        "table row there that names one, nor any text outside those sections; ",
         "the reason a `literal` row of that table gives, which it does not judge",
         "whether the file a read row of that table names is the file its sentence is about",
         "a figure of registered run 5 written in words, since the check counts numbers in digits",
@@ -4167,8 +4167,10 @@ TEST(BenchmarksFigures, EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefus
   const auto docs = render_docs(uncovered);
   ASSERT_TRUE(docs.has_value()) << docs.error();
   EXPECT_TRUE(has(docs->results_md,
-                  "a list item of such a section that writes that host's label outside "
-                  "backticks is refused, a host being named in backticks. "))
+                  "A list item of such a section that writes that host's label outside "
+                  "backticks is refused, a host being named in backticks of its own or in a path "
+                  "under the host's `results/` folder, and so is one with an odd number of "
+                  "backticks. "))
       << docs->results_md;
 
   for (const std::string_view blanks : {"\n", "\n\n"}) {
@@ -4182,6 +4184,124 @@ TEST(BenchmarksFigures, EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefus
                               "covered bullet is one line");
   }
   expect_rendered(on("- On `linux-zen1`, novec in words\n\n41.2 cycles a value.\n"));
+}
+
+// The refusal of the line of `in`'s BENCHMARKS.md that holds `part`, which names linux-zen1 in
+// RNG-4's section (`how`), by the rule it breaks.
+std::string refusal_of(const DocsInputs& in, std::string_view part, std::string_view how,
+                       std::string_view rule) {
+  return "BENCHMARKS.md: line " + std::to_string(line_number(in.benchmarks, part)) +
+         " names linux-zen1" + std::string(how) +
+         ", in the section of RNG-4, whose figures on linux-zen1 "
+         "results/benchmarks-figures.csv covers: " +
+         std::string(rule);
+}
+
+constexpr std::string_view kUnreadLine =
+    "a line there that names a covered host is a list item (\"- \", \"* \", \"+ \" or \"N. \"), "
+    "a paragraph line (a letter, a backtick or '[' in the first column, under a blank line, a "
+    "heading or a paragraph line) or a table row";
+
+// Every line of a covered section that names the host, in any dress, is read, not read or
+// refused. The section runs to the next heading of level 3 or higher. A list item of one line
+// naming the host in backticks of its own is read; a paragraph line or a table row is not; any
+// other line naming it is refused: one under a list item that names no host, lazy, indented or
+// after a blank line, an item with a marker the tool does not know, a line in a code fence or a
+// quote, a heading. On a read item the label in another dress is refused, beside "/" too, but in
+// a path under the host's folder, and so is an odd number of backticks. A link's destination
+// with no space is not read for the label, as it is not for numbers.
+TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused) {
+  const auto on = [](std::string_view lines) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += lines;
+    return in;
+  };
+  const std::string line = "On `linux-zen1`, novec 41.2 cycles a value.\n";
+  const auto unread = [&](const std::string& lines) {
+    const DocsInputs in = on(lines);
+    expect_refused(in, refusal_of(in, "novec 41.2", "", kUnreadLine));
+  };
+  // Under a list item that names no host: lazy, indented, or indented after a blank line.
+  for (const std::string_view under : {"", "  ", "\n  "}) {
+    unread("- Measured by `aadp_bench_simd`,\n" + std::string(under) +
+           "on `linux-zen1`, novec 41.2 cycles a value.\n");
+  }
+  // A marker the tool does not know, a quote, a code fence, a heading.
+  for (const std::string_view marker : {"1) ", "-\t", "\t- ", "> ", "#### "}) {
+    unread("\n" + std::string(marker) + line);
+  }
+  unread("\n```\n" + line + "```\n");
+
+  // A "####" heading does not end the section; a "###" heading does.
+  DocsInputs deeper = on("\n#### Per kernel\n\n- " + line);
+  expect_refused(deeper, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(deeper.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(deeper, "novec 41.2", {"41.2"});
+  expect_rendered(deeper);
+  expect_rendered(on("\n### Per kernel\n\n- " + line));
+
+  // A paragraph line, after a blank line or another paragraph line, and a table row: not read.
+  expect_rendered(on("\n" + line));
+  expect_rendered(on("\nThe kernels ran twice.\n" + line));
+  expect_rendered(on("\n| `linux-zen1` | novec 41.2 |\n"));
+
+  // On a list item: "/" is no part of a word, so both hosts are named, outside backticks.
+  const DocsInputs slash = on("- On linux-zen1/mac-m4max, novec 41.2 cycles a value.\n");
+  expect_refused(slash, refusal_of(slash, "novec 41.2", " outside backticks",
+                                   "a host is written in backticks"));
+  const DocsInputs mixed = on("- On `linux-zen1 novec`, 41.2 cycles a value.\n");
+  expect_refused(mixed, refusal_of(mixed, "41.2 cycles", " in `linux-zen1 novec`",
+                                   "a host is written in backticks of its own, or in a path "
+                                   "under results/linux-zen1/"));
+  DocsInputs path =
+      on("- On `linux-zen1`, novec 41.2 cycles a value, in `results/linux-zen1/a.txt`.\n");
+  literal_figures(path, "novec 41.2", {"41.2"});
+  expect_rendered(path);
+  // The page says what is read, what is not and what is refused.
+  const auto docs = render_docs(path);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  for (const std::string_view words :
+       {"A paragraph line (in the first column, beginning with a letter, a backtick or \"[\", "
+        "under a blank line, a heading or another paragraph line) or a table row is not read. "
+        "Every other line naming the host there is refused: ",
+        "nor a paragraph line or a table row there that names one, nor any text outside those "
+        "sections; the destination of a link in those sections, from \"](\" to the next \")\", "
+        "which is not read for numbers and, holding no space, not for a host's name; "}) {
+    EXPECT_TRUE(has(docs->results_md, words)) << words;
+  }
+  const DocsInputs only = on("- In `results/linux-zen1/a.txt`, novec 41.2 cycles a value.\n");
+  expect_refused(only, refusal_of(only, "novec 41.2", " only in a path",
+                                  "a list item there names the host in backticks of its own"));
+  // A link's destination, from "](" to the next ")" with no space, is not read for the label, and
+  // no destination is read for numbers; the link's text is read as any text is.
+  const std::string run = "([the run](docs/REGISTERED-RUNS.md#1-on-linux-zen1)).\n";
+  DocsInputs linked = on("- On `linux-zen1`, novec 41.2 cycles a value " + run);
+  expect_refused(linked, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(linked.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(linked, "novec 41.2", {"41.2"});
+  expect_rendered(linked);
+  expect_rendered(on("- On every host, novec 41.2 cycles a value " + run));
+  for (const std::string_view dress :
+       {"([the run](docs/a b#1-on-linux-zen1)).\n", "([the run](docs/a#1-on-linux-zen1.\n",
+        "([the late run on linux-zen1](docs/NOTES.md#the-late-run)).\n"}) {
+    const DocsInputs not_destination =
+        on("- On every host, novec 41.2 cycles a value " + std::string(dress));
+    expect_refused(not_destination, refusal_of(not_destination, "novec 41.2", " outside backticks",
+                                               "a host is written in backticks"));
+  }
+  DocsInputs spaced = on("- On `linux-zen1`, novec 41.2 cycles a value ([the run](docs/a b#2)).\n");
+  literal_figures(spaced, "novec 41.2", {"41.2"});
+  expect_rendered(spaced);  // a destination with a space is not read for numbers either
+
+  // A stray backtick hides no label.
+  DocsInputs stray =
+      on("- On `linux-zen1`, novec 41.2 cycles a value; ` plain on linux-zen1, 48.3.\n");
+  literal_figures(stray, "novec 41.2", {"41.2", "48.3"});
+  expect_refused(stray,
+                 refusal_of(stray, "novec 41.2", " on a line with an odd number of backticks",
+                            "a code span is closed on its line"));
 }
 
 // A summary is its host's, of the run whose files the host has, beside its step record.

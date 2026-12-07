@@ -18908,8 +18908,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (target == b.line.target && bare_label(b.line.text, host)) {",
-          "replace": "      if (target == b.line.target && bare_label(b.line.text, host) && host.empty()) {"
+          "find": "  if (bare_label(shown, host)) {",
+          "replace": "  if (bare_label(shown, host) && host.empty()) {"
         }
       ],
       "preset": "release",
@@ -18993,6 +18993,139 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-deeper-heading-ends-section",
+      "kind": "check",
+      "covers": "a covered section runs to the next heading of level 3 or higher: a \"####\" heading does not end it",
+      "bug": "A figure of the run under a sub-heading of a covered section stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (opens || !in_target_section || !line.starts_with(\"####\")) {",
+          "replace": "  if (opens || !in_target_section || line.starts_with('#')) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-host-beside-slash-unnamed",
+      "kind": "check",
+      "covers": "a host's label beside \"/\" names the host: \"linux-zen1/mac-m4max\" names both",
+      "bug": "A host written beside a slash escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         (end == text.size() || !is_alnum(text[end]));",
+          "replace": "         (end == text.size() || (!is_alnum(text[end]) && text[end] != '/'));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-unknown-marker-exempt",
+      "kind": "check",
+      "covers": "a line of a covered section naming the host with a list marker the tool does not know (\"1) \") is refused",
+      "bug": "An item written \"1) \" is taken for a paragraph line and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(is_letter(line.front()) ||",
+          "replace": "(is_alnum(line.front()) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-line-under-uncovered-item-exempt",
+      "kind": "check",
+      "covers": "a line directly under a list item that names no host, naming the host itself, is refused even in the first column",
+      "bug": "A lazy line under an item that names no host is taken for a paragraph line and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool after_break = may_start;",
+          "replace": "    const bool after_break = may_start || !line.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-stray-backtick-accepted",
+      "kind": "check",
+      "covers": "a list item of a covered section naming the host with an odd number of backticks is refused",
+      "bug": "A stray backtick hides a host's label written outside backticks after it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (std::ranges::count(b.line.text, '`') % 2 != 0) {",
+          "replace": "  if (std::ranges::count(b.line.text, '`') % 2 != 0 && b.line.line == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-link-text-unread",
+      "kind": "check",
+      "covers": "only a link's destination is skipped when the tool looks for a host's label: the link's text is read",
+      "bug": "A host named outside backticks in a link's text escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out += text.substr(at, link.close + 2 - at);",
+          "replace": "      out += \"](\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-link-destination-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what it does not read says a link's destination is not read for numbers nor, with no space, for a host's name",
+      "bug": "The page leaves out that a host named in a link's destination is not read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"a link in those sections, from \\\"](\\\" to the next \\\")\\\", which is not read for numbers \"",
+          "replace": "      \"a link in those sections, \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
