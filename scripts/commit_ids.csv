@@ -1,10 +1,13 @@
 # The commit ids in scripts/measured_sources.csv are the ones the results files carry, of this
 # repository's history before it was rewritten (the rewritten history was published on
 # 2026-12-05). A row gives, for one such id (cited_id), the commit of this history with the same
-# tree (commit) and that tree (tree), sorted by cited_id. The set of ids is the table's: scripts/check_measured_sources.py
-# refuses a row for an id the table does not carry. The longer account is in docs/KNOWN-DEFECTS.md.
+# tree (commit) and that tree (tree), sorted by cited_id. A row may carry an id the table carries
+# (in full) or an id docs/REGISTERED-RUNS.md cites (as it cites it, at least 7 hex digits);
+# scripts/check_measured_sources.py refuses a row for any other id. The longer account is in
+# docs/KNOWN-DEFECTS.md.
 cited_id,commit,tree
 4e27cdd8dd23e47e44bb807fbcd44ddc22da74c6,45d4af9d5c26a0567933a9f9717050774ee68fdb,f8a0341e7050ddd0bca04149c30bda698e915cfc
+8425f76,6791f36bfb6f26dce8509a4dc524b9b70b026cac,80ba238da1fc6aa6381304cc8d2a325c777da503
 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,c7047895ceaf06023eb59b1020786ea1b93b36f4,d56718f72a2315428cdd71351969405bff82fa0c
 b0309161e9b27bfed3d0c6841104e92d1eb4b800,ce7ce606fdc8838215a7369d742c190480d4c325,5fe80f862d11c9d1068288206c684658cf67eaaf
 b3b7e94d0965fe2f49ac12df7fc497d6fbd635ab,d48b7b823e2d166765eab27291f9ca27e5fd4d67,bc218ce3296fad2c30538fe5b40ac0dd19f6a1f0

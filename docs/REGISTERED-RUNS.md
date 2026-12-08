@@ -1375,3 +1375,17 @@ before that estimate, as a judgement from the record made before this entry (the
 vectorised 4 wide, straight-line packing in Philox's rounds), the workloads' step counts and the
 diagnosis's `scalar-inline` figures; nothing was computed for them. The estimate was made
 afterwards, before this entry was committed, and the ranges were not changed.
+
+Added before the mac-m4max steps: (2026-12-08) the run's commit, after this repository's history was
+rewritten. I rewrote the history, changing nothing but the address each commit records for its
+author and committer, and published the rewritten history on 2026-12-05; every commit id changed
+with it and no tree did. `8425f76`, the commit the linux-zen1 window exported and the id that host's
+files carry in their `commit` line, is of the history before;
+[`scripts/commit_ids.csv`](../scripts/commit_ids.csv) gives the commit of this history with the same
+tree, `6791f36`. The mac-m4max night runs from the export of `8425f76` made on 2026-12-02, so its
+files carry that id as the linux-zen1 files do, and "One commit for both hosts" above stands as
+written. When the night's script starts, and again when its hold begins, before any step, every file
+of that export is compared with the tree of `6791f36`: computed from the files, not read from the
+export's own record of its commit. If one differs, nothing runs. That script is not in the
+repository, so a reader cannot rerun the comparison; the map's row (the commit and its tree) can be
+checked in any clone. No step, prediction, threshold or estimate of this entry changes.

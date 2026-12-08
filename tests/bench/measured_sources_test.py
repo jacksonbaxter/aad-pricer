@@ -490,9 +490,43 @@ def map_cases(scratch):
                              [[old, noted, tree[noted]], [gone, noted, tree[noted]]])
     expect("history: map rows not sorted by cited_id are refused",
            code == 2 and "the rows are not sorted by cited_id" in out)
+    form = "a row is not a cited id of 7 to 40 hex digits and two full commit hashes"
     code, out = history_with([a_row(old)], [[old, noted[:7], tree[noted]]])
-    expect("history: a map row with a short id is refused",
-           code == 2 and "a row is not three full commit hashes" in out)
+    expect("history: a map row with a short commit is refused", code == 2 and form in out)
+
+    # A row for an id the registrations page cites, in the form it cites it.
+    page = os.path.join(root, cms.REGISTRATIONS)
+    short, longer = "abcdef1", "abcdef12"
+    write(page, f"# Registered runs\n\nThe window exported `{short}`.\n")
+    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a short map row whose id the page cites passes",
+           code == 0 and "2 of the 2 commit(s) in scripts/commit_ids.csv read" in out)
+    code, out = history_with([a_row(old)], [[short, first, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a page's row whose commit has another tree fails",
+           code == 1 and f"FAIL scripts/commit_ids.csv: abcdef1 is read at {first[:7]}" in out)
+    write(page, "# Registered runs\n\nNo commit is named here.\n")
+    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a short map row whose id the page does not cite is refused",
+           code == 2 and "abcdef1 is not a commit the table carries or docs/REGISTERED-RUNS.md "
+           "cites" in out)
+    write(page, f"# Registered runs\n\nThe window exported `{longer}`.\n")
+    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a cited id found only inside a longer hex word is refused",
+           code == 2 and "abcdef1 is not a commit the table carries" in out)
+    write(page, f"# Registered runs\n\n`{short}` and `{longer}`.\n")
+    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
+                                            [longer, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a cited id that is a prefix of another row's is refused",
+           code == 2 and "scripts/commit_ids.csv: abcdef1 matches two rows" in out)
+    code, out = history_with([a_row(old)], [["abcdef", noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a cited id of fewer than 7 hex digits is refused", code == 2 and form in out)
+    os.remove(page)
     os.remove(os.path.join(root, cms.MAP))
 
 

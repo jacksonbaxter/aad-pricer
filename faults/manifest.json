@@ -13588,12 +13588,12 @@
     {
       "id": "measured-sources-map-stray-row",
       "kind": "check",
-      "covers": "scripts/commit_ids.csv holds only ids the table carries, scripts/check_measured_sources.py",
-      "bug": "A row of scripts/commit_ids.csv for an id the table does not carry is accepted.",
+      "covers": "scripts/commit_ids.csv holds only ids the table carries or docs/REGISTERED-RUNS.md cites, scripts/check_measured_sources.py",
+      "bug": "A row of scripts/commit_ids.csv for an id that neither the table carries nor docs/REGISTERED-RUNS.md cites is accepted.",
       "edits": [
         {
           "file": "scripts/check_measured_sources.py",
-          "find": "        if cited not in carried:",
+          "find": "        if cited not in carried and not cited_on_page(page, cited):",
           "replace": "        if False:"
         }
       ],
@@ -13618,7 +13618,7 @@
       "edits": [
         {
           "file": "scripts/check_measured_sources.py",
-          "find": "        if cited in ids:",
+          "find": "        if any(c.startswith(cited) or cited.startswith(c) for c in ids):",
           "replace": "        if False:"
         }
       ],
@@ -13632,6 +13632,56 @@
       ],
       "detect": "test",
       "reason": "^FAIL history: a cited id that matches two rows is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-prefix-rows",
+      "kind": "check",
+      "covers": "a cited id of scripts/commit_ids.csv is not a prefix of another row's, scripts/check_measured_sources.py",
+      "bug": "Only an equal cited id counts as matching two rows, so a short cited id that is a prefix of another row's is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if any(c.startswith(cited) or cited.startswith(c) for c in ids):",
+          "replace": "        if cited in ids:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a cited id that is a prefix of another row's is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-page-citation-unread",
+      "kind": "check",
+      "covers": "a row of scripts/commit_ids.csv for an id the table does not carry needs the registrations page's citation, scripts/check_measured_sources.py",
+      "bug": "Every id counts as cited by docs/REGISTERED-RUNS.md, so a row for an id that neither the table nor the page names is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
+          "replace": "    return True"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a short map row whose id the page does not cite is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
