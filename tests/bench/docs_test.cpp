@@ -2453,6 +2453,27 @@ TEST(Verdicts, MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor) {
   EXPECT_FALSE(lines[3].met);
 }
 
+// The "Measured" lines are read from the sections the figures' coverage reads: a line under a
+// deeper heading of a target's section is the target's, with its anchor; a line beginning "#"
+// that is no heading ends nothing; a line in a code fence, closed only by a run indented at most
+// three spaces, is no "Measured" line.
+TEST(Verdicts, MeasuredLinesFollowTheSectionsAndSkipFencedLines) {
+  const std::vector<MeasuredLine> lines = measured_lines(
+      "### AAD-1: barrier\n\n#### Per kernel\n\n- Measured on `linux-zen1`: 2.18, met.\n\n"
+      "```\n- Measured on `mac-m4max`: 3.0, missed.\n```\n\n#2 is below.\n"
+      "- Measured on `mac-m4max`: 1.5, met.\n\n### AAD-2: tape\n\n~~~~\n"
+      "- Measured on `linux-zen1`: 1.0, missed.\n    ~~~~\n"
+      "- Measured on `linux-zen1`: 1.1, missed.\n~~~~\n");
+  ASSERT_EQ(lines.size(), 2U);
+  EXPECT_EQ(lines[0].line, 5U);
+  EXPECT_EQ(lines[0].target, "AAD-1");
+  EXPECT_EQ(lines[0].anchor, "aad-1-barrier");
+  EXPECT_EQ(lines[1].line, 12U);
+  EXPECT_EQ(lines[1].target, "AAD-1");
+  EXPECT_EQ(lines[1].anchor, "aad-1-barrier");
+  EXPECT_EQ(lines[1].hosts, std::vector<std::string>{"mac-m4max"});
+}
+
 // "not met" states the other outcome, or none, and the word reader takes the word after "not";
 // so a verdict word just after "not" or "never" is refused, and the line must say met or missed.
 TEST(Verdicts, RefusesANegatedVerdictWord) {
@@ -4200,16 +4221,20 @@ std::string refusal_of(const DocsInputs& in, std::string_view part, std::string_
 constexpr std::string_view kUnreadLine =
     "a line there that names a covered host is a list item (\"- \", \"* \", \"+ \" or \"N. \"), "
     "a paragraph line (a letter, a backtick or '[' in the first column, under a blank line, a "
-    "heading or a paragraph line) or a table row";
+    "heading or a paragraph line) or a table row ('|' in the first column, under a blank line, a "
+    "heading, a paragraph line or a table row)";
 
 // Every line of a covered section that names the host, in any dress, is read, not read or
-// refused. The section runs to the next heading of level 3 or higher. A list item of one line
-// naming the host in backticks of its own is read; a paragraph line or a table row is not; any
-// other line naming it is refused: one under a list item that names no host, lazy, indented or
-// after a blank line, an item with a marker the tool does not know, a line in a code fence or a
-// quote, a heading. On a read item the label in another dress is refused, beside "/" too, but in
-// a path under the host's folder, and so is an odd number of backticks. A link's destination
-// with no space is not read for the label, as it is not for numbers.
+// refused. The section runs to the next heading of level 1 to 3, a heading being one to six "#"
+// and then a space, a tab or the line's end. A list item of one line naming the host in backticks
+// of its own is read; a paragraph line or a table row (in the first column, under a blank line, a
+// heading, a paragraph line or a table row) is not; any other line naming it is refused: one
+// under a list item that names no host, lazy, indented or after a blank line, an item with a
+// marker the tool does not know, a line in a code fence or a quote, a heading, a line beginning
+// "#" that is no heading. On a read item the label in another dress is refused, beside "/" too,
+// but in a path under the host's folder, and so is an odd number of backticks. A link's
+// destination with no space is not read for the label, as it is not for numbers, but for a link
+// in a code span or after an escaped "[".
 TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused) {
   const auto on = [](std::string_view lines) {
     DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
@@ -4226,11 +4251,23 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
     unread("- Measured by `aadp_bench_simd`,\n" + std::string(under) +
            "on `linux-zen1`, novec 41.2 cycles a value.\n");
   }
-  // A marker the tool does not know, a quote, a code fence, a heading.
-  for (const std::string_view marker : {"1) ", "-\t", "\t- ", "> ", "#### "}) {
+  // A "|" line is a table row only in the first column under a blank line, a heading, a paragraph
+  // line or a table row: directly under a list item, or indented after blank lines, it is not.
+  for (const std::string_view under : {"", "\n  ", "\n\n  "}) {
+    unread("- Measured by `aadp_bench_simd`,\n" + std::string(under) +
+           "| on `linux-zen1`, novec 41.2 |\n");
+  }
+  expect_rendered(
+      on("\nThe kernels ran twice.\n| `linux-zen1` | plain |\n| `linux-zen1` | "
+         "novec 41.2 |\n"));
+  // A marker the tool does not know, a quote, a code fence, a heading, and a line beginning "#"
+  // that is no heading ("#" and no space, seven "#").
+  for (const std::string_view marker : {"1) ", "-\t", "\t- ", "> ", "#### ", "#", "####### "}) {
     unread("\n" + std::string(marker) + line);
   }
   unread("\n```\n" + line + "```\n");
+  // A fence closes only on a run indented at most three spaces: a deeper run is a line of it.
+  unread("\n```\n    ```\n\n" + line + "```\n");
 
   // A "####" heading does not end the section; a "###" heading does.
   DocsInputs deeper = on("\n#### Per kernel\n\n- " + line);
@@ -4240,6 +4277,20 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
   literal_figures(deeper, "novec 41.2", {"41.2"});
   expect_rendered(deeper);
   expect_rendered(on("\n### Per kernel\n\n- " + line));
+  expect_rendered(on("\n###\tPer kernel\n\n- " + line));
+  // "#2 is below." is no heading: the item under it is read, and its figure held.
+  DocsInputs numbered = on("\n#2 is below.\n- " + line);
+  const std::string numbered_at =
+      "BENCHMARKS.md: line " + std::to_string(line_number(numbered.benchmarks, "novec 41.2"));
+  expect_refused(
+      numbered,
+      numbered_at + ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(numbered, "novec 41.2", {"41.2"});
+  expect_rendered(numbered);
+  numbered.benchmarks = swapped(numbered.benchmarks, "novec 41.2", "novec 41.3");
+  expect_refused(
+      numbered,
+      numbered_at + ": 41.3 is in no row of results/benchmarks-figures.csv for that line");
 
   // A paragraph line, after a blank line or another paragraph line, and a table row: not read.
   expect_rendered(on("\n" + line));
@@ -4263,11 +4314,19 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
   ASSERT_TRUE(docs.has_value()) << docs.error();
   for (const std::string_view words :
        {"A paragraph line (in the first column, beginning with a letter, a backtick or \"[\", "
-        "under a blank line, a heading or another paragraph line) or a table row is not read. "
-        "Every other line naming the host there is refused: ",
+        "under a blank line, a heading or another paragraph line) or a table row (\"|\" in the "
+        "first column, under a blank line, a heading, a paragraph line or another table row) is "
+        "not read. Every other line naming the host there is refused: ",
+        "to the next `#`, `##` or `###` heading (a heading is a line that begins with one to six "
+        "`#` and then a space, a tab or its end), ",
+        "a line in a code fence (from a run of three or more backticks or tildes indented at most "
+        "three spaces to a run of the same character at least as long, indented at most three "
+        "spaces, with nothing after it) or a quote, ",
         "nor a paragraph line or a table row there that names one, nor any text outside those "
-        "sections; the destination of a link in those sections, from \"](\" to the next \")\", "
-        "which is not read for numbers and, holding no space, not for a host's name; "}) {
+        "sections; a heading written by underlining its text with `=` or `-`, whose text is read "
+        "as a paragraph line, ending no section; the destination of a link in those sections, "
+        "from \"](\" to the next \")\", which is not read for numbers and, holding no space, for a "
+        "link outside every code span whose \"[\" is not escaped, not for a host's name; "}) {
     EXPECT_TRUE(has(docs->results_md, words)) << words;
   }
   const DocsInputs only = on("- In `results/linux-zen1/a.txt`, novec 41.2 cycles a value.\n");
@@ -4291,6 +4350,15 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
     expect_refused(not_destination, refusal_of(not_destination, "novec 41.2", " outside backticks",
                                                "a host is written in backticks"));
   }
+  const DocsInputs escaped =
+      on("- On every host, novec 41.2 cycles a value \\[run](linux-zen1).\n");
+  expect_refused(escaped, refusal_of(escaped, "novec 41.2", " outside backticks",
+                                     "a host is written in backticks"));
+  const DocsInputs spanned =
+      on("- On every host, novec 41.2 cycles a value `[run](linux-zen1)`.\n");
+  expect_refused(spanned, refusal_of(spanned, "novec 41.2", " in `[run](linux-zen1)`",
+                                     "a host is written in backticks of its own, or in a path "
+                                     "under results/linux-zen1/"));
   DocsInputs spaced = on("- On `linux-zen1`, novec 41.2 cycles a value ([the run](docs/a b#2)).\n");
   literal_figures(spaced, "novec 41.2", {"41.2"});
   expect_rendered(spaced);  // a destination with a space is not read for numbers either

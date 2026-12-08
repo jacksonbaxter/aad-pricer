@@ -18604,8 +18604,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (after_bullet && in_item && !line.starts_with('#') && !is_list_item(body)) {",
-          "replace": "    if (after_bullet && in_item && line.starts_with(' ') && !line.starts_with('#') && !is_list_item(body)) {"
+          "find": "    if (after_bullet && in_item && sections.level == 0 && !is_list_item(body)) {",
+          "replace": "    if (after_bullet && in_item && line.starts_with(' ') && sections.level == 0 && !is_list_item(body)) {"
         }
       ],
       "preset": "release",
@@ -19003,8 +19003,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  if (opens || !in_target_section || !line.starts_with(\"####\")) {",
-          "replace": "  if (opens || !in_target_section || line.starts_with('#')) {"
+          "find": "  if (opens || !in_target_section || level <= 3) {",
+          "replace": "  if (opens || !in_target_section || level > 0) {"
         }
       ],
       "preset": "release",
@@ -19119,6 +19119,158 @@
           "file": "src/results/docs.cpp",
           "find": "      \"a link in those sections, from \\\"](\\\" to the next \\\")\\\", which is not read for numbers \"",
           "replace": "      \"a link in those sections, \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-hash-line-ends-section",
+      "kind": "check",
+      "covers": "a heading is one to six '#' followed by a space, a tab or the line's end: a line such as \"#2 is below.\" ends no covered section",
+      "bug": "A line beginning \"#\" that is no heading ends a covered section, and the figures of the run below it stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool ended = hashes == line.size() || line[hashes] == ' ' || line[hashes] == '\\t';",
+          "replace": "  const bool ended = true;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-escaped-bracket-link",
+      "kind": "check",
+      "covers": "after an escaped \"\\[\" the text is read as it stands, a host's label in what looks like a destination included",
+      "bug": "A host named after an escaped bracket, which shows as text, is skipped as a link's destination and stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool escaped = at > 0 && text[at - 1] == '\\\\';",
+          "replace": "    const bool escaped = false;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-code-span-link",
+      "kind": "check",
+      "covers": "inside a code span nothing is a link: the span is judged by the span rules as it stands",
+      "bug": "A host named in link syntax inside a code span, which shows as code, is skipped as a link's destination and stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool opens = !code && !escaped && text[at] == '[';",
+          "replace": "    const bool opens = !escaped && text[at] == '[';"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-table-row-under-item",
+      "kind": "check",
+      "covers": "a '|' line is a table row only under a blank line, a heading, a paragraph line or a table row: directly under a list item it is refused if it names a covered host",
+      "bug": "A '|' line directly under a list item, which is that item's text, is exempt as a table row and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool table_row = !fenced && line.starts_with('|') && (after_break || row_may_follow);",
+          "replace": "    const bool table_row = !fenced && line.starts_with('|') && (after_break || row_may_follow || line.starts_with('|'));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-fence-closed-deeper",
+      "kind": "check",
+      "covers": "a code fence closes only on a run indented at most three spaces: a deeper run is a fenced line",
+      "bug": "A run indented four spaces closes a fence for the tool only, and a line naming the host inside the fence is exempt as a paragraph line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const std::string_view body = indent <= 3 ? line.substr(indent) : std::string_view();",
+          "replace": "    const std::string_view body = line.substr(indent);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-deeper-heading-anchor",
+      "kind": "check",
+      "covers": "a \"Measured\" line under a deeper heading of a target's section is the target's, with the target's anchor",
+      "bug": "A \"Measured\" line under a sub-heading of a target's section is linked to the sub-heading, not to its target.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (sections.level <= 3 || !sections.in_target_section) {",
+          "replace": "      if (sections.level > 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesFollowTheSectionsAndSkipFencedLines(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-fenced-line-read",
+      "kind": "check",
+      "covers": "a line in a code fence is no \"Measured\" line",
+      "bug": "A \"Measured\" line inside a code fence, which the page shows as code, is read as a target's verdict line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool read = !sections.fenced && !sections.target.empty();",
+          "replace": "    const bool read = !sections.target.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesFollowTheSectionsAndSkipFencedLines(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-underlined-heading-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what it does not read says a heading written by underlining is read as a paragraph line and ends no section",
+      "bug": "The page leaves out that an underlined heading is not taken as a heading.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"a heading written by underlining its text with `=` or `-`, whose text is read as a \"",
+          "replace": "      \"\""
         }
       ],
       "preset": "release",
