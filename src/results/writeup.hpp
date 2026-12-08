@@ -99,6 +99,13 @@ struct InlineLink {
 
 InlineLink inline_link(std::string_view text, std::size_t at, bool spaces);
 
+// The inline link (inline_link) at `at` as a reader sees one, or npos both: none where `code` (`at`
+// is in a code span: an odd number of backticks before it), where the '[' is escaped ("\\["), or
+// where the link's "]" closes a code span opened in its text or its destination holds a backtick.
+// Both the figures' reading (readable) and the host labels' (BENCHMARKS.md's covered sections)
+// skip only such a link's destination.
+InlineLink shown_link(std::string_view text, std::size_t at, bool code, bool spaces);
+
 std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
     std::string_view benchmarks);

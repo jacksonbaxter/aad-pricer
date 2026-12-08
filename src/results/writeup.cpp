@@ -461,9 +461,11 @@ std::vector<std::pair<std::size_t, std::string_view>> hand_lines(std::string_vie
 }
 
 // A text with its <!-- --> comments and {{slot:...}} / {{check:...}} markers made spaces and
-// each [text](target) left as its text: what a reader reads.
+// each [text](target) that is a link as a reader sees one (shown_link) left as its text: what a
+// reader reads. In a code span, or after an escaped "\[", the text is read as it stands.
 std::string readable(std::string_view text) {
   std::string out;
+  bool code = false;
   std::size_t at = 0;
   while (at < text.size()) {
     const std::string_view rest = text.substr(at);
@@ -481,7 +483,7 @@ std::string readable(std::string_view text) {
       continue;
     }
     if (text[at] == '[') {
-      const InlineLink link = inline_link(text, at, true);
+      const InlineLink link = shown_link(text, at, code, true);
       const std::size_t close = link.close;
       const std::size_t target_end = link.end;
       if (target_end != std::string_view::npos) {
@@ -490,6 +492,7 @@ std::string readable(std::string_view text) {
         continue;
       }
     }
+    code = code != (text[at] == '`');
     out += text[at];
     ++at;
   }
@@ -825,6 +828,27 @@ InlineLink inline_link(std::string_view text, std::size_t at, bool spaces) {
     return {};
   }
   return {.close = close, .end = end};
+}
+
+namespace {
+
+// Whether a link (inline_link) opened at `at` is outside every code span of `text`: its "]" closes
+// no span it opened, and from that "]" to the end of its destination there is no backtick.
+bool link_outside_code(std::string_view text, std::size_t at, const InlineLink& link) {
+  return std::ranges::count(text.substr(at, link.close - at), '`') % 2 == 0 &&
+         !text.substr(link.close, link.end - link.close).contains('`');
+}
+
+}  // namespace
+
+InlineLink shown_link(std::string_view text, std::size_t at, bool code, bool spaces) {
+  const bool escaped = at > 0 && text[at - 1] == '\\';
+  const bool opens = !code && !escaped && text[at] == '[';
+  const InlineLink link = opens ? inline_link(text, at, spaces) : InlineLink{};
+  if (link.end == std::string_view::npos || !link_outside_code(text, at, link)) {
+    return {};
+  }
+  return link;
 }
 
 std::expected<FigureCounts, std::string> check_page_figures(

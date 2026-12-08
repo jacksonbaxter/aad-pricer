@@ -4325,8 +4325,9 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
         "nor a paragraph line or a table row there that names one, nor any text outside those "
         "sections; a heading written by underlining its text with `=` or `-`, whose text is read "
         "as a paragraph line, ending no section; the destination of a link in those sections, "
-        "from \"](\" to the next \")\", which is not read for numbers and, holding no space, for a "
-        "link outside every code span whose \"[\" is not escaped, not for a host's name; "}) {
+        "from \"](\" to the next \")\", which is not read for numbers and, holding no space, not "
+        "for a host's name, where the link is outside every code span and its \"[\" is not "
+        "escaped; "}) {
     EXPECT_TRUE(has(docs->results_md, words)) << words;
   }
   const DocsInputs only = on("- In `results/linux-zen1/a.txt`, novec 41.2 cycles a value.\n");
@@ -4359,6 +4360,24 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
   expect_refused(spanned, refusal_of(spanned, "novec 41.2", " in `[run](linux-zen1)`",
                                      "a host is written in backticks of its own, or in a path "
                                      "under results/linux-zen1/"));
+  // A code span opened in a link's text that holds its "](" and the label is a span, judged so.
+  const DocsInputs opened =
+      on("- On every host, novec 41.2 cycles a value [a `b](linux-zen1)` c.\n");
+  expect_refused(opened, refusal_of(opened, "novec 41.2", " in `b](linux-zen1)`",
+                                    "a host is written in backticks of its own, or in a path "
+                                    "under results/linux-zen1/"));
+  // The same for figures: a number after an escaped "\[", or in link-like text in a code span,
+  // is read.
+  for (const std::string_view shape : {"\\[a](48.3).\n", "`[a](48.3)`.\n"}) {
+    DocsInputs shown = on("- On `linux-zen1`, novec 41.2 cycles a value " + std::string(shape));
+    literal_figures(shown, "novec 41.2", {"41.2"});
+    expect_refused(shown,
+                   "BENCHMARKS.md: line " +
+                       std::to_string(line_number(shown.benchmarks, "novec 41.2")) +
+                       ": 48.3 is in no row of results/benchmarks-figures.csv for that line");
+    literal_figures(shown, "novec 41.2", {"48.3"});
+    expect_rendered(shown);
+  }
   DocsInputs spaced = on("- On `linux-zen1`, novec 41.2 cycles a value ([the run](docs/a b#2)).\n");
   literal_figures(spaced, "novec 41.2", {"41.2"});
   expect_rendered(spaced);  // a destination with a space is not read for numbers either
@@ -4370,6 +4389,38 @@ TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRe
   expect_refused(stray,
                  refusal_of(stray, "novec 41.2", " on a line with an odd number of backticks",
                             "a code span is closed on its line"));
+}
+
+// A target's heading and its "- Source:" line are read from the sections every reader of
+// BENCHMARKS.md takes: a fenced heading or "- Source:" line is not the target's; "#2 is below." and
+// a "####" sub-heading leave the "- Source:" line in the target's section; "###" and a tab is a
+// heading.
+TEST(Docs, TheTargetsHeadingAndSourceLineFollowTheSections) {
+  EXPECT_EQ(target_heading("```\n### MC-1: x\n```\n###\tMC-1: y\n", "MC-1"), "MC-1: y");
+  // A fenced heading above the real one: the bar is checked against the real heading.
+  const std::string fence = "```\n### AAD-1: barrier: 9 below\n```\n";
+  DocsInputs fenced = inputs();
+  fenced.benchmarks = fence + fenced.benchmarks;
+  expect_rendered(fenced);
+  fenced.benchmarks =
+      "```\n### AAD-1: barrier: multiple below 3.0\n```\n" +
+      swapped(inputs().benchmarks, "AAD-1: barrier: multiple below 3.0", "AAD-1: barrier: 9 below");
+  expect_refused(fenced, "the heading of AAD-1 does not say below 3.0");
+  // A fenced "- Source:" line is not taken.
+  DocsInputs source = inputs();
+  source.benchmarks = swapped(source.benchmarks, "- Source: Savine, a book.\n",
+                              "```\n- Source: Savine, a book.\n```\n- Source: Hogan, a paper.\n");
+  expect_refused(source,
+                 "the bar source `Savine` is not in the \"Source:\" line under AAD-1's heading");
+  // "#2 is below." and a "####" sub-heading end nothing.
+  DocsInputs deeper = inputs();
+  deeper.benchmarks = swapped(deeper.benchmarks, "- Source: Savine, a book.\n",
+                              "#2 is below.\n\n#### Sources\n\n- Source: Savine, a book.\n");
+  expect_rendered(deeper);
+  // "###" and a tab.
+  DocsInputs tab = inputs();
+  tab.benchmarks = swapped(tab.benchmarks, "### AAD-1: barrier", "###\tAAD-1: barrier");
+  expect_rendered(tab);
 }
 
 // A summary is its host's, of the run whose files the host has, beside its step record.
