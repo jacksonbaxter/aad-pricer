@@ -175,6 +175,55 @@ def row(root, path, cls, measured, pinned, rule="c", why="scratch"):
     return [path, cls, measured, pinned, rule, str(lines), sha, why]
 
 
+USAGE = ("usage: check_measured_sources.py {check,history,strip,write} [file] [--root ROOT] "
+         "[--table TABLE] [--rule {" + ",".join(cms.RULES) + "}]\n")
+
+
+def argv_run(argv):
+    """(exit, stdout, stderr) of check_measured_sources.py with argv as given."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = cms.main(argv)
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else 2
+    return code, out.getvalue(), err.getvalue()
+
+
+def order_cases(scratch):
+    """The one order, the mode, then the file if any, then options, by the rule of
+    scripts/check_commit_ids.py: each other order is refused with this script's usage line and
+    exit 2, nothing on stdout, on every Python."""
+    root = os.path.join(scratch, "order")
+    path = os.path.join(root, "a.cpp")
+    write(path, "int a = 1;  // a\n")
+    code, out, err = argv_run(["strip", path, "--rule", "c"])
+    expect("order: strip <file> --rule c strips", code == 0 and out == "int a = 1;\n" and err == "")
+    code, out, err = argv_run(["check", "--root", root, "--table", os.path.join(root, "t.csv")])
+    expect("order: check --root <dir> --table <file> is in order (no table here, exit 2)",
+           code == 2 and "no table at t.csv" in out and err == "")
+    code, out, err = argv_run(["check", "--table", os.path.join(root, "t.csv"), "--root", root])
+    expect("order: the options in either order among themselves", code == 2 and "no table" in out)
+    for flag in ("-h", "--help"):
+        code, out, err = argv_run([flag])
+        expect(f"order: {flag} alone prints the usage line with the help, exit 0",
+               code == 0 and out.startswith(USAGE) and err == "")
+    refused = [
+        (["strip", "--rule", "c", path], "follows an option"),
+        (["strip", "--rule=c", path], "follows an option"),
+        (["--rule", "c", "strip", path], "the mode comes first, not --rule"),
+        (["--root", root, "check"], "the mode comes first, not --root"),
+        (["strip", path, "--rule", "c", "extra"], "extra follows an option"),
+        (["strip", path, "extra"], "unrecognized arguments: extra"),
+        (["strip", path, "--rule", "nope"], "argument --rule: invalid choice"),
+    ]
+    for argv, word in refused:
+        code, out, err = argv_run(argv)
+        shown = " ".join(argv).replace(path, "<file>").replace(root, "<dir>")
+        expect(f"order: {shown} is refused, exit 2, with the usage line and \"{word}\"",
+               code == 2 and out == "" and err.startswith(USAGE) and word in err)
+
+
 def tree_cases(scratch):
     """check on an export: no .git, so every file but build/ and data/ is in the tree."""
     root = os.path.join(scratch, "export")
@@ -607,6 +656,7 @@ def main():
     shutil.rmtree(scratch, ignore_errors=True)
     os.makedirs(scratch)
     rule_cases()
+    order_cases(scratch)
     tree_cases(scratch)
     history_cases(scratch)
     pending_tree_cases(scratch)

@@ -82,7 +82,7 @@ fi
 resolve_end() {
   local end=$1
   if [[ $end =~ ^[0-9a-f]{7,40}$ ]]; then
-    python3 -I "$repo_root/scripts/check_commit_ids.py" resolve --root "$repo_root" "$end"
+    python3 -I "$repo_root/scripts/check_commit_ids.py" resolve "$end" --root "$repo_root"
   else
     git rev-parse --verify --quiet "$end^{commit}"
   fi

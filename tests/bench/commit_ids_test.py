@@ -171,6 +171,62 @@ def passing_cases(r):
            code == 0 and out == r.commits[2] + "\n")
 
 
+def argv_run(argv):
+    """(exit, stdout, stderr) of check_commit_ids.py with argv as given."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = cic.main(argv)
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else 2
+    return code, out.getvalue(), err.getvalue()
+
+
+USAGE = "usage: check_commit_ids.py {check,history,resolve} [id] [--root ROOT]\n"
+
+
+def order_cases(r):
+    """The one order, the mode, then the id if any, then options, held by the script itself on
+    every Python (the parser of 3.9.6 refuses resolve --root <dir> <id>, that of 3.15.2 takes
+    it): each other order is refused with the usage line and exit 2, nothing on stdout."""
+    root = r.root
+    code, out, err = argv_run(["resolve", A, "--root", root])
+    expect("order: resolve <id> --root <dir> resolves",
+           code == 0 and out == r.commits[0] + "\n" and err == "")
+    code, out, err = argv_run(["resolve", A, "--root=" + root])
+    expect("order: resolve <id> --root=<dir> resolves", code == 0 and out == r.commits[0] + "\n")
+    code, out, err = argv_run(["check", "--root", root])
+    expect("order: check --root <dir> passes", code == 0 and "every row cited" in out)
+    code, out, err = argv_run(["resolve", "--root", root])
+    expect("order: resolve --root <dir> with no id is in order, and refused for want of an id",
+           code == 2 and "resolve needs an id" in err and out == "")
+    for flag in ("-h", "--help"):
+        code, out, err = argv_run([flag])
+        expect(f"order: {flag} alone prints the usage line with the help, exit 0",
+               code == 0 and out.startswith(USAGE) and err == "")
+    refused = [
+        (["resolve", "--root", root, A], "follows an option"),
+        (["resolve", "--root=" + root, A], "follows an option"),
+        (["--root", root, "resolve", A], "the mode comes first, not --root"),
+        (["--root", root, "check"], "the mode comes first, not --root"),
+        (["--root=" + root, "resolve", A], "the mode comes first, not --root="),
+        (["resolve", A, "--root", root, "extra"], "extra follows an option"),
+        (["resolve", "--bogus", A], "follows an option"),
+        (["resolve", "--", A], "follows an option"),
+        (["resolve", A, "extra"], "unrecognized arguments: extra"),
+        (["resolve", A, "--bogus"], "unrecognized arguments: --bogus"),
+        (["resolve", A, "--root", "-x"], "argument --root: expected one argument"),
+        ([], "the following arguments are required: mode"),
+        (["nomode"], "argument mode: invalid choice"),
+        (["check", A, "--root", root], "check takes no id"),
+    ]
+    for argv, word in refused:
+        code, out, err = argv_run(argv)
+        shown = " ".join(argv).replace(root, "<dir>").replace(A, "<id>") or "(nothing)"
+        expect(f"order: {shown} is refused, exit 2, with the usage line and \"{word}\"",
+               code == 2 and out == "" and err.startswith(USAGE) and word in err)
+
+
 def form_cases(r):
     table = os.path.join(r.root, cms.TABLE)
     lines, sha = cms.digest("3\n", "exact")
@@ -466,6 +522,7 @@ def main():
     os.makedirs(scratch)
     r = Repo(scratch)
     passing_cases(r)
+    order_cases(r)
     form_cases(r)
     cited_cases(r)
     strict_cases(r)

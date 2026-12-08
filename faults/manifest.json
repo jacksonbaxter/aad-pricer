@@ -19045,6 +19045,106 @@
       "detect": "test",
       "reason": "check_writeup_figures: FAILED results/missed-why\\.csv:7 \"565,249\": the files give 565,248",
       "timeout_s": 120
+    },
+    {
+      "id": "commit-ids-order-unchecked",
+      "kind": "check",
+      "covers": "scripts/check_commit_ids.py and scripts/check_measured_sources.py take one order, the mode, then the id or file, then options, by their own rule",
+      "bug": "The rule is gone, so whether an option before the id is taken is left to the Python version's argument parser.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    why = misplaced(argv, valued)\n",
+          "replace": "    why = None\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: resolve --root <dir> <id> is refused, exit 2, with the usage line and \"follows an option\"$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-order-unchecked",
+      "kind": "check",
+      "covers": "scripts/check_measured_sources.py takes its arguments by the order rule of scripts/check_commit_ids.py",
+      "bug": "The measured-sources check hands its arguments to the parser alone, so an option before the file is taken or refused by the Python version.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    args = commit_ids.parse_in_order(parser, argv, {\"--root\", \"--table\", \"--rule\"})\n",
+          "replace": "    args = parser.parse_args(argv)\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: strip --rule c <file> is refused, exit 2, with the usage line and \"follows an option\"$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-usage-line-argparse",
+      "kind": "check",
+      "covers": "the usage line of scripts/check_commit_ids.py gives the one order it takes",
+      "bug": "The usage line is argparse's own, which puts --root before the mode, an order the script refuses.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        usage=\"%(prog)s {check,history,resolve} [id] [--root ROOT]\",\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: -h alone prints the usage line with the help, exit 0$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "verify-commits-old-order",
+      "kind": "check",
+      "covers": "scripts/verify_commits.sh calls scripts/check_commit_ids.py resolve in its one order",
+      "bug": "The verifier gives resolve --root <repository> <end> again, the order the resolver refuses (and Python 3.12.3's parser refused in the hosted Linux jobs).",
+      "edits": [
+        {
+          "file": "scripts/verify_commits.sh",
+          "find": "resolve \"$end\" --root \"$repo_root\"",
+          "replace": "resolve --root \"$repo_root\" \"$end\""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/data/verify_commits_test.py",
+        "{build}/data_test_scratch/verify_commits"
+      ],
+      "detect": "test",
+      "reason": "^FAILED verify_commits: the first run exits 1: 2, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }

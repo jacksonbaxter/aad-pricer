@@ -7,6 +7,13 @@ was rewritten to the commits of this history, and resolves an id through it.
     python3 -I scripts/check_commit_ids.py resolve <id> [--root <dir>]
         (prints the full id of the commit of this history that <id> names)
 
+The one order: the mode, then the id if any, then options. Any other order (an option before
+the mode, or the id after an option) is refused with the usage line and exit 2 by this script
+itself, before Python's argument parser reads the list: Python 3.9.6's parser refuses
+`resolve --root <dir> <id>` and 3.15.2's accepts it, so the parser alone would make a caller's
+order pass on one machine and fail on another. scripts/check_measured_sources.py takes its
+arguments by the same rule, through parse_in_order here.
+
 I rewrote this repository's history (the rewritten history was published on 2026-12-05): every
 commit id changed and no tree did. The files keep the ids they were written with, so an id
 written before then is of the earlier history, which a clone of this one does not hold. The map
@@ -446,15 +453,46 @@ def resolve(root, cited):
                   f"HEAD")
 
 
+def misplaced(argv, valued):
+    """Why argv is not in the one order, the mode, then its id or file if any, then options;
+    None when it is. valued: the options that take a value as the next word. -h or --help
+    first is left to the parser."""
+    if not argv or argv[0] in ("-h", "--help"):
+        return None
+    if argv[0].startswith("-"):
+        return f"the mode comes first, not {argv[0]}"
+    i, option_seen = 1, False
+    while i < len(argv):
+        word = argv[i]
+        if word.startswith("-"):
+            option_seen = True
+            i += 2 if word in valued else 1
+            continue
+        if option_seen:
+            return f"{word} follows an option: the id or file comes right after the mode"
+        i += 1
+    return None
+
+
+def parse_in_order(parser, argv, valued):
+    """parser.parse_args(argv) for an argv in the one order; else the usage line, the reason
+    and exit 2, by parser.error, whatever the Python version."""
+    why = misplaced(argv, valued)
+    if why:
+        parser.error(why)
+    return parser.parse_args(argv)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="check_commit_ids.py",
+        usage="%(prog)s {check,history,resolve} [id] [--root ROOT]",
         description="resolve <id> prints the full id of the commit of this history that <id> "
                     "names, through scripts/commit_ids.csv or in the history of HEAD")
     parser.add_argument("mode", choices=("check", "history", "resolve"))
     parser.add_argument("id", nargs="?")
     parser.add_argument("--root", default=DEFAULT_ROOT)
-    args = parser.parse_args(argv)
+    args = parse_in_order(parser, argv, {"--root"})
     git_environment.clear()
     root = os.path.abspath(args.root)
     try:

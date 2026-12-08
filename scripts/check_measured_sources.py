@@ -6,6 +6,10 @@
     python3 -I scripts/check_measured_sources.py strip <file> [--rule <rule>]
     python3 -I scripts/check_measured_sources.py write [--root <dir>] [--table <file>]
 
+The one order: the mode, then the file if any, then options. Any other order is refused with
+the usage line and exit 2 by the rule of scripts/check_commit_ids.py (parse_in_order), before
+Python's argument parser reads the list, so that no Python version decides it.
+
 The table, scripts/measured_sources.csv, names every file compiled into or run by a reported
 benchmark or report, with its class, the commit its reported runs were measured at, the commit
 whose text the row holds (pinned), how its text is compared, its line count and SHA-256 after
@@ -690,13 +694,16 @@ def run_write(root, table_path):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(prog="check_measured_sources.py")
+    parser = argparse.ArgumentParser(
+        prog="check_measured_sources.py",
+        usage="%(prog)s {check,history,strip,write} [file] [--root ROOT] [--table TABLE] "
+              f"[--rule {{{','.join(RULES)}}}]")
     parser.add_argument("mode", choices=("check", "history", "strip", "write"))
     parser.add_argument("file", nargs="?")
     parser.add_argument("--root", default=DEFAULT_ROOT)
     parser.add_argument("--table")
     parser.add_argument("--rule", default="c", choices=RULES)
-    args = parser.parse_args(argv)
+    args = commit_ids.parse_in_order(parser, argv, {"--root", "--table", "--rule"})
     git_environment.clear()
     root = os.path.abspath(args.root)
     table = args.table or os.path.join(root, TABLE)

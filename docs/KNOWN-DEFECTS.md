@@ -5,12 +5,13 @@ on: most of `src/`, `bench/`, the measured tools under `tools/`, the bench prese
 `scripts/run_bench.sh`. If it changes, every figure resting on it is measured again under a
 prediction committed first. So where a defect there changes no published figure, I chose to leave
 the code alone; the defect is stated here, with what shows which figures it can reach and what
-would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Four
+would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Five
 entries are not of measured code: one is of the build's input, a third-party archive the build
 fetches, one is of a sentence the results tool writes, which is being corrected, not left,
 one is of a test of the fault runner that failed once in the hosted CI, its cause not established,
-and one is of the measured-sources check, which failed in the hosted CI after I rewrote this
-repository's history.
+one is of the measured-sources check, which failed in the hosted CI after I rewrote this
+repository's history, and one is of a call between the scripts that the hosted Linux jobs'
+Python refused.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
 figures were measured at. It does not hold comments, or the files it does not list that are
 cited here: the build files, the fuzz target and the tests.
@@ -447,6 +448,49 @@ and a row whose commit is not in this history or has another tree all fail it
 tree is checked only where that old commit is present, which it is not in a clone of this
 history. Other pages and records still carry commit ids from before the rewrite, which are not in
 this history; they stay as written, and the map gives the commit of this history for each.
+
+## A call between the scripts that the hosted Linux jobs' Python refused
+
+### The verifier gave the commit-id resolver an option before the id
+
+On 2026-12-08, in the hosted CI, at commit 8c90ecf (CI run 48024949522 of this repository),
+seven jobs failed at their step `Test`: linux-gcc-release, linux-gcc-debug, linux-clang-release,
+linux-clang-debug, linux-asan-ubsan, linux-tsan and linux-avx2. In each, two tests failed:
+`data_verify_commits_script` ("verify_commits_test: 19 of 21 passed") and
+`aadp_git_environment_script`. The other 16 jobs of the run passed. The branch `main` was never
+at 8c90ecf: it took that commit only together with the mend.
+
+*What is established:* both tests run `scripts/verify_commits.sh`, which at 8c90ecf resolved
+each end of its range with `python3 -I scripts/check_commit_ids.py resolve --root <repository>
+<end>`: an option between the mode and the optional id. In each job's log the script's argument
+parser refused that call ("check_commit_ids.py: error: unrecognized arguments: <end>"), and the
+verifier stopped ("the range end <end> resolves neither through scripts/commit_ids.csv nor in
+this history"). Each job's configure found Python 3.12.3. The same three arguments in that
+order, given to the script's parser alone, are refused by an older Python's parser (3.9.6) and
+accepted by a newer one (3.15.2); `resolve <end> --root <repository>` is accepted by both.
+
+*What is not established:* anything more about the parser. This page does not say which version
+of Python first takes that order.
+
+*Why it was not seen before the push:* every Python that had run the suite at 8c90ecf was newer
+than the hosted Linux jobs'. On `mac-m4max`, where the whole suite ran, it was 3.15.2; on
+`linux-zen1`, where the suite ran under GCC and the tests of five faults ran, 3.13.5; in the four
+hosted macOS jobs, which passed, 3.15.2 by each job's configure. The scripts are held on no
+Python older than 3.12.3, and only the hosted Linux jobs hold that one: every other machine that
+runs the suite has a newer one. Under Python 3.9.6 on `mac-m4max` two scripts stop:
+`scripts/report_summary.py:180` calls `zip(..., strict=True)`, which 3.9.6 refuses with a
+`TypeError` ("zip() takes no keyword arguments"), and `scripts/run_tests.py:458` calls
+`os.waitid`, which is absent from Python 3.9.6 on macOS (present in 3.13.3, 3.14.10 and 3.15.2
+there).
+
+*What changed:* `scripts/check_commit_ids.py` and `scripts/check_measured_sources.py` take one
+order, the mode, then the id or file if any, then options, and refuse any other themselves, with
+the usage line and exit 2, before Python's parser reads the list. So for these two scripts the
+parser's version no longer decides it, and a caller in another order fails on every Python. Of
+the project's 11 other argument parsers (in `scripts/`, `faults/`, `tools/` and `tests/`), none
+has an optional positional; one, `scripts/run_tests.py`, has sub-commands, whose positionals are
+all required. The verifier now calls `resolve <end> --root <repository>` (`docs/NOTES.md`, "The
+verifier's call refused by an older Python's parser").
 
 ## What changed in the measured binaries since the measured commit
 
