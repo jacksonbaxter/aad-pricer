@@ -1,5 +1,5 @@
 page,line,text,kind,file,cells
-WRITEUP.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure, written by machine_name in src/results/docs.cpp"
+WRITEUP.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure, written by machine_name in src/results/docs.cpp in the scoreboard's count line and by kMachineNames in src/results/writeup.cpp in the missed tables' column heads; the recipe holds machine_name's line, not kMachineNames'"
 WRITEUP.md,3,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
 WRITEUP.md,3,11,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.bump-central;aad1-barrier.price
 WRITEUP.md,3,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
