@@ -530,6 +530,16 @@ def two_commits_cases(scratch):
     code, out, err = resolved(r.root, prefix)
     expect("resolve: it refuses a prefix of two commits of the history, printing nothing",
            code == 1 and out == "" and "is a prefix of two commits of this history" in err)
+    # Listed with no row, the prefix is refused by the test itself, whatever the command names.
+    for script in ("check_commit_ids.py", "git_environment.py"):
+        shutil.copy2(os.path.join(SCRIPTS, script), os.path.join(r.root, "scripts", script))
+    r.file("docs/FAILING_COMMITS.md", "# Failing commits\n\nRun `git log -1 HEAD # resolve "
+           f"<hash>`.\n\n| 1 | `{prefix}` | a test | kind |\n")
+    done = subprocess.run([sys.executable, "-I", COMMAND_TEST, r.root], capture_output=True,
+                          text=True, check=False)
+    expect("command: a listed id with no row that is a prefix of two commits fails",
+           done.returncode == 1 and f"FAIL {prefix}: has 0 rows in {cic.MAP} and is a prefix "
+           "of 2 commits of the history of HEAD, not of exactly one of the two" in done.stdout)
 
 
 def command_cases(r, scratch):
@@ -562,6 +572,17 @@ def command_cases(r, scratch):
            head != r.commits[1] and code == 1 and
            f"FAIL {r.commits[1][:12]}: git log names {head[:12]}, the history "
            f"{r.commits[1][:12]}" in out)
+    # An id with a row that is also a prefix of a commit of the history: the test refuses it
+    # itself, even where the command names the commit that row gives (HEAD, whatever the id).
+    both = r.commits[2][:10]
+    r.map(sorted(r.rows() + [[both, r.commits[2], r.trees[2]]]))
+    code, out = page_test("# Failing commits\n\nRun `git log -1 HEAD # resolve <hash>`.\n\n"
+                          f"| 1 | `{both}` | a test | kind |\n")
+    expect("command: a listed id with a row that is also a prefix of a commit fails",
+           head == r.commits[2] and code == 1 and
+           f"FAIL {both}: has 1 rows in {cic.MAP} and is a prefix of 1 commits of the history "
+           "of HEAD, not of exactly one of the two" in out)
+    r.map(r.rows())
     code, out = page_test("# Failing commits\n\n`git log -1 <hash>` gives each one's message.\n\n"
                           + table)
     expect("command: a page whose command does not resolve the id fails",

@@ -19239,6 +19239,56 @@
       "reason": "^FAIL order: write x --root <dir> --table <table> is refused: write takes no file$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-row-and-commit",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py refuses a listed id that has a row and is also a prefix of a commit of the history",
+      "bug": "A listed id with one row is read through that row even when it is also a prefix of a commit of the history, an id with two meanings.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "        if len(found) == 1 and not own:\n",
+          "replace": "        if len(found) == 1:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a listed id with a row that is also a prefix of a commit fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-two-commits",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py refuses a listed id with no row that is a prefix of two commits of the history",
+      "bug": "A listed id with no row is read as the first of the commits it is a prefix of, though it names no one commit.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "        elif not found and len(own) == 1:\n",
+          "replace": "        elif not found and own:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a listed id with no row that is a prefix of two commits fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     }
   ]
 }
