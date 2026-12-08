@@ -389,6 +389,113 @@ def pending_history_cases(scratch):
            code == 1 and "registered run 2 does not name the file" in out)
 
 
+def id_map(root, rows):
+    with open(os.path.join(root, cms.MAP), "w", encoding="utf-8") as h:
+        h.write("# a scratch map\n" + ",".join(cms.MAP_COLUMNS) + "\n")
+        for r in rows:
+            h.write(",".join(r) + "\n")
+
+
+def map_cases(scratch):
+    """history through scripts/commit_ids.csv: an id of a history this repository does not hold,
+    read at the commit the map gives, its tree, its ancestry and the map's form checked."""
+    root = os.path.join(scratch, "map-repo")
+    os.makedirs(root)
+    git(root, "init", "-q")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;\n")
+    write(os.path.join(root, "scripts/.keep"), "")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "first")
+    first = git(root, "rev-parse", "HEAD")
+    write(os.path.join(root, "notes.txt"), "a note\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "a note")
+    noted = git(root, "rev-parse", "HEAD")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 2;\n")
+    git(root, "commit", "-q", "-am", "a change")
+    changed = git(root, "rev-parse", "HEAD")
+    write(os.path.join(root, "src/ad/a.hpp"), "int a = 1;\n")
+    git(root, "commit", "-q", "-am", "the change undone")
+    tree = {c: git(root, "rev-parse", c + "^{tree}") for c in (first, noted, changed)}
+    side = git(root, "commit-tree", tree[noted], "-p", first, "-m", "a side line")
+    lines, sha = digest("int a = 1;\n")
+    old, gone, other = "d" * 40, "c" * 40, "e" * 40
+
+    def a_row(commit):
+        return ["src/ad/a.hpp", "timed", commit, commit, "c", str(lines), sha, "scratch"]
+
+    def history_with(rows, ids):
+        table(root, rows)
+        id_map(root, ids)
+        return run("history", "--root", root)
+
+    code, out = history_with([a_row(old)], [[old, noted, tree[noted]]])
+    expect("history: an id absent from the repository with a row in the map is judged and passes",
+           code == 0 and "1 of the 1 commit(s) in scripts/commit_ids.csv read" in out)
+    expect("check: it passes with the map", run("check", "--root", root)[0] == 0)
+    def table_text():
+        with open(os.path.join(root, cms.TABLE), encoding="utf-8") as h:
+            return h.read()
+
+    before = table_text()
+    expect("write: recomputes the same line count and hash through the map",
+           run("write", "--root", root)[0] == 0 and table_text() == before)
+
+    code, out = history_with([a_row(old)], [[old, noted, other]])
+    expect("history: a row whose commit has another tree than the row's fails",
+           code == 1 and f"FAIL scripts/commit_ids.csv: ddddddd is read at {noted[:7]}, whose tree "
+           f"is {tree[noted][:7]}, not eeeeeee" in out)
+    code, out = history_with([a_row(old)], [[old, first, tree[noted]]])
+    expect("history: a row whose commit is changed to another commit fails",
+           code == 1 and f"FAIL scripts/commit_ids.csv: ddddddd is read at {first[:7]}, whose tree "
+           f"is {tree[first][:7]}, not {tree[noted][:7]}" in out)
+    code, out = history_with([a_row(old)], [[old, changed, tree[changed]]])
+    expect("history: a row naming another commit with that commit's tree fails on the hash",
+           code == 1 and f"FAIL src/ad/a.hpp at ddddddd (read at {changed[:7]}): gives 1 lines "
+           "and " in out)
+
+    code, out = history_with([a_row(old), ["src/ad/b.hpp"] + a_row(gone)[1:]],
+                             [[old, noted, tree[noted]]])
+    expect("history: an absent id with no row skips with 77, saying so",
+           code == cms.SKIP and "pinned commit ccccccc is not in this repository; nothing judged"
+           in out)
+    code, out = history_with([a_row(old)], [[old, "f" * 40, tree[noted]]])
+    expect("history: a row whose commit is not in the repository skips with 77, naming both",
+           code == cms.SKIP and "pinned commit ddddddd, read at fffffff by scripts/commit_ids.csv, "
+           "is not in this repository; nothing judged" in out)
+
+    code, out = history_with([a_row(first)], [[first, noted, tree[noted]]])
+    expect("history: a cited id present in the repository with another tree than its row's fails",
+           code == 1 and f"FAIL scripts/commit_ids.csv: {first[:7]} is in this repository with "
+           f"tree {tree[first][:7]}, not {tree[noted][:7]}" in out)
+
+    code, out = history_with([a_row(old)], [[old, side, tree[noted]]])
+    expect("history: a row whose commit is off the history of HEAD fails",
+           code == 1 and f"FAIL {side[:7]}, read for ddddddd, is not HEAD or an ancestor of it"
+           in out)
+    code, out = history_with([a_row(side)], [])
+    expect("history: a pinned commit off the history of HEAD fails with no row too",
+           code == 1 and f"FAIL {side[:7]}, read for {side[:7]}, is not HEAD or an ancestor" in out)
+
+    code, out = history_with([a_row(old)], [["9" * 40, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a map row whose cited id the table does not carry is refused",
+           code == 2 and "scripts/commit_ids.csv: 9999999 is not a commit the table carries" in out)
+    table(root, [a_row(old)])
+    expect("check: it refuses the stray row too", run("check", "--root", root)[0] == 2)
+    code, out = history_with([a_row(old)], [[old, noted, tree[noted]], [old, noted, tree[noted]]])
+    expect("history: a cited id that matches two rows is refused",
+           code == 2 and "scripts/commit_ids.csv: ddddddd matches two rows" in out)
+    code, out = history_with([a_row(old), ["src/ad/b.hpp"] + a_row(gone)[1:]],
+                             [[old, noted, tree[noted]], [gone, noted, tree[noted]]])
+    expect("history: map rows not sorted by cited_id are refused",
+           code == 2 and "the rows are not sorted by cited_id" in out)
+    code, out = history_with([a_row(old)], [[old, noted[:7], tree[noted]]])
+    expect("history: a map row with a short id is refused",
+           code == 2 and "a row is not three full commit hashes" in out)
+    os.remove(os.path.join(root, cms.MAP))
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: measured_sources_test.py <scratch-dir>")
@@ -402,6 +509,7 @@ def main():
     history_cases(scratch)
     pending_tree_cases(scratch)
     pending_history_cases(scratch)
+    map_cases(scratch)
     print(f"measured_sources_test: {len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

@@ -7,6 +7,10 @@
 # bench/quantlib/speed_report.hpp, tools/metal_report/main.cpp, cmake/area_metal.cmake and
 # cmake/area_quantlib.cmake and nothing else, so the rows of bench/quantlib/ and
 # tools/metal_report/ name c5f3473 and every other file has the same text at both.
+# The ids in the measured and pinned columns are the ones the results files carry, of this
+# repository's history before it was rewritten (the rewritten history was published on
+# 2026-12-05); scripts/commit_ids.csv gives for each the commit of this history with the same
+# tree.
 # In the table: every file under the measured folders (src/ad, src/pricer, src/mc, src/math,
 # src/rng, src/simd, src/f32, src/metal, src/svi, src/data, src/platform, bench/ and the five
 # report tools) and scripts/run_bench.sh; the headers those files include from elsewhere, as the

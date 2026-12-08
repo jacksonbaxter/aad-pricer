@@ -2744,5 +2744,67 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
       << measured_here.error();
 }
 
+// Under the verdicts' notes, once: the commit they name that has a row of scripts/commit_ids.csv,
+// with the commit of this history that the row gives. A row the notes do not use, or a note's
+// commit with no row, prints nothing; a map not of its header is refused.
+TEST(Remeasure, NamesTheCommitOfThisHistoryForANotesCommitWithARow) {
+  const std::string head = "# a comment\ncited_id,commit,tree\n";
+  const std::string tree(40, 'e');
+  DocsInputs in = remeasured_inputs();
+  in.commit_ids = head + std::string(testing::kCommit) +
+                  ",fedcba9876543210fedcba9876543210fedcba98," + tree + "\n";
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string sentence =
+      "\nThe commit `0123456` in these notes is the one the results files carry, of this "
+      "repository's history before I rewrote it (the rewritten history was published on "
+      "2026-12-05); [`scripts/commit_ids.csv`](scripts/commit_ids.csv) gives the commit of this "
+      "history with the same tree, `fedcba9`.\n";
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, sentence)) << page;
+  EXPECT_EQ(page.find(sentence), page.rfind(sentence)) << page;
+  EXPECT_TRUE(has(page, "is judged again on the new rows.\n" + sentence)) << page;
+
+  const std::string unused =
+      head + std::string(40, 'a') + ",fedcba9876543210fedcba9876543210fedcba98," + tree + "\n";
+  for (const std::string& ids : {std::string(), head, unused}) {
+    DocsInputs none = remeasured_inputs();
+    none.commit_ids = ids;
+    const auto plain = render_docs(none);
+    ASSERT_TRUE(plain.has_value()) << plain.error();
+    EXPECT_FALSE(has(plain->results_md, "in these notes")) << plain->results_md;
+  }
+
+  DocsInputs bad = remeasured_inputs();
+  bad.commit_ids = "recorded,commit,tree\n";
+  const auto refused = render_docs(bad);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(
+      has(refused.error(), "scripts/commit_ids.csv: the header is not cited_id,commit,tree"))
+      << refused.error();
+}
+
+// Several commits with a row: each named once, in the order the notes name them, each with its
+// commit of this history; a commit with no row is left out.
+TEST(Remeasure, NamesEachPairWhenSeveralNotesCommitsHaveRows) {
+  const std::string a(testing::kCommit);
+  const std::string b = "abcdef0123456789abcdef0123456789abcdef01";
+  const std::string tree(40, 'e');
+  const std::string ids = "cited_id,commit,tree\n" + a + "," + std::string(40, '1') + "," + tree +
+                          "\n" + b + "," + std::string(40, '2') + "," + tree + "\n";
+  const auto two = cited_commits_sentence({b, std::string(40, 'c'), a, b}, ids);
+  ASSERT_TRUE(two.has_value()) << two.error();
+  EXPECT_EQ(*two,
+            "The commits `abcdef0` and `0123456` in these notes are the ones the results files "
+            "carry, of this repository's history before I rewrote it (the rewritten history was "
+            "published on 2026-12-05); [`scripts/commit_ids.csv`](scripts/commit_ids.csv) gives "
+            "the commits of this history with the same trees: `2222222` for `abcdef0` and "
+            "`1111111` for `0123456`.");
+  const auto none = cited_commits_sentence({std::string(40, 'c')}, ids);
+  ASSERT_TRUE(none.has_value()) << none.error();
+  EXPECT_EQ(*none, "");
+  EXPECT_FALSE(cited_commits_sentence({a}, "cited_id,commit,tree\n" + a + ",1\n").has_value());
+}
+
 }  // namespace
 }  // namespace aadp::results

@@ -331,11 +331,22 @@ struct DocsInputs {
   std::string measured_sources;
   std::map<std::string, std::string, std::less<>> note_files;
   std::string faults_manifest;  // faults/manifest.json
+  // scripts/commit_ids.csv, empty when there is none: for each commit id of the history before
+  // the rewrite that scripts/measured_sources.csv carries, the commit of this history with the
+  // same tree. The notes' commits that have a row are named with theirs under the notes.
+  std::string commit_ids;
 };
 
 // The paths of the committed files that the rows of results/remeasure-notes.csv read, for the
 // caller to read into DocsInputs::note_files. A path that is missing is refused by render_docs.
 std::vector<std::string> remeasure_note_reads(std::string_view notes);
+
+// The sentence under the notes for the commits they name, in order, that have a row of
+// scripts/commit_ids.csv (its text in commit_ids), each with the commit its row gives; empty when
+// none has one. Refused when the map's header is not cited_id,commit,tree or a row has not three
+// fields.
+std::expected<std::string, std::string> cited_commits_sentence(
+    const std::vector<std::string>& commits, std::string_view commit_ids);
 
 // One kind of number on the generated pages: how many there are, and whether a check holds
 // them (recomputes them from a committed results or reference file, or ties them to the words of

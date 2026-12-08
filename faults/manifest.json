@@ -13443,7 +13443,7 @@
       "edits": [
         {
           "file": "scripts/check_measured_sources.py",
-          "find": "            if history and same_as_measured(root, row, lines, sha):",
+          "find": "            if history and same_as_measured(commits, row, lines, sha):",
           "replace": "            if False:"
         }
       ],
@@ -13532,6 +13532,181 @@
       ],
       "detect": "test",
       "reason": "^FAIL check: a timed row pinned off its measured commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-tree-unchecked",
+      "kind": "check",
+      "covers": "a table id is read at a commit with the tree scripts/commit_ids.csv names, scripts/check_measured_sources.py",
+      "bug": "The commit that a row of scripts/commit_ids.csv gives is read whatever its tree.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "            if found is not None and found != row[1]:",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row whose commit has another tree than the row's fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-unread",
+      "kind": "check",
+      "covers": "a table id of the history before the rewrite is read through scripts/commit_ids.csv, scripts/check_measured_sources.py",
+      "bug": "The resolver no longer reads the map, so an id of the earlier history is not in the repository and nothing is judged.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        row = self.ids.get(cited)\n        commit = row[0] if row else cited",
+          "replace": "        row = None\n        commit = row[0] if row else cited"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id absent from the repository with a row in the map is judged and passes$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-stray-row",
+      "kind": "check",
+      "covers": "scripts/commit_ids.csv holds only ids the table carries, scripts/check_measured_sources.py",
+      "bug": "A row of scripts/commit_ids.csv for an id the table does not carry is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if cited not in carried:",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a map row whose cited id the table does not carry is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-two-rows",
+      "kind": "check",
+      "covers": "a cited id of scripts/commit_ids.csv matches one row, scripts/check_measured_sources.py",
+      "bug": "A cited id that matches two rows of scripts/commit_ids.csv is accepted, the later row taken.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if cited in ids:",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a cited id that matches two rows is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-cited-tree-unchecked",
+      "kind": "check",
+      "covers": "a cited id present in the repository has the tree scripts/commit_ids.csv names, scripts/check_measured_sources.py",
+      "bug": "Where the cited id itself is in the repository, its tree is not compared with the row's.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "            if own is not None and own != row[1]:",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a cited id present in the repository with another tree than its row's fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-ancestry-unchecked",
+      "kind": "check",
+      "covers": "a commit read for a table id is HEAD or an ancestor of it, scripts/check_measured_sources.py",
+      "bug": "A commit read for a table id need only be in the repository, not in the history of HEAD.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if found is not None and git(self.root, \"merge-base\", \"--is-ancestor\", commit,",
+          "replace": "        if False and git(self.root, \"merge-base\", \"--is-ancestor\", commit,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row whose commit is off the history of HEAD fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-history-hash-unchecked",
+      "kind": "check",
+      "covers": "history compares each row's recomputed line count and hash with the table's, scripts/check_measured_sources.py",
+      "bug": "history no longer compares the line count and hash it recomputes at a row's commit with the table's.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        elif (lines, sha) != (int(row[\"lines\"]), row[\"sha256\"]):",
+          "replace": "        elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row naming another commit with that commit's tree fails on the hash$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -16094,6 +16269,25 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
       "detect": "test",
       "reason": "\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-cited-commit-unnamed",
+      "kind": "check",
+      "covers": "the notes' commit of the history before the rewrite is named with this history's, src/results/docs.cpp",
+      "bug": "The sentence under the verdicts' notes that names, for their commit, the commit of this history from scripts/commit_ids.csv is dropped.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  table_notes += cited->empty() ? \"\" : \"\\n\" + *cited + \"\\n\";",
+          "replace": "  table_notes += \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.NamesTheCommitOfThisHistoryForANotesCommitWithARow \\(",
       "timeout_s": 300
     },
     {

@@ -5,10 +5,12 @@ on: most of `src/`, `bench/`, the measured tools under `tools/`, the bench prese
 `scripts/run_bench.sh`. If it changes, every figure resting on it is measured again under a
 prediction committed first. So where a defect there changes no published figure, I chose to leave
 the code alone; the defect is stated here, with what shows which figures it can reach and what
-would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Three
+would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Four
 entries are not of measured code: one is of the build's input, a third-party archive the build
-fetches, one is of a sentence the results tool writes, which is being corrected, not left, and
-one is of a test of the fault runner that failed once in the hosted CI, its cause not established.
+fetches, one is of a sentence the results tool writes, which is being corrected, not left,
+one is of a test of the fault runner that failed once in the hosted CI, its cause not established,
+and one is of the measured-sources check, which failed in the hosted CI after I rewrote this
+repository's history.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
 figures were measured at. It does not hold comments, or the files it does not list that are
 cited here: the build files, the fuzz target and the tests.
@@ -411,6 +413,36 @@ and a case of `Static`) and three faults (`fault-injection-missing-row-output-dr
 `fault-injection-missing-row-log-dropped`, `fault-injection-missing-row-log-unguarded`), so a
 recurrence shows where the runner stopped, with what error, and the end of its logs. Until the
 cause is established, this entry stands.
+
+## A check that failed in the hosted CI after the history was rewritten
+
+### The measured-sources check found none of its pinned commits
+
+On 2026-12-05, in the hosted CI on `main`, at commit a337e15 (CI run 47541917412 of this
+repository), the job `measured-sources` failed at its step `python3 -I
+scripts/check_measured_sources.py history`, with exit 77: nothing was judged. The other 22 jobs of
+the run passed.
+
+*What is established:* the run's log names five pinned commits, 4e27cdd, 8bb2116, b030916,
+b3b7e94 and c5f3473, each "not in this repository". Those are the commits that
+`scripts/measured_sources.csv` names in its `measured` and `pinned` columns.
+
+*Why they were not:* I rewrote this repository's history so that every commit carries a no-reply
+address of the hosting service as author and committer; the rewritten history was published on
+2026-12-05, and every commit id changed. Each new commit has the tree, author date and message of the commit it
+replaces (compared pair by pair; that comparison is not committed).
+
+*What changed:* the check now reads an id of the history before the rewrite through
+`scripts/commit_ids.csv`, which names, for each such id the table carries, the commit of this
+history with the same tree. The check fails if that commit has another tree, or is not the
+checked commit or one of its ancestors. The table is unchanged, because the results files carry
+those ids and are not edited, and the line counts and hashes `history` recomputes at the commits of
+this history are the same as before.
+
+*What it does not do:* the map's statement that an id of the history before the rewrite had that
+tree is checked only where that old commit is present, which it is not in a clone of this
+history. Other pages and records still carry commit ids from before the rewrite, which are not in
+this history; they are being brought over (pages) or kept as their runs printed them (records).
 
 ## What changed in the measured binaries since the measured commit
 

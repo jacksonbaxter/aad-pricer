@@ -203,6 +203,8 @@ Of the 116 met or missed rows, 31 name a headline row, whose verdict the generat
 
 (R5c) on `mac-m4max`: The row named `simd-math.philox-scalar` timed a loop that the compiler did not vectorise in this host's build at `8bb2116` ([its record](results/mac-m4max/records/simd-vectorisation-20261202T030234Z.txt)). It is measured again under registered run [5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)](docs/REGISTERED-RUNS.md#5-the-corrected-simd-bench-three-scalar-forms-of-each-math-kernel-linux-zen1-and-mac-m4max) beside a form with vectorising switched off, and every verdict resting on it is judged again on the new rows.
 
+The commit `8bb2116` in these notes is the one the results files carry, of this repository's history before I rewrote it (the rewritten history was published on 2026-12-05); [`scripts/commit_ids.csv`](scripts/commit_ids.csv) gives the commit of this history with the same tree, `c704789`.
+
 ## Oracle plan: measured runs
 
 Each run judges the registered comparisons of `references/comparison_plan.csv` by the tolerance rule of `BENCHMARKS.md` section 10: bound = b + critical x SE. The runs stand side by side; none replaces another.
@@ -3738,7 +3740,7 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 
 | numbers | kind | held by a check | how |
 |---|---|---|---|
-| 14118 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
+| 14121 | figures, verdicts, bars, counts, commits and times computed from results and reference files | yes | recomputed from the committed files by --check |
 | 58 | verdict counts | yes | counted from results/verdicts.csv, whose rows are checked against BENCHMARKS.md |
 | 38 | met or missed rows' conditions | yes | each word is a word of the row's quote of BENCHMARKS.md |
 | 4 | other rows' conditions | no | copied from results/verdicts.csv |
@@ -3748,4 +3750,4 @@ Every number on the two generated pages, by kind (`aadp_results_table --docs . -
 | 6 | the README's count of faults | yes | counted from faults/manifest.json by kind and by system |
 | 391 | the generator's own text (headings, sentences, links, this section) | yes | written by the code, compared by --check |
 
-Held by a check: 14611; held by none: 1050.
+Held by a check: 14614; held by none: 1050.

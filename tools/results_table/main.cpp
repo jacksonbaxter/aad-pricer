@@ -336,6 +336,10 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
       inputs.note_files[path] = slurp(root / path);
     }
   }
+  // The map of the table's commit ids to this history's; with none, no note's commit is named.
+  if (fs::is_regular_file(root / "scripts" / "commit_ids.csv")) {
+    inputs.commit_ids = slurp(root / "scripts" / "commit_ids.csv");
+  }
   // The page whose headings the registrations link; without it, any registration is refused.
   if (fs::is_regular_file(root / "docs" / "REGISTERED-RUNS.md")) {
     inputs.registered_runs = slurp(root / "docs" / "REGISTERED-RUNS.md");

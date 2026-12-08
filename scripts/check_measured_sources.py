@@ -49,6 +49,22 @@ one is not in the repository (a clone of one commit), it says so and exits 77, a
 judged. write recomputes the same two columns into the table: from git, or from the tree for an
 uncommitted row.
 
+The table's commit ids are the ones the results files carry, and those files are not edited. This
+repository's history was rewritten (the rewritten history was published on 2026-12-05), and every
+commit id changed, so an id of the history before is not in a clone of this one. scripts/commit_ids.csv,
+read from --root, says for such an id which commit of this history has the same tree: columns
+cited_id (the id as the table carries it), commit and tree, each a full hash, rows sorted by
+cited_id. Every git question the script asks about a table id, in every mode, goes through one
+resolver. An id with a row is read at the row's commit, always; it fails if that commit's tree is
+not the row's tree, and, where the cited id is in the repository too, if its tree is not the row's
+tree. An id with no row is read at itself. Either way the commit read must be HEAD or an ancestor
+of it, not merely an object of the repository, or it fails; where it is not in the repository at
+all, history and write exit 77 as above and check reads nothing of it. The row's commit is not
+trusted to be the one measured: history still recomputes every line count and hash at it. Every
+mode that reads the table refuses a map not of its form: those three columns, full hashes, rows
+sorted by cited_id, no cited id that matches two rows, and no cited id the table does not carry,
+so the map holds the table's ids and no other. No map is a map with no rows.
+
 Re-pinning a stamping row after a deliberate change: in the commit that makes the change, set
 the row's pinned to "uncommitted", write in why what changed and why no timing can depend on it,
 and run write; in the next commit, set pinned to that commit's full hash and run history. A
@@ -73,8 +89,9 @@ Rules, each keeping every line where it was, so __LINE__ and an assertion's line
            are compiled into nothing, so this rule, unlike the others, does not keep them: a
            comment of any length and the look-up may change the line count.
 
-Exit codes: 0 all as recorded, 1 a difference, 2 could not run, 77 (history) a pinned commit is
-not in the repository. Standard library only.
+Exit codes: 0 all as recorded, 1 a difference (a resolved commit with another tree than the map's,
+or off the history of HEAD, among them), 2 could not run (a table or map not of its form among
+them), 77 (history, write) a pinned commit is not in the repository. Standard library only.
 """
 
 import argparse
@@ -94,6 +111,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_ROOT = os.path.dirname(HERE)
 TABLE = "scripts/measured_sources.csv"
 COLUMNS = ["path", "class", "measured", "pinned", "rule", "lines", "sha256", "why"]
+MAP = "scripts/commit_ids.csv"
+MAP_COLUMNS = ["cited_id", "commit", "tree"]
+FULL = re.compile(r"[0-9a-f]{40}")
 PENDING = "remeasure-pending"
 CLASSES = ("timed", "stamping", PENDING)
 RULES = ("c", "hash", "exact", "lookup")
@@ -326,12 +346,85 @@ def read_table(path):
     return rows
 
 
+def read_map(root, rows):
+    """{cited_id: (commit, tree)} from the map in root, refused unless of its form; {} when
+    there is no map."""
+    path = os.path.join(root, MAP)
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as h:
+        body = [line for line in h if not line.startswith("#")]
+    reader = csv.DictReader(io.StringIO("".join(body)))
+    if reader.fieldnames != MAP_COLUMNS:
+        _fail(f"{MAP}: the columns must be {','.join(MAP_COLUMNS)}")
+    carried = {r["measured"] for r in rows} | {r["pinned"] for r in rows}
+    ids = {}
+    last = ""
+    for entry in reader:
+        values = [entry.get(c) or "" for c in MAP_COLUMNS]
+        if None in entry or not all(FULL.fullmatch(v) for v in values):
+            _fail(f"{MAP}: a row is not three full commit hashes: {','.join(values)}")
+        cited, commit, tree = values
+        if cited in ids:
+            _fail(f"{MAP}: {cited[:7]} matches two rows")
+        if cited < last:
+            _fail(f"{MAP}: the rows are not sorted by cited_id ({cited[:7]} after {last[:7]})")
+        if cited not in carried:
+            _fail(f"{MAP}: {cited[:7]} is not a commit the table carries")
+        ids[cited] = (commit, tree)
+        last = cited
+    return ids
+
+
 def git(root, *args, binary=False):
     done = subprocess.run(["git", "-C", root, *args], stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, check=False)
     if binary:
         return done.returncode, done.stdout
     return done.returncode, done.stdout.decode("utf-8", "surrogateescape")
+
+
+class Commits:
+    """The one resolver: the commit of the repository at root that a table id is read at,
+    through the map, with the map's trees and the ancestry checked; failures gathered."""
+
+    def __init__(self, root, ids):
+        self.root = root
+        self.ids = ids
+        self.failures = []
+        self.resolved = {}
+
+    def tree(self, commit):
+        """The commit's tree, or None when the commit is not in the repository."""
+        code, out = git(self.root, "rev-parse", "--verify", "--quiet", commit + "^{tree}")
+        return out.strip() if code == 0 else None
+
+    def resolve(self, cited):
+        """The commit to read for a table id, or None when it is not in the repository."""
+        if cited in self.resolved:
+            return self.resolved[cited]
+        row = self.ids.get(cited)
+        commit = row[0] if row else cited
+        found = self.tree(commit)
+        if row:
+            if found is not None and found != row[1]:
+                self.failures.append(f"{MAP}: {cited[:7]} is read at {commit[:7]}, whose tree "
+                                     f"is {found[:7]}, not {row[1][:7]}")
+            own = self.tree(cited)
+            if own is not None and own != row[1]:
+                self.failures.append(f"{MAP}: {cited[:7]} is in this repository with tree "
+                                     f"{own[:7]}, not {row[1][:7]}")
+        if found is not None and git(self.root, "merge-base", "--is-ancestor", commit,
+                                     "HEAD")[0] != 0:
+            self.failures.append(f"{commit[:7]}, read for {cited[:7]}, is not HEAD or an "
+                                 f"ancestor of it")
+        self.resolved[cited] = commit if found is not None else None
+        return self.resolved[cited]
+
+    def named(self, cited):
+        """How a missing commit is named: with its row's commit when the map has one."""
+        row = self.ids.get(cited)
+        return f"{cited[:7]}, read at {row[0][:7]} by {MAP}," if row else cited[:7]
 
 
 def tree_files(root):
@@ -415,10 +508,13 @@ def registration_failures(root, row):
     return failures
 
 
-def same_as_measured(root, row, lines, sha):
+def same_as_measured(commits, row, lines, sha):
     """True when the row's file, as (lines, sha), is its measured commit's text by its rule;
     None when that commit cannot be read here."""
-    code, data = git(root, "show", f"{row['measured']}:{row['path']}", binary=True)
+    commit = commits.resolve(row["measured"])
+    if commit is None:
+        return None
+    code, data = git(commits.root, "show", f"{commit}:{row['path']}", binary=True)
     if code != 0:
         return None
     return digest(decode(data), row["rule"]) == (lines, sha)
@@ -437,6 +533,7 @@ def pending_summary(rows):
 
 def run_check(root, table_path):
     rows = read_table(table_path)
+    commits = Commits(root, read_map(root, rows))
     files = tree_files(root)
     history = os.path.exists(os.path.join(root, ".git"))
     listed = {row["path"] for row in rows}
@@ -469,9 +566,10 @@ def run_check(root, table_path):
                 failures.append(f"{inc}: included by {path}, not in the table")
         if row["class"] == PENDING:
             failures.extend(registration_failures(root, row))
-            if history and same_as_measured(root, row, lines, sha):
+            if history and same_as_measured(commits, row, lines, sha):
                 failures.append(f"{path}: {PENDING}, the same as at its measured commit "
                                 f"{row['measured'][:7]}")
+    failures.extend(commits.failures)
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
     changed = [r for r in rows if r["class"] == "stamping" and r["pinned"] != r["measured"]]
@@ -491,16 +589,17 @@ def run_check(root, table_path):
     return 0
 
 
-def recompute(root, rows, tree=False):
-    """Yields (row, lines, sha) from git at the pinned commit, or from the tree for an
-    uncommitted row when tree is true. Raises SystemExit(SKIP) if a pinned commit is absent."""
-    commits = {r["pinned"] for r in rows if r["pinned"] != UNCOMMITTED}
-    missing = sorted(c for c in commits if git(root, "cat-file", "-e", c + "^{commit}")[0] != 0)
+def recompute(commits, rows, tree=False):
+    """Yields (row, lines, sha) from git at the pinned commit, as resolved, or from the tree for
+    an uncommitted row when tree is true. Raises SystemExit(SKIP) if a pinned commit is absent."""
+    root = commits.root
+    pinned = {r["pinned"] for r in rows if r["pinned"] != UNCOMMITTED}
+    missing = sorted(c for c in pinned if commits.resolve(c) is None)
     if missing:
         code, shallow = git(root, "rev-parse", "--is-shallow-repository")
         how = " (this clone is shallow)" if code == 0 and shallow.strip() == "true" else ""
         for commit in missing:
-            print(f"check_measured_sources: pinned commit {commit[:7]} is not in this "
+            print(f"check_measured_sources: pinned commit {commits.named(commit)} is not in this "
                   f"repository{how}; nothing judged")
         raise SystemExit(SKIP)
     for row in rows:
@@ -511,7 +610,8 @@ def recompute(root, rows, tree=False):
             with open(os.path.join(root, row["path"]), "rb") as h:
                 data = h.read()
         else:
-            code, data = git(root, "show", f"{row['pinned']}:{row['path']}", binary=True)
+            code, data = git(root, "show", f"{commits.resolve(row['pinned'])}:{row['path']}",
+                             binary=True)
             if code != 0:
                 yield row, None, None
                 continue
@@ -521,9 +621,12 @@ def recompute(root, rows, tree=False):
 
 def run_history(root, table_path):
     rows = read_table(table_path)
+    commits = Commits(root, read_map(root, rows))
     failures = []
-    for row, lines, sha in recompute(root, rows):
+    for row, lines, sha in recompute(commits, rows):
         where = f"{row['path']} at {row['pinned'][:7]}"
+        if row["pinned"] in commits.ids:
+            where += f" (read at {commits.resolve(row['pinned'])[:7]})"
         if row["pinned"] == UNCOMMITTED:
             failures.append(f"{row['path']}: pinned to no commit yet")
         elif lines is None:
@@ -533,14 +636,19 @@ def run_history(root, table_path):
                             f"{row['lines']} and {row['sha256'][:12]}")
         if row["class"] == PENDING:
             failures.extend(registration_failures(root, row))
-            if lines is not None and same_as_measured(root, row, lines, sha) is not False:
+            if lines is not None and same_as_measured(commits, row, lines, sha) is not False:
                 failures.append(f"{row['path']}: {PENDING}, the same as at its measured commit "
                                 f"{row['measured'][:7]}, or that commit lacks it")
+    read = sum(commits.resolve(cited) is not None for cited in commits.ids)
+    failures = commits.failures + failures
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
     if failures:
         return 1
     print(f"check_measured_sources: {len(rows)} rows recomputed from their pinned commits")
+    if commits.ids:
+        print(f"check_measured_sources: {read} of the {len(commits.ids)} commit(s) in {MAP} read "
+              f"at the commit it gives, each with the tree it names")
     return 0
 
 
@@ -548,10 +656,15 @@ def run_write(root, table_path):
     with open(table_path, encoding="utf-8") as h:
         header = [line for line in h if line.startswith("#")]
     rows = read_table(table_path)
-    for row, lines, sha in recompute(root, rows, tree=True):
+    commits = Commits(root, read_map(root, rows))
+    for row, lines, sha in recompute(commits, rows, tree=True):
         if lines is None:
             _fail(f"{row['path']} is not at {row['pinned'][:7]}")
         row["lines"], row["sha256"] = str(lines), sha
+    if commits.failures:
+        for line in commits.failures:
+            print(f"check_measured_sources: FAIL {line}")
+        return 1
     with open(table_path, "w", encoding="utf-8", newline="") as h:
         h.writelines(header)
         w = csv.DictWriter(h, COLUMNS, lineterminator="\n")

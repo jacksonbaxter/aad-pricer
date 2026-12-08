@@ -2913,7 +2913,8 @@ std::expected<std::vector<NoteRule>, std::string> parse_note_rules(std::string_v
 // The marks a host's rows carry: file name -> benchmark name -> mark, and the text of each mark.
 struct HostNote {
   std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> marks;
-  std::map<std::string, std::string, std::less<>> texts;  // mark -> its words, once a host
+  std::map<std::string, std::string, std::less<>> texts;    // mark -> its words, once a host
+  std::map<std::string, std::string, std::less<>> commits;  // mark -> the commit its words name
 };
 
 struct Remeasure {
@@ -3191,6 +3192,7 @@ std::expected<void, std::string> mark_host(const DocsInputs& inputs, std::string
         return std::unexpected(words.error());
       }
       note.texts[mark] = *words;
+      note.commits[mark] = std::string(commit);
     }
   }
   return {};
@@ -4719,8 +4721,9 @@ std::string verdicts_table(const std::vector<VerdictRow>& rows,
   return out;
 }
 
-// The words of the marks the verdict rows carry, once each, by host.
-std::string verdict_notes(const Remeasure& notes) {
+// The words of the marks the verdict rows carry, once each, by host; the commits those words
+// name go to commits, in the order printed.
+std::string verdict_notes(const Remeasure& notes, std::vector<std::string>& commits) {
   std::string out;
   for (const auto& [label, note] : notes.hosts) {
     std::set<std::string, std::less<>> used;
@@ -4739,7 +4742,37 @@ std::string verdict_notes(const Remeasure& notes) {
       out += "`: ";
       out += note.texts.at(mark);
       out += '\n';
+      commits.push_back(note.commits.at(mark));
     }
+  }
+  return out;
+}
+
+// scripts/commit_ids.csv, as far as the sentence under the notes reads it: cited id -> commit.
+constexpr std::string_view kCommitIdsHeader = "cited_id,commit,tree";
+
+std::expected<std::map<std::string, std::string, std::less<>>, std::string> parse_commit_ids(
+    std::string_view text) {
+  std::map<std::string, std::string, std::less<>> out;
+  bool header = false;
+  for (const std::string_view line : lines(text)) {
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    if (!header) {
+      if (line != kCommitIdsHeader) {
+        return std::unexpected("scripts/commit_ids.csv: the header is not " +
+                               std::string(kCommitIdsHeader));
+      }
+      header = true;
+      continue;
+    }
+    const std::vector<std::string_view> f = split(line, ',');
+    if (f.size() != 3) {
+      return std::unexpected("scripts/commit_ids.csv: a row has not 3 fields: " +
+                             std::string(line));
+    }
+    out[std::string(f[0])] = std::string(f[1]);
   }
   return out;
 }
@@ -5106,6 +5139,41 @@ std::expected<std::vector<std::string>, std::string> host_sections(
 
 std::vector<std::string> remeasure_note_reads(std::string_view notes) { return paths_read(notes); }
 
+std::expected<std::string, std::string> cited_commits_sentence(
+    const std::vector<std::string>& commits, std::string_view commit_ids) {
+  const auto ids = parse_commit_ids(commit_ids);
+  if (!ids) {
+    return std::unexpected(ids.error());
+  }
+  std::vector<std::string> cited;
+  std::vector<std::string> pairs;
+  std::string first;
+  for (const std::string& commit : commits) {
+    const auto row = ids->find(commit);
+    const std::string named = "`" + short_commit(commit) + "`";
+    if (row == ids->end() || std::ranges::find(cited, named) != cited.end()) {
+      continue;
+    }
+    const std::string ours = "`" + short_commit(row->second) + "`";
+    first = first.empty() ? ours : first;
+    cited.push_back(named);
+    pairs.push_back(ours);
+    pairs.back().append(" for ").append(named);
+  }
+  if (cited.empty()) {
+    return std::string();
+  }
+  const bool one = cited.size() == 1;
+  return std::string(one ? "The commit " : "The commits ") + joined(cited) + " in these notes " +
+         (one ? "is the one" : "are the ones") +
+         " the results files carry, of this repository's history before I rewrote it (the "
+         "rewritten history was published on 2026-12-05); "
+         "[`scripts/commit_ids.csv`](scripts/commit_ids.csv) gives " +
+         (one ? "the commit of this history with the same tree, " + first
+              : "the commits of this history with the same trees: " + joined(pairs)) +
+         ".";
+}
+
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   auto spec = parse_headline_spec(inputs.spec);
   if (!spec) {
@@ -5177,7 +5245,13 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
   const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured);
-  const std::string table_notes = verdict_notes(*remeasured);
+  std::vector<std::string> noted_commits;
+  std::string table_notes = verdict_notes(*remeasured, noted_commits);
+  const auto cited = cited_commits_sentence(noted_commits, inputs.commit_ids);
+  if (!cited) {
+    return std::unexpected(cited.error());
+  }
+  table_notes += cited->empty() ? "" : "\n" + *cited + "\n";
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
       !marked) {
     return std::unexpected(marked.error());
