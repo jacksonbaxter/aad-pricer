@@ -1,5 +1,5 @@
 page,line,text,class,digits,recipe
-WRITEUP.md,3,1,found,,"find('src/platform/cpu_info.cpp', 'return ""Zen {}: 128-bit FP datapath"";')"
+WRITEUP.md,3,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
 WRITEUP.md,3,4.0,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-2: same, with five Greeks by tape: {} million paths/s'), 1e6), rate(field('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;paths'), mean('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252.tape')))"
 WRITEUP.md,3,1.99,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-2: same, with five Greeks by tape: {} million paths/s'), 1e6), rate(field('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252;paths'), mean('results/mac-m4max/mc-asian252-20261118T042341Z.txt', 'mc-asian252.tape')))"
 WRITEUP.md,3,12.5,computed,,"quotient(product(number('BENCHMARKS.md', '### MC-1: arithmetic Asian, 252 fixings, price only: {} million paths/s'), 1e6), rate(field('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;paths'), mean('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252.price')))"
@@ -272,8 +272,8 @@ results/missed-why.csv,17,20,computed,,"sum(cell('results/mac-m4max/qs-check-202
 results/missed-why.csv,17,"3,420",computed,,"sum(cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parity.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.through-parity.exact;comparisons'))"
 results/missed-why.csv,18,0.228,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202411;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
 results/missed-why.csv,18,0.667,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202412;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
-README.md,3,1,found,,"find('src/platform/cpu_info.cpp', 'return ""Zen {}: 128-bit FP datapath"";')"
-README.md,5,1,found,,"find('src/platform/cpu_info.cpp', 'return ""Zen {}: 128-bit FP datapath"";')"
+README.md,3,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
+README.md,5,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
 README.md,25,223,computed,,tablecount('computed')
 README.md,25,280,computed,,tablecount('literal')
 README.md,25,165,computed,,recipecount('computed')

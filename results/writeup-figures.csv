@@ -1,5 +1,5 @@
 page,line,text,kind,file,cells
-WRITEUP.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
+WRITEUP.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure, written by machine_name in src/results/docs.cpp"
 WRITEUP.md,3,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
 WRITEUP.md,3,11,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.bump-central;aad1-barrier.price
 WRITEUP.md,3,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
@@ -490,8 +490,8 @@ results/missed-why.csv,18,1.397,cell,results/mac-m4max/svi-fit-report-20261118T0
 results/missed-why.csv,18,0.228,literal,,"svi_fit_error 202411 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
 results/missed-why.csv,18,0.667,literal,,"svi_fit_error 202412 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
 README.md,3,23,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,cxx_standard
-README.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
-README.md,5,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
+README.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure, written by machine_name in src/results/docs.cpp"
+README.md,5,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure, written by machine_name in src/results/docs.cpp"
 README.md,5,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
 README.md,5,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
 README.md,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
