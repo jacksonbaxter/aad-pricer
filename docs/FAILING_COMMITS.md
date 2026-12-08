@@ -11,7 +11,7 @@ The 81 failures are of three kinds, and 3 commits have two:
 
 So 48 of the 81 have a test that fails again when run alone, and in 33 every failing test passes alone.
 
-History is left as it is. Every results file, report and page cites the commit it came from by hash, and rewriting history would change every hash after the first rewritten commit and break each of those citations.
+The failing commits are left as they are. No commit's tree was changed to make it pass: when I rewrote the history (published 2026-12-05) each commit kept its tree, so each commit listed here has the tree it had when the check ran. Every results file, report and page cites the commit it came from by hash; the rewrite changed every one of those hashes, and a hash written before the rewrite resolves through [`scripts/commit_ids.csv`](../scripts/commit_ids.csv) to the commit of this history with the same tree. `python3 -I scripts/check_commit_ids.py history` holds that for every hash at a position known to hold a commit id, this page's list among them; for hashes in running text, [`docs/NOTES.md`](NOTES.md), "Commit ids written before the rewritten history", says what was counted once and what the check cannot tell.
 
 | Position | Commit | Failing tests, each run again alone | Kind |
 |---:|---|---|---|

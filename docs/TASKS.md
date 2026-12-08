@@ -2,7 +2,7 @@
 
 Plan through to the Done criteria. Tick items when done, and add anything new. Targets are in `BENCHMARKS.md`; findings and decisions are in `docs/NOTES.md`.
 
-Each phase ends with a phase report and waits for a go-ahead. Every commit is meant to build and pass its tests; 81 of the 225 commits of a1d9325..2444dc8 fail the per-commit check on the Linux host, each listed by full hash with its failing tests in [`docs/FAILING_COMMITS.md`](FAILING_COMMITS.md), which says why history is left as it is. (Corrected 2026-11-27: this said that every commit builds and passes tests.) Work is on `jb-build`, which is published to the public GitHub repository.
+Each phase ends with a phase report and waits for a go-ahead. Every commit is meant to build and pass its tests; 81 of the 225 commits of a1d9325..2444dc8 fail the per-commit check on the Linux host, each listed by full hash with its failing tests in [`docs/FAILING_COMMITS.md`](FAILING_COMMITS.md), which says why the failing commits are left as they are. (Corrected 2026-11-27: this said that every commit builds and passes tests.) (Corrected 2026-12-08: the sentence said history is left as it is; I rewrote the history since, published 2026-12-05, changing no tree.) Work is on `jb-build`, which is published to the public GitHub repository.
 
 Counts, fit errors, prices and sensitivities here that come from the option chain are derived from it: settlements of one trade date, not tradable quotes. Data: TAIFEX via data.gov.tw, Open Government Data License (NOTICE).
 
