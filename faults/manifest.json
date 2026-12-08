@@ -10515,6 +10515,25 @@
       "timeout_s": 300
     },
     {
+      "id": "svi-fit-report-surface-time-median-row",
+      "kind": "check",
+      "covers": "SVI-8's surface row's median is the surface's time, not a slice's",
+      "bug": "The surface row's median is the first slice's fit alone.",
+      "edits": [
+        {
+          "file": "tools/svi_fit/main.cpp",
+          "find": "                               .cells = {real_cell(Median(times.surface)),",
+          "replace": "                               .cells = {real_cell(Median(times.per_slice[0])),"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_svi_fit_tool_test", "aadp_svi_fit"],
+      "command": ["{build}/bin/aadp_svi_fit_tool_test", "--gtest_filter=SviFitReport.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] SviFitReport\\.TheTimedSectionHasEverySliceAndItsRepetitions(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
       "id": "lv-report-file-attribution",
       "kind": "check",
       "covers": "aadp_local_vol_report --report carries the attribution",
