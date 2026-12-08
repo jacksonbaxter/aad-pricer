@@ -1,10 +1,10 @@
 # Each row is for a commit id of this repository's history before it was rewritten (the
-# rewritten history was published on 2026-12-05): an id scripts/measured_sources.csv carries,
-# in full as the results files carry it, or the id docs/REGISTERED-RUNS.md cites for registered
-# run 5, as it cites it (at least 7 hex digits). The row gives that id (cited_id), the commit of
-# this history with the same tree (commit) and that tree (tree); rows are sorted by cited_id.
-# scripts/check_measured_sources.py refuses a row for any other id. The longer account is in
-# docs/KNOWN-DEFECTS.md.
+# rewritten history was published on 2026-12-05). A row may carry an id
+# scripts/measured_sources.csv carries (in full) or an id docs/REGISTERED-RUNS.md cites (as that
+# page cites it, at least 7 hex digits); scripts/check_measured_sources.py refuses a row for any
+# other id. 8425f76 is the commit registered run 5 names. A row gives the id (cited_id), the
+# commit of this history with the same tree (commit) and that tree (tree); rows are sorted by
+# cited_id. The longer account is in docs/KNOWN-DEFECTS.md.
 cited_id,commit,tree
 4e27cdd8dd23e47e44bb807fbcd44ddc22da74c6,45d4af9d5c26a0567933a9f9717050774ee68fdb,f8a0341e7050ddd0bca04149c30bda698e915cfc
 8425f76,6791f36bfb6f26dce8509a4dc524b9b70b026cac,80ba238da1fc6aa6381304cc8d2a325c777da503
