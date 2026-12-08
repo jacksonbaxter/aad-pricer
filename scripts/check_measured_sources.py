@@ -39,12 +39,12 @@ inside the tree, that the table does not list. It refuses a remeasure-pending ro
 not of its form, whose registration is missing or does not name the file, or whose list names a
 host with no folder under results/, and, where the tree holds its history, one whose file is as
 at its measured commit, that commit read through scripts/commit_ids.csv as below. Where the tree
-holds its history but not that commit, through the map or itself, the comparison is not made: a
-NOT COMPARED line names the row's path and the commit, and the closing line counts such rows (it
-is unchanged when there are none). The exit does not change for it; history is the mode that
-refuses then. Its last lines, on every run, list the stamping files whose pinned commit is not
-their measured one and every remeasure-pending file with the hosts that wait: the code that
-differs from what was measured.
+holds its history but not that commit, through the map or itself, or that commit has no such
+file, the comparison is not made: a NOT COMPARED line names the row's path, the commit and which
+of the two it is, and the closing line counts such rows (it is unchanged when there are none).
+The exit does not change for it; history is the mode that refuses then. Its last lines, on every
+run, list the stamping files whose pinned commit is not their measured one and every
+remeasure-pending file with the hosts that wait: the code that differs from what was measured.
 
 history recomputes every row's line count and hash from `git show <commit>:<path>`, where
 <commit> is the row's pinned commit read through scripts/commit_ids.csv as below, so the table
@@ -58,9 +58,9 @@ The table's commit ids are the ones the results files carry, and those files are
 repository's history was rewritten (the rewritten history was published on 2026-12-05), and every
 commit id changed, so an id of the history before is not in a clone of this one.
 scripts/commit_ids.csv, read from --root, says for such an id which commit of this history has the
-same tree: columns cited_id (the id as the table or the registrations page carries it, in its
-longest cited form: full for the table's ids, at least 7 hex digits), commit and tree, each a full
-hash, rows sorted by cited_id. Every git question the script asks about a table id, in every mode,
+same tree: columns cited_id (the id as the table carries it or as docs/REGISTERED-RUNS.md cites
+it, at least 7 hex digits, its length not otherwise checked), commit and tree, each a full hash,
+rows sorted by cited_id. Every git question the script asks about a table id, in every mode,
 goes through one resolver. An id with a row is read at the row's commit, always; it fails if that
 commit's tree is not the row's tree, and, where the cited id is in the repository too, if its tree
 is not the row's tree. An id with no row is read at itself. Either way the commit read must be
@@ -601,8 +601,10 @@ def run_check(root, table_path):
                 failures.append(f"{path}: {PENDING}, the same as at its measured commit "
                                 f"{row['measured'][:7]}")
             elif history and same_as_measured(commits, row, lines, sha) is None:
-                unread.append(f"{path}: {PENDING}, its measured commit {row['measured'][:7]} is "
-                              f"not in this checkout; the comparison with it was not made")
+                why = ("is not in this checkout" if commits.resolve(row["measured"]) is None
+                       else "has no such file")
+                unread.append(f"{path}: {PENDING}, its measured commit {row['measured'][:7]} "
+                              f"{why}; the comparison with it was not made")
     failures.extend(commits.failures)
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
@@ -618,8 +620,8 @@ def run_check(root, table_path):
     print(f"check_measured_sources: {counts[PENDING]} measured file(s) changed under a "
           f"registered run and not yet measured again ({PENDING})")
     pending_summary(rows)
-    not_made = (f"; {len(unread)} comparison(s) with a measured commit not made, the commit not "
-                f"in this checkout" if unread else "")
+    not_made = (f"; {len(unread)} comparison(s) with a measured commit not made, the file not "
+                f"read at it" if unread else "")
     if failures:
         print(f"check_measured_sources: {len(failures)} difference(s){not_made}")
         return 1

@@ -493,6 +493,9 @@ def map_cases(scratch):
     form = "a row is not a cited id of 7 to 40 hex digits and two full commit hashes"
     code, out = history_with([a_row(old)], [[old, noted[:7], tree[noted]]])
     expect("history: a map row with a short commit is refused", code == 2 and form in out)
+    code, out = history_with([a_row(old)], [[old, noted, tree[noted][:7]]])
+    expect("history: a map row with a short tree is refused as malformed, not compared",
+           code == 2 and form in out)
 
     # A row for an id the registrations page cites, in the form it cites it.
     page = os.path.join(root, cms.REGISTRATIONS)
@@ -515,7 +518,12 @@ def map_cases(scratch):
     write(page, f"# Registered runs\n\nThe window exported `{longer}`.\n")
     code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
                                             [old, noted, tree[noted]]])
-    expect("history: a cited id found only inside a longer hex word is refused",
+    expect("history: a cited id found only inside a longer hex word on its right is refused",
+           code == 2 and "abcdef1 is not a commit the table carries" in out)
+    write(page, f"# Registered runs\n\nThe window exported `a{short}`.\n")
+    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
+                                            [old, noted, tree[noted]]])
+    expect("history: a cited id found only inside a longer hex word on its left is refused",
            code == 2 and "abcdef1 is not a commit the table carries" in out)
     write(page, f"# Registered runs\n\n`{short}` and `{longer}`.\n")
     code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
@@ -547,7 +555,7 @@ def map_cases(scratch):
            code == 0 and "NOT COMPARED src/ad/a.hpp: remeasure-pending, its measured commit "
            "bbbbbbb is not in this checkout; the comparison with it was not made" in out and
            "every file as recorded, comments aside; 1 comparison(s) with a measured commit not "
-           "made, the commit not in this checkout" in out)
+           "made, the file not read at it" in out)
     code, out = pending_with(old, [[old, noted, tree[noted]]])
     expect("check: a pending row whose measured id has a map row is compared through it and "
            "refused unchanged",
@@ -560,6 +568,16 @@ def map_cases(scratch):
     expect("check: a pending row compared through the map passes when its file changed",
            code == 0 and "NOT COMPARED" not in out and
            out.rstrip().endswith("every file as recorded, comments aside"))
+    # A measured commit that is HEAD's ancestor but has no such file: a root commit without it,
+    # joined to HEAD by a merge that keeps HEAD's tree.
+    bare = git(root, "commit-tree", git(root, "rev-parse", f"{first}:scripts"), "-m", "no file")
+    git(root, "merge", "-q", "-s", "ours", "--allow-unrelated-histories", "-m", "join", bare)
+    code, out = pending_with(bare, [])
+    expect("check: a pending row whose measured commit has no such file says so, not compared",
+           code == 0 and f"NOT COMPARED src/ad/a.hpp: remeasure-pending, its measured commit "
+           f"{bare[:7]} has no such file; the comparison with it was not made" in out and
+           "every file as recorded, comments aside; 1 comparison(s) with a measured commit not "
+           "made, the file not read at it" in out)
     os.remove(page)
     os.remove(os.path.join(root, cms.MAP))
 

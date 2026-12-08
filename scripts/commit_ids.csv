@@ -1,8 +1,8 @@
-# The commit ids in scripts/measured_sources.csv are the ones the results files carry, of this
-# repository's history before it was rewritten (the rewritten history was published on
-# 2026-12-05). A row gives, for one such id (cited_id), the commit of this history with the same
-# tree (commit) and that tree (tree), sorted by cited_id. A row may carry an id the table carries
-# (in full) or an id docs/REGISTERED-RUNS.md cites (as it cites it, at least 7 hex digits);
+# Each row is for a commit id of this repository's history before it was rewritten (the
+# rewritten history was published on 2026-12-05): an id scripts/measured_sources.csv carries,
+# in full as the results files carry it, or the id docs/REGISTERED-RUNS.md cites for registered
+# run 5, as it cites it (at least 7 hex digits). The row gives that id (cited_id), the commit of
+# this history with the same tree (commit) and that tree (tree); rows are sorted by cited_id.
 # scripts/check_measured_sources.py refuses a row for any other id. The longer account is in
 # docs/KNOWN-DEFECTS.md.
 cited_id,commit,tree

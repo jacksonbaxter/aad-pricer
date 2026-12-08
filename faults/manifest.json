@@ -13686,6 +13686,56 @@
       "mutated_exit": 1
     },
     {
+      "id": "measured-sources-map-page-lookbehind-dropped",
+      "kind": "check",
+      "covers": "the registrations page cites a map row's id only as a whole hex word, a hex digit on its left counted, scripts/check_measured_sources.py",
+      "bug": "The id counts as cited by docs/REGISTERED-RUNS.md when it ends a longer hex word, so a row for an id the page does not cite is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
+          "replace": "    return re.search(rf\"{cited}(?![0-9a-fA-F])\", page) is not None"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a cited id found only inside a longer hex word on its left is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-page-lookahead-dropped",
+      "kind": "check",
+      "covers": "the registrations page cites a map row's id only as a whole hex word, a hex digit on its right counted, scripts/check_measured_sources.py",
+      "bug": "The id counts as cited by docs/REGISTERED-RUNS.md when it begins a longer hex word, so a row for an id the page does not cite is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
+          "replace": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}\", page) is not None"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a cited id found only inside a longer hex word on its right is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "measured-sources-map-unsorted",
       "kind": "check",
       "covers": "the rows of scripts/commit_ids.csv are sorted by cited_id, scripts/check_measured_sources.py",
@@ -13736,6 +13786,31 @@
       "mutated_exit": 1
     },
     {
+      "id": "measured-sources-map-short-tree",
+      "kind": "check",
+      "covers": "the tree cell of a row of scripts/commit_ids.csv is a full hash, refused as a malformed map, scripts/check_measured_sources.py",
+      "bug": "A row's tree cell is held to the cited id's form, so a short tree passes the form check and is left to the tree comparison.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "                                 FULL.fullmatch(values[2])):",
+          "replace": "                                 CITED.fullmatch(values[2])):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a map row with a short tree is refused as malformed, not compared$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "measured-sources-pending-not-compared-silent",
       "kind": "check",
       "covers": "check says when a remeasure-pending row's comparison with its measured commit was not made, scripts/check_measured_sources.py",
@@ -13757,6 +13832,31 @@
       ],
       "detect": "test",
       "reason": "^FAIL check: a pending row whose measured commit is not in the checkout says the comparison was not made$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-not-compared-reason",
+      "kind": "check",
+      "covers": "the NOT COMPARED line of check says whether the measured commit is absent or has no such file, scripts/check_measured_sources.py",
+      "bug": "check says the measured commit is not in this checkout whenever it could not read the file there, also when the commit is present without the file.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "                why = (\"is not in this checkout\" if commits.resolve(row[\"measured\"]) is None",
+          "replace": "                why = (\"is not in this checkout\" if True"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose measured commit has no such file says so, not compared$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
