@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -76,6 +77,20 @@ void state(std::string& benchmarks, std::string_view id, std::string_view text) 
   const std::size_t heading = benchmarks.find("### " + std::string(id) + ":");
   ASSERT_NE(heading, std::string::npos) << id;
   benchmarks.insert(benchmarks.find('\n', heading) + 1, "- Measured " + std::string(text) + "\n");
+}
+
+// Adds to results/benchmarks-figures.csv (made if absent) a literal row for each of `numbers` on
+// the line of BENCHMARKS.md that holds `part`: a number of the target's words, not of a run.
+void literal_figures(DocsInputs& in, std::string_view part,
+                     std::initializer_list<std::string_view> numbers) {
+  const std::string_view before =
+      std::string_view(in.benchmarks).substr(0, in.benchmarks.find(part));
+  const std::string line = std::to_string(std::ranges::count(before, '\n') + 1);
+  std::string csv = in.benchmarks_figures.value_or("page,line,text,kind,file,cells\n");
+  for (const std::string_view n : numbers) {
+    csv += "BENCHMARKS.md," + line + "," + std::string(n) + ",literal,,the target's words\n";
+  }
+  in.benchmarks_figures = csv;
 }
 
 std::string stated_benchmarks(std::string_view aad1 = "met") {
@@ -172,9 +187,15 @@ std::string section(std::string_view targets = "AAD-1, AAD-5, MC-1", bool valid 
          "estimate price value 5.5 0.25\nestimate tape delta 0.5 0.01\n";
 }
 
-std::string benchmark_json(std::string_view price_ns) {
+// The benchmark section of a file of workload `w`, with the price row's cv if one is given.
+std::string benchmark_json(std::string_view price_ns, std::string_view price_cv = {}) {
   std::string entries = R"({"run_name": "harness_selftest/manual_time", "aggregate_name": "mean", )"
                         R"("time_unit": "ns", "real_time": 4100.5})";
+  if (!price_cv.empty()) {
+    entries += R"(, {"run_name": "w.price/iterations:1/repeats:3/manual_time", )"
+               R"("aggregate_name": "cv", "time_unit": "ns", "real_time": )" +
+               std::string(price_cv) + "}";
+  }
   const std::vector<std::pair<std::string_view, std::string_view>> times = {
       {"w.price", price_ns}, {"w.tape", "4e6"}, {"w.hand", "2.5e6"}};
   for (const auto& [name, ns] : times) {
@@ -190,8 +211,8 @@ std::string benchmark_json(std::string_view price_ns) {
 std::string results_text(std::string_view label, const std::string& aad,
                          std::string_view started = "2026-01-02T03:04:06Z",
                          std::string_view price_ns = "2e6",
-                         std::pair<std::string_view, std::string_view> build = {"baseline",
-                                                                                "SSE2"}) {
+                         std::pair<std::string_view, std::string_view> build = {"baseline", "SSE2"},
+                         std::string_view price_cv = {}) {
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "claim", "result");
   testing::set_field(raw, "host_label", label);
@@ -201,7 +222,7 @@ std::string results_text(std::string_view label, const std::string& aad,
   testing::set_field(raw, "simd_target", build.second);
   for (ResultsSection& s : raw.sections) {
     if (s.name == kBenchmarkSection) {
-      s.body = benchmark_json(price_ns);
+      s.body = benchmark_json(price_ns, price_cv);
     }
   }
   raw.sections.push_back({.name = "aad_w", .body = aad});
@@ -234,7 +255,7 @@ bool has(const std::string& text, std::string_view part) { return text.contains(
 
 // judged_inputs()'s numbers by kind, as TheInventoryCountsEveryNumberOnThePagesByKind finds them.
 constexpr std::string_view kInventoryCounts =
-    "113 held: figures, verdicts, bars, counts, commits and times computed from results and "
+    "116 held: figures, verdicts, bars, counts, commits and times computed from results and "
     "reference files\n"
     "25 held: verdict counts\n"
     "0 held: met or missed rows' conditions\n"
@@ -243,7 +264,8 @@ constexpr std::string_view kInventoryCounts =
     "0 not held: verdict rows' notes\n"
     "0 not held: runs' conditions in words, wherever shown\n"
     "4 held: the README's count of faults\n"
-    "13 held: the generator's own text (headings, sentences, links, this section)\n";
+    "0 held: registered run 5's figures, copied from each host's summary\n"
+    "29 held: the generator's own text (headings, sentences, links, this section)\n";
 
 TEST(Docs, TheHeadlineComesFromTheFiles) {
   const auto docs = render_docs(inputs());
@@ -2437,6 +2459,27 @@ TEST(Verdicts, MeasuredLinesGiveTheTargetHostsVerdictsAndAnchor) {
   EXPECT_FALSE(lines[3].met);
 }
 
+// The "Measured" lines are read from the sections the figures' coverage reads: a line under a
+// deeper heading of a target's section is the target's, with its anchor; a line beginning "#"
+// that is no heading ends nothing; a line in a code fence, closed only by a run indented at most
+// three spaces, is no "Measured" line.
+TEST(Verdicts, MeasuredLinesFollowTheSectionsAndSkipFencedLines) {
+  const std::vector<MeasuredLine> lines = measured_lines(
+      "### AAD-1: barrier\n\n#### Per kernel\n\n- Measured on `linux-zen1`: 2.18, met.\n\n"
+      "```\n- Measured on `mac-m4max`: 3.0, missed.\n```\n\n#2 is below.\n"
+      "- Measured on `mac-m4max`: 1.5, met.\n\n### AAD-2: tape\n\n~~~~\n"
+      "- Measured on `linux-zen1`: 1.0, missed.\n    ~~~~\n"
+      "- Measured on `linux-zen1`: 1.1, missed.\n~~~~\n");
+  ASSERT_EQ(lines.size(), 2U);
+  EXPECT_EQ(lines[0].line, 5U);
+  EXPECT_EQ(lines[0].target, "AAD-1");
+  EXPECT_EQ(lines[0].anchor, "aad-1-barrier");
+  EXPECT_EQ(lines[1].line, 12U);
+  EXPECT_EQ(lines[1].target, "AAD-1");
+  EXPECT_EQ(lines[1].anchor, "aad-1-barrier");
+  EXPECT_EQ(lines[1].hosts, std::vector<std::string>{"mac-m4max"});
+}
+
 // "not met" states the other outcome, or none, and the word reader takes the word after "not";
 // so a verdict word just after "not" or "never" is refused, and the line must say met or missed.
 TEST(Verdicts, RefusesANegatedVerdictWord) {
@@ -2511,7 +2554,8 @@ TEST(Verdicts, AVerdictWordIsOneOfItsFormsAndNoWordThatBeginsWithIt) {
 // A stamped file of linux-zen1 with the benchmark names given and `keys` of the three header keys
 // that make a file aadp_bench_simd's.
 DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view> names,
-                   std::size_t keys = 3, std::string_view label = "linux-zen1") {
+                   std::size_t keys = 3, std::string_view label = "linux-zen1",
+                   const std::function<void(ResultsFile&)>& more = {}) {
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "claim", "result");
   testing::set_field(raw, "host_label", label);
@@ -2528,8 +2572,11 @@ DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view
   raw.sections.clear();
   std::string entries;
   for (const std::string_view n : names) {
-    entries += std::string(entries.empty() ? "" : ", ") + R"({"run_name": ")" + std::string(n) +
-               R"(/manual_time", "aggregate_name": "mean", "time_unit": "ns", "real_time": 100})";
+    entries +=
+        std::string(entries.empty() ? "" : ", ") + R"({"run_name": ")" + std::string(n) +
+        R"(/manual_time", "aggregate_name": "mean", "time_unit": "ns", "real_time": 100}, )" +
+        R"({"run_name": ")" + std::string(n) +
+        R"(/manual_time", "aggregate_name": "cv", "time_unit": "ns", "real_time": 0.01})";
   }
   raw.sections.push_back({.name = std::string(kBenchmarkSection),
                           .body = "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n"
@@ -2539,6 +2586,9 @@ DocsFile simd_file(std::string_view name, std::initializer_list<std::string_view
     raw.sections.push_back({.name = "histogram_" + std::string(n),
                             .body = "unit ns\nbatches 60000\ngate_ns 200.0\np50 100\np99 120\n"
                                     "max 900\n"});
+  }
+  if (more) {
+    more(raw);
   }
   testing::StampCase test_case;
   test_case.raw = testing::text_of(raw);
@@ -2571,7 +2621,8 @@ std::string record_text(std::string_view vectorised, std::string_view width,
 }
 
 // judged_inputs() with s.txt, a file of aadp_bench_simd at the measured commit, cited by AAD-8's
-// row, the three rules of linux-zen1 and what they read.
+// row, the three rules of linux-zen1 and what they read; the source is measured again, and
+// linux-zen1 waits for it.
 DocsInputs remeasured_inputs() {
   DocsInputs in = citing({"s.txt"});
   in.files.push_back(simd_file(
@@ -2579,9 +2630,8 @@ DocsInputs remeasured_inputs() {
   in.registered_runs = "# Registered runs\n\n## 1. One\n\n## 5. Again\n";
   in.measured_sources =
       "# a comment\npath,class,measured,pinned,rule,lines,sha256,why\n"
-      "bench/simd_bench.cpp,timed," +
-      std::string(testing::kCommit) + "," + std::string(testing::kCommit) +
-      ",c,1,0,in the measured folders\n";
+      "bench/simd_bench.cpp,remeasure-pending," +
+      std::string(testing::kCommit) + ",fedcba9,c,1,0,registered run 5; waits for: linux-zen1\n";
   in.remeasure_notes =
       "host,form,source,names,reads,registration\n"
       "linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar,results/s.txt,5. Again\n"
@@ -2633,15 +2683,18 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
       << docs->counts;
   EXPECT_FALSE(has(page, "| simd-math.exp-scalar |")) << page;
 
-  // The file of another commit is not the published one: nothing is marked or counted apart.
+  // A waiting host's file of another commit than the measured one is refused.
   DocsInputs other = remeasured_inputs();
   other.measured_sources =
       "path,class,measured,pinned,rule,lines,sha256,why\n"
-      "bench/simd_bench.cpp,timed,abc,abc,c,1,0,in the measured folders\n";
+      "bench/simd_bench.cpp,remeasure-pending,abc,fedcba9,c,1,0,registered run 5; waits for: "
+      "linux-zen1\n";
   const auto unmarked = render_docs(other);
-  ASSERT_TRUE(unmarked.has_value()) << unmarked.error();
-  EXPECT_FALSE(has(unmarked->results_md, "(R5")) << unmarked->results_md;
-  EXPECT_FALSE(has(unmarked->counts, "being measured again")) << unmarked->counts;
+  ASSERT_FALSE(unmarked.has_value());
+  EXPECT_TRUE(has(unmarked.error(),
+                  "a waiting host's files of that binary are of the measured "
+                  "commit abc"))
+      << unmarked.error();
 
   // A record that says the loop was not vectorised says so.
   DocsInputs plain = remeasured_inputs();
@@ -2738,6 +2791,9 @@ TEST(Remeasure, APendingSourceNeedsItsNoteItsMarksAndTheNewFilesOfAHostNotWaitin
   DocsInputs done = in;
   done.measured_sources = head + "bench/simd_bench.cpp,remeasure-pending," + measured +
                           ",fedcba9,c,1,0,registered run 5; waits for: mac-m4max\n";
+  done.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
   const auto measured_here = render_docs(done);
   ASSERT_FALSE(measured_here.has_value());
   EXPECT_TRUE(has(measured_here.error(), "linux-zen1 does not wait, and has no file of fedcba9"))
@@ -2804,6 +2860,2224 @@ TEST(Remeasure, NamesEachPairWhenSeveralNotesCommitsHaveRows) {
   ASSERT_TRUE(none.has_value()) << none.error();
   EXPECT_EQ(*none, "");
   EXPECT_FALSE(cited_commits_sentence({a}, "cited_id,commit,tree\n" + a + ",1\n").has_value());
+}
+
+// A host that waits has its files of the binary at the measured commit: one of a third commit is
+// refused.
+TEST(Remeasure, AWaitingHostsFilesOfTheBinaryAreOfTheMeasuredCommit) {
+  DocsInputs in = remeasured_inputs();
+  in.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,remeasure-pending," +
+      std::string(testing::kCommit) + ",fedcba9,c,1,0,registered run 5; waits for: linux-zen1\n";
+  const auto waiting = render_docs(in);
+  ASSERT_TRUE(waiting.has_value()) << waiting.error();
+  in.files.push_back(
+      simd_file("t.txt", {"simd-math.log-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", std::string(40, 'b')); }));
+  const auto third = render_docs(in);
+  ASSERT_FALSE(third.has_value());
+  EXPECT_TRUE(has(third.error(),
+                  "results/linux-zen1/t.txt is a file of bench/simd_bench.cpp at bbbbbbb, and "
+                  "linux-zen1 waits for registered run 5: a waiting host's files of that binary "
+                  "are of the measured commit 0123456"))
+      << third.error();
+}
+
+constexpr std::string_view kRunCommit = "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e";
+
+std::string placed_sources(std::string_view pinned, std::string_view waits) {
+  return "path,class,measured,pinned,rule,lines,sha256,why\nbench/"
+         "simd_bench.cpp,remeasure-pending," +
+         std::string(testing::kCommit) + "," + std::string(pinned) +
+         ",c,1,0,registered run 5; waits for: " + std::string(waits) + "\n";
+}
+
+// remeasured_inputs() with linux-zen1 placed: its file of the measured commit, s.txt, in
+// replaced/, a file of the run's commit, n.txt, cited in its place, and its one replaced row; the
+// source waits for mac-m4max alone.
+DocsInputs placed_inputs() {
+  DocsInputs in = remeasured_inputs();
+  in.measured_sources = placed_sources(kRunCommit, "mac-m4max");
+  const auto s = std::ranges::find(in.files, std::string("s.txt"), &DocsFile::name);
+  in.replaced.push_back(*s);
+  in.files.erase(s);
+  in.files.push_back(
+      simd_file("n.txt", {"simd-math.exp-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", kRunCommit); }));
+  in.verdicts = swapped(in.verdicts, "results/linux-zen1/s.txt", "results/linux-zen1/n.txt");
+  in.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  in.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
+  return in;
+}
+
+// A host placed has a file of the new commit, none of the binary at the measured commit among its
+// results, those in replaced/, which holds nothing else, and one replaced row, whose sentence its
+// page gives once; a host that waits has no replaced row and no replaced/ folder.
+TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
+  const auto docs = render_docs(placed_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page,
+                  "\nThe rows of `bench/simd_bench.cpp` at `0123456` on this host were measured "
+                  "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), and "
+                  "this host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
+                  "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
+                  "replaced/); no figure or verdict on these pages reads it, and the table of runs "
+                  "counts it in its run as replaced.\n"))
+      << page;
+  EXPECT_FALSE(has(page, "s.txt")) << page;
+  EXPECT_FALSE(has(page, "(R5")) << page;
+
+  const auto refused = [](const DocsInputs& in, std::string_view why) {
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << why;
+    EXPECT_TRUE(has(docs.error(), why)) << docs.error();
+  };
+  DocsInputs left = placed_inputs();
+  left.files.push_back(left.replaced.front());
+  refused(left,
+          "results/linux-zen1/s.txt is a file of bench/simd_bench.cpp at 0123456, whose rows "
+          "registered run 5 measured again on linux-zen1, which does not wait: it belongs in "
+          "results/linux-zen1/replaced/");
+  DocsInputs unrowed = placed_inputs();
+  unrowed.remeasure_notes =
+      "host,form,source,names,reads,registration\n"
+      "mac-m4max,other,bench/simd_bench.cpp,*,-,5. Again\n";
+  refused(unrowed,
+          "linux-zen1 does not wait, and results/remeasure-notes.csv has no replaced row of it");
+  DocsInputs empty = placed_inputs();
+  empty.replaced.clear();
+  refused(empty,
+          "results/remeasure-notes.csv: line 2: linux-zen1's replaced row: "
+          "results/linux-zen1/replaced/ holds no file");
+  const auto at = [](std::string_view name, std::string_view commit) {
+    return simd_file(name, {"simd-math.exp-novec"}, 3, "linux-zen1",
+                     [commit](ResultsFile& raw) { testing::set_field(raw, "commit", commit); });
+  };
+  DocsInputs other = placed_inputs();
+  other.replaced.push_back(at("x.txt", kRunCommit));
+  refused(other,
+          "results/linux-zen1/replaced/x.txt is not a file of bench/simd_bench.cpp at 0123456: "
+          "replaced/ holds only the binary's files of one commit");
+  DocsInputs stale = placed_inputs();
+  stale.replaced = {at("x.txt", std::string(40, 'a'))};
+  refused(stale,
+          "results/linux-zen1/replaced/ holds files of aaaaaaa, and bench/simd_bench.cpp was "
+          "measured at 0123456");
+  // When no host waits, the row is timed at the run's commit, and the replaced row still holds.
+  const std::string timed =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  DocsInputs done = placed_inputs();
+  done.measured_sources = timed;
+  const auto all_placed = render_docs(done);
+  ASSERT_TRUE(all_placed.has_value()) << all_placed.error();
+  EXPECT_TRUE(has(all_placed->results_md,
+                  "\nThe rows of `bench/simd_bench.cpp` at `0123456` on this host were measured "
+                  "again under registered run [5. Again]"))
+      << all_placed->results_md;
+  DocsInputs done_left = done;
+  done_left.files.push_back(done_left.replaced.front());
+  refused(done_left,
+          "linux-zen1's replaced row: results/linux-zen1/s.txt is a file of 0123456 among the "
+          "results: it belongs in results/linux-zen1/replaced/");
+  DocsInputs done_unrun = done;
+  done_unrun.measured_sources =
+      swapped(timed, std::string(kRunCommit) + ",c", std::string(40, 'f') + ",c");
+  refused(done_unrun,
+          "linux-zen1's replaced row: linux-zen1 has no file of fffffff to stand in the replaced "
+          "rows' place");
+  DocsInputs unrowed_folder = remeasured_inputs();
+  unrowed_folder.measured_sources = timed;
+  unrowed_folder.remeasure_notes = "host,form,source,names,reads,registration\n";
+  unrowed_folder.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  refused(unrowed_folder,
+          "results/linux-zen1/replaced/ is a folder of a host with no replaced row in "
+          "results/remeasure-notes.csv");
+  DocsInputs early = placed_inputs();
+  early.measured_sources = placed_sources(kRunCommit, "linux-zen1 mac-m4max");
+  refused(early,
+          "results/remeasure-notes.csv: line 2: linux-zen1 waits for registered run 5, and a "
+          "replaced row is the row of a host whose new files are placed");
+  DocsInputs folder = remeasured_inputs();
+  folder.measured_sources = placed_sources("fedcba9", "linux-zen1");
+  folder.folders.push_back({.host_dir = "linux-zen1", .name = "replaced", .files = 1});
+  refused(folder,
+          "results/linux-zen1/replaced/ is a folder of linux-zen1, which waits for registered "
+          "run 5");
+  DocsInputs lined = placed_inputs();
+  lined.folders_table += "replaced,the earlier files,docs/REGISTERED-RUNS.md\n";
+  refused(lined,
+          "replaced/ is a host's by its replaced row of results/remeasure-notes.csv, and its "
+          "sentence is generated");
+  DocsInputs named = placed_inputs();
+  named.remeasure_notes +=
+      "mac-m4max,replaced,bench/simd_bench.cpp,simd-math.exp-scalar,-,5. Again\n";
+  refused(named, "a replaced row names \"*\" and reads nothing");
+}
+
+// On a host that does not wait, every file of the binary among its results is of the pin, while
+// the source waits and once it is timed again: a file of a third commit is refused.
+TEST(Remeasure, EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin) {
+  DocsInputs third = placed_inputs();
+  third.files.push_back(
+      simd_file("t.txt", {"simd-math.log-novec"}, 3, "linux-zen1",
+                [](ResultsFile& raw) { testing::set_field(raw, "commit", std::string(40, 'b')); }));
+  const std::string why =
+      "results/linux-zen1/t.txt is a file of bench/simd_bench.cpp at bbbbbbb, and linux-zen1 does "
+      "not wait: every file of that binary among its results is of the pin 5e5e5e5";
+  const auto pending = render_docs(third);
+  ASSERT_FALSE(pending.has_value());
+  EXPECT_TRUE(has(pending.error(), why)) << pending.error();
+  third.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  const auto timed = render_docs(third);
+  ASSERT_FALSE(timed.has_value());
+  EXPECT_TRUE(has(timed.error(), why)) << timed.error();
+}
+
+// A host that does not wait with no file of the pinned commit is refused with the commit its run's
+// files carry, when they all carry one.
+// A file moved to replaced/ is counted in the run whose span it started in, and the table of runs
+// shows how many of a run's files are replaced; a count that leaves them out is refused.
+TEST(Remeasure, AReplacedFileIsCountedInItsRunAsReplaced) {
+  const auto with = [](std::string_view count) {
+    DocsInputs in = placed_inputs();
+    in.run_conditions =
+        "host,from,to,files,run,conditions\nlinux-zen1,2026-01-02T03:00:00Z,"
+        "2026-01-02T04:00:00Z," +
+        std::string(count) + ",the quiet run,nothing stopped\n";
+    return in;
+  };
+  const auto docs = render_docs(with("3"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "| the quiet run | 3 (1 replaced) | 2026-01-02T03:04:06Z | "
+                  "2026-01-02T03:04:07Z | nothing stopped |"))
+      << docs->results_md;
+  const auto short_count = render_docs(with("2"));
+  ASSERT_FALSE(short_count.has_value());
+  EXPECT_TRUE(has(short_count.error(),
+                  "results/run_conditions.csv: the quiet run on linux-zen1 gives 2 files, and 3 "
+                  "results files of linux-zen1 started in its span (1 of them in replaced/)"))
+      << short_count.error();
+}
+
+TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
+  DocsInputs in = placed_inputs();
+  in.measured_sources = placed_sources("fedcba9876543210fedcba9876543210fedcba98", "mac-m4max");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "linux-zen1 does not wait, and has no file of fedcba9; the run's files are of "
+                  "5e5e5e5"))
+      << docs.error();
+}
+
+// A host folder's sentence names each file of it that the pages read, with what reads it, and
+// says that nothing reads the others; a file the tool has but takes nothing from is not named.
+TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
+  const auto with = [](std::size_t files) {
+    DocsInputs in = remeasured_inputs();
+    in.remeasure_notes =
+        swapped(in.remeasure_notes, "results/r.txt", "results/linux-zen1/records/r.txt");
+    in.note_files["results/linux-zen1/records/r.txt"] = in.note_files.at("results/r.txt");
+    in.note_files.erase("results/r.txt");
+    in.folders_table = "folder,what,explained\nrecords,the compiler's records,docs/R.md\n";
+    in.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = files});
+    return in;
+  };
+  const auto docs = render_docs(with(2));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md,
+          "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. The pages "
+          "read 1 of them: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
+          "No table, figure or verdict reads the other 1, and no time in it is a published "
+          "timing; [docs/R.md](docs/R.md) explains them.\n"))
+      << docs->results_md;
+  const auto one = render_docs(with(1));
+  ASSERT_TRUE(one.has_value()) << one.error();
+  EXPECT_TRUE(has(one->results_md,
+                  "\n`results/linux-zen1/records/` holds 1 file: the compiler's records. The pages "
+                  "read it: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
+                  "[docs/R.md](docs/R.md) explains them.\n"))
+      << one->results_md;
+
+  // The source's published rows of another commit on a waiting host are refused.
+  DocsInputs unread = with(2);
+  unread.measured_sources = swapped(unread.measured_sources, testing::kCommit, "abc");
+  const auto none = render_docs(unread);
+  ASSERT_FALSE(none.has_value());
+  EXPECT_TRUE(has(none.error(),
+                  "a waiting host's files of that binary are of the measured "
+                  "commit abc"))
+      << none.error();
+}
+
+// A note row (call, other or vectorised) stands only while its host waits: one of a placed host,
+// or of a source no longer measured again, is refused; one of a host that still waits stands.
+TEST(Remeasure, ANoteRowOfAHostThatDoesNotWaitIsRefused) {
+  const std::string mac_other = "mac-m4max,other,bench/simd_bench.cpp,*,-,5. Again\n";
+  DocsInputs waiting = placed_inputs();
+  waiting.remeasure_notes += mac_other;
+  const auto docs = render_docs(waiting);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+
+  for (const auto& [form, rest] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"call", "simd-math.exp-scalar,-"},
+           {"other", "*,-"},
+           {"vectorised", "simd-math.philox-scalar,results/r.txt"}}) {
+    DocsInputs left = placed_inputs();
+    left.remeasure_notes += "linux-zen1," + std::string(form) + ",bench/simd_bench.cpp," +
+                            std::string(rest) + ",5. Again\n";
+    const auto refused = render_docs(left);
+    ASSERT_FALSE(refused.has_value()) << form;
+    EXPECT_TRUE(has(refused.error(),
+                    "results/remeasure-notes.csv: line 3: linux-zen1's note row (" +
+                        std::string(form) +
+                        ") on bench/simd_bench.cpp: scripts/measured_sources.csv does not name "
+                        "linux-zen1 as waiting for the run that measures it again; a note row "
+                        "stands only while its host waits, and a host whose new files are placed "
+                        "has its replaced row alone"))
+        << refused.error();
+  }
+
+  DocsInputs timed = placed_inputs();
+  timed.measured_sources =
+      "path,class,measured,pinned,rule,lines,sha256,why\n"
+      "bench/simd_bench.cpp,timed," +
+      std::string(kRunCommit) + "," + std::string(kRunCommit) + ",c,1,0,in the measured folders\n";
+  timed.remeasure_notes += mac_other;
+  const auto refused = render_docs(timed);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "results/remeasure-notes.csv: line 3: mac-m4max's note row (other) on "
+                  "bench/simd_bench.cpp: scripts/measured_sources.csv does not name mac-m4max"))
+      << refused.error();
+}
+
+// --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---
+
+constexpr std::string_view kFirstFlags = "-O3 -DNDEBUG";
+constexpr std::string_view kSecondFlags = "-O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize";
+constexpr std::string_view kSecondBinary =
+    "be00000000000000000000000000000000000000000000000000000000000000";
+
+// The cv of row `name` in a file simd_file() is making, in place of its 0.01.
+void set_cv(ResultsFile& raw, std::string_view name, std::string_view cv) {
+  const std::string from =
+      R"({"run_name": ")" + std::string(name) +
+      R"(/manual_time", "aggregate_name": "cv", "time_unit": "ns", "real_time": 0.01})";
+  for (ResultsSection& section : raw.sections) {
+    if (const std::size_t at = section.body.find(from); at != std::string::npos) {
+      section.body.replace(at, from.size(),
+                           R"({"run_name": ")" + std::string(name) +
+                               R"(/manual_time", "aggregate_name": "cv", "time_unit": "ns", )" +
+                               R"("real_time": )" + std::string(cv) + "}");
+    }
+  }
+}
+
+// A file of the corrected SIMD bench (simd_scalar_forms beside the binary's three keys) of
+// linux-zen1, with its cxx_flags and start, the cv of the rows named and any other change.
+DocsFile corrected_file(
+    std::string_view name, std::string_view started, std::initializer_list<std::string_view> names,
+    std::string_view flags = kFirstFlags,
+    std::initializer_list<std::pair<std::string_view, std::string_view>> cv = {},
+    const std::function<void(ResultsFile&)>& more = {}) {
+  return simd_file(name, names, 3, "linux-zen1", [&](ResultsFile& raw) {
+    for (const auto& [row, value] : cv) {
+      set_cv(raw, row, value);
+    }
+    if (more) {
+      more(raw);
+    }
+    testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
+    testing::set_field(raw, "simd_lane_ceiling",
+                       "4 double lanes on AVX2: no SIMD speedup over one lane can exceed 4");
+    testing::set_field(raw, "cxx_flags", flags);
+    testing::set_field(raw, "run_started_at", started);
+  });
+}
+
+// A summary's rerun_rows table: by default one withdrawn step's row, which names no file.
+constexpr std::string_view kRerunRowsColumns =
+    "column file text none\ncolumn mean text ns/call\ncolumn cv text none\n"
+    "column unsteady text none\ncolumn cycles text none\ncolumn cycles_unit text none\n"
+    "column record_line text none\ncolumn published text none\ncolumn reason text none\n";
+constexpr std::string_view kNoFileRow =
+    "row simd-math-xoshiro256pp-scalar none none none none none none none withdrawn cpu5-busy\n";
+
+std::string record_table(std::string_view name, std::string_view columns, std::string_view rows) {
+  return "@section report_" + std::string(name) +
+         "\ntype table\ntitle A table\ntargets none\ntiming no\nuses_chain no\n" +
+         std::string(columns) + std::string(rows);
+}
+
+constexpr std::string_view kRunBinary =
+    "ab00000000000000000000000000000000000000000000000000000000000000";
+constexpr std::string_view kSummary = "results/linux-zen1/records/simd-rerun-summary.txt";
+
+std::string step_record_text(std::string_view second = kSecondBinary) {
+  return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
+         std::string(testing::kCommit) + "\nbinary_sha256_before: " + std::string(kRunBinary) +
+         "\nsecond_binary_sha256_before: " + std::string(second) + "\n\n" +
+         record_table("simd_rerun_steps", "column status text none\n", "row s ran\n");
+}
+
+constexpr std::string_view kWaitingRng1 = "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
+
+// linux-zen1's summary of its run beside step_record_text(), which does not judge RNG-1 (its novec
+// step withdrawn), with RNG-1's waiting row: a host with files of the corrected bench has its
+// summary. RNG-1 has no stretch, so the run needs no lanes file.
+void add_summary(DocsInputs& in) {
+  in.benchmarks += "\n### RNG-1: philox\n\n- Waiting on `linux-zen1` for the verdict.\n";
+  in.verdicts += kWaitingRng1;
+  in.benchmarks_figures = "page,line,text,kind,file,cells\n";
+  in.run_records[std::string(kSummary)] =
+      "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
+      std::string(testing::kCommit) + "\nbinary_sha256: " + std::string(kRunBinary) + "\n\n" +
+      record_table("rerun_verdicts",
+                   "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+                   "column plain_vectorised text none\ncolumn verdict text none\n",
+                   "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n") +
+      record_table("rerun_rows", kRerunRowsColumns, kNoFileRow);
+}
+
+// The record of the second build's pricer unit: rows of loops "row loop-1 f draws.hpp:39 4\n" and
+// of straight-line sites "row site.1 f common.hpp:40\n", or none of either.
+std::string unit_record_text(std::string_view loops = "row none none none 0\n",
+                             std::string_view sites = "row site.0 none none\n",
+                             std::string_view binary = kSecondBinary) {
+  return "aadp-results 1\nsummary: unit_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
+         "\nhost_label: linux-zen1\nbinary_sha256: " + std::string(binary) + "\n\n" +
+         record_table("unit_vectorised_loops",
+                      "column function text -\ncolumn source_line text -\n"
+                      "column width integer lanes\n",
+                      loops) +
+         record_table("unit_slp", "column function text -\ncolumn source_line text -\n", sites);
+}
+
+constexpr std::string_view kStepRecord = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+constexpr std::string_view kUnitRecord =
+    "results/linux-zen1/records/unit-vectorisation-pricer-1.txt";
+
+constexpr std::string_view kOffRow =
+    "AAD-8,linux-zen1,the scalar pricer vectorisers off,none,files,results/linux-zen1/a.txt "
+    "results/linux-zen1/p2.txt,";
+
+// judged_inputs() with the first build's file of a pricing workload, p1.txt, the second build's,
+// p2.txt, cited by AAD-8's row, which states no verdict and whose condition says "vectorisers
+// off", and the step record and the clean record of the second build.
+DocsInputs two_build_inputs() {
+  DocsInputs in = citing({"p2.txt"});
+  in.verdicts = swapped(in.verdicts,
+                        "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt "
+                        "results/linux-zen1/p2.txt,",
+                        kOffRow);
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
+  return in;
+}
+
+// Each pricing workload's scalar row is named by its build, from its file's cxx_flags, and the
+// second build's rows stand with the record's line when the record of its pricer unit is clean.
+TEST(TwoBuilds, EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord) {
+  const auto docs = render_docs(two_build_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
+  EXPECT_TRUE(has(page,
+                  "| simd-european.scalar, vectorisers off; [unit-vectorisation-pricer-1.txt]"
+                  "(results/linux-zen1/records/unit-vectorisation-pricer-1.txt): no vectorised "
+                  "loop and no straight-line packing in the pricer's unit | "))
+      << page;
+  EXPECT_TRUE(has(page, "| simd-european.lanes-1 | ")) << page;
+  EXPECT_FALSE(has(page, "| simd-european.scalar | ")) << page;
+  EXPECT_TRUE(has(page,
+                  "\nRows named `simd-european.scalar, as built` are of the first build of the "
+                  "corrected SIMD bench. Rows named `simd-european.scalar, vectorisers off` are of "
+                  "a second build of the same commit and preset with the compiler's two "
+                  "vectorisers switched off: their file's `cxx_flags` is the first build's "
+                  "followed by `-fno-vectorize -fno-slp-vectorize`."))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "The compiler's record of the second build's pricer unit "
+                  "([unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
+                  "unit-vectorisation-pricer-1.txt)) shows no vectorised loop and no straight-line "
+                  "packing. No verdict rests on them.\n"))
+      << page;
+  // A file of the bench before its correction names no build.
+  DocsInputs old = citing({"s.txt"});
+  old.files.push_back(simd_file("s.txt", {"simd-european.scalar"}));
+  const auto before = render_docs(old);
+  ASSERT_TRUE(before.has_value()) << before.error();
+  EXPECT_TRUE(has(before->results_md, "| simd-european.scalar | ")) << before->results_md;
+  EXPECT_FALSE(has(before->results_md, "as built")) << before->results_md;
+}
+
+// The second build's rows are absent, with the reason under the table, when the record of its
+// pricer unit shows a vectorised loop or straight-line packing, or there is no such record of
+// the step record's second binary, or no file of the second build. A host with no step record
+// of its run is refused as its summary's check refuses it.
+TEST(TwoBuilds, TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean) {
+  const auto absent = [](const DocsInputs& in, std::string_view why) {
+    const auto docs = render_docs(in);
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    const std::string& page = docs->results_md;
+    EXPECT_FALSE(has(page, "| simd-european.scalar, vectorisers off")) << page;
+    EXPECT_TRUE(has(page, "| simd-european.scalar, as built | ")) << page;
+    EXPECT_TRUE(has(page,
+                    "The second build's rows, `simd-european.scalar, vectorisers off`, are not "
+                    "published: " +
+                        std::string(why) +
+                        ". No figure of them is on these pages, and no verdict rests on them.\n"))
+        << page;
+  };
+  const std::string link =
+      "the compiler's record of its pricer unit ([unit-vectorisation-pricer-1.txt](results/"
+      "linux-zen1/records/unit-vectorisation-pricer-1.txt)) shows ";
+  // No verdict row cites a file whose rows are not published.
+  const auto uncited = [] {
+    DocsInputs in = two_build_inputs();
+    in.verdicts = citing({}).verdicts + std::string(kWaitingRng1);
+    return in;
+  };
+  DocsInputs in = uncited();
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 aadp::pricer::RunBatches draws.hpp:39 4\n");
+  absent(in, link +
+                 "a vectorised loop: `aadp::pricer::RunBatches` at draws.hpp:39, 4 lanes; no "
+                 "straight-line packing");
+  in.run_records[std::string(kUnitRecord)] = unit_record_text(
+      "row none none none 0\n", "row site.1 aadp::pricer::NormalCdf common.hpp:40\n");
+  absent(in, link +
+                 "no vectorised loop; straight-line packing: `aadp::pricer::NormalCdf` at "
+                 "common.hpp:40");
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row none none none 0\n", "row site.0 none none\n", std::string(64, 'c'));
+  absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
+  in.run_records.erase(std::string(kUnitRecord));
+  absent(in, "no record of its pricer unit, of its binary in the step record, is in the tree");
+  in = uncited();
+  in.run_records.erase(std::string(kStepRecord));
+  const auto unstepped = render_docs(in);
+  ASSERT_FALSE(unstepped.has_value());
+  EXPECT_EQ(unstepped.error(), std::string(kSummary) + ": the step record of its run (commit " +
+                                   std::string(testing::kCommit).substr(0, 7) +
+                                   ", its binary_sha256) is not in results/linux-zen1/records/");
+  in.run_records.erase(std::string(kSummary));
+  const auto unrecorded = render_docs(in);
+  ASSERT_FALSE(unrecorded.has_value());
+  EXPECT_TRUE(has(unrecorded.error(), std::string(kSummary) + " is missing")) << unrecorded.error();
+  in = uncited();
+  in.files.pop_back();
+  absent(in, "no file of it is in the tree");
+  // Two records of the second build's pricer unit are refused.
+  in = two_build_inputs();
+  in.run_records["results/linux-zen1/records/unit-vectorisation-pricer-2.txt"] = unit_record_text();
+  const auto two = render_docs(in);
+  ASSERT_FALSE(two.has_value());
+  EXPECT_TRUE(has(two.error(), "are both the record of linux-zen1's second build")) << two.error();
+}
+
+// A host with a file of the second build whose records/ holds a step record of another commit,
+// or of another host, and none of its run, is refused with the second build's own words.
+TEST(TwoBuilds, AStepRecordOfAnotherCommitOrHostIsRefusedWithTheSecondBuildsWords) {
+  const std::string refusal = std::string(kSummary) + ": the step record of its run (commit " +
+                              std::string(testing::kCommit.substr(0, 7)) +
+                              ", its binary_sha256) is not in results/linux-zen1/records/";
+  const std::string other_commit = "\ncommit: " + std::string(40, 'e');
+  const std::string this_commit = "\ncommit: " + std::string(testing::kCommit);
+  for (const auto& [from, to] : {std::pair<std::string, std::string>{this_commit, other_commit},
+                                 {"host_label: linux-zen1", "host_label: mac-m4max"}}) {
+    DocsInputs in = two_build_inputs();
+    in.verdicts = citing({}).verdicts + std::string(kWaitingRng1);
+    in.run_records[std::string(kStepRecord)] = swapped(step_record_text(), from, to);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << to;
+    EXPECT_EQ(docs.error(), refusal) << to;
+  }
+}
+
+// A file of the second build is never a later run of a file of the first, nor the reverse: the
+// build is the file's simd_cmake_target and its cxx_flags.
+TEST(TwoBuilds, ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse) {
+  // The second build's file, later, holds every name of an earlier first-build file cited.
+  DocsInputs in = citing({"p1.txt"});
+  in.files.push_back(corrected_file("p1.txt", kOld, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
+  const auto later_second = render_docs(in);
+  EXPECT_TRUE(later_second.has_value()) << later_second.error();
+  // A first-build file, later, holds every name of an earlier second-build file cited.
+  in = citing({"p2.txt"});
+  in.verdicts = swapped(in.verdicts, "AAD-8,linux-zen1,,", "AAD-8,linux-zen1,vectorisers off,");
+  in.files.push_back(corrected_file("p1.txt", kNew, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p2.txt", kOld, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kStepRecord)] = step_record_text();
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  add_summary(in);
+  const auto later_first = render_docs(in);
+  EXPECT_TRUE(later_first.has_value()) << later_first.error();
+  // Of one build, the later file replaces the earlier as before.
+  in = citing({"p1.txt"});
+  in.files.push_back(corrected_file("p1.txt", kOld, {"simd-european.scalar"}));
+  in.files.push_back(corrected_file("p3.txt", kNew, {"simd-european.scalar"}));
+  const auto same = render_docs(in);
+  ASSERT_FALSE(same.has_value());
+  EXPECT_TRUE(has(same.error(), "cites p1.txt, and p3.txt is a later run of every benchmark"))
+      << same.error();
+}
+
+// A file of the corrected bench whose cxx_flags is neither the first build's nor the second's is
+// refused, and so is a second build with no first beside it.
+TEST(TwoBuilds, RefusesAFileWhoseCxxFlagsIsNeitherBuilds) {
+  const auto refused = [](const DocsFile& extra, std::string_view words) {
+    DocsInputs in = two_build_inputs();
+    in.files.push_back(extra);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value());
+    EXPECT_TRUE(has(docs.error(), words)) << docs.error();
+  };
+  const std::string neither =
+      "cxx_flags `-O2` is neither build's of the corrected SIMD bench in build baseline: the "
+      "first build's is `-O3 -DNDEBUG`, the second's that followed by `-fno-vectorize "
+      "-fno-slp-vectorize`";
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O2"),
+          "results/linux-zen1/p3.txt: " + neither);
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O3 -DNDEBUG -fno-vectorize"),
+          "results/linux-zen1/p3.txt: cxx_flags `-O3 -DNDEBUG -fno-vectorize` is neither build's");
+  refused(corrected_file("p3.txt", kNew, {"simd-math.exp-novec"}, "-O3 -fno-slp-vectorize"),
+          "is neither build's");
+  DocsInputs alone = citing({"p2.txt"});
+  alone.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  const auto docs = render_docs(alone);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/linux-zen1/p2.txt: a file of the second build of the corrected SIMD "
+                  "bench, and no file of the first build beside it"))
+      << docs.error();
+}
+
+// No verdict rests on the second build's rows: a row with a verdict citing its file is refused;
+// a row that states none may cite it.
+TEST(TwoBuilds, RefusesAVerdictRowCitingASecondBuildFile) {
+  DocsInputs in = two_build_inputs();
+  in.verdicts = swapped(in.verdicts, "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt,",
+                        "AAD-5,linux-zen1,,missed,files,results/linux-zen1/a.txt "
+                        "results/linux-zen1/p2.txt,");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(),
+                  "results/verdicts.csv: AAD-5 on linux-zen1 cites results/linux-zen1/p2.txt, a "
+                  "file of the second build (its cxx_flags ends in `-fno-vectorize "
+                  "-fno-slp-vectorize`): no verdict rests on its rows"))
+      << docs.error();
+}
+
+// A row that states no verdict may cite a file of the second build: the verdicts table follows
+// that file's link with "vectorisers off" and the row's note opens with the words that no
+// verdict rests on it, and the counts give the row's condition, which says "vectorisers off".
+// Without those words in its condition, or citing a file whose rows are not published, the row is
+// refused.
+TEST(TwoBuilds, ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords) {
+  const auto docs = render_docs(two_build_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "[p2.txt](results/linux-zen1/p2.txt) (vectorisers off) | ")) << page;
+  EXPECT_TRUE(has(page, "| no verdict rests on the second build's rows (vectorisers off)")) << page;
+  EXPECT_TRUE(has(page, "Measured with no verdict stated: [AAD-8](BENCHMARKS.md#") &&
+              has(page, ") (the scalar pricer vectorisers off)"))
+      << page;
+
+  DocsInputs unsaid = two_build_inputs();
+  unsaid.verdicts =
+      swapped(unsaid.verdicts, kOffRow,
+              "AAD-8,linux-zen1,the scalar pricer,none,files,results/linux-zen1/a.txt "
+              "results/linux-zen1/p2.txt,");
+  const auto refused = render_docs(unsaid);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(),
+                  "results/verdicts.csv: AAD-8 on linux-zen1 cites results/linux-zen1/p2.txt, a "
+                  "file of the second build (its cxx_flags ends in `-fno-vectorize "
+                  "-fno-slp-vectorize`): its condition does not say \"vectorisers off\""))
+      << refused.error();
+
+  DocsInputs withheld = two_build_inputs();
+  withheld.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 f draws.hpp:39 4\n");
+  const auto hidden = render_docs(withheld);
+  ASSERT_FALSE(hidden.has_value());
+  EXPECT_TRUE(has(hidden.error(),
+                  "cites results/linux-zen1/p2.txt, a file of the second build (its cxx_flags "
+                  "ends in `-fno-vectorize -fno-slp-vectorize`), whose rows are not published"))
+      << hidden.error();
+}
+
+// --- registered run 5's step records and summary ---
+
+constexpr std::string_view kNovec = "simd-math-inverse-normal-novec-20260102T030407Z.txt";
+constexpr std::string_view kPlain = "simd-math-inverse-normal-plain-20260102T030408Z.txt";
+constexpr std::string_view kLanes = "simd-math-inverse-normal-lanes-4-20260102T030409Z.txt";
+constexpr std::string_view kLanes1 = "simd-math-inverse-normal-lanes-1-20260102T030410Z.txt";
+constexpr std::string_view kPhiloxNovec = "simd-math-philox-novec-20260102T030411Z.txt";
+constexpr std::string_view kPhiloxPlain = "simd-math-philox-plain-20260102T030412Z.txt";
+
+std::string run_step_record(std::string_view rows) {
+  return "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " +
+         std::string(testing::kCommit) + "\nbinary_sha256_before: " + std::string(kRunBinary) +
+         "\nsecond_binary_sha256_before: " + std::string(kSecondBinary) + "\n\n" +
+         record_table("simd_rerun_steps", "column status text none\ncolumn reason text none\n",
+                      rows);
+}
+
+constexpr std::string_view kLoopRecord = "results/linux-zen1/records/simd-vectorisation-1.txt";
+
+// The compiler's record of the run's binary on linux-zen1 (its header, and one loop).
+std::string loop_record_text(std::string_view binary = kRunBinary) {
+  return "aadp-results 1\nsummary: simd_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
+         "\nhost_label: linux-zen1\nbinary_sha256: " + std::string(binary) + "\n\n" +
+         record_table("simd_vectorisation", "column vectorised text -\n", "row philox-novec no\n");
+}
+
+// The lines of the inverse normal's and philox's loops in that record, as a summary copies them:
+// each loop's line (rerun_record) and its straight-line sites (rerun_record_slp).
+constexpr std::string_view kLoopLines =
+    "row inverse-normal-novec no 1 no aadp::math::inverse_normal_detail::SelectForm\n"
+    "row inverse-normal-plain yes 4 no aadp::math::inverse_normal_detail::SelectForm+g\n"
+    "row philox-novec no 1 yes none\nrow philox-plain yes 4 yes none\n";
+constexpr std::string_view kLoopSites =
+    "row inverse-normal-novec.0 none none\nrow inverse-normal-plain.1 f inverse_normal.hpp:40\n"
+    "row inverse-normal-plain.2 g inverse_normal.hpp:52\nrow philox-novec.1 h philox.hpp:7\n"
+    "row philox-plain.0 none none\n";
+
+std::string loop_tables(std::string_view lines = kLoopLines, std::string_view sites = kLoopSites) {
+  return record_table("rerun_record_status", "column file text none\ncolumn status text none\n",
+                      "row record simd-vectorisation-1.txt used\n") +
+         record_table("rerun_record",
+                      "column vectorised text none\ncolumn width text none\n"
+                      "column inlined text none\ncolumn out_of_line text none\n",
+                      lines) +
+         record_table("rerun_record_slp",
+                      "column function text none\ncolumn source_line text none\n", sites);
+}
+
+std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
+                         std::string_view commit = testing::kCommit, std::string_view more = "",
+                         std::string_view rng1 = "", std::string_view plain = "48.3",
+                         const std::string& loops = loop_tables()) {
+  return "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: " + std::string(label) +
+         "\nrun_commit: " + std::string(commit) + "\nbinary_sha256: " + std::string(kRunBinary) +
+         "\n\n" +
+         record_table(
+             "rerun_verdicts",
+             "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+             "column plain_vectorised text none\ncolumn verdict text none\n",
+             "row RNG-4 cycles 52.1 " + std::string(plain) + " yes " + std::string(verdict) + "\n" +
+                 (rng1.empty() ? std::string()
+                               : "row RNG-1 cycles/byte 3.1 1.2 yes " + std::string(rng1) + "\n")) +
+         loops + std::string(more) +
+         (more.contains("report_rerun_rows\n")
+              ? std::string()
+              : record_table("rerun_rows", kRerunRowsColumns, kNoFileRow));
+}
+
+// SIMD-1's two tables of a summary: exp's ratios, log's withdrawn, and one pricing workload whose
+// second build is not published.
+constexpr std::string_view kSimd1Tables =
+    "@section report_rerun_simd1\ntype table\ntitle A table\ntargets none\ntiming no\n"
+    "uses_chain no\ncolumn over_novec text none\ncolumn over_plain text none\n"
+    "column over_lanes_1 text none\ncolumn file text none\n"
+    "row exp 2.1 not-vectorised 1.2 simd-math-1.txt\n"
+    "row log not-judged-withdrawn not-judged-withdrawn not-judged-withdrawn cpu5-busy\n"
+    "@section report_rerun_simd1_pricing\ntype table\ntitle A table\ntargets none\n"
+    "timing no\nuses_chain no\ncolumn over_scalar_as_built text none\n"
+    "column over_scalar_vectorisers_off text none\ncolumn over_lanes_1 text none\n"
+    "column reason text none\nrow simd-european 2.39 not-judged 1.1 unit-loop\n";
+
+// judged_inputs() with a host's run: the inverse normal's novec, plain and widest lanes files, the
+// step record and the summary, RNG-4's 47-scalar row (`scalar`) and its stretch row (lanes only).
+DocsInputs summary_inputs(std::string_view verdict, std::string_view scalar,
+                          std::string_view word = "missed") {
+  DocsInputs in = judged_inputs();
+  in.benchmarks += "\n### RNG-4: inverse normal\n";
+  state(in.benchmarks, "RNG-4",
+        "on `linux-zen1`: 47 scalar, " + std::string(word) + "; the stretch, missed.");
+  if (word == "waiting") {
+    in.benchmarks += "- Waiting on `linux-zen1` for the 47-scalar verdict.\n";
+  }
+  in.files.push_back(corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}));
+  in.files.push_back(corrected_file(kPlain, kOld, {"simd-math.inverse-normal-plain"}));
+  in.files.push_back(corrected_file(kLanes, kOld, {"simd-math.inverse-normal-lanes-4"}));
+  // A row the summary does not judge waits (basis pending, no files).
+  const std::string basis =
+      word == "waiting" ? std::string("pending,") : "files," + std::string(scalar);
+  in.verdicts += "RNG-4,linux-zen1,47 scalar," + std::string(word) + "," + basis +
+                 ",,,,\nRNG-4,linux-zen1,stretch,missed,files,results/" + "linux-zen1/" +
+                 std::string(kLanes) + ",,,,\n";
+  if (word != "waiting") {
+    quote(in, "RNG-4,linux-zen1,47 scalar", "47 scalar, " + std::string(word));
+  }
+  quote(in, "RNG-4,linux-zen1,stretch", "the stretch, missed");
+  in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran none\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  in.run_records[std::string(kSummary)] = summary_text(verdict);
+  in.run_records[std::string(kLoopRecord)] = loop_record_text();
+  literal_figures(in, "47 scalar, " + std::string(word), {"47"});
+  if (word == "waiting") {
+    literal_figures(in, "for the 47-scalar verdict", {"47"});
+  }
+  return in;
+}
+
+std::string run_files(std::initializer_list<std::string_view> names) {
+  std::string out;
+  for (const std::string_view name : names) {
+    out += (out.empty() ? "" : " ") + std::string("results/linux-zen1/") + std::string(name);
+  }
+  return out;
+}
+
+void expect_refused(const DocsInputs& in, std::string_view why) {
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value()) << why;
+  EXPECT_TRUE(has(docs.error(), why)) << docs.error();
+}
+
+// The summary judges RNG-4: one row other than the widest lanes' carries its word, citing the
+// run's novec and plain files; the widest lanes' row is judged as before; the step record's steps
+// are printed once, and the folder's sentence names the two records.
+TEST(RunSummary, TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore) {
+  const std::string both = run_files({kNovec, kPlain});
+  const auto docs = render_docs(summary_inputs("missed", both));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "registered run 5's summary ([simd-rerun-summary.txt](" + std::string(kSummary) +
+                      ")) and the compiler's record ([simd-vectorisation-1.txt](" +
+                      std::string(kLoopRecord) +
+                      ")): novec 52.1 cycles (its loop not vectorised, the kernel not wholly "
+                      "inlined: `aadp::math::inverse_normal_detail::SelectForm` called out of "
+                      "line, no straight-line site), plain 48.3 cycles (its loop vectorised 4 "
+                      "wide, the kernel not wholly inlined: "
+                      "`aadp::math::inverse_normal_detail::SelectForm`, `g` called out of line, "
+                      "its straight-line sites: `f` at `inverse_normal.hpp:40`, `g` at "
+                      "`inverse_normal.hpp:52`) |\n"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "\nThe step record of the run at `0123456` on this host "
+                  "([simd-rerun-steps-1.txt](results/linux-zen1/records/simd-rerun-steps-1.txt)) "
+                  "names 3 steps, none withdrawn.\n"))
+      << docs->results_md;
+
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  expect_refused(summary_inputs("met", both),
+                 at + "the row says missed, and the summary ([simd-rerun-summary.txt](" +
+                     std::string(kSummary) + ")) says met");
+  expect_refused(summary_inputs("missed", run_files({kLanes})),
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-novec");
+  DocsInputs two = summary_inputs("missed", both);
+  two.verdicts = swapped(two.verdicts, "stretch,missed,files,results/linux-zen1/",
+                         "stretch,missed,files," + run_files({kNovec}) + " results/linux-zen1/");
+  expect_refused(two, at + "the row (stretch) says missed: a met or missed row of a target the "
+                           "summary judges is the row of the condition it judges, or RNG-4's "
+                           "stretch on the widest lanes' file alone "
+                           "(simd-math-inverse-normal-lanes-4)");
+  expect_refused(summary_inputs("missed", run_files({kPlain})),
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-novec");
+  expect_refused(summary_inputs("missed", run_files({kNovec})),
+                 at + "the row does not cite the run's file of simd-math-inverse-normal-plain");
+}
+
+// The summary does not judge RNG-4 (its novec step withdrawn): no row but the widest lanes' says
+// met or missed, a row with neither word says why from the summary, and the withdrawn step is
+// printed with its reason and has no file.
+TEST(RunSummary, ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy) {
+  const auto withdrawn = [](std::string_view scalar, std::string_view word) {
+    DocsInputs in = summary_inputs("not-judged-withdrawn", scalar, word);
+    in.files.erase(std::ranges::find(in.files, std::string(kNovec), &DocsFile::name));
+    in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+        "row simd-math-inverse-normal-novec withdrawn cpu5-busy\n"
+        "row simd-math-inverse-normal-plain ran none\nrow simd-math-inverse-normal-lanes-4 ran "
+        "none\n");
+    return in;
+  };
+  const std::string plain = run_files({kPlain});
+  const auto docs = render_docs(withdrawn(plain, "waiting"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md, "not judged by registered run 5's summary ([simd-rerun-summary.txt](" +
+                                std::string(kSummary) +
+                                ")): the step `simd-math-inverse-normal-novec` was withdrawn"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "names 3 steps, 1 of them withdrawn: `simd-math-inverse-normal-novec` "
+                  "(cpu5-busy). A withdrawn step has no file; its rows are absent from these "
+                  "pages, and no row of the earlier commit stands in their place.\n"))
+      << docs->results_md;
+
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  expect_refused(withdrawn(plain, "missed"),
+                 at + "the summary does not judge it (not-judged-withdrawn), and its row says "
+                      "missed");
+  // A context row, as RNG-4's on mac-m4max: no why beside it, and it is not the judged row.
+  DocsInputs context = withdrawn(plain, "waiting");
+  context.verdicts += "RNG-4,linux-zen1,context: one lane,waiting,pending,,,,,\n";
+  const auto with_context = render_docs(context);
+  ASSERT_TRUE(with_context.has_value()) << with_context.error();
+  const std::string& page = with_context->results_md;
+  const std::string why = "not judged by registered run 5's summary";
+  EXPECT_EQ(page.find(why), page.rfind(why)) << page;
+  const std::size_t row_at = page.find("| context: one lane |");
+  ASSERT_NE(row_at, std::string::npos) << page;
+  EXPECT_FALSE(page.substr(row_at, page.find('\n', row_at) - row_at).contains(why)) << page;
+  DocsInputs twice = withdrawn(plain, "waiting");
+  twice.verdicts += "RNG-4,linux-zen1,47 scalar,waiting,pending,,,,,\n";
+  expect_refused(twice, "RNG-4 on linux-zen1 has two rows of one condition");
+  context.verdicts = swapped(context.verdicts, "47 scalar,waiting", "47 scalar bar,waiting");
+  expect_refused(context, at + "no row of the condition \"47 scalar\", which the summary judges");
+  DocsInputs filed = withdrawn(plain, "waiting");
+  filed.files.push_back(corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}));
+  expect_refused(filed, "results/linux-zen1/" + std::string(kNovec) +
+                            " is a file of step simd-math-inverse-normal-novec, which "
+                            "results/linux-zen1/records/simd-rerun-steps-1.txt says was withdrawn");
+}
+
+// Only RNG-4's stretch, on the widest lanes' file of the run alone, is judged as before; any other
+// met or missed row of a target the summary judges is refused.
+TEST(RunSummary, OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  const std::string rule =
+      " a met or missed row of a target the summary judges is the row of the condition it "
+      "judges, or RNG-4's stretch on the widest lanes' file alone "
+      "(simd-math-inverse-normal-lanes-4)";
+  const auto with_one_lane = [&both] {
+    DocsInputs in = summary_inputs("missed", both);
+    in.files.push_back(corrected_file(kLanes1, kOld, {"simd-math.inverse-normal-lanes-1"}));
+    return in;
+  };
+  // A met row at one lane beside the summary's missed row.
+  DocsInputs one = with_one_lane();
+  one.benchmarks =
+      swapped(one.benchmarks, "the stretch, missed.", "the stretch, missed; 47 at one lane, met.");
+  one.verdicts += "RNG-4,linux-zen1,47 at one lane,met,files," + run_files({kLanes1}) + ",,,,\n";
+  quote(one, "RNG-4,linux-zen1,47 at one lane", "47 at one lane, met");
+  expect_refused(one, at + "the row (47 at one lane) says met:" + rule);
+  // The stretch on a narrower lane count than the run's widest.
+  DocsInputs narrow = with_one_lane();
+  narrow.verdicts = swapped(narrow.verdicts, "stretch,missed,files," + run_files({kLanes}),
+                            "stretch,missed,files," + run_files({kLanes1}));
+  expect_refused(narrow, at + "the row (stretch) says missed:" + rule);
+  // The widest lanes' file under a condition that is not the stretch's.
+  DocsInputs named = summary_inputs("missed", both);
+  named.verdicts =
+      swapped(named.verdicts, "RNG-4,linux-zen1,stretch,", "RNG-4,linux-zen1,the stretch,");
+  quote(named, "RNG-4,linux-zen1,stretch", "");
+  quote(named, "RNG-4,linux-zen1,the stretch", "the stretch, missed");
+  expect_refused(named, at + "the row (the stretch) says missed:" + rule);
+  // Two stretch rows.
+  DocsInputs two = summary_inputs("missed", both);
+  two.verdicts += "RNG-4,linux-zen1,stretch missed,missed,files," + run_files({kLanes}) + ",,,,\n";
+  quote(two, "RNG-4,linux-zen1,stretch missed", "the stretch, missed");
+  expect_refused(
+      two, at + "two stretch rows on the widest lanes' file simd-math-inverse-normal-lanes-4");
+}
+
+// A split or marked row of a target the summary judges prints met or missed in its runs: refused.
+TEST(RunSummary, ASplitOrMarkedRowOfATargetTheSummaryJudgesIsRefused) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  state(in.benchmarks, "RNG-4", "on `linux-zen1`: 40.0 cycles, met, marked; not counted.");
+  // It cites no file of the run: one that did would be refused for its runs cells first.
+  in.verdicts +=
+      "RNG-4,linux-zen1,plain,marked,files," + run_files({"a.txt"}) + ",,,met 40.0,twice\n";
+  expect_refused(in,
+                 "results/verdicts.csv: RNG-4 on linux-zen1: the row (plain) is marked, whose "
+                 "runs print met or missed");
+}
+
+// RNG-1 (the philox kernel, no condition) is held as RNG-4 is: each summary state.
+DocsInputs rng1_inputs(std::string_view summary, std::string_view word) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### RNG-1: philox\n";
+  if (word != "waiting") {
+    state(in.benchmarks, "RNG-1", "on `linux-zen1`: " + std::string(word) + ".");
+  }
+  in.files.push_back(corrected_file(kPhiloxNovec, kOld, {"simd-math.philox-novec"}));
+  in.files.push_back(corrected_file(kPhiloxPlain, kOld, {"simd-math.philox-plain"}));
+  if (word == "waiting") {
+    in.benchmarks += "- Waiting on `linux-zen1` for RNG-1.\n";
+    in.verdicts += "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
+  } else {
+    in.verdicts += "RNG-1,linux-zen1,," + std::string(word) + ",files," +
+                   run_files({kPhiloxNovec, kPhiloxPlain}) + ",,,,\n";
+    quote(in, "RNG-1,linux-zen1,", word);
+  }
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, "", summary);
+  return in;
+}
+
+TEST(RunSummary, RngOneIsHeldToTheSummaryAsRngFourIs) {
+  for (const std::string_view word : {"met", "missed"}) {
+    const auto docs = render_docs(rng1_inputs(word, word));
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    EXPECT_TRUE(has(docs->results_md,
+                    "novec 3.1 cycles/byte (its loop not vectorised, the generator inlined into "
+                    "it, its straight-line sites: `h` at `philox.hpp:7`), plain 1.2 cycles/byte "
+                    "(its loop vectorised 4 wide, the generator inlined into it, no straight-line "
+                    "site)"))
+        << docs->results_md;
+  }
+  const std::string at = "results/verdicts.csv: RNG-1 on linux-zen1: ";
+  expect_refused(rng1_inputs("missed", "met"), at + "the row says met, and the summary");
+  const std::string why = "not judged by registered run 5's summary ([simd-rerun-summary.txt](" +
+                          std::string(kSummary) + ")): ";
+  const auto withdrawn = render_docs(rng1_inputs("not-judged-withdrawn", "waiting"));
+  ASSERT_TRUE(withdrawn.has_value()) << withdrawn.error();
+  EXPECT_TRUE(has(withdrawn->results_md, why + "the step `simd-math-philox-novec` was withdrawn"))
+      << withdrawn->results_md;
+  const auto unrecorded = render_docs(rng1_inputs("not-judged-no-record", "waiting"));
+  ASSERT_TRUE(unrecorded.has_value()) << unrecorded.error();
+  EXPECT_TRUE(has(unrecorded->results_md,
+                  why + "the host has no vectorisation record of its measured build"))
+      << unrecorded->results_md;
+  expect_refused(rng1_inputs("not-judged-no-record", "met"),
+                 at + "the summary does not judge it (not-judged-no-record), and its row says met");
+}
+
+// The judged row's figures give each loop's line of the compiler's record in words, from the
+// summary's copy, beside a link to the record the summary names, which the records' folder
+// sentence counts as read; that record is in the host's records/ and of its binary, and a summary
+// that judges without its loops' lines is refused.
+TEST(RunSummary, TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord) {
+  const std::string both = run_files({kNovec, kPlain});
+  const auto with_loops = [&both](const std::string& loops) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.run_records[std::string(kSummary)] =
+        summary_text("missed", "linux-zen1", testing::kCommit, "", "", "48.3", loops);
+    return in;
+  };
+  DocsInputs read = with_loops(loop_tables());
+  read.folders_table += "records,the run's records,docs/R.md\n";
+  read.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = 3});
+  const auto docs = render_docs(read);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  // The summary's figures are counted on a row of their own, as copied, and the page says that
+  // the tool takes them as written.
+  const std::string& page = docs->results_md;
+  const std::size_t from = page.find("registered run 5's summary ([");
+  ASSERT_NE(from, std::string::npos) << page;
+  const auto copied = std::ranges::find(
+      docs->inventory, "registered run 5's figures, copied from each host's summary",
+      &InventoryRow::kind);
+  ASSERT_NE(copied, docs->inventory.end());
+  EXPECT_EQ(copied->numbers, count_numbers(page.substr(from, page.find(" |\n", from) - from)));
+  EXPECT_TRUE(copied->by.contains("this tool recomputes none of them")) << copied->by;
+  EXPECT_TRUE(has(page,
+                  "the figures and verdicts of a host's summary of registered run 5, which it "
+                  "takes as written"))
+      << page;
+  EXPECT_TRUE(has(docs->results_md, "[simd-vectorisation-1.txt](" + std::string(kLoopRecord) +
+                                        "), for the lines of RNG-4's and RNG-1's loops beside "
+                                        "their judged rows, as the summary copies them"))
+      << docs->results_md;
+  const auto part = render_docs(
+      with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-plain yes 4 no",
+                                     "inverse-normal-plain in_part 4 none"))));
+  ASSERT_TRUE(part.has_value()) << part.error();
+  EXPECT_TRUE(has(part->results_md,
+                  "plain 48.3 cycles (its loop vectorised in part, up to 4 wide, the kernel called "
+                  "through a pointer, its straight-line sites"))
+      << part->results_md;
+
+  const std::string at = "results/linux-zen1/records/simd-rerun-summary.txt: ";
+  expect_refused(with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-novec no",
+                                                "inverse-normal-novec maybe"))),
+                 at + "rerun_record, inverse-normal-novec: vectorised is maybe");
+  expect_refused(
+      with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-novec no 1 no",
+                                     "inverse-normal-novec no 1 half"))),
+      at + "rerun_record, inverse-normal-novec: inlined is half");
+  expect_refused(with_loops(loop_tables(
+                     swapped(std::string(kLoopLines), "row inverse-normal-novec", "row other"))),
+                 at + "no cell vectorised of row inverse-normal-novec in rerun_record");
+  expect_refused(
+      with_loops(loop_tables(kLoopLines, swapped(std::string(kLoopSites),
+                                                 "row inverse-normal-novec.0", "row other.0"))),
+      at + "no row inverse-normal-novec.<n> in rerun_record_slp");
+  expect_refused(with_loops(""), at + "no cell file of row record in rerun_record_status");
+  DocsInputs absent = with_loops(loop_tables());
+  absent.run_records.erase(std::string(kLoopRecord));
+  expect_refused(absent, at + "it names the compiler's record simd-vectorisation-1.txt, which is "
+                              "not in results/linux-zen1/records/");
+  DocsInputs other = with_loops(loop_tables());
+  other.run_records[std::string(kLoopRecord)] = loop_record_text(kSecondBinary);
+  expect_refused(other, std::string(kLoopRecord) +
+                            " is not the compiler's record of linux-zen1's measured binary");
+
+  // The plain step withdrawn: "plain withdrawn" with the step record's reason, not judged, no
+  // figure of plain, and plain's loop line from the compiler's record, which is of the build and
+  // made whether or not the step ran; no time of that build was measured.
+  DocsInputs withdrawn = summary_inputs("missed", run_files({kNovec}));
+  withdrawn.files.erase(std::ranges::find(withdrawn.files, std::string(kPlain), &DocsFile::name));
+  withdrawn.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\n"
+      "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  withdrawn.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, "", "", "none");
+  const auto alone = render_docs(withdrawn);
+  ASSERT_TRUE(alone.has_value()) << alone.error();
+  EXPECT_TRUE(
+      has(alone->results_md,
+          "no straight-line site), plain withdrawn (cpu5-busy), not judged: no time of "
+          "that build was measured on this host; the compiler's record of the build, "
+          "made whether or not the step ran, gives its line: its loop vectorised 4 wide, "
+          "the kernel not wholly inlined: `aadp::math::inverse_normal_detail::SelectForm`, "
+          "`g` called out of line, its straight-line sites: `f` at `inverse_normal.hpp:40`, "
+          "`g` at `inverse_normal.hpp:52` |\n"))
+      << alone->results_md;
+  EXPECT_FALSE(has(alone->results_md, "48.3")) << alone->results_md;
+  EXPECT_TRUE(has(alone->results_md,
+                  "Where a judged row's plain step was withdrawn, the row gives the step record's "
+                  "reason and \"not judged\", says that no time of the plain build was measured "
+                  "on the host, and gives plain's loop line from the compiler's record of the "
+                  "plain build, which is made whether or not the step ran; a summary whose copy "
+                  "of that record holds no line for that loop is refused. "))
+      << alone->results_md;
+  // With no line for plain's loop in the summary's copy of the record: refused, not printed
+  // without it.
+  DocsInputs unlined = withdrawn;
+  unlined.run_records[std::string(kSummary)] = summary_text(
+      "missed", "linux-zen1", testing::kCommit, "", "", "none",
+      loop_tables(swapped(std::string(kLoopLines), "row inverse-normal-plain", "row other")));
+  expect_refused(unlined,
+                 "results/linux-zen1/records/simd-rerun-summary.txt: no cell vectorised "
+                 "of row inverse-normal-plain in rerun_record");
+  // Plain given no figure while the step record does not name its step withdrawn: refused.
+  DocsInputs unnamed = withdrawn;
+  unnamed.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\n"
+      "row simd-math-inverse-normal-plain ran none\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  expect_refused(unnamed,
+                 "results/linux-zen1/records/simd-rerun-summary.txt: rerun_verdicts, "
+                 "RNG-4: plain gives no figure, and no step record of the host names "
+                 "the step simd-math-inverse-normal-plain withdrawn");
+}
+
+// A row citing a file of the run holds words only in its note; the figures beside it are the
+// summary's.
+TEST(RunSummary, ANoteOnARowCitingTheRunHoldsNoFigure) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string lanes = "linux-zen1/" + std::string(kLanes) + ",,,,";
+  DocsInputs figure = summary_inputs("missed", both);
+  figure.verdicts = swapped(figure.verdicts, lanes, lanes + "missed by 50 cycles");
+  expect_refused(figure,
+                 "results/verdicts.csv: RNG-4 on linux-zen1 (stretch): its note holds a "
+                 "figure, and it cites " +
+                     std::string(kLanes) + ", a file of registered run 5");
+  DocsInputs words = summary_inputs("missed", both);
+  words.verdicts = swapped(words.verdicts, lanes, lanes + "in double against single precision");
+  // A row citing no file of the run may hold figures in its note.
+  const std::string other = "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,";
+  words.verdicts = swapped(words.verdicts, other, other + "at 2 seeds");
+  const auto docs = render_docs(words);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+// No figure of the run by hand: a row citing a file of the run has empty withdrawn and rerun cells,
+// and on a host with its summary the judged row's note holds no number while it waits too.
+TEST(RunSummary, NoFigureOfTheRunReachesARowByHand) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1 (47 scalar): ";
+  // A figure in the runs cells of the judged row, which cites the run's files.
+  DocsInputs runs = summary_inputs("missed", both);
+  const std::string judged = "47 scalar,missed,files," + both + ",,,,";
+  runs.verdicts = swapped(runs.verdicts, judged,
+                          "47 scalar,missed,files," + both + ",,missed 55.0,missed 55.0,");
+  expect_refused(runs, at + "it cites " + std::string(kNovec) +
+                           ", a file of registered run 5, and its withdrawn or rerun cell is not "
+                           "empty");
+  // The judged row waiting, citing no file, with a figure in its note.
+  DocsInputs waiting = summary_inputs("not-judged-withdrawn", run_files({kPlain}), "waiting");
+  waiting.files.erase(std::ranges::find(waiting.files, std::string(kNovec), &DocsFile::name));
+  waiting.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-plain ran none\nrow simd-math-inverse-normal-lanes-4 ran "
+      "none\n");
+  const auto in_words = render_docs(waiting);
+  ASSERT_TRUE(in_words.has_value()) << in_words.error();
+  waiting.verdicts = swapped(waiting.verdicts, "47 scalar,waiting,pending,,,,,\n",
+                             "47 scalar,waiting,pending,,,,,plain 50.1 cycles\n");
+  expect_refused(waiting, at + "its note holds a figure, and it is the row registered run 5's "
+                               "summary judges on a host with its summary");
+}
+
+// SIMD-1's row citing a file of the run carries the summary's ratios, a kernel's the summary
+// does not judge with its mark and reason, and the pricing ratio as built alone where the
+// second build's rows are not published; a summary without SIMD-1's tables is refused.
+TEST(RunSummary, SimdOnesRowCitingTheRunCarriesTheSummarysRatios) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### SIMD-1: lanes\n";
+  state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
+  in.verdicts +=
+      "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  // The workload's first build, and no file of its second.
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, kSimd1Tables);
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "registered run 5's summary ([simd-rerun-summary.txt](" + std::string(kSummary) +
+                      ")), each over the widest lanes: exp: novec 2.1, plain not given (the plain "
+                      "loop is not vectorised), one lane 1.2; log: novec not judged "
+                      "(not-judged-withdrawn: cpu5-busy), plain not judged (not-judged-withdrawn: "
+                      "cpu5-busy), one lane not judged (not-judged-withdrawn: cpu5-busy); "
+                      "simd-european: the scalar as built 2.39 alone (the second build's rows "
+                      "are not published: no file of it is in the tree), one lane 1.1 |\n"))
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "not-judged: ")) << docs->results_md;
+  in.run_records[std::string(kSummary)] = summary_text("missed");
+  expect_refused(in, std::string(kSummary) + ": no table rerun_simd1 and rerun_simd1_pricing");
+}
+
+// SIMD-1's pricing ratio as built stands alone with the page's own why where the page does not
+// publish the second build's rows; where it publishes them, the ratio over the scalar with the
+// vectorisers off is given, or said not given when that workload's step was withdrawn. A summary
+// that gives that ratio over rows the page does not publish, or does not judge it for its unit
+// record's reason over rows the page publishes, is refused.
+TEST(RunSummary, SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### SIMD-1: lanes\n";
+  state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
+  in.verdicts +=
+      "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  in.files.push_back(corrected_file("p2.txt", kNew, {"simd-european.scalar"}, kSecondFlags));
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 aadp::pricer::RunBatches draws.hpp:39 4\n");
+  const std::string summary = summary_text("missed", "linux-zen1", testing::kCommit, kSimd1Tables);
+  const auto pricing = [&summary](std::string_view row) {
+    return swapped(summary, "row simd-european 2.39 not-judged 1.1 unit-loop\n", row);
+  };
+  const auto expect_part = [](const DocsInputs& inputs, std::string_view part) {
+    const auto docs = render_docs(inputs);
+    ASSERT_TRUE(docs.has_value()) << docs.error();
+    EXPECT_TRUE(has(docs->results_md, "; simd-european: " + std::string(part) + " |\n"))
+        << docs->results_md;
+  };
+  const std::string at = std::string(kSummary) + ": rerun_simd1_pricing, simd-european: ";
+  const std::string why =
+      "the compiler's record of its pricer unit ([unit-vectorisation-pricer-1.txt](results/"
+      "linux-zen1/records/unit-vectorisation-pricer-1.txt)) shows a vectorised loop: "
+      "`aadp::pricer::RunBatches` at draws.hpp:39, 4 lanes; no straight-line packing";
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
+  expect_part(in, "the scalar as built 2.39 alone (the second build's rows are not published: " +
+                      why + "), one lane 1.1");
+  // A workload withdrawn in the first build: over withheld rows, a number in the ratio over the
+  // scalar with the vectorisers off is refused, and a mark keeps its words.
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european not-judged-withdrawn 2.6 not-judged-withdrawn cpu5-busy\n");
+  expect_refused(in, at +
+                         "the ratio over the scalar with the vectorisers off is 2.6, a figure of "
+                         "the second build's rows, which are not published: " +
+                         why);
+  in.run_records[std::string(kSummary)] = pricing(
+      "row simd-european not-judged-withdrawn not-judged-withdrawn not-judged-withdrawn "
+      "cpu5-busy\n");
+  expect_part(in,
+              "the scalar as built not judged (not-judged-withdrawn: cpu5-busy), the scalar "
+              "with the vectorisers off (two binaries of one commit) not judged "
+              "(not-judged-withdrawn: cpu5-busy), one lane not judged (not-judged-withdrawn: "
+              "cpu5-busy)");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
+  // The page says what the check holds of it, and that it does not read the summary's reason.
+  const auto words = render_docs(in);
+  ASSERT_TRUE(words.has_value()) << words.error();
+  EXPECT_TRUE(
+      has(words->results_md,
+          "there the ratio over the first build's scalar stands alone with the page's why, "
+          "and the summary does "
+          "not give that ratio as a number, nor, where the page publishes those rows, leave "
+          "it unjudged for the record of the second build's pricer unit"))
+      << words->results_md;
+  EXPECT_TRUE(has(words->results_md,
+                  "and the summary's reason for not judging the ratio over the second build's rows "
+                  "where the page gives its own why"))
+      << words->results_md;
+  in.run_records[std::string(kSummary)] = pricing("row simd-european 2.39 2.6 1.1 none\n");
+  expect_refused(in, at +
+                         "the ratio over the scalar with the vectorisers off is 2.6, a figure of "
+                         "the second build's rows, which are not published: " +
+                         why);
+  in.run_records[std::string(kUnitRecord)] = unit_record_text();
+  expect_part(in,
+              "the scalar as built 2.39, the scalar with the vectorisers off (two binaries of "
+              "one commit) 2.6, one lane 1.1");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 withdrawn\n");
+  expect_part(in,
+              "the scalar as built 2.39, the scalar with the vectorisers off not given (its "
+              "step was withdrawn), one lane 1.1");
+  in.run_records[std::string(kSummary)] =
+      pricing("row simd-european 2.39 not-judged 1.1 record-shows-a-vectorised-loop\n");
+  expect_refused(in, at + "the ratio over the scalar with the vectorisers off is not judged "
+                          "(record-shows-a-vectorised-loop), and the second build's rows are "
+                          "published");
+}
+
+// --- BENCHMARKS.md's figures of registered run 5 (results/benchmarks-figures.csv) ---
+
+// The number of the first line of `text` that holds `part`, from 1.
+std::size_t line_number(std::string_view text, std::string_view part) {
+  return static_cast<std::size_t>(std::ranges::count(text.substr(0, text.find(part)), '\n')) + 1;
+}
+
+// summary_inputs() with a figure of the run on RNG-4's line, the summary among the files a figure
+// may read, and `rows` (each "<line>" the line's number) as results/benchmarks-figures.csv.
+DocsInputs figure_inputs(std::string_view rows) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks =
+      swapped(in.benchmarks, "47 scalar, missed;", "47 scalar, missed at 52.1 cycles a value;");
+  in.figure_files[std::string(kSummary)] = in.run_records[std::string(kSummary)];
+  const std::string line = std::to_string(line_number(in.benchmarks, "at 52.1 cycles"));
+  std::string csv = "page,line,text,kind,file,cells\n" + std::string(rows);
+  for (std::size_t at = csv.find("<line>"); at != std::string::npos; at = csv.find("<line>")) {
+    csv.replace(at, 6, line);
+  }
+  in.benchmarks_figures = csv;
+  return in;
+}
+
+constexpr std::string_view kBarRow = "BENCHMARKS.md,<line>,47,literal,,the target's bar\n";
+
+std::size_t inventory_numbers(const std::vector<InventoryRow>& rows, std::string_view kind) {
+  const auto row = std::ranges::find(rows, kind, &InventoryRow::kind);
+  return row == rows.end() ? 0 : row->numbers;
+}
+
+// Each number of a line stating a row that cites the run is in a row of the table: read as written
+// from the file it names, or a literal with its reason, counted as held by none, apart from the
+// generated pages' numbers.
+TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
+  const std::string summary(kSummary);
+  const auto docs =
+      render_docs(figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                                ",rerun_verdicts;RNG-4;novec\n"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_EQ(
+      inventory_numbers(docs->hand_inventory,
+                        "BENCHMARKS.md's figures of registered run 5, read from results files"),
+      1U);
+  EXPECT_EQ(inventory_numbers(docs->hand_inventory,
+                              "BENCHMARKS.md's figures of registered run 5, given as literals"),
+            1U);
+  // The generated pages' rows and totals count the generated pages only.
+  std::size_t all = 0;
+  std::size_t held = 0;
+  for (const InventoryRow& row : docs->inventory) {
+    EXPECT_FALSE(row.kind.starts_with("BENCHMARKS.md")) << row.kind;
+    all += row.numbers;
+    held += row.held ? row.numbers : 0;
+  }
+  EXPECT_EQ(all, count_numbers(docs->headline) + count_numbers(docs->fault_count) +
+                     count_numbers(docs->results_md));
+  EXPECT_TRUE(has(docs->results_md, "Held by a check: " + std::to_string(held) +
+                                        "; held by none: " + std::to_string(all - held) + ".\n"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "\nOn BENCHMARKS.md's covered lines, read from a file: 1; given as literals, "
+                  "held by none: 1.\n"))
+      << docs->results_md;
+  // What the table and the note rule do not hold, the page's list of what it does not read says.
+  for (const std::string_view unread :
+       {"so neither a line of a covered section that names no host, nor a paragraph line or a "
+        "table row there that names one, nor any text outside those sections; ",
+        "the reason a `literal` row of that table gives, which it does not judge",
+        "whether the file a read row of that table names is the file its sentence is about",
+        "a figure of registered run 5 written in words, since the check counts numbers in digits",
+        "a figure of the run in the note of a row that cites no file of the run, but for the row "
+        "a summary judges on a host with its summary; "}) {
+    EXPECT_TRUE(has(docs->results_md, unread)) << unread;
+  }
+
+  const DocsInputs in = figure_inputs(kBarRow);
+  const std::string line = std::to_string(line_number(in.benchmarks, "at 52.1 cycles"));
+  expect_refused(in, "BENCHMARKS.md: line " + line +
+                         ": 52.1 is in no row of results/benchmarks-figures.csv for that line");
+  expect_refused(
+      figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                    ",rerun_verdicts;RNG-4;plain\n"),
+      "results/benchmarks-figures.csv: line 3: 52.1 is written, and " + summary + " gives 48.3");
+  expect_refused(
+      figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + summary +
+                    ",rerun_verdicts;RNG-4;novec\nBENCHMARKS.md,<line>,99.9,literal,,a\n"),
+      "results/benchmarks-figures.csv: line 4: \"99.9\" is not on line " + line +
+          " of BENCHMARKS.md");
+  DocsInputs absent = figure_inputs(kBarRow);
+  absent.benchmarks_figures.reset();
+  expect_refused(absent,
+                 "results/benchmarks-figures.csv is missing, and RNG-4 on linux-zen1 "
+                 "cites a file of registered run 5");
+}
+
+// On a host with its summary the sections of RNG-4 and RNG-1 are covered whether or not a row
+// cites a file of the run: every bullet there that names the host, whatever its first word, is
+// one line and has every number in a row of the table. A bullet naming no host is not covered.
+void expect_rendered(const DocsInputs& in) {
+  const auto docs = render_docs(in);
+  EXPECT_TRUE(docs.has_value()) << docs.error();
+}
+
+TEST(BenchmarksFigures, EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine) {
+  const std::string waiting = "- Waiting on `linux-zen1` for RNG-1.\n";
+  // RNG-1 not judged, its row waiting with no file, a figure on its line.
+  DocsInputs unjudged = rng1_inputs("not-judged-withdrawn", "waiting");
+  expect_rendered(unjudged);
+  unjudged.benchmarks = swapped(unjudged.benchmarks, waiting,
+                                "- Waiting on `linux-zen1` for RNG-1: philox-plain gave 1.2 "
+                                "cycles a byte.\n");
+  expect_refused(unjudged,
+                 "BENCHMARKS.md: line " +
+                     std::to_string(line_number(unjudged.benchmarks, "philox-plain gave")) +
+                     ": 1.2 is in no row of results/benchmarks-figures.csv for that line");
+
+  // A bullet of RNG-4's section, the page's last, that names the host, whatever its first word.
+  const auto on = [](std::string_view bullet) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += bullet;
+    return in;
+  };
+  DocsInputs named = on("- On `linux-zen1`, novec 41.2 cycles a value.\n");
+  expect_refused(named, "BENCHMARKS.md: line " +
+                            std::to_string(line_number(named.benchmarks, "novec 41.2")) +
+                            ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(named, "novec 41.2", {"41.2"});
+  expect_rendered(named);
+  expect_rendered(on("- On every host, novec 41.2 cycles a value.\n"));
+
+  // A covered bullet is one physical line: an indented or a lazy line under it is refused.
+  for (const std::string_view next : {"  41.2 cycles a value.\n", "41.2 cycles a value.\n"}) {
+    const DocsInputs continued = on("- On `linux-zen1`, novec in words\n" + std::string(next));
+    const std::size_t at = line_number(continued.benchmarks, "novec in words");
+    expect_refused(continued, "BENCHMARKS.md: line " + std::to_string(at + 1) +
+                                  " continues the bullet of line " + std::to_string(at) +
+                                  ", whose figures results/benchmarks-figures.csv covers: a "
+                                  "covered bullet is one line");
+  }
+  // A list item of its own under it is not a continuation.
+  const DocsInputs nested = on("- On `linux-zen1`, novec in words\n  - and nothing more\n");
+  expect_rendered(nested);
+}
+
+// Every list item of a covered section that names the host is read or refused: an item marked
+// "* ", "+ " or "1. " is covered as a "- " item is; the host's label outside backticks in an
+// item there is refused, and rendered in a section that is not covered; an indented line after
+// a covered bullet and blank lines is refused as a continuation, and a first-column paragraph
+// after the blank line is prose.
+TEST(BenchmarksFigures, EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused) {
+  const auto on = [](std::string_view item) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += item;
+    return in;
+  };
+  for (const std::string_view marker : {"* ", "+ ", "1. "}) {
+    DocsInputs item = on(std::string(marker) + "On `linux-zen1`, novec 41.2 cycles a value.\n");
+    expect_refused(item, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(item.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+    literal_figures(item, "novec 41.2", {"41.2"});
+    expect_rendered(item);
+  }
+
+  const std::string bare = "- On linux-zen1, novec 41.2 cycles a value.\n";
+  const DocsInputs unquoted = on(bare);
+  expect_refused(unquoted, "BENCHMARKS.md: line " +
+                               std::to_string(line_number(unquoted.benchmarks, "novec 41.2")) +
+                               " names linux-zen1 outside backticks, in the section of RNG-4, "
+                               "whose figures on linux-zen1 results/benchmarks-figures.csv "
+                               "covers: a host is written in backticks");
+  DocsInputs uncovered = summary_inputs("missed", run_files({kNovec, kPlain}));
+  uncovered.benchmarks =
+      swapped(uncovered.benchmarks, "### RNG-3: accuracy\n", "### RNG-3: accuracy\n" + bare);
+  // The line pushes RNG-4's covered lines down: their literal row follows.
+  uncovered.benchmarks_figures.reset();
+  literal_figures(uncovered, "47 scalar, missed", {"47"});
+  expect_rendered(uncovered);
+  const auto docs = render_docs(uncovered);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "A list item of such a section that writes that host's label outside "
+                  "backticks is refused, a host being named in backticks of its own or in a path "
+                  "under the host's `results/` folder, and so is one with an odd number of "
+                  "backticks. "))
+      << docs->results_md;
+
+  for (const std::string_view blanks : {"\n", "\n\n"}) {
+    const DocsInputs after = on("- On `linux-zen1`, novec in words\n" + std::string(blanks) +
+                                "  41.2 cycles a value.\n");
+    expect_refused(after, "BENCHMARKS.md: line " +
+                              std::to_string(line_number(after.benchmarks, "41.2 cycles")) +
+                              " continues the bullet of line " +
+                              std::to_string(line_number(after.benchmarks, "novec in words")) +
+                              ", whose figures results/benchmarks-figures.csv covers: a "
+                              "covered bullet is one line");
+  }
+  expect_rendered(on("- On `linux-zen1`, novec in words\n\n41.2 cycles a value.\n"));
+}
+
+// The refusal of the line of `in`'s BENCHMARKS.md that holds `part`, which names linux-zen1 in
+// RNG-4's section (`how`), by the rule it breaks.
+std::string refusal_of(const DocsInputs& in, std::string_view part, std::string_view how,
+                       std::string_view rule) {
+  return "BENCHMARKS.md: line " + std::to_string(line_number(in.benchmarks, part)) +
+         " names linux-zen1" + std::string(how) +
+         ", in the section of RNG-4, whose figures on linux-zen1 "
+         "results/benchmarks-figures.csv covers: " +
+         std::string(rule);
+}
+
+constexpr std::string_view kUnreadLine =
+    "a line there that names a covered host is a list item (\"- \", \"* \", \"+ \" or \"N. \"), "
+    "a paragraph line (a letter, a backtick or '[' in the first column, under a blank line, a "
+    "heading or a paragraph line) or a table row ('|' in the first column, under a blank line, a "
+    "heading, a paragraph line or a table row)";
+
+// Every line of a covered section that names the host, in any dress, is read, not read or
+// refused. The section runs to the next heading of level 1 to 3, a heading being one to six "#"
+// and then a space, a tab or the line's end. A list item of one line naming the host in backticks
+// of its own is read; a paragraph line or a table row (in the first column, under a blank line, a
+// heading, a paragraph line or a table row) is not; any other line naming it is refused: one
+// under a list item that names no host, lazy, indented or after a blank line, an item with a
+// marker the tool does not know, a line in a code fence or a quote, a heading, a line beginning
+// "#" that is no heading. On a read item the label in another dress is refused, beside "/" too,
+// but in a path under the host's folder, and so is an odd number of backticks. A link's
+// destination with no space is not read for the label, as it is not for numbers, but for a link
+// in a code span or after an escaped "[".
+TEST(BenchmarksFigures, EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused) {
+  const auto on = [](std::string_view lines) {
+    DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+    in.benchmarks += lines;
+    return in;
+  };
+  const std::string line = "On `linux-zen1`, novec 41.2 cycles a value.\n";
+  const auto unread = [&](const std::string& lines) {
+    const DocsInputs in = on(lines);
+    expect_refused(in, refusal_of(in, "novec 41.2", "", kUnreadLine));
+  };
+  // Under a list item that names no host: lazy, indented, or indented after a blank line.
+  for (const std::string_view under : {"", "  ", "\n  "}) {
+    unread("- Measured by `aadp_bench_simd`,\n" + std::string(under) +
+           "on `linux-zen1`, novec 41.2 cycles a value.\n");
+  }
+  // A "|" line is a table row only in the first column under a blank line, a heading, a paragraph
+  // line or a table row: directly under a list item, or indented after blank lines, it is not.
+  for (const std::string_view under : {"", "\n  ", "\n\n  "}) {
+    unread("- Measured by `aadp_bench_simd`,\n" + std::string(under) +
+           "| on `linux-zen1`, novec 41.2 |\n");
+  }
+  expect_rendered(
+      on("\nThe kernels ran twice.\n| `linux-zen1` | plain |\n| `linux-zen1` | "
+         "novec 41.2 |\n"));
+  // A marker the tool does not know, a quote, a code fence, a heading, and a line beginning "#"
+  // that is no heading ("#" and no space, seven "#").
+  for (const std::string_view marker : {"1) ", "-\t", "\t- ", "> ", "#### ", "#", "####### "}) {
+    unread("\n" + std::string(marker) + line);
+  }
+  unread("\n```\n" + line + "```\n");
+  // A fence closes only on a run indented at most three spaces: a deeper run is a line of it.
+  unread("\n```\n    ```\n\n" + line + "```\n");
+
+  // A "####" heading does not end the section; a "###" heading does.
+  DocsInputs deeper = on("\n#### Per kernel\n\n- " + line);
+  expect_refused(deeper, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(deeper.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(deeper, "novec 41.2", {"41.2"});
+  expect_rendered(deeper);
+  expect_rendered(on("\n### Per kernel\n\n- " + line));
+  expect_rendered(on("\n###\tPer kernel\n\n- " + line));
+  // "#2 is below." is no heading: the item under it is read, and its figure held.
+  DocsInputs numbered = on("\n#2 is below.\n- " + line);
+  const std::string numbered_at =
+      "BENCHMARKS.md: line " + std::to_string(line_number(numbered.benchmarks, "novec 41.2"));
+  expect_refused(
+      numbered,
+      numbered_at + ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(numbered, "novec 41.2", {"41.2"});
+  expect_rendered(numbered);
+  numbered.benchmarks = swapped(numbered.benchmarks, "novec 41.2", "novec 41.3");
+  expect_refused(
+      numbered,
+      numbered_at + ": 41.3 is in no row of results/benchmarks-figures.csv for that line");
+
+  // A paragraph line, after a blank line or another paragraph line, and a table row: not read.
+  expect_rendered(on("\n" + line));
+  expect_rendered(on("\nThe kernels ran twice.\n" + line));
+  expect_rendered(on("\n| `linux-zen1` | novec 41.2 |\n"));
+
+  // On a list item: "/" is no part of a word, so both hosts are named, outside backticks.
+  const DocsInputs slash = on("- On linux-zen1/mac-m4max, novec 41.2 cycles a value.\n");
+  expect_refused(slash, refusal_of(slash, "novec 41.2", " outside backticks",
+                                   "a host is written in backticks"));
+  const DocsInputs mixed = on("- On `linux-zen1 novec`, 41.2 cycles a value.\n");
+  expect_refused(mixed, refusal_of(mixed, "41.2 cycles", " in `linux-zen1 novec`",
+                                   "a host is written in backticks of its own, or in a path "
+                                   "under results/linux-zen1/"));
+  DocsInputs path =
+      on("- On `linux-zen1`, novec 41.2 cycles a value, in `results/linux-zen1/a.txt`.\n");
+  literal_figures(path, "novec 41.2", {"41.2"});
+  expect_rendered(path);
+  // The page says what is read, what is not and what is refused.
+  const auto docs = render_docs(path);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  for (const std::string_view words :
+       {"A paragraph line (in the first column, beginning with a letter, a backtick or \"[\", "
+        "under a blank line, a heading or another paragraph line) or a table row (\"|\" in the "
+        "first column, under a blank line, a heading, a paragraph line or another table row) is "
+        "not read. Every other line naming the host there is refused: ",
+        "to the next `#`, `##` or `###` heading (a heading is a line that begins with one to six "
+        "`#` and then a space, a tab or its end), ",
+        "a line in a code fence (from a run of three or more backticks or tildes indented at most "
+        "three spaces to a run of the same character at least as long, indented at most three "
+        "spaces, with nothing after it) or a quote, ",
+        "nor a paragraph line or a table row there that names one, nor any text outside those "
+        "sections; a heading written by underlining its text with `=` or `-`, whose text is read "
+        "as a paragraph line, ending no section; the destination of a link in those sections, "
+        "from \"](\" to the next \")\", which is not read for numbers and, holding no space, not "
+        "for a host's name, where the link is outside every code span and its \"[\" is not "
+        "escaped; "}) {
+    EXPECT_TRUE(has(docs->results_md, words)) << words;
+  }
+  const DocsInputs only = on("- In `results/linux-zen1/a.txt`, novec 41.2 cycles a value.\n");
+  expect_refused(only, refusal_of(only, "novec 41.2", " only in a path",
+                                  "a list item there names the host in backticks of its own"));
+  // A link's destination, from "](" to the next ")" with no space, is not read for the label, and
+  // no destination is read for numbers; the link's text is read as any text is.
+  const std::string run = "([the run](docs/REGISTERED-RUNS.md#1-on-linux-zen1)).\n";
+  DocsInputs linked = on("- On `linux-zen1`, novec 41.2 cycles a value " + run);
+  expect_refused(linked, "BENCHMARKS.md: line " +
+                             std::to_string(line_number(linked.benchmarks, "novec 41.2")) +
+                             ": 41.2 is in no row of results/benchmarks-figures.csv for that line");
+  literal_figures(linked, "novec 41.2", {"41.2"});
+  expect_rendered(linked);
+  expect_rendered(on("- On every host, novec 41.2 cycles a value " + run));
+  for (const std::string_view dress :
+       {"([the run](docs/a b#1-on-linux-zen1)).\n", "([the run](docs/a#1-on-linux-zen1.\n",
+        "([the late run on linux-zen1](docs/NOTES.md#the-late-run)).\n"}) {
+    const DocsInputs not_destination =
+        on("- On every host, novec 41.2 cycles a value " + std::string(dress));
+    expect_refused(not_destination, refusal_of(not_destination, "novec 41.2", " outside backticks",
+                                               "a host is written in backticks"));
+  }
+  const DocsInputs escaped =
+      on("- On every host, novec 41.2 cycles a value \\[run](linux-zen1).\n");
+  expect_refused(escaped, refusal_of(escaped, "novec 41.2", " outside backticks",
+                                     "a host is written in backticks"));
+  const DocsInputs spanned =
+      on("- On every host, novec 41.2 cycles a value `[run](linux-zen1)`.\n");
+  expect_refused(spanned, refusal_of(spanned, "novec 41.2", " in `[run](linux-zen1)`",
+                                     "a host is written in backticks of its own, or in a path "
+                                     "under results/linux-zen1/"));
+  // A code span opened in a link's text that holds its "](" and the label is a span, judged so.
+  const DocsInputs opened =
+      on("- On every host, novec 41.2 cycles a value [a `b](linux-zen1)` c.\n");
+  expect_refused(opened, refusal_of(opened, "novec 41.2", " in `b](linux-zen1)`",
+                                    "a host is written in backticks of its own, or in a path "
+                                    "under results/linux-zen1/"));
+  // The same for figures: a number after an escaped "\[", or in link-like text in a code span,
+  // is read.
+  for (const std::string_view shape : {"\\[a](48.3).\n", "`[a](48.3)`.\n"}) {
+    DocsInputs shown = on("- On `linux-zen1`, novec 41.2 cycles a value " + std::string(shape));
+    literal_figures(shown, "novec 41.2", {"41.2"});
+    expect_refused(shown,
+                   "BENCHMARKS.md: line " +
+                       std::to_string(line_number(shown.benchmarks, "novec 41.2")) +
+                       ": 48.3 is in no row of results/benchmarks-figures.csv for that line");
+    literal_figures(shown, "novec 41.2", {"48.3"});
+    expect_rendered(shown);
+  }
+  DocsInputs spaced = on("- On `linux-zen1`, novec 41.2 cycles a value ([the run](docs/a b#2)).\n");
+  literal_figures(spaced, "novec 41.2", {"41.2"});
+  expect_rendered(spaced);  // a destination with a space is not read for numbers either
+
+  // A stray backtick hides no label.
+  DocsInputs stray =
+      on("- On `linux-zen1`, novec 41.2 cycles a value; ` plain on linux-zen1, 48.3.\n");
+  literal_figures(stray, "novec 41.2", {"41.2", "48.3"});
+  expect_refused(stray,
+                 refusal_of(stray, "novec 41.2", " on a line with an odd number of backticks",
+                            "a code span is closed on its line"));
+}
+
+// A target's heading and its "- Source:" line are read from the sections every reader of
+// BENCHMARKS.md takes: a fenced heading or "- Source:" line is not the target's; "#2 is below." and
+// a "####" sub-heading leave the "- Source:" line in the target's section; "###" and a tab is a
+// heading.
+TEST(Docs, TheTargetsHeadingAndSourceLineFollowTheSections) {
+  EXPECT_EQ(target_heading("```\n### MC-1: x\n```\n###\tMC-1: y\n", "MC-1"), "MC-1: y");
+  // A fenced heading above the real one: the bar is checked against the real heading.
+  const std::string fence = "```\n### AAD-1: barrier: 9 below\n```\n";
+  DocsInputs fenced = inputs();
+  fenced.benchmarks = fence + fenced.benchmarks;
+  expect_rendered(fenced);
+  fenced.benchmarks =
+      "```\n### AAD-1: barrier: multiple below 3.0\n```\n" +
+      swapped(inputs().benchmarks, "AAD-1: barrier: multiple below 3.0", "AAD-1: barrier: 9 below");
+  expect_refused(fenced, "the heading of AAD-1 does not say below 3.0");
+  // A fenced "- Source:" line is not taken.
+  DocsInputs source = inputs();
+  source.benchmarks = swapped(source.benchmarks, "- Source: Savine, a book.\n",
+                              "```\n- Source: Savine, a book.\n```\n- Source: Hogan, a paper.\n");
+  expect_refused(source,
+                 "the bar source `Savine` is not in the \"Source:\" line under AAD-1's heading");
+  // "#2 is below." and a "####" sub-heading end nothing.
+  DocsInputs deeper = inputs();
+  deeper.benchmarks = swapped(deeper.benchmarks, "- Source: Savine, a book.\n",
+                              "#2 is below.\n\n#### Sources\n\n- Source: Savine, a book.\n");
+  expect_rendered(deeper);
+  // "###" and a tab.
+  DocsInputs tab = inputs();
+  tab.benchmarks = swapped(tab.benchmarks, "### AAD-1: barrier", "###\tAAD-1: barrier");
+  expect_rendered(tab);
+}
+
+// A summary is its host's, of the run whose files the host has, beside its step record.
+TEST(RunSummary, RefusesASummaryNotOfTheHostsRun) {
+  const std::string both = run_files({kNovec, kPlain});
+  DocsInputs other = summary_inputs("missed", both);
+  other.run_records[std::string(kSummary)] = summary_text("missed", "mac-m4max");
+  expect_refused(other, std::string(kSummary) + " is the summary of mac-m4max, not of linux-zen1");
+  DocsInputs commit = summary_inputs("missed", both);
+  commit.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", std::string(40, 'f'));
+  expect_refused(commit, std::string(kSummary) +
+                             ": its run commit fffffff is not the commit of linux-zen1's files of "
+                             "the corrected SIMD bench");
+  DocsInputs unrecorded = summary_inputs("missed", both);
+  unrecorded.run_records.erase("results/linux-zen1/records/simd-rerun-steps-1.txt");
+  expect_refused(unrecorded, std::string(kSummary) +
+                                 ": the step record of its run (commit 0123456, its "
+                                 "binary_sha256) is not in results/linux-zen1/records/");
+}
+
+// RNG-4's stretch is judged on the lanes of the run files' lane ceiling (4 here). With that step
+// withdrawn by the step record, the stretch row has neither word and the page gives the step and
+// the record's reason; with its file absent and the step not withdrawn, the run is refused; with
+// the file there, a stretch row with neither word is refused.
+TEST(RunSummary, TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string steps = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+  const std::string stretch_row =
+      "stretch,missed,files,results/linux-zen1/" + std::string(kLanes) + ",";
+  const auto without_widest = [&](std::string_view widest_status) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.files.erase(std::ranges::find(in.files, std::string(kLanes), &DocsFile::name));
+    in.run_records[steps] = run_step_record(
+        "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran "
+        "none\nrow simd-math-inverse-normal-lanes-4 " +
+        std::string(widest_status) + "\n");
+    return in;
+  };
+  const std::string at = "results/verdicts.csv: RNG-4 on linux-zen1: ";
+  // The widest step withdrawn, the stretch row on the one-lane file.
+  DocsInputs narrower = without_widest("withdrawn cpu5-busy");
+  narrower.files.push_back(corrected_file(kLanes1, kOld, {"simd-math.inverse-normal-lanes-1"}));
+  narrower.verdicts =
+      swapped(narrower.verdicts, stretch_row,
+              "stretch,missed,files,results/linux-zen1/" + std::string(kLanes1) + ",");
+  expect_refused(narrower, at + "the row (stretch) says missed: the stretch is judged on the "
+                                "widest lanes' file (simd-math-inverse-normal-lanes-4), whose step "
+                                "was withdrawn");
+  // Withdrawn, the stretch row waits, with the step and the record's reason beside it.
+  DocsInputs waits = without_widest("withdrawn cpu5-busy");
+  waits.verdicts = swapped(waits.verdicts, stretch_row, "stretch,waiting,pending,,");
+  quote(waits, "RNG-4,linux-zen1,stretch", "");
+  waits.benchmarks = swapped(waits.benchmarks, "; the stretch, missed.", ".");
+  waits.benchmarks += "- Waiting on `linux-zen1` for the stretch verdict.\n";
+  const auto docs = render_docs(waits);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "not judged under registered run 5 ([simd-rerun-summary.txt](" +
+                      std::string(kSummary) +
+                      ")): the step `simd-math-inverse-normal-lanes-4`, on whose file the "
+                      "stretch is judged, was withdrawn (cpu5-busy)"))
+      << docs->results_md;
+  // Absent and not withdrawn: a placing error.
+  DocsInputs missing = without_widest("ran none");
+  missing.verdicts = waits.verdicts;
+  missing.stated = waits.stated;
+  missing.benchmarks = waits.benchmarks;
+  expect_refused(missing, at + "the run has no file of its widest lanes' step "
+                               "simd-math-inverse-normal-lanes-4, and no step record of the host "
+                               "names that step withdrawn");
+  // There: the stretch is judged, and a row with neither word is refused.
+  DocsInputs judged = summary_inputs("missed", both);
+  judged.verdicts = waits.verdicts;
+  judged.stated = waits.stated;
+  judged.benchmarks = waits.benchmarks;
+  expect_refused(judged, at + "the row (stretch) says waiting: the stretch is judged on the "
+                              "widest lanes' file (simd-math-inverse-normal-lanes-4), which the "
+                              "run has: the row says met or missed");
+}
+
+// A step record is of its host and of the commit of the host's files of the run, and names its
+// binary; a summary names its binary.
+TEST(RunSummary, AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary) {
+  const std::string both = run_files({kNovec, kPlain});
+  const std::string steps = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+  const auto with_record = [&both, &steps](std::string_view from, std::string_view to) {
+    DocsInputs in = summary_inputs("missed", both);
+    in.run_records[steps] = swapped(in.run_records[steps], from, to);
+    return in;
+  };
+  expect_refused(with_record("host_label: linux-zen1", "host_label: mac-m4max"),
+                 steps + " is a step record of mac-m4max, not of linux-zen1");
+  expect_refused(
+      with_record("commit: " + std::string(testing::kCommit), "commit: " + std::string(40, 'f')),
+      steps +
+          ": its commit fffffff is not the commit of linux-zen1's files of the "
+          "corrected SIMD bench (0123456)");
+  expect_refused(with_record("binary_sha256_before: " + std::string(kRunBinary) + "\n", ""),
+                 steps + " has no binary_sha256_before: a step record names its binary");
+  DocsInputs unnamed = summary_inputs("missed", both);
+  unnamed.run_records[std::string(kSummary)] =
+      swapped(summary_text("missed"), "binary_sha256: " + std::string(kRunBinary) + "\n", "");
+  expect_refused(unnamed,
+                 std::string(kSummary) + " has no binary_sha256: a summary names its binary");
+  // Where the sources give the SIMD bench a row, the step record is of the commit it pins.
+  DocsInputs pinned = placed_inputs();
+  pinned.run_records[steps] = run_step_record("row simd-math-exp-novec ran none\n");
+  expect_refused(pinned, steps +
+                             ": its commit 0123456 is not the pin of bench/simd_bench.cpp "
+                             "(5e5e5e5)");
+  pinned.run_records[steps] = swapped(pinned.run_records[steps], testing::kCommit, kRunCommit);
+  const auto of_pin = render_docs(pinned);
+  EXPECT_TRUE(of_pin.has_value()) << of_pin.error();
+}
+
+// A host with files of the corrected bench has its summary, and a host that waits has no file of
+// the binary at the pin: files of the run are placed with the summary, when the host no longer
+// waits.
+TEST(RunSummary, AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone) {
+  const DocsFile run_file =
+      simd_file("c.txt", {"simd-math.log-novec"}, 3, "linux-zen1", [](ResultsFile& raw) {
+        testing::set_field(raw, "simd_scalar_forms", "novec, plain and indirect");
+        testing::set_field(raw, "cxx_flags", kFirstFlags);
+        testing::set_field(raw, "run_started_at", kOld);
+        testing::set_field(raw, "commit", kRunCommit);
+      });
+  DocsInputs waits = remeasured_inputs();
+  waits.measured_sources = placed_sources(kRunCommit, "linux-zen1");
+  waits.files.push_back(run_file);
+  expect_refused(waits,
+                 "results/linux-zen1/c.txt is a file of bench/simd_bench.cpp at the pin 5e5e5e5, "
+                 "and linux-zen1 waits for registered run 5: a host's files of the run are placed "
+                 "with its summary, when it no longer waits");
+  DocsInputs placed = placed_inputs();
+  placed.files.push_back(run_file);
+  expect_refused(placed, std::string(kSummary) +
+                             " is missing, and linux-zen1 has files of the corrected SIMD bench: "
+                             "registered run 5's summary is committed with them");
+  DocsInputs summary = summary_inputs("missed", run_files({kNovec, kPlain}));
+  summary.run_records.erase(std::string(kSummary));
+  expect_refused(summary, std::string(kSummary) + " is missing");
+}
+
+// --- unsteady rows: a timing row whose cv is 5% or more, marked wherever its times are read ---
+
+// A row at or above the line is marked after its name in its host's table, with its cv from the
+// file; a row below it is not; the count is said once; a verdict row citing the file names it.
+TEST(Unsteady, ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted) {
+  DocsInputs in = citing({"s.txt"});
+  in.files.push_back(
+      simd_file("s.txt", {"simd-european.scalar", "simd-european.lanes-1", "simd-european.lanes-4"},
+                3, "linux-zen1", [](ResultsFile& raw) {
+                  set_cv(raw, "simd-european.scalar", "0.146");
+                  set_cv(raw, "simd-european.lanes-1", "0.05");
+                  set_cv(raw, "simd-european.lanes-4", "0.0499");
+                }));
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "| simd-european.scalar (unsteady, cv 14.6%) | ")) << page;
+  EXPECT_TRUE(has(page, "| simd-european.lanes-1 (unsteady, cv 5.0%) | ")) << page;
+  EXPECT_TRUE(has(page, "| simd-european.lanes-4 | ")) << page;
+  EXPECT_TRUE(has(page,
+                  "Unsteady rows: 2 timing rows of the results files on these pages have a cv of "
+                  "5% or more, Google Benchmark's coefficient of variation of the row's real time "
+                  "over its repetitions, read from the file."))
+      << page;
+  EXPECT_TRUE(has(page, "The 5% line was set after these rows were seen.")) << page;
+  EXPECT_TRUE(has(page,
+                  "a file it cites has an unsteady row: `simd-european.lanes-1` of s.txt "
+                  "(unsteady, cv 5.0%); `simd-european.scalar` of s.txt (unsteady, cv 14.6%) |"))
+      << page;
+}
+
+// a.txt with its price row's cv: 22.8%.
+DocsInputs unsteady_price() {
+  DocsInputs in = judged_inputs();
+  const auto a = std::ranges::find(in.files, std::string("a.txt"), &DocsFile::name);
+  a->text = results_text("linux-zen1", section(), "2026-01-02T03:04:06Z", "2e6",
+                         {"baseline", "SSE2"}, "0.228");
+  return in;
+}
+
+constexpr std::string_view kSheetHeader = "target,host,file,row,kind,words\n";
+
+// The sheet's rows for the met and missed rows other than AAD-1's that cite a.txt.
+constexpr std::string_view kOtherSheetRows =
+    "AAD-5,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,the line reads the tape\n"
+    "MC-1,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,the line gives no figure\n"
+    "MEM-4,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,the line reads no time\n";
+
+// An unsteady AAD row is marked beside its variant in both tables, and in the cell of each figure
+// of another row that reads its time; the headline cell that reads it carries its mark.
+TEST(Unsteady, AnAadRowsMarkStandsBesideEveryFigureThatReadsIt) {
+  DocsInputs in = unsteady_price();
+  in.unsteady_sentences = std::string(kSheetHeader) +
+                          "AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,no line "
+                          "gives a figure of the primal alone\n" +
+                          std::string(kOtherSheetRows);
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, "| price (unsteady, cv 22.8%) | ")) << page;
+  EXPECT_TRUE(has(page, "| tape | ")) << page;
+  EXPECT_TRUE(has(page, " | 2 (price unsteady, cv 22.8%) | ")) << page;
+  EXPECT_TRUE(has(page, "| value | price (unsteady, cv 22.8%) | 5.5 | ")) << page;
+  EXPECT_TRUE(has(page, "| delta | tape | 0.5 | ")) << page;
+  EXPECT_TRUE(
+      has(docs->headline, "| [2](results/linux-zen1/a.txt) (price unsteady, cv 22.8%) | met"))
+      << docs->headline;
+  EXPECT_TRUE(has(page, "(price unsteady, cv 22.8%) | [linux-zen1]")) << page;
+}
+
+// The x fastest primal cells, and the notes of tape (beside tape-record) and price-lanes, read the
+// primal's time: each carries the unsteady primal's mark.
+TEST(Unsteady, AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark) {
+  DocsInputs in = unsteady_price();
+  in.unsteady_sentences = std::string(kSheetHeader) +
+                          "AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,no line "
+                          "gives a figure of the primal alone\n" +
+                          std::string(kOtherSheetRows);
+  const auto a = std::ranges::find(in.files, std::string("a.txt"), &DocsFile::name);
+  a->text = swapped(a->text, "variant hand w.hand\n",
+                    "variant hand w.hand\nvariant tape-record w.tape-record\n"
+                    "variant price-lanes w.price-lanes\nlane_count 4\nlane_ceiling 4 lanes\n");
+  // The stamped file's benchmark JSON, one member a line: two more means before the tape's.
+  const auto mean = [](std::string_view name, std::string_view ns) {
+    return "    {\n      \"run_name\": \"" + std::string(name) +
+           "/iterations:1/repeats:3/manual_time\",\n      \"aggregate_name\": \"mean\",\n"
+           "      \"time_unit\": \"ns\",\n      \"real_time\": " +
+           std::string(ns) + "\n    },\n";
+  };
+  const std::string tape = "    {\n      \"run_name\": \"w.tape/";
+  ASSERT_TRUE(has(a->text, tape)) << a->text;
+  a->text =
+      swapped(a->text, tape, mean("w.tape-record", "3e6") + mean("w.price-lanes", "1e6") + tape);
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(has(page, " | 2 (price unsteady, cv 22.8%) | 4 (price unsteady, cv 22.8%) | "))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "reverse sweep (tape - tape-record) 1 ms, 0.5 x primal (price unsteady, "
+                  "cv 22.8%) |"))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "price / price-lanes 2 x, lane ceiling: 4 lanes (price unsteady, cv "
+                  "22.8%) |"))
+      << page;
+}
+
+// Each unsteady row of a file a met or missed row cites has its row in
+// results/unsteady-sentences.csv: the marked words of a Measured line, or why none reads it,
+// printed beside the row. A sheet row of a steady row, of a file no row of its target and host
+// cites, or of marked words without the row's mark or on no Measured line, is refused.
+TEST(Unsteady, AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow) {
+  expect_refused(unsteady_price(),
+                 "results/unsteady-sentences.csv has no row for w.price of "
+                 "results/linux-zen1/a.txt (unsteady, cv 22.8%), a file the met row of AAD-1 on "
+                 "linux-zen1 cites");
+  const auto with = [](std::string_view rows) {
+    DocsInputs in = unsteady_price();
+    in.unsteady_sentences =
+        std::string(kSheetHeader) + std::string(rows) + std::string(kOtherSheetRows);
+    return in;
+  };
+  const std::string row = "AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,";
+  const auto read = render_docs(with(row + "not-read,no line gives a figure of the primal\n"));
+  ASSERT_TRUE(read.has_value()) << read.error();
+  EXPECT_TRUE(has(read->results_md,
+                  "a file it cites has an unsteady row: `w.price` of a.txt (unsteady, cv "
+                  "22.8%), no figure of it on BENCHMARKS.md's line: no line gives a figure of "
+                  "the primal |"))
+      << read->results_md;
+  DocsInputs marked = with(row + "marked,met (unsteady, cv 22.8%)\n");
+  marked.benchmarks = swapped(marked.benchmarks, "2 on scalar code, met;",
+                              "2 on scalar code, met (unsteady, cv 22.8%);");
+  const auto held = render_docs(marked);
+  ASSERT_TRUE(held.has_value()) << held.error();
+  EXPECT_TRUE(has(held->results_md,
+                  "`w.price` of a.txt (unsteady, cv 22.8%), marked where BENCHMARKS.md gives a "
+                  "figure of it"))
+      << held->results_md;
+  const std::string at =
+      "results/unsteady-sentences.csv: w.price of results/linux-zen1/a.txt "
+      "under AAD-1 on linux-zen1: ";
+  expect_refused(with(row + "marked,met (unsteady, cv 22.7%)\n"),
+                 at + "the words do not carry the row's mark \"(unsteady, cv 22.8%)\"");
+  expect_refused(with(row + "marked,met (unsteady, cv 22.8%)\n"),
+                 at + "no Measured line of AAD-1 on linux-zen1 in BENCHMARKS.md holds \"met "
+                      "(unsteady, cv 22.8%)\"");
+  expect_refused(with(row + "not-read,a\nAAD-1,linux-zen1,results/linux-zen1/a.txt,w.tape,"
+                            "not-read,b\n"),
+                 "results/unsteady-sentences.csv: w.tape of results/linux-zen1/a.txt under AAD-1 "
+                 "on linux-zen1: not an unsteady row of that file");
+  expect_refused(with(row + "not-read,a\nRNG-3,linux-zen1,results/linux-zen1/a.txt,w.price,"
+                            "not-read,b\n"),
+                 "results/unsteady-sentences.csv: w.price of results/linux-zen1/a.txt under RNG-3 "
+                 "on linux-zen1: no verdict row of RNG-3 on linux-zen1 cites that file");
+  expect_refused(with(row + "not-read,a\n" + row + "not-read,b\n"),
+                 "results/unsteady-sentences.csv: line 3: a second row for w.price");
+}
+
+// The summary of registered run 5 says unsteady of exactly the rows the tool reads as unsteady in
+// the run's files, and the judged row's figure of such a row carries its mark.
+TEST(RunSummary, TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark) {
+  const std::string both = run_files({kNovec, kPlain});
+  const auto with_rows = [&both](std::string_view rows) {
+    DocsInputs in = summary_inputs("missed", both);
+    const auto novec = std::ranges::find(in.files, std::string(kNovec), &DocsFile::name);
+    *novec = corrected_file(kNovec, kOld, {"simd-math.inverse-normal-novec"}, kFirstFlags,
+                            {{"simd-math.inverse-normal-novec", "0.146"}});
+    in.unsteady_sentences =
+        std::string(kSheetHeader) + "RNG-4,linux-zen1,results/linux-zen1/" + std::string(kNovec) +
+        ",simd-math.inverse-normal-novec,not-read,the line gives the summary's figures\n";
+    in.run_records[std::string(kSummary)] = summary_text(
+        "missed", "linux-zen1", testing::kCommit,
+        rows.empty() ? std::string() : record_table("rerun_rows", kRerunRowsColumns, rows));
+    return in;
+  };
+  const std::string novec_row =
+      "row simd-math-inverse-normal-novec " + std::string(kNovec) + " 100 0.146 ";
+  const std::string plain_row =
+      "row simd-math-inverse-normal-plain " + std::string(kPlain) + " 100 0.01 ";
+  const std::string tail = " 52.1 cycles none yes none\n";
+  const auto docs = render_docs(with_rows(novec_row + "yes" + tail + plain_row + "no" + tail));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "novec 52.1 cycles (simd-math-inverse-normal-novec unsteady, cv 14.6%) (its "
+                  "loop not vectorised"))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, "plain 48.3 cycles (its loop")) << docs->results_md;
+  const std::string at = std::string(kSummary) + ": ";
+  expect_refused(with_rows(novec_row + "no" + tail),
+                 at +
+                     "rerun_rows, simd-math-inverse-normal-novec: unsteady no, but the cv of "
+                     "simd-math.inverse-normal-novec in " +
+                     std::string(kNovec) + " is 14.6% against the line of 5%");
+  expect_refused(with_rows(novec_row + "yes" + tail + plain_row + "yes" + tail),
+                 at +
+                     "rerun_rows, simd-math-inverse-normal-plain: unsteady yes, but the cv of "
+                     "simd-math.inverse-normal-plain in " +
+                     std::string(kPlain) + " is 1.0% against the line of 5%");
+  expect_refused(with_rows(kNoFileRow),
+                 at + "rerun_rows does not say that simd-math.inverse-normal-novec of " +
+                     std::string(kNovec) + ", a file of the run, is unsteady (cv 14.6%)");
+  expect_refused(with_rows(swapped(novec_row, kNovec, "z.txt") + "yes" + tail),
+                 at + "rerun_rows, simd-math-inverse-normal-novec: its file z.txt is not among "
+                      "the host's results");
+  DocsInputs marked = with_rows(novec_row + "yes" + tail + plain_row + "yes" + tail);
+  marked.unsteady_sentences += "RNG-4,linux-zen1,results/linux-zen1/" + std::string(kPlain) +
+                               ",simd-math.inverse-normal-plain,not-read,the line gives the "
+                               "summary's figures\n";
+  *std::ranges::find(marked.files, std::string(kPlain), &DocsFile::name) =
+      corrected_file(kPlain, kOld, {"simd-math.inverse-normal-plain"}, kFirstFlags,
+                     {{"simd-math.inverse-normal-plain", "0.07"}});
+  const auto plain_marked = render_docs(marked);
+  ASSERT_TRUE(plain_marked.has_value()) << plain_marked.error();
+  EXPECT_TRUE(has(plain_marked->results_md,
+                  "plain 48.3 cycles (simd-math-inverse-normal-plain unsteady, cv 7.0%) (its loop"))
+      << plain_marked->results_md;
+  DocsInputs uncv = with_rows(novec_row + "yes" + tail + plain_row + "no" + tail);
+  *std::ranges::find(uncv.files, std::string(kPlain), &DocsFile::name) = corrected_file(
+      kPlain, kOld, {"simd-math.inverse-normal-plain"}, kFirstFlags, {}, [](ResultsFile& raw) {
+        constexpr std::string_view kCv = R"("aggregate_name": "cv")";
+        for (ResultsSection& section : raw.sections) {
+          if (const std::size_t at = section.body.find(kCv); at != std::string::npos) {
+            section.body.replace(at, kCv.size(), R"("aggregate_name": "stddev")");
+          }
+        }
+      });
+  expect_refused(uncv, at + "rerun_rows, simd-math-inverse-normal-plain: " + std::string(kPlain) +
+                           " has no cv of a row simd-math.inverse-normal-plain");
+  DocsInputs bare = with_rows("");
+  std::string& text = bare.run_records[std::string(kSummary)];
+  text.erase(text.find("@section report_rerun_rows"));
+  expect_refused(bare, at + "no table rerun_rows, so its unsteady rows cannot be held");
+}
+
+// SIMD-1's ratios carry the mark of each unsteady row they read, the widest lanes' among them.
+TEST(RunSummary, SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks += "\n### SIMD-1: lanes\n";
+  state(in.benchmarks, "SIMD-1", "on `linux-zen1`: no efficiency claimed.");
+  in.verdicts +=
+      "SIMD-1,linux-zen1,no efficiency claimed,none,files," + run_files({kNovec}) + ",,,,\n";
+  in.files.push_back(corrected_file(
+      "p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1", "simd-european.lanes-4"},
+      kFirstFlags, {{"simd-european.scalar", "0.146"}, {"simd-european.lanes-4", "0.06"}}));
+  in.files.push_back(corrected_file("m.txt", kOld,
+                                    {"simd-math.exp-novec", "simd-math.exp-plain",
+                                     "simd-math.exp-lanes-1", "simd-math.exp-lanes-4"},
+                                    kFirstFlags, {{"simd-math.exp-novec", "0.07"}}));
+  const std::string rows =
+      "row simd-european.scalar p1.txt 1 0.146 yes none none none yes none\n"
+      "row simd-european.lanes-1 p1.txt 1 0.01 no none none none yes none\n"
+      "row simd-european.lanes-4 p1.txt 1 0.06 yes none none none yes none\n"
+      "row simd-math.exp-novec m.txt 1 0.07 yes none none none yes none\n"
+      "row simd-math.exp-plain m.txt 1 0.01 no none none none yes none\n"
+      "row simd-math.exp-lanes-1 m.txt 1 0.01 no none none none yes none\n"
+      "row simd-math.exp-lanes-4 m.txt 1 0.01 no none none none yes none\n";
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit,
+                   std::string(kSimd1Tables) + record_table("rerun_rows", kRerunRowsColumns, rows));
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "each over the widest lanes: exp: novec 2.1 (simd-math.exp-novec unsteady, cv "
+                  "7.0%), plain not given (the plain loop is not vectorised), one lane 1.2; "))
+      << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md,
+                  "simd-european: the scalar as built 2.39 (simd-european.scalar unsteady, cv "
+                  "14.6%) (simd-european.lanes-4 unsteady, cv 6.0%) alone (the second build's "
+                  "rows are not published: no file of it is in the tree), one lane 1.1 "
+                  "(simd-european.lanes-4 unsteady, cv 6.0%) |\n"))
+      << docs->results_md;
+}
+
+// RNG-1 as RNG-4: with the philox plain step withdrawn, the judged row gives the step record's
+// reason, "not judged", the words of the untimed build and plain's loop line, and no figure of
+// plain; a summary giving plain no figure while no step record names the step is refused.
+TEST(RunSummary, RngOnesWithdrawnPlainStepGivesItsLoopLineUntimed) {
+  constexpr std::string_view kSteps = "results/linux-zen1/records/simd-rerun-steps-1.txt";
+  const std::string ran =
+      "row simd-math-inverse-normal-novec ran none\nrow simd-math-inverse-normal-plain ran none\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\nrow simd-math-philox-novec ran none\n";
+  DocsInputs in = rng1_inputs("met", "met");
+  in.files.erase(std::ranges::find(in.files, std::string(kPhiloxPlain), &DocsFile::name));
+  in.verdicts =
+      swapped(in.verdicts, run_files({kPhiloxNovec, kPhiloxPlain}), run_files({kPhiloxNovec}));
+  in.run_records[std::string(kSteps)] =
+      run_step_record(ran + "row simd-math-philox-plain withdrawn cpu5-busy\n");
+  in.run_records[std::string(kSummary)] =
+      swapped(summary_text("missed", "linux-zen1", testing::kCommit, "", "met"),
+              "row RNG-1 cycles/byte 3.1 1.2 yes", "row RNG-1 cycles/byte 3.1 none yes");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "novec 3.1 cycles/byte (its loop not vectorised, the generator inlined into "
+                  "it, its straight-line sites: `h` at `philox.hpp:7`), plain withdrawn "
+                  "(cpu5-busy), not judged: no time of that build was measured on this host; "
+                  "the compiler's record of the build, made whether or not the step ran, gives "
+                  "its line: its loop vectorised 4 wide, the generator inlined into it, no "
+                  "straight-line site |\n"))
+      << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "1.2 cycles/byte")) << docs->results_md;
+  DocsInputs unnamed = in;
+  unnamed.run_records[std::string(kSteps)] =
+      run_step_record(ran + "row simd-math-philox-plain ran none\n");
+  expect_refused(unnamed, std::string(kSummary) +
+                              ": rerun_verdicts, RNG-1: plain gives no figure, and no step "
+                              "record of the host names the step simd-math-philox-plain "
+                              "withdrawn");
+}
+
+// Two step records of one host that name one step withdrawn for two reasons are refused, naming
+// both records; the same reason in both stands.
+TEST(RunSummary, TwoStepRecordsGivingOneStepTwoReasonsAreRefused) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec}));
+  in.files.erase(std::ranges::find(in.files, std::string(kPlain), &DocsFile::name));
+  const std::string rows =
+      "row simd-math-inverse-normal-novec ran none\n"
+      "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n";
+  in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(rows);
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, "", "", "none");
+  DocsInputs same = in;
+  same.run_records["results/linux-zen1/records/simd-rerun-steps-2.txt"] = run_step_record(rows);
+  const auto docs = render_docs(same);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "plain withdrawn (cpu5-busy), not judged")) << docs->results_md;
+  in.run_records["results/linux-zen1/records/simd-rerun-steps-2.txt"] =
+      run_step_record(swapped(rows, "withdrawn cpu5-busy", "withdrawn browser-busy"));
+  expect_refused(in,
+                 "step simd-math-inverse-normal-plain is withdrawn for \"cpu5-busy\" in "
+                 "results/linux-zen1/records/simd-rerun-steps-1.txt and for \"browser-busy\" in "
+                 "results/linux-zen1/records/simd-rerun-steps-2.txt: one step has one reason");
+}
+
+// A file's cv that is not a number at or above zero, or a row given two cv aggregates, is refused;
+// so is a line of results/unsteady-sentences.csv before the header that is not it, one with fewer
+// than six fields or a field that is not what its column holds, a sheet with no header, and a
+// second row of one row giving the same marked words.
+TEST(Unsteady, AMalformedCvOrSheetLineIsRefused) {
+  const auto file_with = [](std::string_view cv) {
+    DocsInputs in = citing({"s.txt"});
+    in.files.push_back(corrected_file(
+        "s.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1", "simd-european.lanes-4"},
+        kFirstFlags, {{"simd-european.scalar", cv}}));
+    return in;
+  };
+  expect_refused(file_with("-0.1"), "simd-european.scalar's cv is not a number");
+  expect_refused(file_with(R"("x")"), "simd-european.scalar's cv is not a number");
+  expect_refused(file_with(R"(0.01}, {"run_name": "simd-european.scalar/manual_time", )"
+                           R"("aggregate_name": "cv", "time_unit": "ns", "real_time": 0.02)"),
+                 "simd-european.scalar has two cv aggregates");
+  const auto sheet = [](std::string text) {
+    DocsInputs in = unsteady_price();
+    in.unsteady_sentences = std::move(text);
+    return in;
+  };
+  const std::string row = "AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,";
+  const std::string at = "results/unsteady-sentences.csv: line ";
+  expect_refused(sheet("target,host,file,row,kind\n" + row + "not-read,a\n"),
+                 at + "1 is not the header");
+  expect_refused(sheet(std::string(kSheetHeader) + row + "not-read\n"),
+                 at + "2 has fewer than six fields");
+  expect_refused(sheet(std::string(kSheetHeader) + row + "unread,a\n"),
+                 at + "2: not a target, a host, a file of its folder, a row, marked or not-read, "
+                      "and words");
+  expect_refused(sheet("# a comment alone\n"), "results/unsteady-sentences.csv has no header");
+  const std::string marked = row + "marked,met (unsteady, cv 22.8%)\n";
+  expect_refused(sheet(std::string(kSheetHeader) + marked + marked),
+                 at + "3: a second row for w.price");
 }
 
 }  // namespace

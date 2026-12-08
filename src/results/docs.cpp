@@ -5,11 +5,13 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <expected>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -27,6 +29,7 @@
 #include "results/results_file.hpp"
 #include "results/stamp.hpp"
 #include "results/table.hpp"
+#include "results/writeup.hpp"
 
 namespace aadp::results {
 namespace {
@@ -523,15 +526,23 @@ std::optional<std::string> bar_item(std::string_view line) {
   return std::string(line.substr(2, dot - 2));
 }
 
-// A heading's text, without its hashes and the spaces after them.
+// A heading's text, without its hashes and the spaces and tabs after them.
 std::string_view heading_text(std::string_view line) {
   while (line.starts_with('#')) {
     line.remove_prefix(1);
   }
-  while (line.starts_with(' ')) {
+  while (line.starts_with(' ') || line.starts_with('\t')) {
     line.remove_prefix(1);
   }
   return line;
+}
+
+// A heading's level: 1 to 6 for a line that begins in the first column with that many '#' and
+// then a space, a tab or its end; 0 for any other line, such as "#2", "#hashtag" or seven '#'.
+int heading_level(std::string_view line) {
+  const std::size_t hashes = std::min(line.find_first_not_of('#'), line.size());
+  const bool ended = hashes == line.size() || line[hashes] == ' ' || line[hashes] == '\t';
+  return hashes >= 1 && hashes <= 6 && ended ? static_cast<int>(hashes) : 0;
 }
 
 // A "Measured" or "Waiting" line's hosts and verdict words; `body` starts at either word.
@@ -964,33 +975,106 @@ std::expected<FaultReport, std::string> parse_fault_report(std::string_view text
   return report;
 }
 
+namespace {
+
+// A code fence's run at the start of `body`: three or more '`' or '~', or empty.
+std::string_view fence_run(std::string_view body) {
+  if (!body.starts_with("```") && !body.starts_with("~~~")) {
+    return {};
+  }
+  return body.substr(0, std::min(body.find_first_not_of(body.front()), body.size()));
+}
+
+// Whether each line of a page, taken in turn, is in a code fence, its opening and closing lines
+// among them: a run of three or more '`' or '~' indented at most three spaces, closed by a run of
+// the same character at least as long, indented at most three spaces, with nothing after it but
+// spaces, or by the page's end. A run indented deeper is a line of the fence it is in.
+struct Fences {
+  std::string_view open;  // the open fence's run, or empty
+
+  bool fenced(std::string_view line) {
+    const std::size_t indent = std::min(line.find_first_not_of(' '), line.size());
+    const std::string_view body = indent <= 3 ? line.substr(indent) : std::string_view();
+    const std::string_view run = fence_run(body);
+    const bool in = !open.empty() || !run.empty();
+    if (open.empty()) {
+      open = run;
+    } else if (run.starts_with(open) &&
+               body.substr(run.size()).find_first_not_of(' ') == std::string_view::npos) {
+      open = {};
+    }
+    return in;
+  }
+};
+
+// A heading of `level` moves the section: a "### <id>:" heading opens its target's; any other
+// heading of level 1 to 3 ends a section; a deeper heading is a line of the section it is in.
+void enter_heading(std::string_view line, int level, bool& in_target_section, std::string& target) {
+  const std::string_view text = heading_text(line);
+  const std::size_t colon = text.find(':');
+  const bool opens =
+      level == 3 && colon != std::string_view::npos && is_target_id(text.substr(0, colon));
+  if (opens || !in_target_section || level <= 3) {
+    in_target_section = opens;
+    target = opens ? std::string(text.substr(0, colon)) : std::string();
+  }
+}
+
+// Where each line of BENCHMARKS.md stands, taken in turn, for both readers of its sections
+// (measured_lines and target_bullets): in a code fence or not, a heading of which level
+// (heading_level; a fenced line is none), and the target whose section or bar item holds it. A
+// `### <id>:` target's section runs from that heading to the next heading of level 1 to 3 (a
+// deeper heading is a line of it). Outside such a section, a top-level `- B<n>.` line opens a
+// bar item, and any other top-level line that is no heading closes it.
+struct BenchmarksSections {
+  Fences fences;
+  bool in_target_section = false;
+  std::string target;   // the target of the section or bar item, or empty
+  bool fenced = false;  // of the line taken last
+  int level = 0;        // of the line taken last: its heading level, or 0
+
+  void take(std::string_view line) {
+    fenced = fences.fenced(line);
+    level = fenced ? 0 : heading_level(line);
+    if (level > 0) {
+      enter_heading(line, level, in_target_section, target);
+    } else if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
+      target = bar_item(line).value_or("");
+    }
+  }
+};
+
+}  // namespace
+
 std::optional<std::string> target_heading(std::string_view benchmarks, std::string_view id) {
-  const std::string prefix = "### " + std::string(id) + ":";
+  BenchmarksSections sections;
   for (const std::string_view line : lines(benchmarks)) {
-    if (line.starts_with(prefix)) {
-      return std::string(line.substr(4));
+    sections.take(line);
+    if (sections.level == 3 && sections.in_target_section && sections.target == id) {
+      return std::string(heading_text(line));
     }
   }
   return std::nullopt;
 }
 
-// The first "- Source:" line under a target's heading, up to the next heading; a target whose
-// block says "- Source and quote: as `MC-1`." has MC-1's.
+// The first "- Source:" line, not in a code fence, of a target's section (BenchmarksSections); a
+// target whose section says "- Source and quote: as `MC-1`." has MC-1's.
 namespace {
 
 std::optional<std::string> source_line(std::string_view benchmarks, std::string_view id) {
   constexpr std::string_view kAs = "- Source and quote: as `";
   std::string target(id);
   for (int depth = 0; depth < 2; ++depth) {
-    const std::string prefix = "### " + target + ":";
-    bool under = false;
+    BenchmarksSections sections;
     std::string as;
     for (const std::string_view line : lines(benchmarks)) {
-      if (line.starts_with('#')) {
-        under = line.starts_with(prefix);
-      } else if (under && line.starts_with("- Source:")) {
+      sections.take(line);
+      const bool under =
+          !sections.fenced && sections.in_target_section && sections.target == target;
+      if (under && line.starts_with("- Source:")) {
         return std::string(line);
-      } else if (under && line.starts_with(kAs) && depth == 0) {
+      }
+      if (under && line.starts_with(kAs) && depth == 0) {
         const std::string_view rest = line.substr(kAs.size());
         as = std::string(rest.substr(0, rest.find('`')));
         break;
@@ -1312,36 +1396,33 @@ std::vector<std::string> test_names(std::string_view source) {
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks) {
   std::vector<MeasuredLine> out;
-  std::string target;
+  BenchmarksSections sections;
   std::string anchor;
   std::string heading_anchor;
-  bool in_target_section = false;
   std::size_t number = 0;
   for (const std::string_view line : lines(benchmarks)) {
     ++number;
-    if (line.starts_with('#')) {
-      const std::string_view text = heading_text(line);
-      heading_anchor = anchor_of(text);
-      const std::size_t colon = text.find(':');
-      in_target_section = line.starts_with("### ") && colon != std::string_view::npos &&
-                          is_target_id(text.substr(0, colon));
-      target = in_target_section ? std::string(text.substr(0, colon)) : std::string();
-      anchor = heading_anchor;
+    sections.take(line);
+    if (sections.level > 0) {
+      heading_anchor = anchor_of(heading_text(line));
+      // A deeper heading in a target's section leaves its lines the target's anchor.
+      if (sections.level <= 3 || !sections.in_target_section) {
+        anchor = heading_anchor;
+      }
       continue;
     }
-    // Outside a target's section, a top-level `- B<n>.` opens a bar item, and any other
-    // top-level line closes it.
-    if (!in_target_section && !line.empty() && !line.starts_with(' ')) {
-      target = bar_item(line).value_or("");
+    // A bar item's lines have the anchor of the heading above the item.
+    if (!sections.in_target_section && !line.empty() && !line.starts_with(' ')) {
       anchor = heading_anchor;
     }
     std::string_view body = line;
     while (body.starts_with(' ')) {
       body.remove_prefix(1);
     }
-    if (!target.empty() && (body.starts_with("- Measured") || body.starts_with("- Waiting"))) {
+    const bool read = !sections.fenced && !sections.target.empty();
+    if (read && (body.starts_with("- Measured") || body.starts_with("- Waiting"))) {
       body.remove_prefix(2);
-      out.push_back(read_measured_line(body, number, target, anchor));
+      out.push_back(read_measured_line(body, number, sections.target, anchor));
     }
   }
   return out;
@@ -1555,12 +1636,19 @@ struct ResultsEntry {
   // The names in its benchmark section, each a run_name up to its first '/', sorted, each once;
   // empty for a report file.
   std::vector<std::string> benchmarks;
+  // The cv of each of those names that has one, Google Benchmark's "cv" aggregate of its real
+  // time; a row is unsteady at kUnsteadyCv or more (results/table.hpp).
+  std::map<std::string, double, std::less<>> cv;
 };
 
 struct FaultEntry {
   std::string name;
   FaultReport report;
 };
+
+// The committed files under a host's folders that the pages take words or figures from, by path
+// from the root -> what on the pages reads each.
+using FileReads = std::map<std::string, std::string, std::less<>>;
 
 struct FolderNote {
   std::string name;
@@ -1573,7 +1661,13 @@ struct HostFiles {
   std::vector<ResultsEntry> results;
   std::vector<FaultEntry> faults;
   std::vector<FolderNote> folders;
+  // The files of replaced/: a binary's files at the commit a registered run measured again, which
+  // no table shows (results/remeasure-notes.csv, form replaced); whether the folder is there.
+  std::vector<ResultsEntry> replaced;
+  bool replaced_folder = false;
 };
+
+constexpr std::string_view kReplacedFolder = "replaced";
 
 using Hosts = std::map<std::string, HostFiles, std::less<>>;
 
@@ -1602,9 +1696,41 @@ std::expected<std::vector<std::string>, std::string> benchmark_names(const Resul
   return names;
 }
 
-std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
-  const std::string where = in.host_dir + "/" + in.name;
+// The cv of each of `names` that has one in the file's benchmark section.
+std::expected<std::map<std::string, double, std::less<>>, std::string> benchmark_cvs(
+    const ResultsFile& file, const std::vector<std::string>& names) {
+  std::map<std::string, double, std::less<>> out;
+  const ResultsSection* section = file.section(kBenchmarkSection);
+  if (section == nullptr) {
+    return out;
+  }
+  const auto json = parse_json(section->body);
+  if (!json) {
+    return std::unexpected("benchmark JSON: " + json.error());
+  }
+  for (const std::string& name : names) {
+    const auto cv = benchmark_cv(*json, name);
+    if (!cv) {
+      return std::unexpected(cv.error());
+    }
+    if (*cv) {
+      out[name] = **cv;
+    }
+  }
+  return out;
+}
+
+// A file of results/<host>/ to its host's results, or one of results/<host>/replaced/ to its
+// host's replaced files, which hold no fault report.
+std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts, bool replaced = false) {
+  const std::string where =
+      in.host_dir + "/" + (replaced ? std::string(kReplacedFolder) + "/" : std::string()) + in.name;
   HostFiles& host = hosts[in.host_dir];
+  if (replaced && std::string_view(in.text).starts_with(kFaultReportMagic)) {
+    return std::unexpected(where +
+                           ": a fault-injection report in replaced/, which holds only "
+                           "results files");
+  }
   if (std::string_view(in.text).starts_with(kFaultReportMagic)) {
     auto report = parse_fault_report(in.text);
     if (!report) {
@@ -1648,11 +1774,17 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts) {
   if (!names) {
     return std::unexpected(where + ": " + names.error());
   }
-  host.results.push_back({.name = in.name,
-                          .file = std::move(*file),
-                          .workloads = std::move(*workloads),
-                          .reports = std::move(reports),
-                          .benchmarks = std::move(*names)});
+  auto cv = benchmark_cvs(*file, *names);
+  if (!cv) {
+    return std::unexpected(where + ": " + cv.error());
+  }
+  (replaced ? host.replaced : host.results)
+      .push_back({.name = in.name,
+                  .file = std::move(*file),
+                  .workloads = std::move(*workloads),
+                  .reports = std::move(reports),
+                  .benchmarks = std::move(*names),
+                  .cv = std::move(*cv)});
   return {};
 }
 
@@ -1677,20 +1809,31 @@ std::string count_of(std::size_t n, std::string_view noun) {
   return std::to_string(n) + " " + std::string(noun) + (n == 1 ? "" : "s");
 }
 
-// Each row's span holds exactly the files it says, so a span cannot lose or gain a file unseen.
+// How many of `files` started in the run's span.
+std::size_t count_in_span(const std::vector<ResultsEntry>& files, const RunConditions& row) {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(files, [&row](const ResultsEntry& e) { return in_span(e, row); }));
+}
+
+// Each row's span holds exactly the files it says, those its host moved to replaced/ among them,
+// so a span cannot lose or gain a file unseen, and a placing moves files without changing a run.
 std::expected<void, std::string> check_run_conditions(const Conditions& conditions,
                                                       const Hosts& hosts) {
   for (const RunConditions& row : conditions) {
     std::size_t count = 0;
+    std::size_t replaced = 0;
     if (const auto host = hosts.find(row.host); host != hosts.end()) {
-      count = static_cast<std::size_t>(std::ranges::count_if(
-          host->second.results, [&row](const ResultsEntry& e) { return in_span(e, row); }));
+      replaced = count_in_span(host->second.replaced, row);
+      count = count_in_span(host->second.results, row) + replaced;
     }
     if (count != row.files) {
-      return std::unexpected("results/run_conditions.csv: " + row.run + " on " + row.host +
-                             " gives " + count_of(row.files, "file") + ", and " +
-                             count_of(count, "results file") + " of " + row.host +
-                             " started in its span");
+      std::string why = "results/run_conditions.csv: " + row.run + " on " + row.host + " gives " +
+                        count_of(row.files, "file") + ", and " + count_of(count, "results file") +
+                        " of " + row.host + " started in its span";
+      if (replaced > 0) {
+        why += " (" + std::to_string(replaced) + " of them in replaced/)";
+      }
+      return std::unexpected(why);
     }
   }
   return {};
@@ -1717,6 +1860,8 @@ struct Evaluated {
   double value = 0.0;       // the figure, as a number
   bool uses_chain = false;  // a report_cell row whose section is derived from the option chain
   const ResultsEntry* entry = nullptr;  // the source file; none for an oracle run
+  // " (<variant> unsteady, cv X.X%)" for each unsteady row the figure reads, also in `measured`
+  std::string unsteady;
 };
 
 std::string link(std::string_view path) {
@@ -1854,6 +1999,14 @@ std::expected<Evaluated, std::string> evaluate_workload(const HeadlineRow& row,
     return out;
   }
   out.measured = measured_text(row, value);
+  // The figure reads the times of the parts' rows: each unsteady one is marked beside it.
+  for (std::size_t i = 0; i < parts.size(); ++i) {
+    const auto unsteady = w.unsteady.find(parts[i]);
+    if (unsteady != w.unsteady.end() && (i == 0 || parts[i] != parts.front())) {
+      out.unsteady += " (" + std::string(parts[i]) + " " + unsteady->second + ")";
+    }
+  }
+  out.measured += out.unsteady;
   out.verdict = verdict(row, value);
   out.value = value;
   return out;
@@ -2244,7 +2397,9 @@ std::string first_screen(const std::vector<HeadlineRow>& rows,
     out += cell(figure_of(row, cells[i]));
     out += "](";
     out += path;
-    out += ") | ";
+    out += ')';
+    out += cell(cells[i].unsteady);
+    out += " | ";
     out += cell(outcome_of(cells[i]));
     out += " |\n";
   }
@@ -2323,6 +2478,22 @@ std::string measured_runs_section(const HeadlineSpec& spec, const Runs& runs, co
   return out;
 }
 
+// The first and last start of the host's files in the run's span, those in replaced/ among them.
+std::pair<std::string, std::string> span_starts(const HostFiles& host, const RunConditions& run) {
+  std::string first;
+  std::string last;
+  for (const auto* group : {&host.results, &host.replaced}) {
+    for (const ResultsEntry& e : *group) {
+      if (in_span(e, run)) {
+        const std::string started(e.file.required("run_started_at"));
+        first = first.empty() || started < first ? started : first;
+        last = std::max(last, started);
+      }
+    }
+  }
+  return {first, last};
+}
+
 // The host's runs from results/run_conditions.csv, each with the times its files started and its
 // conditions, and a line for files that no row covers.
 std::string runs_table(std::string_view label, const HostFiles& host,
@@ -2332,17 +2503,13 @@ std::string runs_table(std::string_view label, const HostFiles& host,
     if (run.host != label) {
       continue;
     }
-    std::string first;
-    std::string last;
-    for (const ResultsEntry& e : host.results) {
-      if (in_span(e, run)) {
-        const std::string started(e.file.required("run_started_at"));
-        first = first.empty() || started < first ? started : first;
-        last = std::max(last, started);
-      }
+    const auto [first, last] = span_starts(host, run);
+    const std::size_t replaced = count_in_span(host.replaced, run);
+    std::string files = std::to_string(run.files);
+    if (replaced > 0) {
+      files += " (" + std::to_string(replaced) + " replaced)";
     }
-    for (const std::string& part :
-         {cell(run.run), std::to_string(run.files), first, last, cell(run.conditions)}) {
+    for (const std::string& part : {cell(run.run), files, first, last, cell(run.conditions)}) {
       rows += "| ";
       rows += part;
       rows += ' ';
@@ -2505,17 +2672,44 @@ std::map<std::string, std::string, std::less<>> host_workload_notes(
   return notes;
 }
 
-// One line per folder of a host: what it holds, that nothing here reads it, and where it is
-// explained.
-std::string folders_note(std::string_view label, const HostFiles& host) {
+// What a folder's line says of the files the pages read: each with its link and what reads it
+// (`read`), and of the `others` that nothing reads, that no time in them is a published timing.
+std::string read_clause(const std::vector<std::string>& read, std::size_t others) {
+  if (read.empty()) {
+    return " No table, figure or verdict on these pages reads them, and no time in them is a "
+           "published timing; ";
+  }
+  std::string out = " The pages read " +
+                    (others == 0 ? std::string(read.size() == 1 ? "it" : "every one of them")
+                                 : std::to_string(read.size()) + " of them") +
+                    ": ";
+  for (std::size_t i = 0; i < read.size(); ++i) {
+    out += (i == 0 ? "" : "; ") + read[i];
+  }
+  out += '.';
+  if (others == 0) {
+    return out + " ";
+  }
+  return out + " No table, figure or verdict reads the other " + std::to_string(others) +
+         (others == 1 ? ", and no time in it is a published timing; "
+                      : ", and no time in them is a published timing; ");
+}
+
+// One line per folder of a host: what it holds; each of its files the pages read, with what reads
+// it (`reads`: every file the pages take words or figures from, by path); that nothing here
+// reads the others; and where it is explained.
+std::string folders_note(std::string_view label, const HostFiles& host, const FileReads& reads) {
   std::string out;
   for (const FolderNote& folder : host.folders) {
-    out += "\n`results/" + std::string(label) + "/" + folder.name + "/` holds " +
-           std::to_string(folder.files) + (folder.files == 1 ? " file: " : " files: ") +
-           folder.what +
-           ". No table, figure or verdict on these pages reads them, and no time in them is a "
-           "published timing; " +
-           link(folder.explained) + " explains them.\n";
+    const std::string at = "results/" + std::string(label) + "/" + folder.name + "/";
+    std::vector<std::string> read;
+    for (auto r = reads.lower_bound(at); r != reads.end() && r->first.starts_with(at); ++r) {
+      read.push_back("[" + r->first.substr(at.size()) + "](" + r->first + "), for " + r->second);
+    }
+    const std::size_t others = folder.files > read.size() ? folder.files - read.size() : 0;
+    out += "\n`" + at + "` holds " + std::to_string(folder.files) +
+           (folder.files == 1 ? " file: " : " files: ") + folder.what + "." +
+           read_clause(read, others) + link(folder.explained) + " explains them.\n";
   }
   return out;
 }
@@ -2817,7 +3011,7 @@ struct NoteRule {
   std::string registration;
 };
 
-constexpr std::array<std::string_view, 3> kNoteForms = {"call", "other", "vectorised"};
+constexpr std::array<std::string_view, 4> kNoteForms = {"call", "other", "vectorised", "replaced"};
 
 // The paths the rows of the list read, for the docs tool to read beside it.
 std::vector<std::string> paths_read(std::string_view text) {
@@ -2848,7 +3042,7 @@ std::expected<NoteRule, std::string> parse_note_row(std::string_view line) {
     return std::unexpected(rule.host + " is not a host");
   }
   if (std::ranges::find(kNoteForms, rule.form) == kNoteForms.end()) {
-    return std::unexpected(rule.form + " is not a form: call, other or vectorised");
+    return std::unexpected(rule.form + " is not a form: call, other, vectorised or replaced");
   }
   if (rule.source != kSimdBenchSource) {
     return std::unexpected(rule.source + " is not the source of a binary the generator knows");
@@ -2865,6 +3059,12 @@ std::expected<NoteRule, std::string> parse_note_row(std::string_view line) {
     }
   }
   const bool every = rule.names.size() == 1 && rule.names.front() == "*";
+  if (rule.form == kReplacedFolder) {
+    if (!every || rule.reads != "-") {
+      return std::unexpected("a replaced row names \"*\" and reads nothing");
+    }
+    return rule;
+  }
   if (rule.names.empty() || (rule.form == "other") != every) {
     return std::unexpected("the form other, and it alone, names \"*\"");
   }
@@ -2915,6 +3115,10 @@ struct HostNote {
   std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> marks;
   std::map<std::string, std::string, std::less<>> texts;    // mark -> its words, once a host
   std::map<std::string, std::string, std::less<>> commits;  // mark -> the commit its words name
+  std::string replaced;  // the sentence of the host's replaced row, or nothing
+  // Each committed file whose words or figures the note takes, by path -> what on the pages
+  // reads it; only a file a printed mark's words come from.
+  std::map<std::string, std::string, std::less<>> reads;
 };
 
 struct Remeasure {
@@ -3169,6 +3373,27 @@ std::expected<std::string, std::string> measured_commit(const std::vector<Source
   return row->measured;
 }
 
+// A note row (call, other or vectorised) stands only while its host waits: its source's row is
+// pending and names the host among those that wait. A placed host has its replaced row alone.
+std::expected<void, std::string> check_note_waits(const std::vector<SourceRow>& sources,
+                                                  const NoteRule& rule) {
+  const auto row = std::ranges::find(sources, rule.source, &SourceRow::path);
+  if (rule.form == kReplacedFolder || row == sources.end()) {
+    return {};
+  }
+  // Only a pending row names hosts that wait; any other row's list is empty.
+  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();
+  if (waits) {
+    return {};
+  }
+  return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule.line) + ": " +
+                         rule.host + "'s note row (" + rule.form + ") on " + rule.source +
+                         ": scripts/measured_sources.csv does not name " + rule.host +
+                         " as waiting for the run that measures it again; a note row stands "
+                         "only while its host waits, and a host whose new files are placed has "
+                         "its replaced row alone");
+}
+
 std::expected<void, std::string> mark_host(const DocsInputs& inputs, std::string_view label,
                                            const HostFiles& host,
                                            const std::vector<NoteRule>& rules,
@@ -3193,6 +3418,9 @@ std::expected<void, std::string> mark_host(const DocsInputs& inputs, std::string
       }
       note.texts[mark] = *words;
       note.commits[mark] = std::string(commit);
+      if (rule->reads != "-") {
+        note.reads[rule->reads] = "the note (" + mark + ")";
+      }
     }
   }
   return {};
@@ -3217,9 +3445,137 @@ std::string row_marks(const VerdictRow& row, const HostNote& note) {
   return out.empty() ? out : out + ")";
 }
 
-// The rule of the pending class: a source measured again has a note rule; every printed row of its
-// binary on a host that waits carries a mark; a host that does not wait has a file of the new
-// commit.
+// The host's replaced row of a source, or nullptr.
+const NoteRule* replaced_rule(const std::vector<NoteRule>& rules, std::string_view host,
+                              std::string_view source) {
+  const auto rule = std::ranges::find_if(rules, [&](const NoteRule& r) {
+    return r.host == host && r.source == source && r.form == kReplacedFolder;
+  });
+  return rule == rules.end() ? nullptr : &*rule;
+}
+
+// "; the run's files are of 215a7d3": the commit of every file of the binary on the host that is
+// not of the measured commit, when they all carry one; nothing otherwise.
+std::string run_commit_words(const HostFiles& host, const SourceRow& row) {
+  std::set<std::string, std::less<>> commits;
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.measured) {
+      commits.emplace(e.file.required("commit"));
+    }
+  }
+  return commits.size() == 1 ? "; the run's files are of " + short_commit(*commits.begin()) : "";
+}
+
+// A host that waits: every printed row of the binary's files carries a mark, and those files are
+// of the measured commit (none at the pin); the host has no replaced row and no replaced/ folder.
+std::expected<void, std::string> check_waiting_host(std::string_view label, const HostFiles& host,
+                                                    const SourceRow& row,
+                                                    const std::vector<NoteRule>& rules,
+                                                    const Remeasure& out, const std::string& at) {
+  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr) {
+    return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule->line) +
+                           ": " + std::string(label) + " waits for registered run " + row.run +
+                           ", and a replaced row is the row of a host whose new files are placed");
+  }
+  if (host.replaced_folder) {
+    return std::unexpected("results/" + std::string(label) + "/replaced/ is a folder of " +
+                           std::string(label) + ", which waits for registered run " + row.run);
+  }
+  const auto note = out.hosts.find(label);
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == row.pinned) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at the pin " + short_commit(row.pinned) + ", and " +
+                             std::string(label) + " waits for registered run " + row.run +
+                             ": a host's files of the run are placed with its summary, when it no "
+                             "longer waits");
+    }
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.measured) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at " + short_commit(e.file.required("commit")) +
+                             ", and " + std::string(label) + " waits for registered run " +
+                             row.run +
+                             ": a waiting host's files of that binary are of the "
+                             "measured commit " +
+                             short_commit(row.measured));
+    }
+    if (!is_simd_bench(e.file)) {
+      continue;
+    }
+    const bool all = note != out.hosts.end() && note->second.marks.contains(e.name) &&
+                     note->second.marks.at(e.name).size() == e.benchmarks.size();
+    if (!all) {
+      return std::unexpected(at + std::string(label) + " waits, and a row of " + e.name +
+                             " carries no note");
+    }
+  }
+  return {};
+}
+
+// A host that does not wait: it has a file of the new commit, no file of the binary at the
+// measured commit among its results, and its replaced row.
+// A file of the binary on a host that does not wait, at a commit other than the pin.
+std::string off_pin(std::string_view label, const ResultsEntry& e, const SourceRow& row) {
+  return "results/" + std::string(label) + "/" + e.name + " is a file of " + row.path + " at " +
+         short_commit(e.file.required("commit")) + ", and " + std::string(label) +
+         " does not wait: every file of that binary among its results is of the pin " +
+         short_commit(row.pinned);
+}
+
+// The same once a source measured again is timed: on each host with its replaced row, every file
+// of the binary is of the pin.
+std::expected<void, std::string> check_timed_binary(const std::vector<SourceRow>& sources,
+                                                    const std::vector<NoteRule>& rules,
+                                                    const Hosts& hosts) {
+  for (const SourceRow& row : sources) {
+    for (const auto& [label, host] : hosts) {
+      if (row.kind == kPending || replaced_rule(rules, label, row.path) == nullptr) {
+        continue;
+      }
+      for (const ResultsEntry& e : host.results) {
+        if (is_simd_bench(e.file) && e.file.required("commit") != row.pinned) {
+          return std::unexpected(off_pin(label, e, row));
+        }
+      }
+    }
+  }
+  return {};
+}
+
+std::expected<void, std::string> check_placed_host(std::string_view label, const HostFiles& host,
+                                                   const SourceRow& row,
+                                                   const std::vector<NoteRule>& rules,
+                                                   const std::string& at) {
+  const bool has_new = std::ranges::any_of(host.results, [&row](const ResultsEntry& e) {
+    return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
+  });
+  if (!has_new) {
+    return std::unexpected(at + std::string(label) + " does not wait, and has no file of " +
+                           short_commit(row.pinned) + run_commit_words(host, row));
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == row.measured) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name + " is a file of " +
+                             row.path + " at " + short_commit(row.measured) +
+                             ", whose rows registered run " + row.run + " measured again on " +
+                             std::string(label) + ", which does not wait: it belongs in results/" +
+                             std::string(label) + "/replaced/");
+    }
+    if (is_simd_bench(e.file) && e.file.required("commit") != row.pinned) {
+      return std::unexpected(off_pin(label, e, row));
+    }
+  }
+  if (replaced_rule(rules, label, row.path) == nullptr) {
+    return std::unexpected(at + std::string(label) +
+                           " does not wait, and results/remeasure-notes.csv has no replaced row "
+                           "of it");
+  }
+  return {};
+}
+
+// The rule of the pending class: a source measured again has a note rule; on a host that waits,
+// every printed row of its binary carries a mark; a host that does not wait has a file of the new
+// commit, its earlier files out of its results and its replaced row.
 std::expected<void, std::string> check_pending(const std::vector<SourceRow>& sources,
                                                const std::vector<NoteRule>& rules,
                                                const Hosts& hosts, const Remeasure& out) {
@@ -3234,28 +3590,122 @@ std::expected<void, std::string> check_pending(const std::vector<SourceRow>& sou
     }
     for (const auto& [label, host] : hosts) {
       const bool waits = std::ranges::find(row.waits, label) != row.waits.end();
-      const auto note = out.hosts.find(label);
-      for (const ResultsEntry& e : host.results) {
-        if (!waits || !is_simd_bench(e.file) || e.file.required("commit") != row.measured) {
-          continue;
-        }
-        const bool all = note != out.hosts.end() && note->second.marks.contains(e.name) &&
-                         note->second.marks.at(e.name).size() == e.benchmarks.size();
-        if (!all) {
-          return std::unexpected(at + label + " waits, and a row of " + e.name +
-                                 " carries no note");
-        }
+      if (!waits && host.results.empty()) {
+        continue;
       }
-      const bool has_new = std::ranges::any_of(host.results, [&row](const ResultsEntry& e) {
-        return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
-      });
-      if (!waits && !host.results.empty() && !has_new) {
-        return std::unexpected(at + label + " does not wait, and has no file of " +
-                               short_commit(row.pinned));
+      auto checked = waits ? check_waiting_host(label, host, row, rules, out, at)
+                           : check_placed_host(label, host, row, rules, at);
+      if (!checked) {
+        return std::unexpected(checked.error());
       }
     }
   }
   return {};
+}
+
+// The commit of a host's replaced files, whatever the class of their source's row: replaced/
+// holds at least one file, each of the binary and all of one commit, which no file of the binary
+// among the host's results is of; the host has a file of the pin, and while the row is pending
+// its replaced files are of the measured commit.
+std::expected<std::string, std::string> replaced_commit(std::string_view label,
+                                                        const HostFiles& host, const NoteRule& rule,
+                                                        const SourceRow& row) {
+  const std::string where = "results/" + std::string(label) + "/replaced/";
+  const std::string at = "results/remeasure-notes.csv: line " + std::to_string(rule.line) + ": " +
+                         std::string(label) + "'s replaced row: ";
+  if (host.replaced.empty()) {
+    return std::unexpected(at + where + " holds no file");
+  }
+  std::string commit = host.replaced.empty()
+                           ? std::string()
+                           : std::string(host.replaced.front().file.required("commit"));
+  for (const ResultsEntry& moved : host.replaced) {
+    if (!is_simd_bench(moved.file) || moved.file.required("commit") != commit) {
+      return std::unexpected(at + where + moved.name + " is not a file of " + rule.source + " at " +
+                             short_commit(commit) +
+                             ": replaced/ holds only the binary's files of one commit");
+    }
+  }
+  if (row.kind == kPending && commit != row.measured) {
+    return std::unexpected(at + where + " holds files of " + short_commit(commit) + ", and " +
+                           row.path + " was measured at " + short_commit(row.measured));
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (is_simd_bench(e.file) && e.file.required("commit") == commit) {
+      std::string left = at + "results/" + std::string(label) + "/" + e.name + " is a file of " +
+                         short_commit(commit) + " among the results: it belongs in ";
+      left += where;
+      return std::unexpected(left);
+    }
+  }
+  if (std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {
+        return is_simd_bench(e.file) && e.file.required("commit") == row.pinned;
+      })) {
+    return std::unexpected(at + std::string(label) + " has no file of " + short_commit(row.pinned) +
+                           " to stand in the replaced rows' place");
+  }
+  return commit;
+}
+
+// Once on the host's page, under its files: that the binary's rows of the earlier commit were
+// measured again, under which registration, what stands in their place, and where the earlier
+// files are.
+std::string replaced_words(std::string_view label, const HostFiles& host, const NoteRule& rule,
+                           std::string_view earlier, std::string_view pinned) {
+  const std::string folder = "results/" + std::string(label) + "/replaced/";
+  std::string out = "\nThe rows of `";
+  out += rule.source;
+  out += "` at `";
+  out += short_commit(earlier);
+  out += "` on this host were measured again under registered run [";
+  out += rule.registration;
+  out += "](docs/REGISTERED-RUNS.md#";
+  out += anchor_of(rule.registration);
+  out += "), and this host's files of `";
+  out += short_commit(pinned);
+  out += "` stand in their place in the tables here. The ";
+  out += count_of(host.replaced.size(), "earlier file");
+  out += host.replaced.size() == 1 ? " is in [`" : " are in [`";
+  out += folder;
+  out += "`](";
+  out += folder;
+  out += host.replaced.size() == 1 ? "); no figure or verdict on these pages reads it, and the "
+                                     "table of runs counts it in its run as replaced.\n"
+                                   : "); no figure or verdict on these pages reads them, and the "
+                                     "table of runs counts them in their runs as replaced.\n";
+  return out;
+}
+
+// Each replaced row's sentence on its host's page, from the files of its host's replaced/ folder;
+// a replaced/ folder with no replaced row of its host is refused; then the pin of a timed source
+// on each host with its replaced row.
+std::expected<void, std::string> replaced_notes(const std::vector<NoteRule>& rules,
+                                                const std::vector<SourceRow>& sources,
+                                                const Hosts& hosts, Remeasure& out) {
+  for (const auto& [label, host] : hosts) {
+    const bool rowed = std::ranges::any_of(rules, [&label](const NoteRule& r) {
+      return r.host == label && r.form == kReplacedFolder;
+    });
+    if (host.replaced_folder && !rowed) {
+      return std::unexpected("results/" + label +
+                             "/replaced/ is a folder of a host with no replaced row in "
+                             "results/remeasure-notes.csv");
+    }
+  }
+  for (const NoteRule& rule : rules) {
+    const auto host = hosts.find(rule.host);
+    const auto row = std::ranges::find(sources, rule.source, &SourceRow::path);
+    if (rule.form != kReplacedFolder || host == hosts.end() || row == sources.end()) {
+      continue;
+    }
+    const auto earlier = replaced_commit(rule.host, host->second, rule, *row);
+    if (!earlier) {
+      return std::unexpected(earlier.error());
+    }
+    out.hosts[rule.host].replaced =
+        replaced_words(rule.host, host->second, rule, *earlier, row->pinned);
+  }
+  return check_timed_binary(sources, rules, hosts);
 }
 
 std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, const Hosts& hosts,
@@ -3275,13 +3725,15 @@ std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, 
                              ": docs/REGISTERED-RUNS.md has no heading \"" + rule.registration +
                              "\"");
     }
-    const auto commit = measured_commit(*sources, rule.source);
-    if (!commit) {
-      return std::unexpected(commit.error());
-    }
     if (rule.reads != "-" && !inputs.note_files.contains(rule.reads)) {
       return std::unexpected("results/remeasure-notes.csv: line " + std::to_string(rule.line) +
                              ": " + rule.reads + " is not in the tree");
+    }
+    const auto commit = check_note_waits(*sources, rule).and_then([&] {
+      return measured_commit(*sources, rule.source);
+    });
+    if (!commit) {
+      return std::unexpected(commit.error());
     }
     const auto host = hosts.find(rule.host);
     if (host == hosts.end() || out.hosts.contains(rule.host)) {
@@ -3303,6 +3755,9 @@ std::expected<Remeasure, std::string> remeasure_notes(const DocsInputs& inputs, 
   }
   if (auto pending = check_pending(*sources, *rules, hosts, out); !pending) {
     return std::unexpected(pending.error());
+  }
+  if (auto replaced = replaced_notes(*rules, *sources, hosts, out); !replaced) {
+    return std::unexpected(replaced.error());
   }
   return out;
 }
@@ -3360,14 +3815,1771 @@ std::expected<void, std::string> check_marks(
   return {};
 }
 
-std::expected<std::string, std::string> host_section(std::string_view label, const HostFiles& host,
-                                                     const Conditions& conditions,
+// --- registered run 5's two builds of the corrected SIMD bench, told apart by cxx_flags ---
+
+// A file of the corrected bench writes simd_scalar_forms beside the three keys of the binary. Its
+// first build's files carry the build's cxx_flags F; the second build, of the same commit and
+// preset with both vectorisers off, carries F followed by these two flags and every other key as
+// the first build's: cxx_flags is the one key that tells the two apart.
+constexpr std::string_view kScalarFormsKey = "simd_scalar_forms";
+constexpr std::string_view kVectorisersOff = " -fno-vectorize -fno-slp-vectorize";
+constexpr std::string_view kRecordsDir = "/records/";
+constexpr std::string_view kStepRecordPrefix = "simd-rerun-steps-";
+constexpr std::string_view kVectorisationPrefix = "simd-vectorisation-";
+constexpr std::string_view kUnitRecordPrefix = "unit-vectorisation-pricer-";
+
+enum class Build : std::uint8_t { kFirst, kSecond };
+
+bool is_corrected_simd(const ResultsFile& file) {
+  return is_simd_bench(file) && file.value(kScalarFormsKey).has_value();
+}
+
+bool has_vectoriser_flag(std::string_view flags) {
+  return std::ranges::any_of(split(flags, ' '), [](std::string_view token) {
+    return token == "-fno-vectorize" || token == "-fno-slp-vectorize";
+  });
+}
+
+std::string flags_of(const ResultsEntry& e) {
+  return std::string(e.file.value("cxx_flags").value_or(""));
+}
+
+// A pricing workload's scalar row: "<workload>.scalar"; the math kernels' rows end "-scalar".
+bool is_pricing_scalar(std::string_view name) { return name.ends_with(".scalar"); }
+
+// What the pages know of one host's two builds.
+struct HostBuilds {
+  std::map<std::string, Build, std::less<>> builds;  // file name -> its build
+  std::set<std::string, std::less<>> unpublished;    // second-build files whose rows are absent
+  std::string paragraph;                             // under the host's benchmark table
+  std::string why;       // why the second build's rows are not published, or empty
+  std::string row_line;  // on each published second-build row: the unit record and its finding
+  // The run's records the pages take words from, by path -> what on the pages reads it.
+  std::map<std::string, std::string, std::less<>> reads;
+};
+
+using Builds = std::map<std::string, HostBuilds, std::less<>>;
+
+std::string build_refusal(std::string_view label, const ResultsEntry& e, std::string_view first) {
+  return "results/" + std::string(label) + "/" + e.name + ": cxx_flags `" + flags_of(e) +
+         "` is neither build's of the corrected SIMD bench in build " +
+         std::string(e.file.required("simd_cmake_target")) + ": the first build's is `" +
+         std::string(first) + "`, the second's that followed by `" +
+         std::string(kVectorisersOff.substr(1)) + "`";
+}
+
+// Each corrected-bench file of a host by build: one cxx_flags F without either vectoriser flag in
+// a simd_cmake_target, and F followed by both flags; anything else is refused, and so is a
+// second build with no first beside it.
+std::expected<std::map<std::string, Build, std::less<>>, std::string> host_builds(
+    std::string_view label, const HostFiles& host) {
+  std::map<std::string, std::string, std::less<>> first;  // simd_cmake_target -> F
+  for (const ResultsEntry& e : host.results) {
+    const std::string flags = flags_of(e);
+    if (!is_corrected_simd(e.file) || has_vectoriser_flag(flags)) {
+      continue;
+    }
+    // The first such file's flags are the first build's; any other is refused below, once.
+    first.try_emplace(std::string(e.file.required("simd_cmake_target")), flags);
+  }
+  std::map<std::string, Build, std::less<>> out;
+  for (const ResultsEntry& e : host.results) {
+    if (!is_corrected_simd(e.file)) {
+      continue;
+    }
+    const std::string flags = flags_of(e);
+    const auto f = first.find(e.file.required("simd_cmake_target"));
+    if (f == first.end()) {
+      return std::unexpected("results/" + std::string(label) + "/" + e.name +
+                             ": a file of the second build of the corrected SIMD bench, and no "
+                             "file of the first build beside it");
+    }
+    if (flags == f->second) {
+      out[e.name] = Build::kFirst;
+    } else if (flags == f->second + std::string(kVectorisersOff)) {
+      out[e.name] = Build::kSecond;
+    } else {
+      return std::unexpected(build_refusal(label, e, f->second));
+    }
+  }
+  return out;
+}
+
+// The one committed record in results/<host>/records/ whose name starts with `prefix` and whose
+// header gives `keys`; none is nullopt, two are refused.
+std::expected<std::optional<std::pair<std::string, ResultsFile>>, std::string> one_record(
+    const DocsInputs& inputs, std::string_view label, std::string_view prefix,
+    const std::vector<std::pair<std::string_view, std::string>>& keys) {
+  const std::string start =
+      "results/" + std::string(label) + std::string(kRecordsDir) + std::string(prefix);
+  std::optional<std::pair<std::string, ResultsFile>> found;
+  for (const auto& [path, text] : inputs.run_records) {
+    if (!path.starts_with(start)) {
+      continue;
+    }
+    auto file = parse_results_file(text);
+    const bool fits = file.has_value() && std::ranges::all_of(keys, [&file](const auto& k) {
+                        return file->value(k.first) == k.second;
+                      });
+    if (!fits) {
+      continue;
+    }
+    if (found) {
+      return std::unexpected(found->first + " and " + path + " are both the record of " +
+                             std::string(label) + "'s second build");
+    }
+    found.emplace(path, std::move(*file));
+  }
+  return found;
+}
+
+// "`f` at l, w lanes" for each row of a record's table `name`, which the caller has found, or
+// empty for its one row of none.
+std::vector<std::string> record_rows(const std::vector<ReportTable>& tables, std::string_view name,
+                                     std::string_view none) {
+  std::vector<std::string> out;
+  const auto t = std::ranges::find(tables, name, &ReportTable::name);
+  for (const ReportRow& r : t->rows) {
+    if (r.key == none && t->rows.size() == 1) {
+      continue;
+    }
+    std::string row = "`" + (r.cells.empty() ? r.key : r.cells.front()) + "`";
+    row += r.cells.size() > 1 ? " at " + r.cells[1] : std::string();
+    row += r.cells.size() > 2 ? ", " + r.cells[2] + " lanes" : std::string();
+    out.push_back(std::move(row));
+  }
+  return out;
+}
+
+std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsInputs& inputs,
+                                                                    std::string_view label,
+                                                                    const HostFiles& host);
+
+std::string no_step_record(std::string_view label, std::string_view commit);
+
+// Why the second build's rows are not published, or empty when its pricer unit's record, the one
+// of its commit whose binary is the step record's second binary, shows no vectorised loop and no
+// straight-line packing; `link` is that record's link. The records it reads go to `reads`. A
+// host with no step record of that commit is refused as host_summary refuses it.
+std::expected<std::string, std::string> second_build_refusal(
+    const DocsInputs& inputs, std::string_view label, const HostFiles& host,
+    std::string_view commit, std::string& link,
+    std::map<std::string, std::string, std::less<>>& reads) {
+  const auto steps =
+      one_record(inputs, label, kStepRecordPrefix,
+                 {{"commit", std::string(commit)}, {"host_label", std::string(label)}});
+  if (!steps) {
+    return std::unexpected(steps.error());
+  }
+  if (!*steps) {
+    // A file of the second build is of the host's run commit (run_commit_of), so host_summary
+    // requires a step record of that commit and host, the one sought here: its refusal.
+    const auto summary = host_summary(inputs, label, host);
+    return std::unexpected(summary ? no_step_record(label, commit) : summary.error());
+  }
+  const auto& [steps_path, steps_file] = **steps;
+  reads[steps_path] = "which record is the second build's";
+  const std::string binary(steps_file.required("second_binary_sha256_before"));
+  const auto unit = one_record(inputs, label, kUnitRecordPrefix,
+                               {{"summary", "unit_vectorisation 1"},
+                                {"commit", std::string(commit)},
+                                {"host_label", std::string(label)},
+                                {"binary_sha256", binary}});
+  if (!unit) {
+    return std::unexpected(unit.error());
+  }
+  if (!*unit) {
+    return "no record of its pricer unit, of its binary in the step record, is in the tree";
+  }
+  const std::string& path = unit.value()->first;
+  reads[path] = "the paragraph on the second build";
+  link = "[" + path.substr(path.rfind('/') + 1) + "](" + path + ")";
+  const auto tables = read_report(unit.value()->second);
+  if (!tables) {
+    return std::unexpected(path + ": " + tables.error().detail);
+  }
+  for (const std::string_view table : {"unit_vectorised_loops", "unit_slp"}) {
+    if (std::ranges::find(*tables, table, &ReportTable::name) == tables->end()) {
+      return std::unexpected(path + " has no table " + std::string(table));
+    }
+  }
+  const auto loops = record_rows(*tables, "unit_vectorised_loops", "none");
+  const auto sites = record_rows(*tables, "unit_slp", "site.0");
+  if (loops.empty() && sites.empty()) {
+    return std::string();
+  }
+  std::string out = "the compiler's record of its pricer unit (" + link + ") shows ";
+  out += loops.empty() ? "no vectorised loop" : "a vectorised loop: " + joined(loops);
+  out += sites.empty() ? "; no straight-line packing" : "; straight-line packing: " + joined(sites);
+  return out;
+}
+
+std::string named_rows(const std::vector<std::string>& workloads, std::string_view words) {
+  std::vector<std::string> out;
+  out.reserve(workloads.size());
+  for (const std::string& w : workloads) {
+    out.push_back("`" + w + ".scalar, " + std::string(words) + "`");
+  }
+  return joined(out);
+}
+
+// The paragraph under a host's benchmark table on the two builds, and which second-build files'
+// rows are absent: published only when the record of the second build's pricer unit shows no
+// vectorised loop and no straight-line packing.
+std::expected<HostBuilds, std::string> second_build(
+    const DocsInputs& inputs, std::string_view label, const HostFiles& host,
+    std::map<std::string, Build, std::less<>> builds) {
+  HostBuilds out{.builds = std::move(builds),
+                 .unpublished = {},
+                 .paragraph = {},
+                 .why = {},
+                 .row_line = {},
+                 .reads = {}};
+  std::set<std::string, std::less<>> commits;
+  std::vector<std::string> workloads;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = out.builds.find(e.name);
+    if (b == out.builds.end()) {
+      continue;
+    }
+    for (const std::string& name : e.benchmarks) {
+      const std::string w = name.substr(0, name.size() - std::string_view(".scalar").size());
+      if (is_pricing_scalar(name) && std::ranges::find(workloads, w) == workloads.end()) {
+        workloads.push_back(w);
+      }
+    }
+    if (b->second == Build::kSecond) {
+      commits.emplace(e.file.required("commit"));
+      out.unpublished.insert(e.name);
+    }
+  }
+  if (workloads.empty()) {
+    return out;
+  }
+  if (commits.size() > 1) {
+    return std::unexpected("results/" + std::string(label) +
+                           ": the second build's files are of two commits or more");
+  }
+  std::string link;
+  std::string why = "no file of it is in the tree";
+  if (!commits.empty()) {
+    auto refused = second_build_refusal(inputs, label, host, *commits.begin(), link, out.reads);
+    if (!refused) {
+      return std::unexpected(refused.error());
+    }
+    why = std::move(*refused);
+  }
+  const std::string off = named_rows(workloads, "vectorisers off");
+  out.paragraph = "\nRows named " + named_rows(workloads, "as built") +
+                  " are of the first build of the corrected SIMD bench. ";
+  if (!why.empty()) {
+    out.paragraph += "The second build's rows, " + off + ", are not published: " + why +
+                     ". No figure of them is on these pages, and no verdict rests on them.\n";
+    out.why = std::move(why);
+    return out;
+  }
+  out.unpublished.clear();
+  for (auto& [path, words] : out.reads) {
+    words += path.contains(kUnitRecordPrefix) ? ", and the line on each of its rows" : "";
+  }
+  out.row_line =
+      "; " + link + ": no vectorised loop and no straight-line packing in the pricer's unit";
+  out.paragraph += "Rows named " + off +
+                   " are of a second build of the same commit and preset with the compiler's two "
+                   "vectorisers switched off: their file's `cxx_flags` is the first build's "
+                   "followed by `" +
+                   std::string(kVectorisersOff.substr(1)) +
+                   "`. They time the same scalar pricer with neither vectoriser at work. The "
+                   "compiler's record of the second build's pricer unit (" +
+                   link +
+                   ") shows no vectorised loop and no straight-line packing. No verdict rests on "
+                   "them.\n";
+  return out;
+}
+
+constexpr std::string_view kOffWords = "vectorisers off";
+
+// Whether `path`, a cited results/<host>/<name>, is a file of the host's second build.
+bool is_second_build(const Builds& builds, std::string_view host, std::string_view path) {
+  const auto h = builds.find(host);
+  if (h == builds.end()) {
+    return false;
+  }
+  const auto b = h->second.builds.find(path.substr(path.rfind('/') + 1));
+  return b != h->second.builds.end() && b->second == Build::kSecond;
+}
+
+// A verdict row rests on none of the second build's rows: only a row that states no verdict
+// cites a file of it, that file's rows are published, and the row's condition, which the counts
+// and the verdicts table print, says "vectorisers off".
+std::expected<void, std::string> rows_cite_no_second_build(const std::vector<VerdictRow>& rows,
+                                                           const Builds& builds) {
+  for (const VerdictRow& row : rows) {
+    if (row.basis != "files") {
+      continue;
+    }
+    for (const std::string& path : row.files) {
+      if (!is_second_build(builds, row.host, path)) {
+        continue;
+      }
+      std::string at = "results/verdicts.csv: ";
+      at += row.target;
+      at += " on ";
+      at += row.host;
+      at += " cites ";
+      at += path;
+      at += ", a file of the second build (its cxx_flags ends in `";
+      at += kVectorisersOff.substr(1);
+      at += "`)";
+      if (row.verdict != "none") {
+        return std::unexpected(at + ": no verdict rests on its rows");
+      }
+      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1))) {
+        return std::unexpected(at + ", whose rows are not published");
+      }
+      if (!row.condition.contains(kOffWords)) {
+        return std::unexpected(at + ": its condition does not say \"" + std::string(kOffWords) +
+                               "\"");
+      }
+    }
+  }
+  return {};
+}
+
+std::expected<Builds, std::string> two_builds(const DocsInputs& inputs, const Hosts& hosts,
+                                              const std::vector<VerdictRow>& verdicts) {
+  Builds out;
+  for (const auto& [label, host] : hosts) {
+    auto builds = host_builds(label, host);
+    if (!builds) {
+      return std::unexpected(builds.error());
+    }
+    auto words = second_build(inputs, label, host, std::move(*builds));
+    if (!words) {
+      return std::unexpected(words.error());
+    }
+    out[label] = std::move(*words);
+  }
+  if (auto cited = rows_cite_no_second_build(verdicts, out); !cited) {
+    return std::unexpected(cited.error());
+  }
+  return out;
+}
+
+// --- registered run 5's step records and summary (scripts/simd_rerun_verdict.py), by host ---
+
+constexpr std::string_view kSummaryPath = "/records/simd-rerun-summary.txt";
+constexpr std::string_view kSummaryKind = "simd_rerun_verdict 1";
+
+// host_summary's refusal of a host whose summary has no step record of its run beside it.
+std::string no_step_record(std::string_view label, std::string_view commit) {
+  return "results/" + std::string(label) + std::string(kSummaryPath) +
+         ": the step record of its run (commit " + short_commit(commit) +
+         ", its binary_sha256) is not in results/" + std::string(label) + "/records/";
+}
+constexpr std::string_view kNotJudged = "not-judged-";
+
+// What the pages take from a host's step records and summary.
+struct RunRecords {
+  std::string steps;                                      // once under the host's files
+  std::map<const VerdictRow*, std::string> why;           // a row the summary does not judge -> why
+  std::map<const VerdictRow*, std::string> figures;       // a row citing the run's files -> figures
+  std::map<std::string, std::string, std::less<>> reads;  // path -> what on the pages reads it
+  std::map<std::string, std::string, std::less<>> withdrawn;     // step -> its step record's reason
+  std::map<std::string, std::string, std::less<>> withdrawn_in;  // step -> that record's path
+  // Each row of the summary's rerun_rows that names a file -> the cv the tool reads in that file.
+  std::map<std::string, double, std::less<>> cv;
+};
+
+using HostRuns = std::map<std::string, RunRecords, std::less<>>;
+
+// The kernel each target of the summary's verdicts table is judged on (the script's TARGETS).
+std::optional<std::string_view> summary_kernel(std::string_view target) {
+  if (target == "RNG-4") {
+    return "inverse-normal";
+  }
+  if (target == "RNG-1") {
+    return "philox";
+  }
+  return std::nullopt;
+}
+
+// "simd-math-exp-novec" of "simd-math-exp-novec-20261202T120000Z.txt": the step a file is of.
+std::string step_of(std::string_view name) {
+  constexpr std::size_t kStamp = std::string_view("-20261202T120000Z.txt").size();
+  return name.size() > kStamp ? std::string(name.substr(0, name.size() - kStamp)) : std::string();
+}
+
+std::expected<std::vector<ReportTable>, std::string> record_tables(std::string_view path,
+                                                                   std::string_view text) {
+  const auto file = parse_results_file(text);
+  if (!file) {
+    return std::unexpected(std::string(path) + ": " + file.error());
+  }
+  auto tables = read_report(*file);
+  if (!tables) {
+    return std::unexpected(std::string(path) + ": " + tables.error().detail);
+  }
+  return *tables;
+}
+
+// The one commit of the host's files of the corrected SIMD bench (registered run 5's), if they
+// have one.
+std::optional<std::string> run_commit_of(const HostFiles& host) {
+  std::set<std::string, std::less<>> commits;
+  for (const ResultsEntry& e : host.results) {
+    if (is_corrected_simd(e.file)) {
+      commits.emplace(e.file.required("commit"));
+    }
+  }
+  return commits.size() == 1 ? std::optional<std::string>(*commits.begin()) : std::nullopt;
+}
+
+// The commit scripts/measured_sources.csv pins bench/simd_bench.cpp to, if it gives it a row.
+std::optional<std::string> simd_pin(const DocsInputs& inputs) {
+  const auto sources = parse_sources(inputs.measured_sources);
+  if (!sources) {
+    return std::nullopt;
+  }
+  const auto row = std::ranges::find(*sources, kSimdBenchSource, &SourceRow::path);
+  return row == sources->end() ? std::nullopt : std::optional<std::string>(row->pinned);
+}
+
+// A step record is of its host, of the pin and of the commit of the host's run files, and names
+// its binary.
+std::expected<void, std::string> check_step_record(std::string_view label, const HostFiles& host,
+                                                   const std::optional<std::string>& pin,
+                                                   const std::string& path,
+                                                   const ResultsFile& file) {
+  if (file.value("host_label") != label) {
+    return std::unexpected(path + " is a step record of " +
+                           std::string(file.value("host_label").value_or("no host")) + ", not of " +
+                           std::string(label));
+  }
+  const std::string commit(file.required("commit"));
+  if (pin && *pin != commit) {
+    return std::unexpected(path + ": its commit " + short_commit(commit) + " is not the pin of " +
+                           std::string(kSimdBenchSource) + " (" + short_commit(*pin) + ")");
+  }
+  if (const auto run = run_commit_of(host); run && *run != commit) {
+    return std::unexpected(path + ": its commit " + short_commit(commit) +
+                           " is not the commit of " + std::string(label) +
+                           "'s files of the corrected SIMD bench (" + short_commit(*run) + ")");
+  }
+  if (!file.value("binary_sha256_before")) {
+    return std::unexpected(path + " has no binary_sha256_before: a step record names its binary");
+  }
+  return {};
+}
+
+// One step record's sentence: how many steps it names and each withdrawn one with the record's
+// reason. A results file of a withdrawn step, of the record's commit, is refused.
+std::expected<std::string, std::string> steps_sentence(std::string_view label,
+                                                       const HostFiles& host,
+                                                       const std::optional<std::string>& pin,
+                                                       const std::string& path,
+                                                       const std::string& text, RunRecords& runs) {
+  const auto file = parse_results_file(text);
+  const auto tables = record_tables(path, text);
+  if (!tables) {
+    return std::unexpected(tables.error());
+  }
+  const auto table = std::ranges::find(*tables, "simd_rerun_steps", &ReportTable::name);
+  if (table == tables->end()) {
+    return std::unexpected(path + " has no table simd_rerun_steps");
+  }
+  const std::string commit(file->required("commit"));
+  if (auto held = check_step_record(label, host, pin, path, *file); !held) {
+    return std::unexpected(held.error());
+  }
+  std::vector<std::string> withdrawn;
+  for (const ReportRow& row : table->rows) {
+    const auto status = cell_of(*tables, "simd_rerun_steps", row.key, "status");
+    if (!status || *status != "withdrawn") {
+      continue;
+    }
+    const auto reason = cell_of(*tables, "simd_rerun_steps", row.key, "reason");
+    if (!reason || reason->empty() || *reason == "none") {
+      return std::unexpected(path + ": step " + row.key + " is withdrawn with no reason");
+    }
+    for (const ResultsEntry& e : host.results) {
+      if (step_of(e.name) == row.key && e.file.required("commit") == commit) {
+        return std::unexpected("results/" + std::string(label) + "/" + e.name +
+                               " is a file of step " + row.key + ", which " + path +
+                               " says was withdrawn: a withdrawn step has no file");
+      }
+    }
+    // Two records naming one step withdrawn for two reasons: neither is taken over the other.
+    if (const auto named = runs.withdrawn.find(row.key);
+        named != runs.withdrawn.end() && named->second != *reason) {
+      return std::unexpected("step " + row.key + " is withdrawn for \"" + named->second + "\" in " +
+                             runs.withdrawn_in.at(row.key) + " and for \"" + *reason + "\" in " +
+                             path + ": one step has one reason");
+    }
+    withdrawn.push_back("`" + row.key + "` (" + *reason + ")");
+    runs.withdrawn[row.key] = *reason;
+    runs.withdrawn_in[row.key] = path;
+  }
+  std::string out = "\nThe step record of the run at `" + short_commit(commit) +
+                    "` on this host ([" + path.substr(path.rfind('/') + 1) + "](" + path +
+                    ")) names " + count_of(table->rows.size(), "step");
+  if (withdrawn.empty()) {
+    return out + ", none withdrawn.\n";
+  }
+  out += ", " + std::to_string(withdrawn.size()) + " of them withdrawn: ";
+  for (std::size_t i = 0; i < withdrawn.size(); ++i) {
+    out += (i == 0 ? "" : "; ") + withdrawn[i];
+  }
+  return out +
+         ". A withdrawn step has no file; its rows are absent from these pages, and no row of "
+         "the earlier commit stands in their place.\n";
+}
+
+// The host's summary, checked against the host's files and step records: its host, its run
+// commit that of every corrected-bench file among the host's results, and its step record there.
+std::expected<std::optional<ResultsFile>, std::string> host_summary(const DocsInputs& inputs,
+                                                                    std::string_view label,
+                                                                    const HostFiles& host) {
+  const std::string path = "results/" + std::string(label) + std::string(kSummaryPath);
+  const auto text = inputs.run_records.find(path);
+  if (text == inputs.run_records.end()) {
+    const bool corrected = std::ranges::any_of(
+        host.results, [](const ResultsEntry& e) { return is_corrected_simd(e.file); });
+    if (corrected) {
+      return std::unexpected(path + " is missing, and " + std::string(label) +
+                             " has files of the corrected SIMD bench: registered run 5's summary "
+                             "is committed with them");
+    }
+    return std::nullopt;
+  }
+  auto file = parse_results_file(text->second);
+  if (!file || file->value("summary") != kSummaryKind) {
+    return std::unexpected(path + " is not a " + std::string(kSummaryKind) + " summary");
+  }
+  if (file->value("host_label") != label) {
+    return std::unexpected(path + " is the summary of " +
+                           std::string(file->required("host_label")) + ", not of " +
+                           std::string(label));
+  }
+  if (!file->value("binary_sha256")) {
+    return std::unexpected(path + " has no binary_sha256: a summary names its binary");
+  }
+  const std::string commit(file->required("run_commit"));
+  if (const auto run = run_commit_of(host); !run || *run != commit) {
+    return std::unexpected(path + ": its run commit " + short_commit(commit) +
+                           " is not the commit of " + std::string(label) +
+                           "'s files of the corrected SIMD bench");
+  }
+  const std::string steps =
+      "results/" + std::string(label) + std::string(kRecordsDir) + std::string(kStepRecordPrefix);
+  const bool stepped = std::ranges::any_of(inputs.run_records, [&](const auto& record) {
+    const auto f = parse_results_file(record.second);
+    return record.first.starts_with(steps) && f && f->value("commit") == commit &&
+           f->value("host_label") == label &&
+           f->value("binary_sha256_before") == file->value("binary_sha256");
+  });
+  if (!stepped) {
+    return std::unexpected(no_step_record(label, commit));
+  }
+  return std::optional<ResultsFile>(std::move(*file));
+}
+
+// The opening of a refusal of a target's rows on a host: "results/verdicts.csv: RNG-4 on <host>: ".
+std::string summary_where(std::string_view label, std::string_view target) {
+  return "results/verdicts.csv: " + std::string(target) + " on " + std::string(label) + ": ";
+}
+
+// The steps of the run that a row cites, by step name (its files of the run's commit).
+std::set<std::string, std::less<>> run_steps_cited(const VerdictRow& row, const HostFiles& host,
+                                                   std::string_view commit) {
+  std::set<std::string, std::less<>> out;
+  for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
+    const std::string name = path.substr(path.rfind('/') + 1);
+    const auto e = std::ranges::find(host.results, name, &ResultsEntry::name);
+    if (e != host.results.end() && e->file.required("commit") == commit) {
+      out.insert(step_of(name));
+    }
+  }
+  return out;
+}
+
+// The step of the widest lane count of a kernel in the host's run: "simd-math-<kernel>-lanes-<N>",
+// N the lane ceiling (simd_lane_ceiling) of the host's files of the run, which agree on it.
+std::expected<std::string, std::string> widest_step(const HostFiles& host, std::string_view commit,
+                                                    std::string_view kernel) {
+  std::set<std::string, std::less<>> ceilings;  // each file's leading lane count ("4 double ...")
+  for (const ResultsEntry& e : host.results) {
+    if (is_corrected_simd(e.file) && e.file.required("commit") == commit) {
+      const std::string_view value = e.file.required("simd_lane_ceiling");
+      const auto digits = std::ranges::find_if_not(value, is_digit) - value.begin();
+      ceilings.emplace(value.substr(0, static_cast<std::size_t>(digits)));
+    }
+  }
+  if (ceilings.size() != 1 || ceilings.begin()->empty()) {
+    return std::unexpected("the files of the run at " + short_commit(commit) +
+                           " do not agree on one lane ceiling (simd_lane_ceiling)");
+  }
+  return "simd-math-" + std::string(kernel) + "-lanes-" + *ceilings.begin();
+}
+
+bool judged_word(const VerdictRow& row) { return row.verdict == "met" || row.verdict == "missed"; }
+
+// The condition, as results/verdicts.csv words it, of the row of a target that the summary
+// judges: RNG-4's scalar bar of 47 cycles, and RNG-1's one bar, which has no condition.
+std::string_view judged_condition(std::string_view target) {
+  return target == "RNG-4" ? "47 scalar" : "";
+}
+
+// The rows of a target the summary judges, on its host: the row of the condition it judges.
+struct SummaryRows {
+  std::vector<const VerdictRow*> judged;
+  std::string widest;                            // the widest lanes' step of the run
+  std::string reason;                            // the step record's, when that step was withdrawn
+  const VerdictRow* unjudged_stretch = nullptr;  // RNG-4's stretch, its widest step withdrawn
+};
+
+// Every row of the target on the host: a split or marked row is refused; a row of the condition
+// the summary judges is its row; a row with neither met nor missed is a context row, which the
+// summary does not judge; RNG-4's stretch, a met or missed row whose condition begins "stretch"
+// and whose files of the run are the widest lanes' file of the kernel alone, is judged as
+// before, at most one; any other met or missed row is refused.
+std::string row_named(const VerdictRow& row) {
+  return "the row (" + (row.condition.empty() ? "-" : row.condition) + ")";
+}
+
+// A row of a summary target other than the row it judges: RNG-4's stretch on the widest lanes'
+// file alone (true); a context row with neither word, or the stretch with neither word when its
+// widest step was withdrawn, kept in `out` (false); refused otherwise.
+std::expected<bool, std::string> other_summary_row(const VerdictRow& row, const std::string& at,
+                                                   std::string_view target, const HostFiles& host,
+                                                   std::string_view commit, bool widest_ran,
+                                                   SummaryRows& out) {
+  const bool stretch_row = target == "RNG-4" && row.condition.starts_with("stretch");
+  std::string says = at + row_named(row) + " says " + row.verdict;
+  if (stretch_row && judged_word(row) == !widest_ran) {
+    return std::unexpected(
+        says.append(": the stretch is judged on the widest lanes' file (")
+            .append(out.widest)
+            .append(widest_ran ? "), which the run has: the row says met or missed"
+                               : "), whose step was withdrawn: the row has neither met nor "
+                                 "missed, and the page says why"));
+  }
+  if (!judged_word(row)) {
+    // a context row, which the summary does not judge, or the stretch, its widest step withdrawn
+    out.unjudged_stretch = stretch_row ? &row : out.unjudged_stretch;
+    return false;
+  }
+  const auto cited = run_steps_cited(row, host, commit);
+  const bool stretch = stretch_row && cited.size() == 1 && cited.contains(out.widest);
+  if (!stretch) {
+    return std::unexpected(says.append(": a met or missed row of a target the summary judges is "
+                                       "the row of the condition it judges, or RNG-4's stretch on "
+                                       "the widest lanes' file alone (")
+                               .append(out.widest)
+                               .append(")"));
+  }
+  return true;
+}
+
+std::expected<SummaryRows, std::string> summary_rows(std::string_view label, const HostFiles& host,
                                                      const std::vector<VerdictRow>& verdicts,
-                                                     const FileLinks& registrations,
-                                                     const HostNote& note) {
+                                                     std::string_view commit,
+                                                     std::string_view target,
+                                                     std::string_view kernel,
+                                                     const RunRecords& runs) {
+  const std::string at = summary_where(label, target);
+  const auto widest_of = widest_step(host, commit, kernel);
+  if (!widest_of) {
+    return std::unexpected(at + widest_of.error());
+  }
+  const std::string& widest = *widest_of;
+  const bool widest_ran = std::ranges::any_of(host.results, [&](const ResultsEntry& e) {
+    return step_of(e.name) == widest && e.file.required("commit") == commit;
+  });
+  const auto withdrawn = runs.withdrawn.find(widest);
+  if (target == "RNG-4" && !widest_ran && withdrawn == runs.withdrawn.end()) {
+    return std::unexpected(at + "the run has no file of its widest lanes' step " + widest +
+                           ", and no step record of the host names that step withdrawn");
+  }
+  SummaryRows out{
+      .judged = {},
+      .widest = widest,
+      .reason = widest_ran || withdrawn == runs.withdrawn.end() ? std::string() : withdrawn->second,
+      .unjudged_stretch = nullptr};
+  std::size_t stretches = 0;
+  for (const VerdictRow& row : verdicts) {
+    if (row.target != target || row.host != label) {
+      continue;
+    }
+    if (row.verdict == "split" || row.verdict == "marked") {
+      return std::unexpected(at + row_named(row) + " is " + row.verdict +
+                             ", whose runs print met or missed: under registered run 5's summary a "
+                             "row of the target is the summary's, the stretch's or a context row "
+                             "with neither word");
+    }
+    if (row.condition == judged_condition(target)) {
+      out.judged.push_back(&row);
+      continue;
+    }
+    const auto stretch = other_summary_row(row, at, target, host, commit, widest_ran, out);
+    if (!stretch) {
+      return std::unexpected(stretch.error());
+    }
+    if (*stretch && ++stretches > 1) {
+      return std::unexpected(
+          std::string(at).append("two stretch rows on the widest lanes' file ").append(widest));
+    }
+  }
+  return out;
+}
+
+// The summary's verdict of one target held against the host's verdict rows (summary_rows): the
+// row of the condition it judges, exactly one. Met or missed: that row has the summary's word and
+// cites the run's novec file and its plain file when that step ran. Not judged: that row has
+// neither word, and the pages say why beside it alone.
+std::expected<void, std::string> hold_summary_verdict(
+    std::string_view label, const HostFiles& host, const std::vector<VerdictRow>& verdicts,
+    std::string_view commit, std::string_view target, std::string_view verdict,
+    const std::string& link, const std::string& figures, RunRecords& out) {
+  const auto kernel = summary_kernel(target);
+  if (!kernel) {
+    return std::unexpected("the summary of " + std::string(label) + " judges " +
+                           std::string(target) + ", whose kernel the tool does not know");
+  }
+  const auto rows = summary_rows(label, host, verdicts, commit, target, *kernel, out);
+  if (!rows) {
+    return std::unexpected(rows.error());
+  }
+  const std::string at = summary_where(label, target);
+  const std::string condition = "\"" + std::string(judged_condition(target)) + "\"";
+  if (rows->judged.empty()) {
+    return std::unexpected(at + "no row of the condition " + condition +
+                           ", which the summary judges");
+  }
+  if (rows->unjudged_stretch != nullptr) {
+    out.why[rows->unjudged_stretch] =
+        "not judged under registered run 5 (" + link + "): the step `" + rows->widest +
+        "`, on whose file the stretch is judged, was withdrawn (" + rows->reason + ")";
+  }
+  const VerdictRow& row = *rows->judged.front();
+  const std::string novec = "simd-math-" + std::string(*kernel) + "-novec";
+  const std::string plain = "simd-math-" + std::string(*kernel) + "-plain";
+  if (verdict.starts_with(kNotJudged)) {
+    if (judged_word(row)) {
+      return std::unexpected(at + "the summary does not judge it (" + std::string(verdict) +
+                             "), and its row says " + row.verdict);
+    }
+    const std::string why = verdict == "not-judged-withdrawn"
+                                ? "the step `" + novec + "` was withdrawn"
+                                : "the host has no vectorisation record of its measured build";
+    out.why[&row] = "not judged by registered run 5's summary (" + link + "): " + why;
+    return {};
+  }
+  if (row.verdict != verdict) {
+    return std::unexpected(at + "the row says " + row.verdict + ", and the summary (" + link +
+                           ") says " + std::string(verdict));
+  }
+  const auto cited = run_steps_cited(row, host, commit);
+  if (!cited.contains(novec)) {
+    return std::unexpected(at + "the row does not cite the run's file of " + novec +
+                           ", on which the summary judges it");
+  }
+  const bool plain_ran = std::ranges::any_of(host.results, [&](const ResultsEntry& e) {
+    return step_of(e.name) == plain && e.file.required("commit") == commit;
+  });
+  if (plain_ran && !cited.contains(plain)) {
+    return std::unexpected(at + "the row does not cite the run's file of " + plain +
+                           ", which the verdict is given with");
+  }
+  out.figures[&row] = figures;
+  return {};
+}
+
+// --- the figures of registered run 5 beside the rows that cite its files ---
+
+// The first file of registered run 5 (a corrected-bench file among the host's results) a row
+// cites, or none.
+std::optional<std::string> run_file_cited(const VerdictRow& row, const HostFiles& host) {
+  for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
+    std::string name = path.substr(path.rfind('/') + 1);
+    const auto e = std::ranges::find(host.results, name, &ResultsEntry::name);
+    if (e != host.results.end() && is_corrected_simd(e->file)) {
+      return name;
+    }
+  }
+  return std::nullopt;
+}
+
+// One row's hand cells under registered run 5: a row citing a file of the run has empty withdrawn
+// and rerun cells and no number in its note; on a host with its summary, the row of the condition
+// a summary target's summary judges holds no number in its note, whether or not it cites a file.
+std::expected<void, std::string> check_run_cells(const VerdictRow& row, const HostFiles& host,
+                                                 bool summarised) {
+  const std::string where = "results/verdicts.csv: " + row.target + " on " + row.host + " (" +
+                            (row.condition.empty() ? std::string("-") : row.condition) + "): ";
+  const auto name = run_file_cited(row, host);
+  if (name && (!row.withdrawn.empty() || !row.rerun.empty())) {
+    return std::unexpected(where + "it cites " + *name +
+                           ", a file of registered run 5, and its withdrawn or rerun cell is not "
+                           "empty: the run's figures reach the pages from its files and summary "
+                           "alone");
+  }
+  if (count_numbers(row.note) == 0) {
+    return {};
+  }
+  if (name) {
+    return std::unexpected(where + "its note holds a figure, and it cites " + *name +
+                           ", a file of registered run 5, whose figures the pages generate from "
+                           "its files and summary; a note on such a row holds words only");
+  }
+  if (summarised && summary_kernel(row.target) && row.condition == judged_condition(row.target)) {
+    return std::unexpected(where +
+                           "its note holds a figure, and it is the row registered run 5's summary "
+                           "judges on a host with its summary, whose figures the pages generate; "
+                           "a note on such a row holds words only");
+  }
+  return {};
+}
+
+std::expected<void, std::string> check_run_notes(const DocsInputs& inputs,
+                                                 const std::vector<VerdictRow>& verdicts,
+                                                 const Hosts& hosts) {
+  for (const VerdictRow& row : verdicts) {
+    const auto host = hosts.find(row.host);
+    if (host == hosts.end()) {
+      continue;
+    }
+    const bool summarised =
+        inputs.run_records.contains("results/" + row.host + std::string(kSummaryPath));
+    if (auto held = check_run_cells(row, host->second, summarised); !held) {
+      return held;
+    }
+  }
+  return {};
+}
+
+// Why the summary does not judge a figure, from its mark: the summary's reason, or the record's
+// absence.
+std::string not_judged(std::string_view mark, std::string_view reason) {
+  std::string out = "not judged (";
+  out += mark;
+  if (mark == "not-judged-no-record") {
+    out += ": the host has no vectorisation record of its measured build";
+  } else if (!reason.empty() && reason != "none") {
+    out += ": ";
+    out += reason;
+  }
+  out += ')';
+  return out;
+}
+
+// One ratio of SIMD-1 as the summary gives it: "<what> <ratio>", or why it is not given.
+std::string ratio_words(std::string_view what, std::string_view value, std::string_view reason) {
+  if (value.starts_with("not-judged")) {  // the pricing table's mark has no suffix
+    return std::string(what) + " " + not_judged(value, reason);
+  }
+  if (value == "not-vectorised") {
+    return std::string(what) + " not given (the plain loop is not vectorised)";
+  }
+  return std::string(what) + " " + std::string(value);
+}
+
+// The cells of one row of a summary's table, by column; refused when one is missing.
+std::expected<std::map<std::string, std::string, std::less<>>, std::string> summary_cells(
+    const std::vector<ReportTable>& tables, std::string_view table, std::string_view key,
+    std::initializer_list<std::string_view> columns) {
+  std::map<std::string, std::string, std::less<>> out;
+  for (const std::string_view column : columns) {
+    auto value = cell_of(tables, table, key, column);
+    if (!value) {
+      return std::unexpected(value.error());
+    }
+    out.emplace(column, std::move(*value));
+  }
+  return out;
+}
+
+// The straight-line sites the summary's rerun_record_slp gives for one loop ("<loop>.<n>", or the
+// one row "<loop>.0" for none), in words.
+std::expected<std::string, std::string> loop_sites(const std::vector<ReportTable>& tables,
+                                                   const std::string& loop) {
+  const auto slp = std::ranges::find(tables, "rerun_record_slp", &ReportTable::name);
+  std::vector<std::string> sites;
+  bool listed = false;
+  for (const ReportRow& row : slp == tables.end() ? std::vector<ReportRow>{} : slp->rows) {
+    if (!row.key.starts_with(loop + ".")) {
+      continue;
+    }
+    listed = true;
+    if (row.key == loop + ".0") {
+      continue;
+    }
+    const auto site =
+        summary_cells(tables, "rerun_record_slp", row.key, {"function", "source_line"});
+    if (!site) {
+      return std::unexpected(site.error());
+    }
+    sites.push_back("`" + site->at("function") + "` at `" + site->at("source_line") + "`");
+  }
+  if (!listed) {
+    return std::unexpected("no row " + loop + ".<n> in rerun_record_slp");
+  }
+  if (sites.empty()) {
+    return std::string("no straight-line site");
+  }
+  std::string out = "its straight-line sites: ";
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    out += (i == 0 ? "" : ", ") + sites[i];
+  }
+  return out;
+}
+
+// One loop's line of the compiler's record as the summary copies it (rerun_record), in words:
+// whether and how wide it was vectorised, whether the kernel (RNG-1: the generator) was inlined
+// into it, and its straight-line sites.
+std::expected<std::string, std::string> loop_words(const std::vector<ReportTable>& tables,
+                                                   std::string_view kernel, std::string_view form) {
+  const std::string loop = std::string(kernel) + "-" + std::string(form);
+  const auto c = summary_cells(tables, "rerun_record", loop,
+                               {"vectorised", "width", "inlined", "out_of_line"});
+  if (!c) {
+    return std::unexpected(c.error());
+  }
+  const std::string& vectorised = c->at("vectorised");
+  const std::string& inlined = c->at("inlined");
+  const std::string what = kernel == "philox" ? "the generator" : "the kernel";
+  std::string out = "its loop ";
+  if (vectorised == "yes") {
+    out += "vectorised " + c->at("width") + " wide";
+  } else if (vectorised == "in_part") {
+    out += "vectorised in part, up to " + c->at("width") + " wide";
+  } else if (vectorised == "no") {
+    out += "not vectorised";
+  } else {
+    return std::unexpected("rerun_record, " + loop + ": vectorised is " + vectorised);
+  }
+  if (inlined == "yes") {
+    out += ", " + what + " inlined into it";
+  } else if (inlined == "no") {
+    std::string calls;
+    for (const char ch : c->at("out_of_line")) {
+      calls += ch == '+' ? std::string("`, `") : std::string(1, ch);
+    }
+    out += ", " + what + " not wholly inlined: `" + calls + "` called out of line";
+  } else if (inlined == "none") {
+    out += ", " + what + " called through a pointer";
+  } else {
+    return std::unexpected("rerun_record, " + loop + ": inlined is " + inlined);
+  }
+  const auto sites = loop_sites(tables, loop);
+  if (!sites) {
+    return std::unexpected(sites.error());
+  }
+  return out + ", " + *sites;
+}
+
+// The cv the tool reads for each row of the summary's rerun_rows that names a file, by the row's
+// key, from that file of the host: its one benchmark row, or the row the key names. The summary's
+// unsteady cell must be the tool's reading, and every unsteady row of a file of the run (a
+// corrected-bench file of the run's commit) must be a row the summary says is unsteady: the two
+// lists of unsteady rows are one list. Refused otherwise, naming the row.
+// One row of rerun_rows (key `key`) that names file `file`: the name of its row in that file and
+// the cv the tool reads there, the summary's unsteady cell `said` being the tool's reading.
+// Refused otherwise.
+std::expected<std::pair<std::string, double>, std::string> run_row_cv(const HostFiles& host,
+                                                                      const std::string& key,
+                                                                      const std::string& file,
+                                                                      const std::string& said) {
+  const std::string at = "rerun_rows, " + key + ": ";
+  const auto entry = std::ranges::find(host.results, file, &ResultsEntry::name);
+  if (entry == host.results.end()) {
+    return std::unexpected(at + "its file " + file + " is not among the host's results");
+  }
+  const std::string name = entry->benchmarks.size() == 1 ? entry->benchmarks.front() : key;
+  const auto cv = entry->cv.find(name);
+  if (cv == entry->cv.end()) {
+    return std::unexpected(at + file + " has no cv of a row " + name);
+  }
+  const std::string unsteady = unsteady_words(cv->second).empty() ? "no" : "yes";
+  if (said != unsteady) {
+    return std::unexpected(at + "unsteady " + said + ", but the cv of " + name + " in " + file +
+                           " is " + format("%.1f", cv->second * 100.0) + "% against the line of " +
+                           format("%g", kUnsteadyCv * 100.0) + "%");
+  }
+  return std::pair{name, cv->second};
+}
+
+// The words refusing a summary that does not say that row `name` of `file`, a file of the run, is
+// unsteady at cv `cv`.
+std::string unsaid_unsteady(const std::string& name, const std::string& file, double cv) {
+  return "rerun_rows does not say that " + name + " of " + file +
+         ", a file of the run, is unsteady (cv " + format("%.1f", cv * 100.0) + "%)";
+}
+
+std::expected<std::map<std::string, double, std::less<>>, std::string> run_row_cvs(
+    const HostFiles& host, const std::vector<ReportTable>& tables, std::string_view commit) {
+  const auto table = std::ranges::find(tables, "rerun_rows", &ReportTable::name);
+  if (table == tables.end()) {
+    return std::unexpected("no table rerun_rows, so its unsteady rows cannot be held");
+  }
+  std::map<std::string, double, std::less<>> out;
+  std::set<std::pair<std::string, std::string>, std::less<>> said;  // (file, row) said unsteady
+  for (const ReportRow& row : table->rows) {
+    const auto c = summary_cells(tables, "rerun_rows", row.key, {"file", "unsteady"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    if (c->at("file") == "none") {
+      continue;  // a withdrawn step: no file
+    }
+    const auto read = run_row_cv(host, row.key, c->at("file"), c->at("unsteady"));
+    if (!read) {
+      return std::unexpected(read.error());
+    }
+    if (!unsteady_words(read->second).empty()) {
+      said.emplace(c->at("file"), read->first);
+    }
+    out[row.key] = read->second;
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (!is_corrected_simd(e.file) || e.file.required("commit") != commit) {
+      continue;
+    }
+    const auto unsaid = std::ranges::find_if(e.cv, [&](const auto& kv) {
+      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first});
+    });
+    if (unsaid != e.cv.end()) {
+      return std::unexpected(unsaid_unsteady(unsaid->first, e.name, unsaid->second));
+    }
+  }
+  return out;
+}
+
+// The marks of the unsteady rows, by rerun_rows key, that a figure of the run reads: each
+// " (<key> unsteady, cv X.X%)".
+std::string run_marks(const std::map<std::string, double, std::less<>>& cv,
+                      std::initializer_list<std::string> keys) {
+  std::string out;
+  for (const std::string& key : keys) {
+    const auto found = cv.find(key);
+    const std::string words = found == cv.end() ? std::string() : unsteady_words(found->second);
+    if (!words.empty()) {
+      out += " (";
+      out += key;
+      out += ' ';
+      out += words;
+      out += ')';
+    }
+  }
+  return out;
+}
+
+// The widest lanes' key among those starting with `prefix` ("simd-math.exp-lanes-"), or empty.
+std::string widest_key(const std::map<std::string, double, std::less<>>& cv,
+                       const std::string& prefix) {
+  std::string out;
+  std::size_t widest = 1;
+  for (const auto& [key, value] : cv) {
+    if (!key.starts_with(prefix)) {
+      continue;
+    }
+    const auto lanes = parse_count(std::string_view(key).substr(prefix.size()));
+    if (lanes && *lanes > widest) {
+      widest = *lanes;
+      out = key;
+    }
+  }
+  return out;
+}
+
+// What the line of a withdrawn plain step's loop is: of the build, not of a timed run.
+constexpr std::string_view kUntimedPlain =
+    "no time of that build was measured on this host; the compiler's record of the build, "
+    "made whether or not the step ran, gives its line: ";
+
+// The figures of a target the summary judges, beside its row: novec's and plain's, in its unit,
+// each with its loop's line of the compiler's record (`record`, linked). Where the plain step was
+// withdrawn (`withdrawn` is its step record's reason), plain is not judged and has no figure, and
+// its loop's line is given as the record's of the build; the step record must name it withdrawn.
+std::expected<std::string, std::string> verdict_figures(
+    const std::vector<ReportTable>& tables, std::string_view target, std::string_view kernel,
+    const std::string& link, const std::string& record, std::string_view withdrawn,
+    const std::map<std::string, double, std::less<>>& cv) {
+  const auto c = summary_cells(tables, "rerun_verdicts", target, {"unit", "novec", "plain"});
+  if (!c) {
+    return std::unexpected(c.error());
+  }
+  const std::string& unit = c->at("unit");
+  const auto novec = loop_words(tables, kernel, "novec");
+  if (!novec) {
+    return std::unexpected(novec.error());
+  }
+  const auto line = loop_words(tables, kernel, "plain");
+  if (!line) {
+    return std::unexpected(line.error());
+  }
+  const std::string step = "simd-math-" + std::string(kernel);
+  std::string plain = "plain " + c->at("plain") + " " + unit + run_marks(cv, {step + "-plain"}) +
+                      " (" + *line + ")";
+  if (c->at("plain") == "none") {
+    if (withdrawn.empty()) {
+      return std::unexpected("rerun_verdicts, " + std::string(target) +
+                             ": plain gives no figure, and no step record of the host names the "
+                             "step simd-math-" +
+                             std::string(kernel) + "-plain withdrawn");
+    }
+    plain = "plain withdrawn (" + std::string(withdrawn) +
+            "), not judged: " + std::string(kUntimedPlain) + *line;
+  }
+  return "registered run 5's summary (" + link + ") and the compiler's record (" + record +
+         "): novec " + c->at("novec") + " " + unit + run_marks(cv, {step + "-novec"}) + " (" +
+         *novec + "), " + plain;
+}
+
+constexpr std::string_view kOffRatio =
+    "the scalar with the vectorisers off (two binaries of one commit)";
+
+// SIMD-1's ratios from the summary, each over the widest lanes: each kernel's novec, plain and
+// one lane, and each pricing workload's scalar as built, scalar with the vectorisers off and one
+// lane. A ratio the summary does not judge is given with its mark and reason; but where the
+// page does not publish the second build's rows (`unpublished` is the page's why), the ratio
+// as built stands alone with that why, and a summary that gives the ratio over them, or does
+// not judge it for its unit record's reason while the page publishes them, is refused.
+std::expected<std::string, std::string> simd1_figures(
+    const std::vector<ReportTable>& tables, const std::string& link, std::string_view unpublished,
+    const std::map<std::string, double, std::less<>>& cv) {
+  std::string out = "registered run 5's summary (" + link + "), each over the widest lanes: ";
+  // A ratio given as a number carries the mark of each unsteady row it reads, the widest lanes'
+  // among them.
+  const auto marked = [&cv](const std::string& words, std::string_view value,
+                            const std::string& key, const std::string& widest) {
+    const bool number = !value.starts_with("not-") && value != "none";
+    return number ? words + run_marks(cv, {key, widest}) : words;
+  };
+  const auto kernels = std::ranges::find(tables, "rerun_simd1", &ReportTable::name);
+  const auto pricing = std::ranges::find(tables, "rerun_simd1_pricing", &ReportTable::name);
+  if (kernels == tables.end() || pricing == tables.end()) {
+    return std::unexpected("no table rerun_simd1 and rerun_simd1_pricing");
+  }
+  std::vector<std::string> parts;
+  for (const ReportRow& row : kernels->rows) {
+    const auto c = summary_cells(tables, "rerun_simd1", row.key,
+                                 {"over_novec", "over_plain", "over_lanes_1", "file"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    const std::string base = "simd-math." + row.key + "-";
+    const std::string widest = widest_key(cv, base + "lanes-");
+    parts.push_back(row.key + ": " +
+                    marked(ratio_words("novec", c->at("over_novec"), c->at("file")),
+                           c->at("over_novec"), base + "novec", widest) +
+                    ", " +
+                    marked(ratio_words("plain", c->at("over_plain"), c->at("file")),
+                           c->at("over_plain"), base + "plain", widest) +
+                    ", " +
+                    marked(ratio_words("one lane", c->at("over_lanes_1"), c->at("file")),
+                           c->at("over_lanes_1"), base + "lanes-1", widest));
+  }
+  for (const ReportRow& row : pricing->rows) {
+    const auto c = summary_cells(
+        tables, "rerun_simd1_pricing", row.key,
+        {"over_scalar_as_built", "over_scalar_vectorisers_off", "over_lanes_1", "reason"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    const std::string& built = c->at("over_scalar_as_built");
+    const std::string& off = c->at("over_scalar_vectorisers_off");
+    const std::string& reason = c->at("reason");
+    std::string part = row.key + ": ";
+    std::string refused = "rerun_simd1_pricing, " + row.key + ": ";
+    const std::string scalar = row.key + ".scalar";
+    const std::string widest = widest_key(cv, row.key + ".lanes-");
+    if (!unpublished.empty() && !off.starts_with("not-judged")) {  // whatever `built` says
+      refused += "the ratio over the scalar with the vectorisers off is ";
+      refused += off;
+      refused += ", a figure of the second build's rows, which are not published: ";
+      refused += unpublished;
+      return std::unexpected(refused);
+    }
+    if (built.starts_with("not-judged")) {  // the workload's step withdrawn in the first build
+      part += ratio_words("the scalar as built", built, reason);
+      part += ", ";
+      part += ratio_words(kOffRatio, off, reason);
+    } else if (!unpublished.empty()) {
+      part += "the scalar as built ";
+      part += built + run_marks(cv, {scalar, widest});
+      part += " alone (the second build's rows are not published: ";
+      part += unpublished;
+      part += ')';
+    } else if (off == "not-judged" && reason == "withdrawn") {
+      part += "the scalar as built ";
+      part += built + run_marks(cv, {scalar, widest});
+      part += ", the scalar with the vectorisers off not given (its step was withdrawn)";
+    } else if (off.starts_with("not-judged")) {
+      refused += "the ratio over the scalar with the vectorisers off is not judged (";
+      refused += reason;
+      refused += "), and the second build's rows are published";
+      return std::unexpected(refused);
+    } else {
+      part += "the scalar as built ";
+      part += built + run_marks(cv, {scalar, widest});
+      part += ", ";
+      part += kOffRatio;
+      part += ' ';
+      part += off + run_marks(cv, {row.key + "-scalar-vectorisers-off", widest});
+    }
+    part += ", ";
+    part += marked(ratio_words("one lane", c->at("over_lanes_1"), reason), c->at("over_lanes_1"),
+                   row.key + ".lanes-1", widest);
+    parts.push_back(std::move(part));
+  }
+  for (std::size_t i = 0; i < parts.size(); ++i) {
+    out += (i == 0 ? "" : "; ") + parts[i];
+  }
+  return out;
+}
+
+// SIMD-1's row of a host, when it cites the run's files, gets the summary's ratios.
+std::expected<void, std::string> simd1_rows(const std::string& label, const HostFiles& host,
+                                            const std::vector<VerdictRow>& verdicts,
+                                            const std::vector<ReportTable>& tables,
+                                            const std::string& link, const HostBuilds& builds,
+                                            RunRecords& runs) {
+  const auto cites = [&](const VerdictRow& row) {
+    return row.target == "SIMD-1" && row.host == label && run_file_cited(row, host);
+  };
+  if (std::ranges::none_of(verdicts, cites)) {
+    return {};
+  }
+  const auto figures = simd1_figures(tables, link, builds.why, runs.cv);
+  if (!figures) {
+    return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
+  }
+  for (const VerdictRow& row : verdicts) {
+    if (cites(row)) {
+      runs.figures[&row] = *figures;
+    }
+  }
+  return {};
+}
+
+// --- results/benchmarks-figures.csv: BENCHMARKS.md's figures of registered run 5 ---
+
+constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
+
+// A line of BENCHMARKS.md, not blank, in a `### <id>:` target's section or under a top-level
+// `- B<n>.` bar item (BenchmarksSections, as measured_lines reads them). A list item ("- ", "* ",
+// "+ " or "N. ", at any depth, outside a code fence), whatever its first word: its line, its
+// target, the host labels it names in backticks of their own, its text from after its marker, and
+// the line that continues it, or 0: a line that is neither a heading nor a list item of its own,
+// next after it, or indented after it and blank lines. Any other line: its line, its target and
+// its text, and whether it is exempt: a paragraph line (in the first column, a letter, a backtick
+// or '[' first, next under a blank line, a heading or a paragraph line) or a table row ('|' in the
+// first column, next under a blank line, a heading, a paragraph line or a table row), neither in
+// a code fence.
+struct TargetBullet {
+  MeasuredLine line;
+  std::size_t continued = 0;
+  bool item = true;
+  bool exempt = false;
+};
+
+bool is_list_item(std::string_view body) {
+  if (body.starts_with("- ") || body.starts_with("* ") || body.starts_with("+ ")) {
+    return true;
+  }
+  const std::size_t digits = body.find_first_not_of("0123456789");
+  return digits > 0 && digits != std::string_view::npos && body.substr(digits).starts_with(". ");
+}
+
+// A list item's text after its marker, or nullopt for a line that is not a list item.
+std::optional<std::string_view> item_text(std::string_view body) {
+  if (!is_list_item(body)) {
+    return std::nullopt;
+  }
+  return body.substr(body.find(' ') + 1);
+}
+
+// Whether `label` is at `at` in `text` as a word of its own: no letter or digit on either side,
+// so beside '/', '-' or any other mark.
+bool label_at(std::string_view text, std::string_view label, std::size_t at) {
+  const std::size_t end = at + label.size();
+  return text.substr(at).starts_with(label) && (at == 0 || !is_alnum(text[at - 1])) &&
+         (end == text.size() || !is_alnum(text[end]));
+}
+
+// Whether `text` names `label`: holds it as a word of its own, in backticks or not.
+bool names_label(std::string_view text, std::string_view label) {
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (label_at(text, label, i)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether `text` holds `label` as a word of its own outside backticks: not in a code span.
+bool bare_label(std::string_view text, std::string_view label) {
+  bool code = false;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '`') {
+      code = !code;
+      continue;
+    }
+    if (!code && label_at(text, label, i)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The first code span of `text` that holds `label` as a word of its own but is neither the label
+// alone nor a path of the repository under its folder, results/<label>/ with no space; or nullopt.
+std::optional<std::string_view> mixed_span(std::string_view text, std::string_view label) {
+  const std::string folder = "results/" + std::string(label) + "/";
+  for (std::size_t open = text.find('`'); open != std::string_view::npos;) {
+    const std::size_t close = text.find('`', open + 1);
+    if (close == std::string_view::npos) {
+      break;
+    }
+    const std::string_view span = text.substr(open + 1, close - open - 1);
+    const bool path = span.starts_with(folder) && !span.contains(' ');
+    if (span != label && !path && names_label(span, label)) {
+      return span;
+    }
+    open = text.find('`', close + 1);
+  }
+  return std::nullopt;
+}
+
+// `text` with the destination of each link as a reader sees one (shown_link) that holds no space
+// left out, its text and brackets kept: such a destination is not read for a host's label, as it
+// is not for numbers (readable). In a code span, or after an escaped "\[", the text is read as it
+// stands.
+std::string without_destinations(std::string_view text) {
+  std::string out;
+  bool code = false;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const InlineLink link = shown_link(text, at, code, false);
+    if (link.end != std::string_view::npos) {
+      out += text.substr(at, link.close + 2 - at);
+      at = link.end;
+      continue;
+    }
+    code = code != (text[at] == '`');
+    out += text[at];
+    ++at;
+  }
+  return out;
+}
+
+// Whether a line may open a paragraph by its first character: a letter, a backtick or '[' in the
+// first column.
+bool paragraph_first(std::string_view line) {
+  return !line.empty() && (is_letter(line.front()) || line.front() == '`' || line.front() == '[');
+}
+
+std::vector<TargetBullet> target_bullets(std::string_view benchmarks) {
+  std::vector<TargetBullet> out;
+  BenchmarksSections sections;
+  std::size_t number = 0;
+  bool after_bullet = false;
+  bool blank_after_bullet = false;
+  bool may_start = true;   // the line above is blank, a heading or a paragraph line
+  bool after_row = false;  // the line above is a table row
+  for (const std::string_view line : lines(benchmarks)) {
+    ++number;
+    const std::string_view body = line.substr(std::min(line.find_first_not_of(' '), line.size()));
+    sections.take(line);
+    const bool fenced = sections.fenced;
+    const bool after_break = may_start;
+    const bool row_may_follow = after_row;
+    may_start = body.empty();
+    after_row = false;
+    if (after_bullet && body.empty()) {
+      blank_after_bullet = true;  // an indented line after blank lines stays in the item
+      continue;
+    }
+    const bool in_item = !blank_after_bullet || line.starts_with(' ');
+    if (after_bullet && in_item && sections.level == 0 && !is_list_item(body)) {
+      out.back().continued = number;
+    }
+    after_bullet = false;
+    blank_after_bullet = false;
+    const std::string& target = sections.target;
+    const auto text = fenced ? std::nullopt : item_text(body);
+    if (!target.empty() && text) {
+      out.push_back({.line = read_measured_line(*text, number, target, ""),
+                     .continued = 0,
+                     .item = true,
+                     .exempt = false});
+      after_bullet = true;
+      continue;
+    }
+    const bool paragraph = !fenced && after_break && paragraph_first(line);
+    const bool table_row = !fenced && line.starts_with('|') && (after_break || row_may_follow);
+    may_start = may_start || sections.level > 0 || paragraph;
+    after_row = table_row;
+    if (!target.empty() && !body.empty()) {
+      out.push_back({.line = read_measured_line(line, number, target, ""),
+                     .continued = 0,
+                     .item = false,
+                     .exempt = paragraph || table_row});
+    }
+  }
+  return out;
+}
+
+// The lines of BENCHMARKS.md that results/benchmarks-figures.csv covers, by line number: each
+// list item of a target's section that names in backticks a host on which the target's figures
+// are registered run 5's (a row of the target there cites a file of the run, or the target is one
+// the host's summary judges), and why the first such target and host are covered. Any other line
+// of the section naming that host is refused but a paragraph line or a table row.
+struct RunLines {
+  std::map<std::size_t, std::string> lines;
+  std::string first;
+};
+
+// The refusal of line `b`, which names `host` (`how`), in a section whose figures on the host
+// results/benchmarks-figures.csv covers, by the rule it breaks.
+std::string covered_line_refusal(const TargetBullet& b, std::string_view host, std::string_view how,
+                                 std::string_view rule) {
+  return "BENCHMARKS.md: line " + std::to_string(b.line.line) + " names " + std::string(host) +
+         std::string(how) + ", in the section of " + b.line.target + ", whose figures on " +
+         std::string(host) + " results/benchmarks-figures.csv covers: " + std::string(rule);
+}
+
+std::string bare_host_refusal(const TargetBullet& b, std::string_view host) {
+  return covered_line_refusal(b, host, " outside backticks", "a host is written in backticks");
+}
+
+// Why a line of a covered section that names a covered host is refused, or nullopt for a list
+// item read whole (one line, naming the host in backticks of its own, every other occurrence of
+// the label in a path under its folder) and for an exempt line. `shown` is the line's text
+// without its links' destinations.
+std::optional<std::string> named_line_refusal(const TargetBullet& b, std::string_view shown,
+                                              const std::string& host) {
+  if (b.exempt) {
+    return std::nullopt;
+  }
+  if (!b.item) {
+    return covered_line_refusal(
+        b, host, "",
+        "a line there that names a covered host is a list item (\"- \", \"* \", \"+ \" or "
+        "\"N. \"), a paragraph line (a letter, a backtick or '[' in the first column, under a "
+        "blank line, a heading or a paragraph line) or a table row ('|' in the first column, "
+        "under a blank line, a heading, a paragraph line or a table row)");
+  }
+  if (std::ranges::count(b.line.text, '`') % 2 != 0) {
+    return covered_line_refusal(b, host, " on a line with an odd number of backticks",
+                                "a code span is closed on its line");
+  }
+  if (bare_label(shown, host)) {
+    return bare_host_refusal(b, host);
+  }
+  if (const auto span = mixed_span(shown, host)) {
+    return covered_line_refusal(b, host, " in `" + std::string(*span) + "`",
+                                "a host is written in backticks of its own, or in a path under "
+                                "results/" +
+                                    host + "/");
+  }
+  if (!std::ranges::contains(b.line.hosts, host)) {
+    return covered_line_refusal(b, host, " only in a path",
+                                "a list item there names the host in backticks of its own");
+  }
+  return std::nullopt;
+}
+
+// Why line `b` is refused for a covered (target, host) whose host it names, or nullopt.
+std::optional<std::string> covered_hosts_refusal(
+    const TargetBullet& b, const std::set<std::pair<std::string, std::string>>& covered) {
+  const std::string shown = without_destinations(b.line.text);
+  for (const auto& [target, host] : covered) {
+    if (target != b.line.target || !names_label(shown, host)) {
+      continue;
+    }
+    if (auto refusal = named_line_refusal(b, shown, host)) {
+      return refusal;
+    }
+  }
+  return std::nullopt;
+}
+
+std::expected<RunLines, std::string> run_measured_lines(const DocsInputs& inputs,
+                                                        const std::vector<VerdictRow>& verdicts,
+                                                        const Hosts& hosts) {
+  RunLines out;
+  std::set<std::pair<std::string, std::string>> covered;  // (target, host)
+  const auto cover = [&](const std::string& target, const std::string& host, std::string_view why) {
+    if (covered.emplace(target, host).second && out.first.empty()) {
+      out.first = target + " on " + host + std::string(why);
+    }
+  };
+  for (const VerdictRow& row : verdicts) {
+    const auto host = hosts.find(row.host);
+    if (host != hosts.end() && run_file_cited(row, host->second)) {
+      cover(row.target, row.host, " cites a file of registered run 5");
+    }
+  }
+  for (const auto& [label, host] : hosts) {
+    if (inputs.run_records.contains("results/" + label + std::string(kSummaryPath))) {
+      for (const std::string target : {"RNG-4", "RNG-1"}) {
+        cover(target, label, " is judged by registered run 5's summary");
+      }
+    }
+  }
+  for (const TargetBullet& b : target_bullets(inputs.benchmarks)) {
+    if (auto refusal = covered_hosts_refusal(b, covered)) {
+      return std::unexpected(std::move(*refusal));
+    }
+    if (!b.item) {
+      continue;
+    }
+    const bool on = std::ranges::any_of(b.line.hosts, [&](const std::string& host) {
+      return covered.contains({b.line.target, host});
+    });
+    if (!on) {
+      continue;
+    }
+    if (b.continued != 0) {
+      return std::unexpected("BENCHMARKS.md: line " + std::to_string(b.continued) +
+                             " continues the bullet of line " + std::to_string(b.line.line) +
+                             ", whose figures results/benchmarks-figures.csv covers: a covered "
+                             "bullet is one line");
+    }
+    out.lines.emplace(b.line.line, b.line.text);
+  }
+  return out;
+}
+
+// Every number of those lines is in a row of results/benchmarks-figures.csv, read as written from
+// the file or summary it names, or a literal with its reason. The table may be absent only while
+// no target's figures on a host are registered run 5's.
+std::expected<FigureCounts, std::string> check_benchmarks_figures(
+    const DocsInputs& inputs, const std::vector<VerdictRow>& verdicts, const Hosts& hosts) {
+  auto covered = run_measured_lines(inputs, verdicts, hosts);
+  if (!covered) {
+    return std::unexpected(covered.error());
+  }
+  RunLines& run = *covered;
+  if (!inputs.benchmarks_figures) {
+    if (run.first.empty()) {
+      return FigureCounts{};
+    }
+    return std::unexpected(std::string(kBenchmarksFigures) + " is missing, and " + run.first +
+                           ", whose figures on BENCHMARKS.md are read through it");
+  }
+  return check_page_figures({.csv = *inputs.benchmarks_figures,
+                             .csv_path = std::string(kBenchmarksFigures),
+                             .page = "BENCHMARKS.md",
+                             .lines = std::move(run.lines)},
+                            inputs.figure_files, inputs.benchmarks);
+}
+
+// A host's step records: one sentence each under its files, and what reads them.
+std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std::string& label,
+                                            const HostFiles& host, RunRecords& runs) {
+  const std::string steps =
+      "results/" + label + std::string(kRecordsDir) + std::string(kStepRecordPrefix);
+  const auto pin = simd_pin(inputs);
+  for (const auto& [path, text] : inputs.run_records) {
+    if (!path.starts_with(steps)) {
+      continue;
+    }
+    auto sentence = steps_sentence(label, host, pin, path, text, runs);
+    if (!sentence) {
+      return std::unexpected(sentence.error());
+    }
+    runs.steps += *sentence;
+    runs.reads[path] = "the list of its steps";
+  }
+  return {};
+}
+
+// The compiler's record a host's summary read its loops from (rerun_record_status, row record,
+// column file): it is in the host's records/ and of the summary's host and binary.
+std::expected<std::string, std::string> summary_record(const DocsInputs& inputs,
+                                                       const std::string& label,
+                                                       const std::vector<ReportTable>& tables,
+                                                       const ResultsFile& summary) {
+  const std::string at = "results/" + label + std::string(kSummaryPath) + ": ";
+  const auto name = cell_of(tables, "rerun_record_status", "record", "file");
+  if (!name) {
+    return std::unexpected(at + name.error());
+  }
+  std::string path = "results/" + label + std::string(kRecordsDir) + *name;
+  const auto text = inputs.run_records.find(path);
+  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {
+    return std::unexpected(at + "it names the compiler's record " + *name +
+                           ", which is not in results/" + label + "/records/");
+  }
+  const auto file = parse_results_file(text->second);
+  if (!file || file->value("binary_sha256") != summary.value("binary_sha256") ||
+      file->value("host_label") != label) {
+    return std::unexpected(path + " is not the compiler's record of " + label +
+                           "'s measured binary, whose sha256 the summary gives");
+  }
+  return path;
+}
+
+// The figures beside the row of a target the summary judges met or missed, with its loops' lines
+// of the compiler's record, which the pages then read.
+std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
+                                                       const std::string& label,
+                                                       const std::vector<ReportTable>& tables,
+                                                       const ResultsFile& summary,
+                                                       std::string_view target,
+                                                       const std::string& link, RunRecords& runs) {
+  const auto kernel = summary_kernel(target);
+  if (!kernel) {
+    return std::string();  // hold_summary_verdict refuses the target
+  }
+  const auto record = summary_record(inputs, label, tables, summary);
+  if (!record) {
+    return std::unexpected(record.error());
+  }
+  const std::string name = record->substr(record->rfind('/') + 1);
+  const auto plain = runs.withdrawn.find("simd-math-" + std::string(*kernel) + "-plain");
+  auto figures = verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")",
+                                 plain == runs.withdrawn.end() ? "" : plain->second, runs.cv);
+  if (!figures) {
+    return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
+  }
+  runs.reads[*record] =
+      "the lines of RNG-4's and RNG-1's loops beside their judged rows, as the summary copies "
+      "them";
+  return figures;
+}
+
+// A host's summary: each verdict of its rerun_verdicts table held against results/verdicts.csv.
+std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const std::string& label,
+                                              const HostFiles& host,
+                                              const std::vector<VerdictRow>& verdicts,
+                                              const ResultsFile& summary, const HostBuilds& builds,
+                                              RunRecords& runs) {
+  const std::string path = "results/" + label + std::string(kSummaryPath);
+  const std::string link = "[" + path.substr(path.rfind('/') + 1) + "](" + path + ")";
+  const auto tables = read_report(summary);
+  const auto table = tables ? std::ranges::find(*tables, "rerun_verdicts", &ReportTable::name)
+                            : std::vector<ReportTable>::const_iterator{};
+  if (!tables || table == tables->end()) {
+    return std::unexpected(path + " has no table rerun_verdicts");
+  }
+  auto cv = run_row_cvs(host, *tables, summary.required("run_commit"));
+  if (!cv) {
+    return std::unexpected(path + ": " + cv.error());
+  }
+  runs.cv = std::move(*cv);
+  for (const ReportRow& row : table->rows) {
+    const auto verdict = cell_of(*tables, "rerun_verdicts", row.key, "verdict");
+    if (!verdict) {
+      return std::unexpected(path + ": " + verdict.error());
+    }
+    const auto figures = verdict->starts_with(kNotJudged)
+                             ? std::expected<std::string, std::string>()
+                             : judged_figures(inputs, label, *tables, summary, row.key, link, runs);
+    if (!figures) {
+      return std::unexpected(figures.error());
+    }
+    if (auto held = hold_summary_verdict(label, host, verdicts, summary.required("run_commit"),
+                                         row.key, *verdict, link, *figures, runs);
+        !held) {
+      return std::unexpected(held.error());
+    }
+  }
+  runs.reads[path] =
+      "the verdicts it holds the rows of RNG-4 and RNG-1 to, and the figures beside "
+      "the rows that cite the run's files";
+  return simd1_rows(label, host, verdicts, *tables, link, builds, runs);
+}
+
+// Each host's step records and summary: the withdrawn steps' sentence, and the summary's verdicts
+// held against results/verdicts.csv.
+std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const Hosts& hosts,
+                                                 const std::vector<VerdictRow>& verdicts,
+                                                 const Builds& builds) {
+  if (auto notes = check_run_notes(inputs, verdicts, hosts); !notes) {
+    return std::unexpected(notes.error());
+  }
+  HostRuns out;
+  for (const auto& [label, host] : hosts) {
+    RunRecords& runs = out[label];
+    if (auto stepped = host_steps(inputs, label, host, runs); !stepped) {
+      return std::unexpected(stepped.error());
+    }
+    const auto summary = host_summary(inputs, label, host);
+    if (!summary) {
+      return std::unexpected(summary.error());
+    }
+    const std::optional<ResultsFile>& file = *summary;
+    if (!file) {
+      continue;
+    }
+    if (auto held = hold_summary(inputs, label, host, verdicts, *file, builds.at(label), runs);
+        !held) {
+      return std::unexpected(held.error());
+    }
+  }
+  return out;
+}
+
+// Each pricing workload's scalar row of the corrected bench named by its build.
+RowMarks build_words(const HostFiles& host, const HostBuilds& builds) {
+  RowMarks out;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = builds.builds.find(e.name);
+    if (b == builds.builds.end()) {
+      continue;
+    }
+    std::map<std::string, std::string, std::less<>> words;
+    for (const std::string& name : e.benchmarks) {
+      if (is_pricing_scalar(name)) {
+        words[name] = b->second == Build::kFirst ? std::string("as built")
+                                                 : std::string(kOffWords) + builds.row_line;
+      }
+    }
+    out.emplace_back(e.file, std::move(words));
+  }
+  return out;
+}
+
+// Every published row of the second build in the host's table carries the unit record's line
+// (P2: "each with that record's line"); a row of it without the line is refused.
+std::expected<void, std::string> check_second_rows(std::string_view label, std::string_view table,
+                                                   const HostFiles& host,
+                                                   const HostBuilds& builds) {
+  std::size_t rows = 0;
+  for (const ResultsEntry& e : host.results) {
+    const auto b = builds.builds.find(e.name);
+    if (b == builds.builds.end() || b->second != Build::kSecond ||
+        builds.unpublished.contains(e.name)) {
+      continue;
+    }
+    rows += static_cast<std::size_t>(std::ranges::count_if(e.benchmarks, is_pricing_scalar));
+  }
+  std::size_t lined = 0;
+  for (std::size_t at = builds.row_line.empty() ? std::string_view::npos
+                                                : table.find(builds.row_line);
+       at != std::string_view::npos; at = table.find(builds.row_line, at + 1)) {
+    ++lined;
+  }
+  if (lined != rows) {
+    return std::unexpected("the benchmarks of " + std::string(label) + ": " + std::to_string(rows) +
+                           " rows of the second build, and " + std::to_string(lined) +
+                           " carry the line of its unit record");
+  }
+  return {};
+}
+
+std::expected<std::string, std::string> host_section(
+    std::string_view label, const HostFiles& host, const Conditions& conditions,
+    const std::vector<VerdictRow>& verdicts, const FileLinks& registrations, const HostNote& note,
+    const HostBuilds& builds, const FileReads& reads, std::string_view steps) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
-                    files_table(label, host, conditions) + folders_note(label, host);
+                    files_table(label, host, conditions) + folders_note(label, host, reads) +
+                    note.replaced + std::string(steps);
   if (host.results.empty()) {
     return out;
   }
@@ -3376,6 +5588,9 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
   RowMarks marks;
   std::size_t marked = 0;
   for (const ResultsEntry& e : host.results) {
+    if (builds.unpublished.contains(e.name)) {
+      continue;  // the second build's rows, absent with the reason under the table
+    }
     (e.reports.empty() ? benchmarks : reports).push_back(e.file);
     const auto file = note.marks.find(e.name);
     if (file != note.marks.end()) {
@@ -3388,7 +5603,8 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
                              .workload_notes = host_workload_notes(label, host, verdicts),
                              .registrations = registrations,
                              .row_marks = marks,
-                             .benchmark_note = note_paragraphs(note)};
+                             .benchmark_note = note_paragraphs(note) + builds.paragraph,
+                             .row_words = build_words(host, builds)};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
     if (!table) {
@@ -3398,6 +5614,9 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
             check_marks("the benchmarks of " + std::string(label), *table, marked, note.texts);
         !checked) {
       return std::unexpected(checked.error());
+    }
+    if (auto lined = check_second_rows(label, *table, host, builds); !lined) {
+      return std::unexpected(lined.error());
     }
     out +=
         "\n### Benchmarks\n\nA row's build is its file's `simd_cmake_target` and instruction set "
@@ -3663,8 +5882,11 @@ bool holds_name(const ResultsEntry& later, std::string_view name, const Retired&
 // a report table, or all its benchmarks, when `other` holds each of its benchmark names or a
 // successor of it (a file that holds only some of them replaces nothing). Empty if nothing.
 std::string rerun_of(const ResultsEntry& entry, const ResultsEntry& other, const Retired& retired) {
+  // A build is its simd_cmake_target and its cxx_flags: registered run 5's second build shares the
+  // first's target and differs in its flags alone, and runs again nothing of the first.
   if (&other == &entry ||
       other.file.required("simd_cmake_target") != entry.file.required("simd_cmake_target") ||
+      other.file.value("cxx_flags") != entry.file.value("cxx_flags") ||
       other.file.required("claim") != entry.file.required("claim") ||
       !(other.file.required("run_started_at") > entry.file.required("run_started_at"))) {
     return {};
@@ -4699,23 +6921,328 @@ std::string run_conditions_cell(const VerdictRow& row, const Hosts& hosts,
   return out.empty() ? "-" : cell(out);
 }
 
+// A row citing a file of the second build: each such file's link followed by "(vectorisers
+// off)", and the note's first words that no verdict rests on that build's rows.
+struct SecondBuildWords {
+  std::string files;
+  std::string note;
+};
+
+SecondBuildWords second_build_words(const VerdictRow& row, const Builds& builds) {
+  if (row.basis != "files" || std::ranges::none_of(row.files, [&](const std::string& path) {
+        return is_second_build(builds, row.host, path);
+      })) {
+    return {.files = files_cell(row), .note = {}};
+  }
+  std::string files;
+  for (const std::string& path : row.files) {
+    files += files.empty() ? "" : ", ";
+    files += file_link(row.host, path.substr(path.rfind('/') + 1));
+    if (is_second_build(builds, row.host, path)) {
+      files += " (";
+      files += kOffWords;
+      files += ')';
+    }
+  }
+  return {.files = files,
+          .note = "no verdict rests on the second build's rows (" + std::string(kOffWords) + ")"};
+}
+
+// The figures printed from registered run 5's summaries, which the tool copies as written.
+std::vector<std::string> run_figures(const HostRuns& runs) {
+  std::vector<std::string> out;
+  for (const auto& [label, run] : runs) {
+    for (const auto& [row, figures] : run.figures) {
+      out.push_back(figures);
+    }
+  }
+  return out;
+}
+
+// What the summary of a row's host says beside the row (`words`: why, or figures), or empty.
+std::string_view run_words(const HostRuns& runs, const VerdictRow& row,
+                           std::map<const VerdictRow*, std::string> RunRecords::* words) {
+  const auto host = runs.find(row.host);
+  if (host == runs.end()) {
+    return {};
+  }
+  const auto& by_row = host->second.*words;
+  const auto found = by_row.find(&row);
+  return found == by_row.end() ? std::string_view() : std::string_view(found->second);
+}
+
+// `part` after the note's other parts, "; " between.
+void append_part(std::string& note, std::string_view part) {
+  if (part.empty()) {
+    return;
+  }
+  if (!note.empty()) {
+    note += "; ";
+  }
+  note += part;
+}
+
+// --- results/unsteady-sentences.csv: what BENCHMARKS.md, a page by hand, does with each unsteady
+// row of a file a verdict row cites ---
+
+constexpr std::string_view kUnsteadySheet = "results/unsteady-sentences.csv";
+constexpr std::string_view kUnsteadyHeader = "target,host,file,row,kind,words";
+
+struct UnsteadySentence {
+  std::string target;
+  std::string host;
+  std::string file;  // results/<host>/<name>
+  std::string row;   // its benchmark name
+  std::string kind;  // marked: words of a Measured line, the row's mark among them; not-read: why
+  std::string words;
+};
+
+// A line of the sheet split at its first five commas, the words the rest; none if it has fewer
+// than six fields.
+std::optional<UnsteadySentence> sheet_fields(std::string_view line) {
+  std::array<std::string, 5> fields;
+  for (std::string& field : fields) {
+    const std::size_t comma = line.find(',');
+    if (comma == std::string_view::npos) {
+      return std::nullopt;
+    }
+    field = line.substr(0, comma);
+    line.remove_prefix(comma + 1);
+  }
+  return UnsteadySentence{.target = std::move(fields[0]),
+                          .host = std::move(fields[1]),
+                          .file = std::move(fields[2]),
+                          .row = std::move(fields[3]),
+                          .kind = std::move(fields[4]),
+                          .words = std::string(line)};
+}
+
+// Whether `row` is a second row for a row of `rows` (the same row of one file under one target and
+// host): refused where either is not-read or both give the same words.
+bool repeats_sheet_row(const std::vector<UnsteadySentence>& rows, const UnsteadySentence& row) {
+  return std::ranges::any_of(rows, [&row](const UnsteadySentence& other) {
+    const bool same = other.target == row.target && other.host == row.host &&
+                      other.file == row.file && other.row == row.row;
+    return same && (other.kind == "not-read" || row.kind == "not-read" || other.words == row.words);
+  });
+}
+
+std::expected<std::vector<UnsteadySentence>, std::string> parse_unsteady_sentences(
+    std::string_view text) {
+  std::vector<UnsteadySentence> rows;
+  bool header_seen = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string where = std::string(kUnsteadySheet) + ": line " + std::to_string(number);
+    if (!header_seen) {
+      if (line != kUnsteadyHeader) {
+        return std::unexpected(where + " is not the header");
+      }
+      header_seen = true;
+      continue;
+    }
+    auto row = sheet_fields(line);
+    if (!row) {
+      return std::unexpected(where + " has fewer than six fields");
+    }
+    if (!is_target_id(row->target) || !is_known_host(row->host) ||
+        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||
+        (row->kind != "marked" && row->kind != "not-read")) {
+      return std::unexpected(where +
+                             ": not a target, a host, a file of its folder, a row, marked or "
+                             "not-read, and words");
+    }
+    if (repeats_sheet_row(rows, *row)) {
+      return std::unexpected(where + ": a second row for " + row->row + " of " + row->file +
+                             " under " + row->target + " on " + row->host);
+    }
+    rows.push_back(std::move(*row));
+  }
+  if (!text.empty() && !header_seen) {
+    return std::unexpected(std::string(kUnsteadySheet) + " has no header");
+  }
+  return rows;
+}
+
+const ResultsEntry* cited_entry(const Hosts& hosts, std::string_view host, std::string_view path) {
+  const auto found = hosts.find(host);
+  if (found == hosts.end()) {
+    return nullptr;
+  }
+  const std::string_view name = path.substr(path.rfind('/') + 1);
+  const auto entry = std::ranges::find(found->second.results, name, &ResultsEntry::name);
+  return entry == found->second.results.end() ? nullptr : &*entry;
+}
+
+// One row of results/unsteady-sentences.csv held: it is of an unsteady row of a file a verdict
+// row of its target and host cites; if `marked`, its words carry the row's mark and stand on a
+// Measured line of that target and host. Refused otherwise.
+std::expected<void, std::string> hold_sheet_row(const UnsteadySentence& s,
+                                                const std::vector<VerdictRow>& rows,
+                                                const Hosts& hosts,
+                                                const std::vector<MeasuredLine>& lines) {
+  const std::string at = std::string(kUnsteadySheet) + ": " + s.row + " of " + s.file + " under " +
+                         s.target + " on " + s.host;
+  const bool cited = std::ranges::any_of(rows, [&s](const VerdictRow& r) {
+    return r.target == s.target && r.host == s.host && r.basis == "files" &&
+           std::ranges::find(r.files, s.file) != r.files.end();
+  });
+  const ResultsEntry* entry = cited_entry(hosts, s.host, s.file);
+  if (!cited || entry == nullptr) {
+    return std::unexpected(at + ": no verdict row of " + s.target + " on " + s.host +
+                           " cites that file");
+  }
+  const auto cv = entry->cv.find(s.row);
+  const std::string words = cv == entry->cv.end() ? std::string() : unsteady_words(cv->second);
+  if (words.empty()) {
+    return std::unexpected(at + ": not an unsteady row of that file");
+  }
+  if (s.kind != "marked") {
+    return {};
+  }
+  if (!s.words.contains("(" + words + ")")) {
+    return std::unexpected(at + ": the words do not carry the row's mark \"(" + words + ")\"");
+  }
+  const bool on_line = std::ranges::any_of(lines, [&s](const MeasuredLine& l) {
+    return l.target == s.target && std::ranges::find(l.hosts, s.host) != l.hosts.end() &&
+           l.text.contains(s.words);
+  });
+  if (!on_line) {
+    return std::unexpected(at + ": no Measured line of " + s.target + " on " + s.host +
+                           " in BENCHMARKS.md holds \"" + s.words + "\"");
+  }
+  return {};
+}
+
+// What the note of verdict row `row` says of unsteady row `name` (its mark's words `words`) of the
+// file at `path`: the row, its cv, and what its sheet row says BENCHMARKS.md does with it. A met
+// or missed row's unsteady row with no sheet row is refused.
+std::expected<std::string, std::string> unsteady_part(const VerdictRow& row,
+                                                      const std::string& path,
+                                                      const std::string& name,
+                                                      const std::string& words,
+                                                      const std::vector<UnsteadySentence>& sheet) {
+  const auto listed = std::ranges::find_if(sheet, [&](const UnsteadySentence& s) {
+    return s.target == row.target && s.host == row.host && s.file == path && s.row == name;
+  });
+  if (listed == sheet.end() && is_judged(row)) {
+    return std::unexpected(std::string(kUnsteadySheet) + " has no row for " + name + " of " + path +
+                           " (" + words + "), a file the " + row.verdict + " row of " + row.target +
+                           " on " + row.host + " cites");
+  }
+  std::string part = "`" + name + "` of " + path.substr(path.rfind('/') + 1) + " (" + words + ")";
+  if (listed != sheet.end()) {
+    part += listed->kind == "marked"
+                ? ", marked where BENCHMARKS.md gives a figure of it"
+                : ", no figure of it on BENCHMARKS.md's line: " + cell(listed->words);
+  }
+  return part;
+}
+
+// The parts (unsteady_part) for every unsteady row of the files verdict row `row` cites, joined by
+// "; ", or empty.
+std::expected<std::string, std::string> row_unsteady_parts(
+    const VerdictRow& row, const Hosts& hosts, const std::vector<UnsteadySentence>& sheet) {
+  std::string parts;
+  for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
+    const ResultsEntry* entry = cited_entry(hosts, row.host, path);
+    for (const auto& [name, cv] : entry == nullptr ? decltype(entry->cv){} : entry->cv) {
+      const std::string words = unsteady_words(cv);
+      if (words.empty()) {
+        continue;
+      }
+      const auto one = unsteady_part(row, path, name, words, sheet);
+      if (!one) {
+        return std::unexpected(one.error());
+      }
+      parts += parts.empty() ? "" : "; ";
+      parts += *one;
+    }
+  }
+  return parts;
+}
+
+// Each verdict row that cites a file with an unsteady row -> the part of its note that names each
+// such row with its cv, and what BENCHMARKS.md does with it. Every sheet row is held
+// (hold_sheet_row), and a met or missed row's every such unsteady row has its sheet row. Refused
+// otherwise.
+std::expected<std::map<const VerdictRow*, std::string>, std::string> unsteady_notes(
+    const DocsInputs& inputs, const std::vector<VerdictRow>& rows, const Hosts& hosts,
+    const std::vector<MeasuredLine>& lines) {
+  const auto sheet = parse_unsteady_sentences(inputs.unsteady_sentences);
+  if (!sheet) {
+    return std::unexpected(sheet.error());
+  }
+  for (const UnsteadySentence& s : *sheet) {
+    if (const auto held = hold_sheet_row(s, rows, hosts, lines); !held) {
+      return std::unexpected(held.error());
+    }
+  }
+  std::map<const VerdictRow*, std::string> out;
+  for (const VerdictRow& row : rows) {
+    const auto part = row_unsteady_parts(row, hosts, *sheet);
+    if (!part) {
+      return std::unexpected(part.error());
+    }
+    if (!part->empty()) {
+      out[&row] = "a file it cites has an unsteady row: " + *part;
+    }
+  }
+  return out;
+}
+
+// The count of unsteady rows, said once on the page with what the mark is and is not.
+std::string unsteady_paragraph(const Hosts& hosts) {
+  std::size_t count = 0;
+  for (const auto& [label, host] : hosts) {
+    for (const ResultsEntry& e : host.results) {
+      count += static_cast<std::size_t>(std::ranges::count_if(
+          e.cv, [](const auto& row) { return !unsteady_words(row.second).empty(); }));
+    }
+  }
+  return "Unsteady rows: " + count_of(count, "timing row") +
+         " of the results files on these pages " + (count == 1 ? "has" : "have") + " a cv of " +
+         format("%g", kUnsteadyCv * 100.0) +
+         "% or more, Google Benchmark's coefficient of variation of the row's real time over its "
+         "repetitions, read from the file. Each is marked \"(unsteady, cv X.X%)\" after its name "
+         "in its host's tables, beside every figure the pages derive from its times, and on every "
+         "verdict row citing its file. The " +
+         format("%g", kUnsteadyCv * 100.0) +
+         "% line was set after these rows were seen. The mark withdraws no row and changes no "
+         "verdict.\n";
+}
+
 std::string verdicts_table(const std::vector<VerdictRow>& rows,
                            const std::map<std::string, TargetLink, std::less<>>& links,
-                           const Hosts& hosts, const Conditions& conditions,
-                           const Remeasure& notes) {
+                           const Hosts& hosts, const Conditions& conditions, const Remeasure& notes,
+                           const Builds& builds, const HostRuns& runs,
+                           const std::map<const VerdictRow*, std::string>& unsteady) {
   std::string out =
       "| target | host | condition | verdict | runs | headline row | files | run conditions | "
       "note |\n|---|---|---|---|---|---|---|---|---|\n";
   for (const VerdictRow& row : rows) {
     const auto marks = notes.rows.find(&row);
+    const SecondBuildWords second = second_build_words(row, builds);
     std::string note = marks == notes.rows.end() ? std::string() : marks->second;
+    if (!second.note.empty()) {
+      note += (note.empty() ? "" : "; ") + second.note;
+    }
+    append_part(note, run_words(runs, row, &RunRecords::why));
     if (!row.note.empty()) {
       note += (note.empty() ? "" : "; ") + cell(row.note);
+    }
+    append_part(note, run_words(runs, row, &RunRecords::figures));
+    if (const auto marked = unsteady.find(&row); marked != unsteady.end()) {
+      append_part(note, marked->second);
     }
     out += "| " + target_link(row.target, links) + " | " + row.host + " | " +
            (row.condition.empty() ? "-" : cell(row.condition)) + " | " + verdict_cell(row) + " | " +
            runs_cell(row) + " | " + (row.headline.empty() ? "-" : "`" + row.headline + "`") +
-           " | " + files_cell(row) + " | " + run_conditions_cell(row, hosts, conditions) + " | " +
+           " | " + second.files + " | " + run_conditions_cell(row, hosts, conditions) + " | " +
            (note.empty() ? "-" : note) + " |\n";
   }
   return out;
@@ -4853,7 +7380,9 @@ Repeated repeated_in_counts(const std::vector<VerdictRow>& rows,
 
 // Every number of the pages by kind. `computed` holds the pieces made from results and reference
 // files alone, but for the runs' conditions in words, which are counted apart wherever they are.
+// `copied` holds the figures printed from registered run 5's summaries, counted apart.
 std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::string>& computed,
+                                       const std::vector<std::string>& copied,
                                        const std::vector<std::string>& counts,
                                        const std::vector<VerdictRow>& rows,
                                        const Conditions& conditions) {
@@ -4905,6 +7434,11 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
                  .held = true,
                  .by = "counted from faults/manifest.json by kind and by system",
                  .numbers = count_numbers(docs.fault_count)});
+  out.push_back(tally("registered run 5's figures, copied from each host's summary", true,
+                      "copied as written from `records/simd-rerun-summary.txt`, which "
+                      "`scripts/simd_rerun_verdict.py --check` recomputes from the run's files "
+                      "under ctest; this tool recomputes none of them",
+                      copied));
   std::size_t counted = 0;
   for (const InventoryRow& row : out) {
     counted += row.numbers;
@@ -4918,8 +7452,21 @@ std::vector<InventoryRow> inventory_of(const Docs& docs, const std::vector<std::
   return out;
 }
 
+// The numbers of BENCHMARKS.md's covered lines, a page by hand, by kind.
+std::vector<InventoryRow> hand_inventory_of(const FigureCounts& figures) {
+  return {{.kind = "BENCHMARKS.md's figures of registered run 5, read from results files",
+           .held = true,
+           .by = "each read as written by its row of results/benchmarks-figures.csv",
+           .numbers = figures.read},
+          {.kind = "BENCHMARKS.md's figures of registered run 5, given as literals",
+           .held = false,
+           .by = "results/benchmarks-figures.csv gives each one's reason; no file is read",
+           .numbers = figures.literal}};
+}
+
 // RESULTS.md's last section: what --check holds and does not read, and the inventory of numbers.
-std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& inventory) {
+std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& inventory,
+                          const std::vector<InventoryRow>& hand) {
   std::size_t reportable = 0;
   std::size_t exported = 0;
   for (const auto& [label, host] : hosts) {
@@ -4940,44 +7487,155 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "verdict row against BENCHMARKS.md's \"Measured\" lines, by target, host and the words it "
       "quotes in `results/stated.csv`, and against the headline row it names; that each file, "
       "test and curated file a row names exists; that each run of `results/run_conditions.csv` "
-      "spans the files it counts; and each results file's stamp, re-read as the stamp wrote it. "
+      "spans the files it counts, those moved to a host's `replaced/` folder among them; and "
+      "each results file's stamp, re-read as the stamp wrote it. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "
       "a mark on every printed row of that binary's results files at the commit that "
       "`scripts/measured_sources.csv` gives its source and on every verdict row that cites one, "
       "and on no other row; each mark's words once under its table, their figures read from the "
       "committed summary or compiler record the note's row names; the counts' line of the "
       "targets being measured again; and, for a source measured again, a note for it, a mark on "
-      "every row of that binary on each host that waits, and a file of the new commit on each "
-      "host that does not. A file is that binary's when its header has the three keys "
+      "every row of that binary on each host that waits, whose files of the binary are all of "
+      "the measured commit, and, on each host that does not, a file "
+      "of the new commit, every file of the binary among its results of that commit, and "
+      "those of the earlier commit in its `replaced/` folder, which holds nothing else, with the "
+      "sentence that says so, from that host's replaced row; once the source is timed again, "
+      "every file of the binary among the results of a host with its replaced row is of the "
+      "commit the source is pinned to. A file is that binary's when its header has the "
+      "three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
+      "Each folder of a host is counted, and its sentence names each file of it that the pages "
+      "read, with what reads it, generated from what the tool reads to make them. "
+      "It holds a host's summary of registered run 5 (`records/simd-rerun-summary.txt`), "
+      "required once the host has files of the corrected SIMD bench: "
+      "that it is of that host, names its binary's hash and is of the commit of the host's files "
+      "of the corrected SIMD bench, with its step record of that binary beside it; that each "
+      "step record is of its host, of that commit and of the commit "
+      "`scripts/measured_sources.csv` pins `bench/simd_bench.cpp` to, and names its binary's "
+      "hash; each step "
+      "record's withdrawn steps, printed "
+      "with the record's reasons, and no file of a withdrawn step; and, for each target the "
+      "summary judges on that host, the one row of the condition it judges (RNG-4's \"47 "
+      "scalar\", RNG-1's row with no condition), with the summary's word, citing the run's "
+      "`-novec` file and, when that step ran, its `-plain` file, or, where the summary does not "
+      "judge, with neither met nor missed and the page's why beside it alone; no split or marked "
+      "row of the target there, and no other met or missed row but RNG-4's stretch, whose "
+      "condition begins \"stretch\" and whose files of the run are the widest lanes' file of "
+      "the inverse normal alone, judged as before, the widest being the lane ceiling the run's "
+      "files give; that file is there, or the step record names its step withdrawn, and then "
+      "the stretch row has neither met nor missed and the page gives the step and the record's "
+      "reason beside it. "
+      "A verdict row citing a file of registered run 5 holds no number in its note and nothing "
+      "in its withdrawn and rerun cells, and on a host with its summary the row of the condition "
+      "the summary judges holds no number in its note whether or not it cites one; the figures "
+      "beside the summary's judged rows and beside SIMD-1's row are printed from the summary, "
+      "each ratio it does not judge with its mark and reason, but a pricing workload's ratio "
+      "over the scalar with the vectorisers off where the page does not publish the second "
+      "build's rows: there the ratio over the first build's scalar stands alone with the "
+      "page's why, and the "
+      "summary does not give that ratio as a number, nor, where the page publishes those "
+      "rows, leave it unjudged for the record of the second build's pricer unit; and a "
+      "judged row's with its "
+      "loops' lines of the compiler's record as the summary copies them, beside a link to "
+      "that record, which the summary names and which is in the host's `records/` and of its "
+      "binary. "
+      "Where a judged row's plain step was withdrawn, the row gives the step record's reason "
+      "and \"not judged\", says that no time of the plain build was measured on the host, and "
+      "gives plain's loop line from the compiler's record of the plain build, which is made "
+      "whether or not the step ran; a summary whose copy of that record holds no line for that "
+      "loop is refused. "
+      "It holds each unsteady row's mark, its cv read from its file: after the row's name in "
+      "its host's tables, beside every figure the pages derive from its times, and on every "
+      "verdict row citing its file; and a host's summary of registered run 5 says unsteady of "
+      "exactly the rows of the run's files that the tool reads as unsteady. Each unsteady row "
+      "of a file a met or missed row cites has its row in `results/unsteady-sentences.csv`: "
+      "the words of a \"Measured\" line of that target and host in BENCHMARKS.md that carry "
+      "its mark with that cv, or why no such line gives a figure of it, printed beside the "
+      "verdict row. "
+      "In BENCHMARKS.md, in the section of a target whose figures on a host are registered run "
+      "5's (a row of the target there cites a file of the run, or the target is RNG-4 or RNG-1 "
+      "and the host has its summary), from the target's `###` heading to the next `#`, `##` "
+      "or `###` heading (a heading is a line that begins with one to six `#` and then a space, "
+      "a tab or its end), each line that names the host, in backticks or not, beside \"/\" or "
+      "any other mark, is read, not read or refused. A list item (\"- \", \"* \", \"+ \" or "
+      "\"N. \", at any depth) of one line naming the host in backticks of its own is read: it "
+      "has every number in a row of "
+      "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
+      "a literal with its reason, counted below as held by none. A paragraph line (in the first "
+      "column, beginning with a letter, a backtick or \"[\", under a blank line, a heading or "
+      "another paragraph line) or a table row (\"|\" in the first column, under a blank line, a "
+      "heading, a paragraph line or another table row) is not read. Every other line naming the "
+      "host there is refused: a line under a list item, indented or not, a line in a code fence "
+      "(from a run of three or more backticks or tildes indented at most three spaces to a run "
+      "of the same character at least as long, indented at most three spaces, with nothing "
+      "after it) or a quote, a heading, an item with another marker. A list item of such a "
+      "section that writes that host's label outside backticks is refused, a host being "
+      "named in backticks of its own or in a path under the host's `results/` folder, and so "
+      "is one with an odd number of backticks. "
       "It holds the README's count of the faults, read from `faults/manifest.json` by kind and "
       "by the system a fault is marked for, and each fault-injection report's counts, from its "
       "lines, the faults for another system counted apart from those run. "
       "It does not read: the README's sentences by hand on the faults after their count, on how "
       "a fault is run and on the full runs and what they caught; "
+      "a figure of an unsteady row in BENCHMARKS.md on a line that "
+      "`results/unsteady-sentences.csv` does not list, or rounded otherwise or combined with "
+      "other rows, and the reason that table gives where no line reads the row, which it "
+      "prints and does not judge; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
-      "`results/run_conditions.csv`; the notes, "
+      "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
+      "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
+      "figures and verdicts of a host's summary of registered run 5, which it takes as written "
+      "(`scripts/simd_rerun_verdict.py --check` recomputes them from the run's files under "
+      "ctest), and the summary's reason for not judging the ratio over the second build's "
+      "rows where the page gives its own why; the "
+      "words of a note on a row citing a file of registered run 5; the notes, "
       "and the withdrawn and rerun figures, of `results/verdicts.csv`; BENCHMARKS.md beyond its "
-      "headings and the words the rows quote; what a test row's tests assert, or whether they "
+      "headings, the words the rows quote and the lines `results/benchmarks-figures.csv` covers, "
+      "so neither a line of a covered section that names no host, nor a paragraph line or a "
+      "table row there that names one, nor any text outside those sections; "
+      "a heading written by underlining its text with `=` or `-`, whose text is read as a "
+      "paragraph line, ending no section; the destination of "
+      "a link in those sections, from \"](\" to the next \")\", which is not read for numbers "
+      "and, holding no space, not for a host's name, where the link is outside every code span "
+      "and its \"[\" is not escaped; the reason a `literal` "
+      "row of that table gives, which it does not judge (a "
+      "literal is a figure that no file holds); whether the file a read row of that table names "
+      "is the file its sentence is about (the row is held to the file it names); a figure of "
+      "registered run 5 written in words, since the check counts numbers in digits; a figure of "
+      "the run in the note of a row that cites no file of the run, but for the row a summary "
+      "judges on a host with its summary; "
+      "what a test row's tests assert, or whether they "
       "pass, which ctest checks; a curated file's figures against the run they came from; and "
       "whether an exported tree's contents are those of the commit it names. Of the " +
       std::to_string(reportable) + " reportable results files, " + std::to_string(exported) +
       " were run from an exported tree (`tree_state: exported`), whose commit the stamp takes "
       "from the tree's `COMMIT` file.\n\n"
       "Every number on the two generated pages, by kind (`aadp_results_table --docs . "
-      "--inventory` prints the same):\n\n"
-      "| numbers | kind | held by a check | how |\n|---|---|---|---|\n";
+      "--inventory` prints the same):\n\n";
   std::size_t held = 0;
   std::size_t unheld = 0;
-  for (const InventoryRow& row : inventory) {
-    (row.held ? held : unheld) += row.numbers;
-    out += "| " + std::to_string(row.numbers) + " | " + row.kind + " | " +
-           (row.held ? "yes" : "no") + " | " + row.by + " |\n";
-  }
-  return out + "\nHeld by a check: " + std::to_string(held) +
-         "; held by none: " + std::to_string(unheld) + ".\n";
+  const auto table = [&out](const std::vector<InventoryRow>& rows, std::size_t& yes,
+                            std::size_t& no) {
+    out += "| numbers | kind | held by a check | how |\n|---|---|---|---|\n";
+    for (const InventoryRow& row : rows) {
+      (row.held ? yes : no) += row.numbers;
+      out += "| " + std::to_string(row.numbers) + " | " + row.kind + " | " +
+             (row.held ? "yes" : "no") + " | " + row.by + " |\n";
+    }
+  };
+  table(inventory, held, unheld);
+  out += "\nHeld by a check: " + std::to_string(held) +
+         "; held by none: " + std::to_string(unheld) +
+         ".\n\nThe numbers of a page by hand, BENCHMARKS.md, on the lines "
+         "`results/benchmarks-figures.csv` covers, are on neither generated page and are counted "
+         "apart:\n\n";
+  std::size_t read = 0;
+  std::size_t literal = 0;
+  table(hand, read, literal);
+  return out + "\nOn BENCHMARKS.md's covered lines, read from a file: " + std::to_string(read) +
+         "; given as literals, held by none: " + std::to_string(literal) + ".\n";
 }
 
 std::expected<Runs, std::string> read_runs(const HeadlineSpec& spec, const DocsInputs& inputs) {
@@ -5062,6 +7720,11 @@ std::expected<std::vector<FolderRow>, std::string> parse_folders(std::string_vie
     if (std::ranges::find(rows, row.folder, &FolderRow::folder) != rows.end()) {
       return std::unexpected(at + "a second row for " + row.folder);
     }
+    if (row.folder == kReplacedFolder) {
+      return std::unexpected(at +
+                             "replaced/ is a host's by its replaced row of "
+                             "results/remeasure-notes.csv, and its sentence is generated");
+    }
     rows.push_back(std::move(row));
   }
   if (!header) {
@@ -5078,6 +7741,10 @@ std::expected<void, std::string> add_folders(const DocsInputs& inputs, Hosts& ho
     return std::unexpected(rows.error());
   }
   for (const DocsFolder& folder : inputs.folders) {
+    if (folder.name == kReplacedFolder) {
+      hosts[folder.host_dir].replaced_folder = true;  // described by its host's replaced row
+      continue;
+    }
     const auto row = std::ranges::find(*rows, folder.name, &FolderRow::folder);
     if (row == rows->end()) {
       return std::unexpected("results/" + folder.host_dir + "/" + folder.name +
@@ -5098,6 +7765,11 @@ std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
       return std::unexpected(added.error());
     }
   }
+  for (const DocsFile& file : inputs.replaced) {
+    if (auto added = add_file(file, hosts, true); !added) {
+      return std::unexpected(added.error());
+    }
+  }
   if (auto folders = add_folders(inputs, hosts); !folders) {
     return std::unexpected(folders.error());
   }
@@ -5112,18 +7784,48 @@ std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
 
 namespace {
 
+// Every committed file under a host's folders that the pages take words or figures from: the
+// note's files and the run's records, each with what reads it.
+FileReads files_read(const Remeasure& notes, const Builds& builds, const HostRuns& runs) {
+  FileReads out;
+  const auto add = [&out](const FileReads& reads) {
+    for (const auto& [path, words] : reads) {
+      auto [at, added] = out.try_emplace(path, words);
+      if (!added) {
+        at->second += ", and " + words;
+      }
+    }
+  };
+  for (const auto& [label, note] : notes.hosts) {
+    add(note.reads);
+  }
+  for (const auto& [label, built] : builds) {
+    add(built.reads);
+  }
+  for (const auto& [label, run] : runs) {
+    add(run.reads);
+  }
+  return out;
+}
+
 // Each host's section of RESULTS.md, with its registered files' links and its rows' marks; a
 // section that speaks of prediction is refused.
 std::expected<std::vector<std::string>, std::string> host_sections(
     const Hosts& hosts, const Conditions& conditions, const std::vector<VerdictRow>& verdicts,
-    const RegisteredFiles& registered, const Remeasure& notes) {
+    const RegisteredFiles& registered, const Remeasure& notes, const Builds& builds,
+    const HostRuns& runs) {
   std::vector<std::string> out;
+  const FileReads reads = files_read(notes, builds, runs);
   for (const auto& [label, host] : hosts) {
     const auto files = registered.find(label);
     const auto marks = notes.hosts.find(label);
+    const auto built = builds.find(label);
+    const auto run = runs.find(label);
     auto section = host_section(label, host, conditions, verdicts,
                                 files == registered.end() ? FileLinks{} : files->second,
-                                marks == notes.hosts.end() ? HostNote{} : marks->second);
+                                marks == notes.hosts.end() ? HostNote{} : marks->second,
+                                built == builds.end() ? HostBuilds{} : built->second, reads,
+                                run == runs.end() ? std::string_view{} : run->second.steps);
     if (!section) {
       return std::unexpected(section.error());
     }
@@ -5173,6 +7875,24 @@ std::expected<std::string, std::string> cited_commits_sentence(
               : "the commits of this history with the same trees: " + joined(pairs)) +
          ".";
 }
+
+namespace {
+
+// The words of the marks the verdict rows carry, then, when the commits those words name have
+// rows of scripts/commit_ids.csv (its text in commit_ids), the sentence that names them.
+std::expected<std::string, std::string> notes_and_commits(const Remeasure& notes,
+                                                          std::string_view commit_ids) {
+  std::vector<std::string> noted_commits;
+  std::string table_notes = verdict_notes(notes, noted_commits);
+  const auto cited = cited_commits_sentence(noted_commits, commit_ids);
+  if (!cited) {
+    return std::unexpected(cited.error());
+  }
+  table_notes += cited->empty() ? "" : "\n" + *cited + "\n";
+  return table_notes;
+}
+
+}  // namespace
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   auto spec = parse_headline_spec(inputs.spec);
@@ -5238,20 +7958,29 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!remeasured) {
     return std::unexpected(remeasured.error());
   }
+  const auto builds = two_builds(inputs, hosts, *verdicts);
+  if (!builds) {
+    return std::unexpected(builds.error());
+  }
+  const auto recorded = run_records(inputs, hosts, *verdicts, *builds);
+  const auto figures = recorded.and_then(
+      [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
+  const auto unsteady = figures.and_then(
+      [&](const auto&) { return unsteady_notes(inputs, *verdicts, hosts, lines); });
+  const auto table_notes = unsteady.and_then(
+      [&](const auto&) { return notes_and_commits(*remeasured, inputs.commit_ids); });
+  if (!table_notes) {
+    return std::unexpected(table_notes.error());
+  }
   const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
   const std::string readme_counts = count_line(*verdicts, *links, hosts, *remeasured);
   const std::string page_counts = verdict_counts(*verdicts, *links, hosts, *remeasured, true);
   const std::string readme_table = first_screen(spec->rows, cells);
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
-  const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured);
-  std::vector<std::string> noted_commits;
-  std::string table_notes = verdict_notes(*remeasured, noted_commits);
-  const auto cited = cited_commits_sentence(noted_commits, inputs.commit_ids);
-  if (!cited) {
-    return std::unexpected(cited.error());
-  }
-  table_notes += cited->empty() ? "" : "\n" + *cited + "\n";
+  const std::string unsteady_count = unsteady_paragraph(hosts);
+  const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured,
+                                           *builds, *recorded, *unsteady);
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
       !marked) {
     return std::unexpected(marked.error());
@@ -5263,13 +7992,19 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   Docs docs{.headline = readme_table + "\n" + readme_counts,
             .fault_count = std::move(*fault_count),
             .results_md = std::string(kResultsIntro) + page_table + "\n" + note +
-                          "\n## Verdicts\n\n" + page_counts + "\n" + table + table_notes + "\n" +
-                          oracle_runs,
+                          "\n## Verdicts\n\n" + page_counts + "\n" + unsteady_count + "\n" + table +
+                          *table_notes + "\n" + oracle_runs,
             .inventory = {},
+            .hand_inventory = hand_inventory_of(*figures),
             .counts = readme_counts,
             .figures = headline_figures(spec->rows, cells)};
-  std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs, table_notes};
-  const auto sections = host_sections(hosts, *conditions, *verdicts, *registered, *remeasured);
+  std::vector<std::string> computed = {readme_table, page_table,   note,
+                                       oracle_runs,  *table_notes, unsteady_count};
+  std::ranges::transform(*unsteady, std::back_inserter(computed),
+                         [](const auto& row) { return row.second; });
+  const std::vector<std::string> copied = run_figures(*recorded);
+  const auto sections =
+      host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds, *recorded);
   if (!sections) {
     return std::unexpected(sections.error());
   }
@@ -5282,10 +8017,12 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::vector<std::string> counts = {readme_counts, page_counts};
   Docs whole = docs;
   for (int pass = 0; pass < 2; ++pass) {
-    whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
-    whole.inventory = inventory_of(whole, computed, counts, *verdicts, *conditions);
+    whole.results_md =
+        docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
+    whole.inventory = inventory_of(whole, computed, copied, counts, *verdicts, *conditions);
   }
-  whole.results_md = docs.results_md + "\n" + check_section(hosts, whole.inventory);
+  whole.results_md =
+      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
   if (auto screen = check_first_screen(whole.headline); !screen) {
     return std::unexpected(screen.error());
   }

@@ -301,7 +301,8 @@ struct DocsFile {
   std::string text;
 };
 
-// A folder under results/<host>/: the pages read none of its files, and say what it holds.
+// A folder under results/<host>/: the pages say what it holds, and name each of its files they
+// read (run_records, note_files) with what reads it.
 struct DocsFolder {
   std::string host_dir;
   std::string name;
@@ -311,8 +312,12 @@ struct DocsFolder {
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
-  std::string run_conditions;           // results/run_conditions.csv
-  std::string stated;                   // results/stated.csv
+  std::string run_conditions;  // results/run_conditions.csv
+  std::string stated;          // results/stated.csv
+  // results/unsteady-sentences.csv, empty when the tree has none: for each unsteady row of a
+  // file a verdict row cites, the hand sentence of BENCHMARKS.md that gives a figure of it with
+  // its mark (`marked`), or why no hand sentence reads it (`not-read`).
+  std::string unsteady_sentences;
   std::vector<std::string> tests;       // test_names of every source file under tests/
   std::vector<std::string> references;  // "references/<name>", every file under references/
   std::string folders_table;            // results/folders.csv
@@ -335,6 +340,20 @@ struct DocsInputs {
   // the rewrite that a tracked file cites, the commit of this history with the same tree. The
   // notes' commits that have a row are named with theirs under the notes.
   std::string commit_ids;
+  // The records of registered run 5 in results/<host>/records/ that the pages read, by path: each
+  // step record (simd-rerun-steps-<stamp>.txt), each record of the second build's pricer unit
+  // (unit-vectorisation-pricer-<stamp>.txt), each compiler's record of the bench's loops
+  // (simd-vectorisation-<stamp>.txt) and the run's summary (simd-rerun-summary.txt).
+  std::map<std::string, std::string, std::less<>> run_records;
+  // results/benchmarks-figures.csv, when the tree has it: BENCHMARKS.md's figures of registered
+  // run 5, in results/writeup-figures.csv's schema and kinds; and every .txt file under results/,
+  // by its path from the root, which its rows may read.
+  std::optional<std::string> benchmarks_figures;
+  std::map<std::string, std::string, std::less<>> figure_files;
+  // The files of each host's replaced/ folder: a binary's files at the commit a registered run
+  // measured again, moved there when that host's new files were placed (results/
+  // remeasure-notes.csv, form replaced). No row of a table shows them.
+  std::vector<DocsFile> replaced;
 };
 
 // The paths of the committed files that the rows of results/remeasure-notes.csv read, for the
@@ -388,6 +407,9 @@ struct Docs {
   // Every number of headline, fault_count and results_md by kind; the last row is the
   // generator's own text, what no other row counts, so the rows add up to every number on them.
   std::vector<InventoryRow> inventory;
+  // The numbers of BENCHMARKS.md, a page by hand, on the lines results/benchmarks-figures.csv
+  // covers: on neither generated page, so counted apart from them.
+  std::vector<InventoryRow> hand_inventory;
   std::string counts;                   // the line of every target's counts by machine
   std::vector<HeadlineFigure> figures;  // every computed headline row
 };

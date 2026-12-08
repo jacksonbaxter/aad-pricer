@@ -1,0 +1,23 @@
+# For each unsteady row (Google Benchmark's cv of its real time 5% or more) of a results file
+# that a verdict row of results/verdicts.csv cites, what BENCHMARKS.md, a page by hand, does with
+# it: `marked`, words of a "Measured" line of that target and host that give a figure of the row
+# and carry its mark "(unsteady, cv X.X%)" with the cv the tool reads in the file; or `not-read`,
+# why no such line gives a figure of it. Read by aadp_results_table --docs (src/results/docs.hpp),
+# which prints each row's words beside the verdict row and refuses a met or missed row citing a
+# file with an unsteady row that this table does not list. The words run to the end of the line.
+target,host,file,row,kind,words
+AAD-3,linux-zen1,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape,marked,the scalar tape 3.56, missing 2.86 by 0.70 (unsteady, cv 5.8%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt,simd-math.philox-scalar,marked,1.140 cycles per byte, met by 2.46 (unsteady, cv 93.1%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt,simd-math.philox-lanes-1,marked,at 1 lane 2.657 (unsteady, cv 34.4%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261117T104157Z.txt,simd-math.philox-lanes-4,marked,at 4 lanes 1.255 (unsteady, cv 32.6%)
+RNG-2,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,not-read,the line's time is that file's xoshiro256++ row, and it gives no figure of this row
+RNG-4,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,marked,at 4 lanes 59.2 (unsteady, cv 14.6%)
+RNG-4,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,marked,missed, by 50.2 cycles, 6.6 times (unsteady, cv 14.6%)
+SIMD-1,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,marked,`exp` 2.53 (unsteady, cv 13.8%)
+SIMD-2,linux-zen1,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-log-lanes-4-20261117T104021Z.txt,simd-math.log-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt,simd-math.philox-lanes-1,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261117T104157Z.txt,simd-math.philox-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt,simd-math.philox-scalar,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
