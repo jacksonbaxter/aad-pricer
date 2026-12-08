@@ -529,6 +529,40 @@ def map_cases(scratch):
     os.remove(page)
     os.remove(os.path.join(root, cms.MAP))
 
+    # A remeasure-pending row's comparison with its measured commit, read through the map.
+    write(page, PAGE)
+    for host in ("host-a", "host-b"):
+        write(os.path.join(root, cms.RESULTS, host, "file.txt"), "a results file\n")
+    head = git(root, "rev-parse", "HEAD")
+    absent = "b" * 40
+
+    def pending_with(measured, ids, mode="check"):
+        table(root, [row(root, "src/ad/a.hpp", cms.PENDING, measured, head, why=WHY)])
+        id_map(root, ids)
+        return run(mode, "--root", root)
+
+    code, out = pending_with(absent, [])
+    expect("check: a pending row whose measured commit is not in the checkout says the "
+           "comparison was not made",
+           code == 0 and "NOT COMPARED src/ad/a.hpp: remeasure-pending, its measured commit "
+           "bbbbbbb is not in this checkout; the comparison with it was not made" in out and
+           "every file as recorded, comments aside; 1 comparison(s) with a measured commit not "
+           "made, the commit not in this checkout" in out)
+    code, out = pending_with(old, [[old, noted, tree[noted]]])
+    expect("check: a pending row whose measured id has a map row is compared through it and "
+           "refused unchanged",
+           code == 1 and "FAIL src/ad/a.hpp: remeasure-pending, the same as at its measured "
+           "commit ddddddd" in out and "NOT COMPARED" not in out)
+    code, out = pending_with(old, [[old, noted, tree[noted]]], "history")
+    expect("history: it refuses the unchanged pending row too",
+           code == 1 and "remeasure-pending, the same as at its measured commit ddddddd" in out)
+    code, out = pending_with(old, [[old, changed, tree[changed]]])
+    expect("check: a pending row compared through the map passes when its file changed",
+           code == 0 and "NOT COMPARED" not in out and
+           out.rstrip().endswith("every file as recorded, comments aside"))
+    os.remove(page)
+    os.remove(os.path.join(root, cms.MAP))
+
 
 def main():
     if len(sys.argv) != 2:

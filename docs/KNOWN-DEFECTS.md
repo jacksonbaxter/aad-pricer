@@ -433,16 +433,19 @@ address of the hosting service as author and committer; the rewritten history wa
 replaces (compared pair by pair; that comparison is not committed).
 
 *What changed:* the check now reads an id of the history before the rewrite through
-`scripts/commit_ids.csv`, which names, for each such id the table carries, the commit of this
-history with the same tree. The check fails if that commit has another tree, or is not the
-checked commit or one of its ancestors. The table is unchanged, because the results files carry
-those ids and are not edited, and the line counts and hashes `history` recomputes at the commits of
-this history are the same as before.
+`scripts/commit_ids.csv`, which names, for each such id the table carries and for 8425f76, an id
+of that history that `docs/REGISTERED-RUNS.md` cites, the commit of this history with the same
+tree.
+The check fails if that commit has another tree, or is not the checked commit or one of its
+ancestors. The table is unchanged, because the results files carry those ids and are not edited,
+and the line counts and hashes `history` recomputes at the commits of this history are the same
+as before.
 
 *What it does not do:* the map's statement that an id of the history before the rewrite had that
 tree is checked only where that old commit is present, which it is not in a clone of this
 history. Other pages and records still carry commit ids from before the rewrite, which are not in
-this history; they are being brought over (pages) or kept as their runs printed them (records).
+this history; they stay as written, and the map holds only the ids the table carries and
+8425f76.
 
 ## What changed in the measured binaries since the measured commit
 
@@ -450,7 +453,8 @@ The figures come from binaries built at 8bb2116 (c5f3473 for `bench/quantlib/` a
 `tools/metal_report/`). `scripts/check_measured_sources.py` holds each measured file to that
 commit, comments aside: `python3 -I scripts/check_measured_sources.py check` compares the tree
 with its table (the ctest `aadp_measured_sources` runs it in every build), and its `history`
-mode checks the table against the commits it names. `check` names in its last lines the
+mode checks the table against the commits it names, read through `scripts/commit_ids.csv`.
+`check` names in its last lines the
 stamping code pinned at a commit other than the measured one and the file changed under a
 registered run. What differs from the measured commit:
 

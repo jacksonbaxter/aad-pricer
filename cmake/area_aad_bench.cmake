@@ -63,7 +63,8 @@ endif()
 if(AADP_BUILD_TESTS)
   # The code the reported runs measured, comments aside, against scripts/measured_sources.csv,
   # and the check's own rules and modes on scratch trees. The check against the pinned commits
-  # themselves needs history, which CI's measured-sources job has.
+  # themselves, read through scripts/commit_ids.csv, needs history, which CI's measured-sources job
+  # has.
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME aadp_measured_sources
     COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/check_measured_sources.py"

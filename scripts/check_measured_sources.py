@@ -38,16 +38,21 @@ gone, and on a header that a C or C++ row includes, by #include "..." or #import
 inside the tree, that the table does not list. It refuses a remeasure-pending row whose why is
 not of its form, whose registration is missing or does not name the file, or whose list names a
 host with no folder under results/, and, where the tree holds its history, one whose file is as
-at its measured commit. Its last lines, on every run, list the stamping files whose pinned
-commit is not their measured one and every remeasure-pending file with the hosts that wait: the
-code that differs from what was measured.
+at its measured commit, that commit read through scripts/commit_ids.csv as below. Where the tree
+holds its history but not that commit, through the map or itself, the comparison is not made: a
+NOT COMPARED line names the row's path and the commit, and the closing line counts such rows (it
+is unchanged when there are none). The exit does not change for it; history is the mode that
+refuses then. Its last lines, on every run, list the stamping files whose pinned commit is not
+their measured one and every remeasure-pending file with the hosts that wait: the code that
+differs from what was measured.
 
-history recomputes every row's line count and hash from `git show <pinned>:<path>`, so the
-table cannot hold a hash that its commit does not give, and refuses a remeasure-pending row as
-check does, comparing its pinned text with its measured commit's. It needs those commits: where
-one is not in the repository (a clone of one commit), it says so and exits 77, and nothing is
-judged. write recomputes the same two columns into the table: from git, or from the tree for an
-uncommitted row.
+history recomputes every row's line count and hash from `git show <commit>:<path>`, where
+<commit> is the row's pinned commit read through scripts/commit_ids.csv as below, so the table
+cannot hold a hash that its commit does not give, and refuses a remeasure-pending row as check
+does, comparing its pinned text with its measured commit's, read the same way. It needs those
+commits: where one is not in the repository (a clone of one commit), it says so and exits 77, and
+nothing is judged. write recomputes the same two columns into the table: from git, read the same
+way, or from the tree for an uncommitted row.
 
 The table's commit ids are the ones the results files carry, and those files are not edited. This
 repository's history was rewritten (the rewritten history was published on 2026-12-05), and every
@@ -60,7 +65,8 @@ goes through one resolver. An id with a row is read at the row's commit, always;
 commit's tree is not the row's tree, and, where the cited id is in the repository too, if its tree
 is not the row's tree. An id with no row is read at itself. Either way the commit read must be
 HEAD or an ancestor of it, not merely an object of the repository, or it fails; where it is not in
-the repository at all, history and write exit 77 as above and check reads nothing of it. The row's
+the repository at all, history and write exit 77 as above, and check prints a NOT COMPARED line
+for a remeasure-pending row's measured commit as above. The row's
 commit is not trusted to be the one measured: history still recomputes every line count and hash
 at it, and history reads every row of the map through the same resolver, so a row of the page's
 is held to its tree and its ancestry too. Every mode that reads the table refuses a map not of its
@@ -562,6 +568,7 @@ def run_check(root, table_path):
     history = os.path.exists(os.path.join(root, ".git"))
     listed = {row["path"] for row in rows}
     failures = []
+    unread = []
     for path in sorted(p for p in files if is_measured_path(p) and p not in listed):
         failures.append(f"{path}: a measured file that the table does not list")
     for row in rows:
@@ -593,9 +600,14 @@ def run_check(root, table_path):
             if history and same_as_measured(commits, row, lines, sha):
                 failures.append(f"{path}: {PENDING}, the same as at its measured commit "
                                 f"{row['measured'][:7]}")
+            elif history and same_as_measured(commits, row, lines, sha) is None:
+                unread.append(f"{path}: {PENDING}, its measured commit {row['measured'][:7]} is "
+                              f"not in this checkout; the comparison with it was not made")
     failures.extend(commits.failures)
     for line in failures:
         print(f"check_measured_sources: FAIL {line}")
+    for line in unread:
+        print(f"check_measured_sources: NOT COMPARED {line}")
     changed = [r for r in rows if r["class"] == "stamping" and r["pinned"] != r["measured"]]
     counts = {c: sum(r["class"] == c for r in rows) for c in CLASSES}
     print(f"check_measured_sources: {counts['timed']} timed and {counts['stamping']} stamping "
@@ -606,10 +618,12 @@ def run_check(root, table_path):
     print(f"check_measured_sources: {counts[PENDING]} measured file(s) changed under a "
           f"registered run and not yet measured again ({PENDING})")
     pending_summary(rows)
+    not_made = (f"; {len(unread)} comparison(s) with a measured commit not made, the commit not "
+                f"in this checkout" if unread else "")
     if failures:
-        print(f"check_measured_sources: {len(failures)} difference(s)")
+        print(f"check_measured_sources: {len(failures)} difference(s){not_made}")
         return 1
-    print("check_measured_sources: every file as recorded, comments aside")
+    print(f"check_measured_sources: every file as recorded, comments aside{not_made}")
     return 0
 
 

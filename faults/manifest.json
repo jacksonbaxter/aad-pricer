@@ -13686,6 +13686,106 @@
       "mutated_exit": 1
     },
     {
+      "id": "measured-sources-map-unsorted",
+      "kind": "check",
+      "covers": "the rows of scripts/commit_ids.csv are sorted by cited_id, scripts/check_measured_sources.py",
+      "bug": "Rows of scripts/commit_ids.csv out of order by cited_id are accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if cited < last:",
+          "replace": "        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: map rows not sorted by cited_id are refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-short-commit",
+      "kind": "check",
+      "covers": "the commit and tree of a row of scripts/commit_ids.csv are full hashes, scripts/check_measured_sources.py",
+      "bug": "A row's commit cell is held to the cited id's form, so a short commit is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        if None in entry or not (CITED.fullmatch(values[0]) and FULL.fullmatch(values[1]) and",
+          "replace": "        if None in entry or not (CITED.fullmatch(values[0]) and CITED.fullmatch(values[1]) and"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a map row with a short commit is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-not-compared-silent",
+      "kind": "check",
+      "covers": "check says when a remeasure-pending row's comparison with its measured commit was not made, scripts/check_measured_sources.py",
+      "bug": "Where the measured commit of a remeasure-pending row is not in the checkout, check skips the comparison and says nothing of it.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "            elif history and same_as_measured(commits, row, lines, sha) is None:",
+          "replace": "            elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose measured commit is not in the checkout says the comparison was not made$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-pending-measured-unmapped",
+      "kind": "check",
+      "covers": "a remeasure-pending row's measured commit is read through scripts/commit_ids.csv, scripts/check_measured_sources.py",
+      "bug": "The comparison of a remeasure-pending row with its measured commit reads the table's id directly, not through the map, so an id of the earlier history is never compared.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    commit = commits.resolve(row[\"measured\"])",
+          "replace": "    commit = row[\"measured\"]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a pending row whose measured id has a map row is compared through it and refused unchanged$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "measured-sources-map-cited-tree-unchecked",
       "kind": "check",
       "covers": "a cited id present in the repository has the tree scripts/commit_ids.csv names, scripts/check_measured_sources.py",
