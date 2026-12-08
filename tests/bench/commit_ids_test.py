@@ -417,13 +417,25 @@ def command_cases(r, scratch):
     code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table)
     expect("command: the page's command reads every listed commit at the commit the map gives",
            code == 0 and "each of the 2 listed commits" in out)
+    # A commit of this history, listed by its own id, which has no row.
+    own = f"| 3 | `{r.commits[1]}` | a test | kind |\n"
+    code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table + own)
+    expect("command: a listed commit of this history with no row is read at that commit",
+           code == 0 and "each of the 3 listed commits" in out and
+           "2 through the map's row, with its tree, and 1 ids of this history" in out)
+    head = git(r.root, "rev-parse", "HEAD")
+    code, out = page_test("# Failing commits\n\nRun `git log -1 HEAD # resolve <hash>`.\n\n" + own)
+    expect("command: a listed commit of this history that the command does not read fails",
+           head != r.commits[1] and code == 1 and
+           f"FAIL {r.commits[1][:12]}: git log names {head[:12]}, the history "
+           f"{r.commits[1][:12]}" in out)
     code, out = page_test("# Failing commits\n\n`git log -1 <hash>` gives each one's message.\n\n"
                           + table)
     expect("command: a page whose command does not resolve the id fails",
            code == 1 and "gives 0 commands holding `resolve <hash>`" in out)
     code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table +
                           f"| 3 | `{NONE}` | a test | kind |\n")
-    expect("command: a listed commit with no row fails",
+    expect("command: a listed id with no row that is no commit of the history fails",
            code == 1 and f"FAIL {NONE[:12]}: has 0 rows" in out)
     r.map([[A, r.commits[1], r.trees[0]]] + r.rows()[1:])
     code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table)

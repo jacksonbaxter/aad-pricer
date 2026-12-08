@@ -14561,6 +14561,56 @@
       "mutated_exit": 1
     },
     {
+      "id": "failing-commits-command-row-required",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py reads a listed id of this history at its own commit",
+      "bug": "Every listed id must have a row in the map, so a commit the page lists by its id of this history fails though the page's command reads it.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "        elif not found and len(own) == 1:\n",
+          "replace": "        elif False:\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a listed commit of this history with no row is read at that commit$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-own-commit-unchecked",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py requires the commit a listed id of this history names",
+      "bug": "For a listed id of this history the test takes whatever commit git log names, so a command that does not read the listed commit passes.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "            want, tree, by = own[0], history.trees[own[0]], \"the history\"\n",
+          "replace": "            want, tree, by = named, history.trees.get(named, \"\"), \"the history\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a listed commit of this history that the command does not read fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "measured-sources-map-reader-bypassed",
       "kind": "check",
       "covers": "scripts/check_measured_sources.py reads scripts/commit_ids.csv through the one reader of its form, scripts/check_commit_ids.py",
