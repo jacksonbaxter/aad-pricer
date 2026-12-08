@@ -14343,8 +14343,8 @@
       "edits": [
         {
           "file": "scripts/check_commit_ids.py",
-          "find": "re.compile(r\"^(?:commit|tool_commit|wrapper_commit)[: \\t].*$\", re.M),",
-          "replace": "re.compile(r\"^(?:commit|wrapper_commit)[: \\t].*$\", re.M),"
+          "find": "COMMIT_LINE = re.compile(r\"^(?:commit|tool_commit|wrapper_commit)[: \\t].*$\", re.M)\n",
+          "replace": "COMMIT_LINE = re.compile(r\"^(?:commit|wrapper_commit)[: \\t].*$\", re.M)\n"
         }
       ],
       "preset": "release",
@@ -14356,7 +14356,7 @@
         "build/fault-commit-ids"
       ],
       "detect": "test",
-      "reason": "^FAIL history: an id that resolves neither way at the commit line of a results file or record fails$",
+      "reason": "^FAIL history: an id that resolves neither way at the commit line of a results file or record in results/\\*\\.txt fails$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -14364,12 +14364,12 @@
       "id": "commit-ids-position-failing-commits",
       "kind": "check",
       "covers": "the strict positions hold the commits docs/FAILING_COMMITS.md lists",
-      "bug": "The page's list of failing commits is looked for under another name, so it is not read.",
+      "bug": "The table's row for a commit listed on docs/FAILING_COMMITS.md in docs/FAILING_COMMITS.md reads no line, so an id there that resolves neither way is accepted.",
       "edits": [
         {
           "file": "scripts/check_commit_ids.py",
-          "find": "_named(\"docs/FAILING_COMMITS.md\"),",
-          "replace": "_named(\"docs/FAILING_COMMIT.md\"),"
+          "find": "    (\"a commit listed on docs/FAILING_COMMITS.md\", \"docs/FAILING_COMMITS.md\", LISTED,",
+          "replace": "    (\"a commit listed on docs/FAILING_COMMITS.md\", \"docs/FAILING_COMMITS.md\", re.compile(\"(?!)\"),"
         }
       ],
       "preset": "release",
@@ -14381,7 +14381,7 @@
         "build/fault-commit-ids"
       ],
       "detect": "test",
-      "reason": "^FAIL history: an id that resolves neither way at a commit listed on docs/FAILING_COMMITS\\.md fails$",
+      "reason": "^FAIL history: an id that resolves neither way at a commit listed on docs/FAILING_COMMITS\\.md in docs/FAILING_COMMITS\\.md fails$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -14393,8 +14393,8 @@
       "edits": [
         {
           "file": "scripts/check_commit_ids.py",
-          "find": "    for path in files:\n        for m in PATH_ID.finditer(path):",
-          "replace": "    for path in []:\n        for m in PATH_ID.finditer(path):"
+          "find": "    (\"a part of a tracked file's name\", \"*\", None, MIXED),",
+          "replace": "    (\"a part of a tracked file's name\", \"*\", None, re.compile(\"(?!)\")),"
         }
       ],
       "preset": "release",
@@ -14406,7 +14406,7 @@
         "build/fault-commit-ids"
       ],
       "detect": "test",
-      "reason": "^FAIL history: an id that resolves neither way at a part of a tracked file's name fails$",
+      "reason": "^FAIL history: an id that resolves neither way at a part of a tracked file's name in \\* fails$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -14684,6 +14684,381 @@
       "reason": "^check_commit_ids: scripts/commit_ids\\.csv: the columns must be cited_id,commit,tree$",
       "timeout_s": 120,
       "mutated_exit": 2
+    },
+    {
+      "id": "commit-ids-position-results-file",
+      "kind": "check",
+      "covers": "the strict positions read the commit line of a results file or record in results/*.txt",
+      "bug": "The table's row for the commit line of a results file or record in results/*.txt reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    (\"the commit line of a results file or record\", \"results/*.txt\", COMMIT_LINE,",
+          "replace": "    (\"the commit line of a results file or record\", \"results/*.txt\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit line of a results file or record in results/\\*\\.txt fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-measured",
+      "kind": "check",
+      "covers": "the strict positions read the measured column of scripts/measured_sources.csv in scripts/measured_sources.csv",
+      "bug": "The table's row for the measured column of scripts/measured_sources.csv in scripts/measured_sources.csv reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    (\"the measured column of scripts/measured_sources.csv\", \"scripts/measured_sources.csv\",\n     TABLE_ROW,",
+          "replace": "    (\"the measured column of scripts/measured_sources.csv\", \"scripts/measured_sources.csv\",\n     re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the measured column of scripts/measured_sources\\.csv in scripts/measured_sources\\.csv fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-pinned",
+      "kind": "check",
+      "covers": "the strict positions read the pinned column of scripts/measured_sources.csv in scripts/measured_sources.csv",
+      "bug": "The table's row for the pinned column of scripts/measured_sources.csv in scripts/measured_sources.csv reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    (\"the pinned column of scripts/measured_sources.csv\", \"scripts/measured_sources.csv\",\n     TABLE_ROW,",
+          "replace": "    (\"the pinned column of scripts/measured_sources.csv\", \"scripts/measured_sources.csv\",\n     re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the pinned column of scripts/measured_sources\\.csv in scripts/measured_sources\\.csv fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-branch-counts",
+      "kind": "check",
+      "covers": "the strict positions read the commit constant of a script or its test in scripts/branch_counts.py",
+      "bug": "The table's row for the commit constant of a script or its test in scripts/branch_counts.py reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"scripts/branch_counts.py\", CONSTANT,",
+          "replace": "\"scripts/branch_counts.py\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit constant of a script or its test in scripts/branch_counts\\.py fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-simd-rerun-verdict",
+      "kind": "check",
+      "covers": "the strict positions read the commit constant of a script or its test in scripts/simd_rerun_verdict.py",
+      "bug": "The table's row for the commit constant of a script or its test in scripts/simd_rerun_verdict.py reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"scripts/simd_rerun_verdict.py\", CONSTANT,",
+          "replace": "\"scripts/simd_rerun_verdict.py\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit constant of a script or its test in scripts/simd_rerun_verdict\\.py fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-branch-counts-test",
+      "kind": "check",
+      "covers": "the strict positions read the commit constant of a script or its test in tests/bench/branch_counts_test.py",
+      "bug": "The table's row for the commit constant of a script or its test in tests/bench/branch_counts_test.py reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"tests/bench/branch_counts_test.py\",\n     CONSTANT,",
+          "replace": "\"tests/bench/branch_counts_test.py\",\n     re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit constant of a script or its test in tests/bench/branch_counts_test\\.py fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-simd-rerun-verdict-test",
+      "kind": "check",
+      "covers": "the strict positions read the commit constant of a script or its test in tests/simd/simd_rerun_verdict_test.py",
+      "bug": "The table's row for the commit constant of a script or its test in tests/simd/simd_rerun_verdict_test.py reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"tests/simd/simd_rerun_verdict_test.py\",\n     CONSTANT,",
+          "replace": "\"tests/simd/simd_rerun_verdict_test.py\",\n     re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit constant of a script or its test in tests/simd/simd_rerun_verdict_test\\.py fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-references",
+      "kind": "check",
+      "covers": "the strict positions read a commit field of a data table's head in references/*.csv",
+      "bug": "The table's row for a commit field of a data table's head in references/*.csv reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"references/*.csv\", TABLE_HEAD,",
+          "replace": "\"references/*.csv\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at a commit field of a data table's head in references/\\*\\.csv fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-ceilings",
+      "kind": "check",
+      "covers": "the strict positions read a commit field of a data table's head in bench/quantlib/ceilings.csv",
+      "bug": "The table's row for a commit field of a data table's head in bench/quantlib/ceilings.csv reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"bench/quantlib/ceilings.csv\", TABLE_HEAD,",
+          "replace": "\"bench/quantlib/ceilings.csv\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at a commit field of a data table's head in bench/quantlib/ceilings\\.csv fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-fault-text",
+      "kind": "check",
+      "covers": "the strict positions read an id in a fault's covers, bug or reason in faults/manifest.json",
+      "bug": "The table's row for an id in a fault's covers, bug or reason in faults/manifest.json reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"faults/manifest.json\", FAULT_TEXT,",
+          "replace": "\"faults/manifest.json\", re.compile(\"(?!)\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at an id in a fault's covers, bug or reason in faults/manifest\\.json fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-range",
+      "kind": "check",
+      "covers": "the strict positions read an end of a range of commits on a page in *.md",
+      "bug": "The table's row for an end of a range of commits on a page in *.md reads no line, so an id there that resolves neither way is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "\"*.md\", ALL, RANGE),",
+          "replace": "\"*.md\", re.compile(\"(?!)\"), RANGE),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at an end of a range of commits on a page in \\*\\.md fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-row-without-case",
+      "kind": "check",
+      "covers": "tests/bench/commit_ids_test.py has a case for every row of the table of strict positions",
+      "bug": "A row is added to the table of strict positions with no case in the test, so what it reads is not shown to fail.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    (\"a part of a tracked file's name\", \"*\", None, MIXED),\n",
+          "replace": "    (\"an end of a range of commits on a page\", \"*.txt\", ALL, RANGE),\n    (\"a part of a tracked file's name\", \"*\", None, MIXED),\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL positions: the script's table holds exactly the rows this test has a case for$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-strict-two-commits",
+      "kind": "check",
+      "covers": "history: an id at a strict position with no row names one commit of this history",
+      "bug": "An id at a strict position that is a prefix of two commits of this history is accepted, as if it named one.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        elif not matched and len(own) != 1:",
+          "replace": "        elif not matched and len(own) == 0:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a strict id that is a prefix of two commits of the history fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "check-commit-ids-could-not-run-widened",
+      "kind": "check",
+      "covers": "scripts/check.sh commit-ids: only exit 77 is could-not-run, held by faults/test_fault_injection.py",
+      "bug": "Any exit but 0 from the map check or the page's command counts as could-not-run, so a map not of its form (exit 2) is a SKIP under --allow-skip-step commit-ids.",
+      "edits": [
+        {
+          "file": "scripts/check.sh",
+          "find": "    ((code == 0 || code == COULD_NOT_RUN)) || return 1\n",
+          "replace": "    :\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "faults/test_fault_injection.py",
+        "CheckScript.test_the_commit_ids_step_fails_on_a_malformed_map_whatever_is_allowed"
+      ],
+      "detect": "test",
+      "reason": "^FAIL: test_the_commit_ids_step_fails_on_a_malformed_map_whatever_is_allowed \\(",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-map-split",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py reads the map through read_map of scripts/check_commit_ids.py",
+      "bug": "The test splits the map's lines itself, so a map not of its form is read and the page's command is blamed for each listed commit.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "        ids = commit_ids.read_map(root)\n",
+          "replace": "        ids = dict((l.split(\",\")[0], tuple(l.split(\",\")[1:])) for l in [l for l in open(os.path.join(root, MAP), encoding=\"utf-8\").read().split(\"\\n\") if l and not l.startswith(\"#\")][1:])\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a map not of its form is refused in the words of read_map, exit 2$",
+      "timeout_s": 120,
+      "mutated_exit": 1
     },
     {
       "id": "vectorisation-record-novec-unchecked",

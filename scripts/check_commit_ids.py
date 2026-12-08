@@ -46,21 +46,34 @@ that merely lies in the repository's store, off the history of HEAD, does not co
 history it exits 77. docs/FAILING_COMMITS.md and scripts/verify_commits.sh resolve through it.
 
 Strict positions are places known to hold a commit id: there every id must resolve. They are
-the POSITIONS table below. Everywhere else (the hand-written pages, the text of RESULTS.md and
-README.md, comments, docstrings, messages, and sample or fixture text in tests) is prose: a clone
-of this history alone cannot tell an unlisted id of the earlier history from any other hex word,
-so there this check holds the rows (each cited, in its longest form, matching one row, its commit
-and tree true) and reads no id as one that must resolve. It does not read the cells of
-results/verdicts.csv and results/headline.csv, which are notes in words, nor any word of 41 or
-more hex digits (hashes of contents, not commit ids).
+the POSITIONS table below, one row for each path or pattern of paths. Everywhere else (the
+hand-written pages, the text of RESULTS.md and README.md, comments, docstrings, messages, and
+sample or fixture text in tests) is prose: a clone of this history alone cannot tell an unlisted
+id of the earlier history from any other hex word, so there this check holds the rows (each
+cited, in its longest form, matching one row, its commit and tree true) and reads no id as one
+that must resolve. It does not read the cells of results/verdicts.csv and results/headline.csv,
+which are notes in words, nor any word of 41 or more hex digits (hashes of contents, not commit
+ids). Nor does it read, anywhere:
+  - a file that is not text (one holding a NUL byte): when the map was built, a search of each
+    such tracked file found no id of the earlier history in one;
+  - a hex word with a capital letter: git writes ids in lowercase, and so do the files;
+  - in a fault's text and in a file's name, a word of digits alone or of letters alone: dates,
+    counts and words of the letters a to f abound there. The thirteen all-digit words that cite
+    a commit of the earlier history are all on pages, none in a fault's text or a file's name:
+    there they are read as prose words, and one, which ends a range, as a strict id too.
 
-scripts/check_measured_sources.py reads the map through read_map here, so the form has one reader.
+The scripts and their tests read the map through read_map here: scripts/check_measured_sources.py
+and tests/bench/failing_commits_command_test.py load this file by its path. The pages' generator
+(parse_commit_ids in src/results/docs.cpp) has a reader of its own, for the one sentence it
+writes on RESULTS.md, which checks the header and the count of cells and nothing else of the
+form. The form is held by this check alone, which runs wherever the pages check runs.
 Exit codes: 0 all held, 1 a failure, 2 could not run (a map not of its form among them), 77
 (history, resolve) the tree has no history. Standard library only.
 """
 
 import argparse
 import bisect
+import fnmatch
 import os
 import re
 import subprocess
@@ -129,51 +142,50 @@ def rows_for(ids, word):
     return cited[at:end]
 
 
-def _results_file(path):
-    return path.startswith("results/") and path.endswith(".txt")
-
-
-def _named(*paths):
-    return lambda path: path in paths
-
-
-def _reference_table(path):
-    return (path.startswith("references/") and path.endswith(".csv")) or \
-        path == "bench/quantlib/ceilings.csv"
-
-
 # A word that is read as an id where hex words that are not ids abound (a fault's text, a file's
 # name): 7 to 40 lowercase hex digits with at least one digit and one letter, so that a date, a
 # count or an English word of the letters a to f is not taken for one.
-MIXED = (r"(?<![0-9A-Za-z_.\\])((?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40})"
-         r"(?![0-9A-Za-z_])")
+MIXED = re.compile(r"(?<![0-9A-Za-z_.\\])((?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40})"
+                   r"(?![0-9A-Za-z_])")
 ALL = re.compile(r"^.*$", re.M)
+COMMIT_LINE = re.compile(r"^(?:commit|tool_commit|wrapper_commit)[: \t].*$", re.M)
+COMMIT_LINE_ID = re.compile(r"^[a-z_]+:?[ \t]+" + ID)
+TABLE_ROW = re.compile(r"^[^#\n].*$", re.M)
+CONSTANT = re.compile(r"^(?:COMMIT|PUBLISHED_COMMIT) = \".*$", re.M)
+CONSTANT_ID = re.compile(r"\"" + ID + r"\"$")
+TABLE_HEAD = re.compile(r"^#.*$", re.M)
+TABLE_HEAD_ID = re.compile(r"(?:[Cc]ommit|code of) " + ID)
+FAULT_TEXT = re.compile(r"^ *\"(?:covers|bug|reason)\": \".*$", re.M)
+LISTED = re.compile(r"^\| *[0-9]+ \| `.*$", re.M)
+LISTED_ID = re.compile(r"^\| *[0-9]+ \| `" + ID + r"` \|")
+RANGE = re.compile(r"(?<![0-9A-Za-z.])([0-9a-f]{7,40})\.\.\.?([0-9a-f]{7,40})(?![0-9A-Za-z])")
 
-# The strict positions: (what, which files, the lines, the ids in such a line as group 1). Each
-# id there must resolve, through exactly one row or in the history of HEAD.
+# The strict positions, one row for each path or pattern of paths (fnmatch, * crossing folders):
+# (what, the paths, the lines read, the ids in such a line as groups). Each id there must resolve,
+# through exactly one row of the map or in the history of HEAD. The last row reads the path
+# itself, not the file's lines. tests/bench/commit_ids_test.py has a case for each row.
 POSITIONS = (
-    ("the commit line of a results file or record", _results_file,
-     re.compile(r"^(?:commit|tool_commit|wrapper_commit)[: \t].*$", re.M),
-     re.compile(r"^[a-z_]+:?[ \t]+" + ID)),
-    ("the measured column of scripts/measured_sources.csv", _named("scripts/measured_sources.csv"),
-     re.compile(r"^[^#\n].*$", re.M), re.compile(r"^[^,]*,[^,]*," + ID + r"(?=,)")),
-    ("the pinned column of scripts/measured_sources.csv", _named("scripts/measured_sources.csv"),
-     re.compile(r"^[^#\n].*$", re.M), re.compile(r"^[^,]*,[^,]*,[^,]*," + ID + r"(?=,)")),
-    ("the commit constant of a script or its test",
-     _named("scripts/branch_counts.py", "scripts/simd_rerun_verdict.py",
-            "tests/bench/branch_counts_test.py", "tests/simd/simd_rerun_verdict_test.py"),
-     re.compile(r"^(?:COMMIT|PUBLISHED_COMMIT) = \".*$", re.M), re.compile(r"\"" + ID + r"\"$")),
-    ("a commit field of a data table's head", _reference_table, re.compile(r"^#.*$", re.M),
-     re.compile(r"(?:[Cc]ommit|code of) " + ID)),
-    ("an id in a fault's covers, bug or reason", _named("faults/manifest.json"),
-     re.compile(r"^ *\"(?:covers|bug|reason)\": \".*$", re.M), re.compile(MIXED)),
-    ("a commit listed on docs/FAILING_COMMITS.md", _named("docs/FAILING_COMMITS.md"),
-     re.compile(r"^\| *[0-9]+ \| `.*$", re.M), re.compile(r"^\| *[0-9]+ \| `" + ID + r"` \|")),
-    ("an end of a range of commits on a page", lambda path: path.endswith(".md"), ALL,
-     re.compile(r"(?<![0-9A-Za-z.])([0-9a-f]{7,40})\.\.\.?([0-9a-f]{7,40})(?![0-9A-Za-z])")),
+    ("the commit line of a results file or record", "results/*.txt", COMMIT_LINE, COMMIT_LINE_ID),
+    ("the measured column of scripts/measured_sources.csv", "scripts/measured_sources.csv",
+     TABLE_ROW, re.compile(r"^[^,]*,[^,]*," + ID + r"(?=,)")),
+    ("the pinned column of scripts/measured_sources.csv", "scripts/measured_sources.csv",
+     TABLE_ROW, re.compile(r"^[^,]*,[^,]*,[^,]*," + ID + r"(?=,)")),
+    ("the commit constant of a script or its test", "scripts/branch_counts.py", CONSTANT,
+     CONSTANT_ID),
+    ("the commit constant of a script or its test", "scripts/simd_rerun_verdict.py", CONSTANT,
+     CONSTANT_ID),
+    ("the commit constant of a script or its test", "tests/bench/branch_counts_test.py",
+     CONSTANT, CONSTANT_ID),
+    ("the commit constant of a script or its test", "tests/simd/simd_rerun_verdict_test.py",
+     CONSTANT, CONSTANT_ID),
+    ("a commit field of a data table's head", "references/*.csv", TABLE_HEAD, TABLE_HEAD_ID),
+    ("a commit field of a data table's head", "bench/quantlib/ceilings.csv", TABLE_HEAD,
+     TABLE_HEAD_ID),
+    ("an id in a fault's covers, bug or reason", "faults/manifest.json", FAULT_TEXT, MIXED),
+    ("a commit listed on docs/FAILING_COMMITS.md", "docs/FAILING_COMMITS.md", LISTED, LISTED_ID),
+    ("an end of a range of commits on a page", "*.md", ALL, RANGE),
+    ("a part of a tracked file's name", "*", None, MIXED),
 )
-PATH_ID = re.compile(MIXED)
-PATH_POSITION = "a part of a tracked file's name"
 
 
 def git(root, *args):
@@ -252,12 +264,14 @@ def words_of(texts):
 def strict_ids(files, texts):
     """[(path, line, what, id)] at every strict position."""
     found = []
-    for path in files:
-        for m in PATH_ID.finditer(path):
-            found.append((path, 0, PATH_POSITION, m.group(1)))
+    for what, paths, lines, pattern in POSITIONS:
+        if lines is None:
+            for path in files:
+                if fnmatch.fnmatchcase(path, paths):
+                    found.extend((path, 0, what, m.group(1)) for m in pattern.finditer(path))
     for path, text in texts.items():
-        for what, holds, lines, pattern in POSITIONS:
-            if not holds(path):
+        for what, paths, lines, pattern in POSITIONS:
+            if lines is None or not fnmatch.fnmatchcase(path, paths):
                 continue
             numbers = Lines(text)
             for line in lines.finditer(text):

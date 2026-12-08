@@ -1260,6 +1260,42 @@ class CheckScript(unittest.TestCase):
             r"other-system=1$",
         )
 
+    def commit_ids_step(self, name, map_text, *arguments):
+        """check.sh --only commit-ids, in a tree with no .git that holds the step's scripts and
+        the given map."""
+        root = SCRATCH / name
+        if root.exists():
+            shutil.rmtree(root)
+        (root / "scripts").mkdir(parents=True)
+        (root / "tests" / "bench").mkdir(parents=True)
+        for script in ("check.sh", "check_commit_ids.py", "git_environment.py"):
+            shutil.copy(REPO / "scripts" / script, root / "scripts" / script)
+        shutil.copy(REPO / "tests" / "bench" / "failing_commits_command_test.py",
+                    root / "tests" / "bench" / "failing_commits_command_test.py")
+        (root / "scripts" / "commit_ids.csv").write_text(map_text)
+        return subprocess.run(
+            ["bash", "scripts/check.sh", "--only", "commit-ids", *arguments], cwd=root,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )  # fmt: skip
+
+    def test_the_commit_ids_step_fails_on_a_malformed_map_whatever_is_allowed(self):
+        rows = "".join(f"{c * 7},{c * 40},{c * 40}\n" for c in "ba")  # out of order by cited_id
+        done = self.commit_ids_step("check-commit-ids-malformed", "cited_id,commit,tree\n" + rows,
+                                    "--allow-skip-step", "commit-ids")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertRegex(done.stdout,
+                         r"(?m)^FAIL  commit-ids +\d+s  \S+check-commit-ids\.log  exit 1:")
+
+    def test_the_commit_ids_step_could_not_run_without_history_and_only_then(self):
+        allowed = self.commit_ids_step("check-commit-ids-no-history", "cited_id,commit,tree\n",
+                                       "--allow-skip-step", "commit-ids")
+        self.assertEqual(allowed.returncode, 3, allowed.stdout)
+        self.assertRegex(allowed.stdout, r"(?m)^SKIP  commit-ids .*could not run, allowed by "
+                                         r"--allow-skip-step$")
+        required = self.commit_ids_step("check-commit-ids-no-history", "cited_id,commit,tree\n")
+        self.assertEqual(required.returncode, 1, required.stdout)
+        self.assertRegex(required.stdout, r"(?m)^FAIL  commit-ids .*required step could not run$")
+
 
 if __name__ == "__main__":
     SCRATCH.mkdir(parents=True, exist_ok=True)

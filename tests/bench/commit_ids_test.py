@@ -11,6 +11,7 @@ first. Exit 0 when every case gives its expected result. Standard library only.
 """
 
 import contextlib
+import hashlib
 import io
 import os
 import shutil
@@ -34,6 +35,36 @@ A, B, C = "a1" * 20, "b2" * 20, "c3c3c3c"
 # Two rows that one short word matches, and an id that resolves neither way.
 E1, E2 = "e5e5e5e1" + "0" * 32, "e5e5e5e2" + "0" * 32
 NONE = "f6" * 20
+CONSTANT = "the commit constant of a script or its test"
+HEAD = "a commit field of a data table's head"
+# The strict positions, written out here as the table of scripts/check_commit_ids.py should hold
+# them: (what, the path or pattern of paths, a file there, its text with NONE at the position).
+POSITIONS = [
+    ("the commit line of a results file or record", "results/*.txt",
+     "results/host/counters/r-20260101T000000Z.txt", f"tool_commit {NONE} (COMMIT file)\n"),
+    ("the measured column of scripts/measured_sources.csv", "scripts/measured_sources.csv",
+     "scripts/measured_sources.csv", f"# h\nhead\na.txt,timed,{NONE},{A},c,1,x,y\n"),
+    ("the pinned column of scripts/measured_sources.csv", "scripts/measured_sources.csv",
+     "scripts/measured_sources.csv", f"# h\nhead\na.txt,timed,{A},{NONE},c,1,x,y\n"),
+    (CONSTANT, "scripts/branch_counts.py", "scripts/branch_counts.py", f"COMMIT = \"{NONE}\"\n"),
+    (CONSTANT, "scripts/simd_rerun_verdict.py", "scripts/simd_rerun_verdict.py",
+     f"PUBLISHED_COMMIT = \"{NONE}\"\n"),
+    (CONSTANT, "tests/bench/branch_counts_test.py", "tests/bench/branch_counts_test.py",
+     f"COMMIT = \"{NONE}\"\n"),
+    (CONSTANT, "tests/simd/simd_rerun_verdict_test.py", "tests/simd/simd_rerun_verdict_test.py",
+     f"PUBLISHED_COMMIT = \"{NONE}\"\n"),
+    (HEAD, "references/*.csv", "references/table.csv",
+     f"# Plan commit {A[:7]}, code of {NONE[:7]} run.\nx\n"),
+    (HEAD, "bench/quantlib/ceilings.csv", "bench/quantlib/ceilings.csv",
+     f"# Measured at commit {NONE[:7]}.\nx\n"),
+    ("an id in a fault's covers, bug or reason", "faults/manifest.json", "faults/manifest.json",
+     f"    {{\n      \"bug\": \"As {NONE[:7]} left it.\",\n"),
+    ("a commit listed on docs/FAILING_COMMITS.md", "docs/FAILING_COMMITS.md",
+     "docs/FAILING_COMMITS.md", f"| 1 | `{NONE}` | a test | kind |\n"),
+    ("an end of a range of commits on a page", "*.md", "docs/TASKS.md",
+     f"Ran {A[:7]}..{NONE[:7]} on the host.\n"),
+    ("a part of a tracked file's name", "*", f"results/host/run-{NONE[:7]}.txt", "x\n"),
+]
 
 
 def expect(name, condition):
@@ -78,8 +109,8 @@ class Repo:
     """A scratch repository: three commits, a map from A, B and C to them, files that cite
     them, and every file tracked."""
 
-    def __init__(self, scratch):
-        self.root = os.path.join(scratch, "repo")
+    def __init__(self, scratch, name="repo"):
+        self.root = os.path.join(scratch, name)
         os.makedirs(self.root)
         git(self.root, "init", "-q")
         self.commits = []
@@ -166,7 +197,8 @@ def form_cases(r):
         r.map(map_rows, header or "cited_id,commit,tree")
         code, out = run("check", r.root)
         expect(f"check: a map with {name} is refused", code == 2 and words in out)
-    # One reader of the form: the measured-sources check refuses the same map in the same words.
+    # The scripts read the form through one reader: the measured-sources check refuses the same
+    # map in the same words.
     r.map([rows[1], rows[0], rows[2]])
     code, out = run("check", r.root)
     ours = [line.split(": ", 1)[1] for line in out.splitlines() if "not sorted" in line]
@@ -310,32 +342,61 @@ def strict_cases(r):
            "matches two rows" in out)
     r.reset()
 
-    # Every kind of strict position, given an id that resolves neither way.
-    positions = {
-        "the commit line of a results file or record":
-            ("results/host/counters/r-20260101T000000Z.txt", f"tool_commit {NONE} (COMMIT file)\n"),
-        "the measured column of scripts/measured_sources.csv":
-            ("scripts/measured_sources.csv", f"# h\nhead\na.txt,timed,{NONE},{A},c,1,x,y\n"),
-        "the pinned column of scripts/measured_sources.csv":
-            ("scripts/measured_sources.csv", f"# h\nhead\na.txt,timed,{A},{NONE},c,1,x,y\n"),
-        "the commit constant of a script or its test":
-            ("scripts/branch_counts.py", f"COMMIT = \"{NONE}\"\n"),
-        "a commit field of a data table's head":
-            ("references/table.csv", f"# Plan commit {A[:7]}, code of {NONE[:7]} run.\nx\n"),
-        "an id in a fault's covers, bug or reason":
-            ("faults/manifest.json", f"    {{\n      \"bug\": \"As {NONE[:7]} left it.\",\n"),
-        "a commit listed on docs/FAILING_COMMITS.md":
-            ("docs/FAILING_COMMITS.md", f"| 1 | `{NONE}` | a test | kind |\n"),
-        "an end of a range of commits on a page":
-            ("docs/TASKS.md", f"Ran {A[:7]}..{NONE[:7]} on the host.\n"),
-        "a part of a tracked file's name": (f"results/host/run-{NONE[:7]}.txt", "x\n"),
-    }
-    for what, (path, text) in positions.items():
+    # Every row of the script's table of strict positions, given an id that resolves neither way.
+    table = sorted((row[0], row[1]) for row in cic.POSITIONS)
+    listed = sorted((what, paths) for what, paths, _, _ in POSITIONS)
+    for row in sorted(set(table) - set(listed)):
+        print(f"     the script's table has {row}, which this test has no case for")
+    for row in sorted(set(listed) - set(table)):
+        print(f"     this test has a case for {row}, which the script's table lacks")
+    expect("positions: the script's table holds exactly the rows this test has a case for",
+           table == listed)
+    for what, paths, path, text in POSITIONS:
         r.file(path, text)
         code, out = run("history", r.root)
-        expect(f"history: an id that resolves neither way at {what} fails",
-               code == 1 and f"({what}) resolves to no row and no commit of this history" in out)
+        named = [line for line in out.splitlines() if line.startswith(f"check_commit_ids: FAIL "
+                                                                       f"{path}")]
+        expect(f"history: an id that resolves neither way at {what} in {paths} fails",
+               code == 1 and any(f"({what}) resolves to no row and no commit of this history"
+                                 in line for line in named))
         r.reset()
+
+
+def two_commits_cases(scratch):
+    """An id at a strict position that is a prefix of two commits of the history names no one
+    commit: two children of one commit, with ids that agree in their first 7 digits, merged."""
+    r = Repo(scratch, "two")
+    head = (f"tree {r.trees[2]}\nparent {r.commits[2]}\n"
+            "author s <> 0 +0000\ncommitter s <> 0 +0000\n")
+    seen = {}
+    n = 0
+    while True:
+        body = (head + f"\nside {n}\n").encode()
+        commit = hashlib.sha1(b"commit %d\0" % len(body) + body).hexdigest()
+        if commit[:7] in seen:
+            break
+        seen[commit[:7]] = body
+        n += 1
+    made = [subprocess.run(["git", "-C", r.root, "hash-object", "-t", "commit", "-w", "--stdin"],
+                           input=b, capture_output=True, check=True).stdout.decode().strip()
+            for b in (seen[commit[:7]], body)]
+    merge = git(r.root, "commit-tree", r.trees[2], "-p", made[0], "-p", made[1], "-m", "merge")
+    git(r.root, "update-ref", "HEAD", merge)
+    prefix = commit[:7]
+    expect("two commits: the scratch history holds two commits whose ids share 7 digits",
+           made[1] == commit and made[0][:7] == prefix and made[0] != made[1])
+    expect("two commits: git itself refuses the prefix as naming no one commit",
+           subprocess.run(["git", "-C", r.root, "rev-parse", "--verify", "--quiet",
+                           prefix + "^{commit}"], capture_output=True).returncode != 0)
+    results = "results/host/run-20260101T000000Z.txt"
+    r.file(results, f"x: 1\ncommit: {prefix}\n")
+    code, out = run("history", r.root)
+    expect("history: a strict id that is a prefix of two commits of the history fails",
+           code == 1 and f"{results}:2: {prefix} (the commit line of a results file or record) "
+           "resolves to two commits of this history" in out)
+    code, out, err = resolved(r.root, prefix)
+    expect("resolve: it refuses a prefix of two commits of the history, printing nothing",
+           code == 1 and out == "" and "is a prefix of two commits of this history" in err)
 
 
 def command_cases(r, scratch):
@@ -368,6 +429,12 @@ def command_cases(r, scratch):
     code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table)
     expect("command: a row the resolver refuses fails the listed commit",
            code == 1 and f"FAIL {A[:12]}: the command exits " in out)
+    # Rows out of order: a split of the map's lines reads them, read_map refuses them.
+    r.map([r.rows()[1], r.rows()[0], r.rows()[2]])
+    code, out = page_test("# Failing commits\n\n" + "".join(instruction) + "\n" + table)
+    expect("command: a map not of its form is refused in the words of read_map, exit 2",
+           code == 2 and f"failing_commits_command_test: {cic.MAP}: the rows are not sorted by "
+           f"cited_id ({A[:7]} after {B[:7]})" in out)
     r.reset()
     export = os.path.join(scratch, "command-export")
     shutil.copytree(r.root, export, ignore=shutil.ignore_patterns(".git"))
@@ -392,6 +459,7 @@ def main():
     strict_cases(r)
     command_cases(r, scratch)
     history_cases(r, scratch)
+    two_commits_cases(scratch)
     print(f"commit_ids_test: {len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

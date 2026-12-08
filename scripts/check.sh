@@ -172,7 +172,8 @@ step_fuzz() {
 # The map of commit ids, scripts/commit_ids.csv. Its check mode needs no history; its history
 # mode and the command docs/FAILING_COMMITS.md gives its reader need this checkout's history, and
 # where there is none (an export, a shallow clone) they say so and exit 77, so the step could not
-# run. A failure of any of the three fails the step.
+# run. Only exit 77 means that: any other exit but 0 (1, or 2 for a map not of its form) from any
+# of the three fails the step, and no --allow-skip-step turns it into a skip.
 step_commit_ids() {
   local codes=() code
   python3 -I scripts/check_commit_ids.py check
@@ -182,7 +183,7 @@ step_commit_ids() {
   python3 -I tests/bench/failing_commits_command_test.py .
   codes+=($?)
   for code in "${codes[@]}"; do
-    ((code == 0 || code == 2 || code == COULD_NOT_RUN)) || return 1
+    ((code == 0 || code == COULD_NOT_RUN)) || return 1
   done
   for code in "${codes[@]}"; do
     ((code == 0)) || return "$COULD_NOT_RUN"

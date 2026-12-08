@@ -59,8 +59,10 @@ repository's history was rewritten (the rewritten history was published on 2026-
 commit id changed, so an id of the history before is not in a clone of this one.
 scripts/commit_ids.csv, read from --root, says for such an id which commit of this history has the
 same tree: columns cited_id (the id in the longest form a tracked file cites it), commit and
-tree, each a full hash, rows sorted by cited_id. Its form has one reader, read_map of
-scripts/check_commit_ids.py, loaded here by its path; that script also holds which rows the map
+tree, each a full hash, rows sorted by cited_id. The scripts and their tests read it through
+read_map of scripts/check_commit_ids.py, loaded here by its path, and the form is held by that
+script's check alone (the pages' generator has a reader of its own, which checks the header and
+the count of cells and nothing else of the form); that script also holds which rows the map
 may have (each for an id a tracked file cites, in its longest form) and each row's commit and
 tree against the history. Every git question this script asks about a table id, in every mode,
 goes through one resolver. An id with a row is read at the row's commit, always; it fails if that
@@ -370,8 +372,9 @@ commit_ids = _commit_ids()
 
 
 def read_map(root):
-    """{cited_id: (commit, tree)} from the map in root, through the one reader of its form,
-    scripts/check_commit_ids.py; refused unless of its form; {} when there is no map."""
+    """{cited_id: (commit, tree)} from the map in root, through the scripts' reader of its form,
+    read_map of scripts/check_commit_ids.py; refused unless of its form; {} when there is no
+    map."""
     try:
         return commit_ids.read_map(root)
     except commit_ids.MapError as e:

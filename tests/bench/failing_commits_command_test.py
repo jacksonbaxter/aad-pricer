@@ -8,13 +8,16 @@ The page's commits are ids of this repository's history before it was rewritten,
 what to run, in a clone of this history, to read one's message: one command in backquotes that
 holds `resolve <hash>`. For each commit the page's table lists, this puts the id in place of
 <hash>, runs the command with /bin/sh at <root>, and requires exit 0 and a first line "commit
-<id>" of git log naming the commit that the row of scripts/commit_ids.csv for that id gives, read
-here from the map's text, with the row's tree and in the history of HEAD. The command's output
-is not printed: git log prints the author's address. Where <root> has no history (no .git, or a
-shallow clone) it says NOT JUDGED and exits 77. Exit 0 every listed commit read, 1 a failure, 2
-could not run. Standard library only.
+<id>" of git log naming the commit that the row of scripts/commit_ids.csv for that id gives, with
+the row's tree and in the history of HEAD. The map is read through read_map of
+scripts/check_commit_ids.py, loaded by its path, the reader the scripts read it through: a map
+not of its form is refused in that reader's words, exit 2. The command's output is not printed: git log
+prints the author's address. Where <root> has no history (no .git, or a shallow clone) it says
+NOT JUDGED and exits 77. Exit 0 every listed commit read, 1 a failure, 2 could not run.
+Standard library only.
 """
 
+import importlib.util
 import os
 import re
 import subprocess
@@ -27,8 +30,20 @@ sys.dont_write_bytecode = True  # no scripts/__pycache__ in the tracked tree
 sys.path.insert(0, SCRIPTS)
 import git_environment  # noqa: E402
 
+
+def _commit_ids():
+    """scripts/check_commit_ids.py, whose read_map the scripts read the map through, loaded by
+    its path."""
+    spec = importlib.util.spec_from_file_location("check_commit_ids",
+                                                  os.path.join(SCRIPTS, "check_commit_ids.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+commit_ids = _commit_ids()
 PAGE = "docs/FAILING_COMMITS.md"
-MAP = "scripts/commit_ids.csv"
+MAP = commit_ids.MAP
 COMMAND = re.compile(r"`([^`\n]*resolve <hash>[^`\n]*)`")
 LISTED = re.compile(r"^\| *[0-9]+ \| `([0-9a-f]{7,40})` \|", re.M)
 NOT_JUDGED = 77
@@ -37,13 +52,6 @@ NOT_JUDGED = 77
 def git(root, *args):
     done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=False)
     return done.returncode, done.stdout.strip()
-
-
-def map_rows(root):
-    """[(cited, commit, tree)] from the map's text, comments left out."""
-    with open(os.path.join(root, MAP), encoding="utf-8") as h:
-        lines = [line for line in h.read().split("\n") if line and not line.startswith("#")]
-    return [tuple(line.split(",")) for line in lines[1:]]
 
 
 def main():
@@ -58,6 +66,11 @@ def main():
     if git(root, "rev-parse", "--is-shallow-repository")[1] != "false":
         print("failing_commits_command_test: NOT JUDGED: this clone is shallow; no command run")
         return NOT_JUDGED
+    try:
+        ids = commit_ids.read_map(root)
+    except commit_ids.MapError as e:
+        print(f"failing_commits_command_test: {e}")
+        return 2
     with open(os.path.join(root, PAGE), encoding="utf-8") as h:
         page = h.read()
     commands = COMMAND.findall(page)
@@ -70,10 +83,9 @@ def main():
     if not listed:
         print(f"failing_commits_command_test: FAIL {PAGE} lists no commit")
         return 1
-    rows = map_rows(root)
     failures = 0
     for cited in listed:
-        found = [r for r in rows if r[0].startswith(cited)]
+        found = [(c, *ids[c]) for c in commit_ids.rows_for(ids, cited)]
         done = subprocess.run(["/bin/sh", "-c", command.replace("<hash>", cited)], cwd=root,
                               capture_output=True, text=True, check=False)
         heads = [line for line in done.stdout.split("\n") if line.startswith("commit ")]
