@@ -229,10 +229,10 @@ WRITEUP.md,259,11.30,computed,,"csvcell('references/measured_results_run2.csv', 
 WRITEUP.md,259,11.32,computed,,"csvcell('references/measured_results_run2.csv', 'P3.CB.d12.rho', 'se')"
 WRITEUP.md,259,8.16,computed,,"csvcell('references/comparison_plan.csv', 'P3.DB.d12.rho', 'se_ceiling')"
 WRITEUP.md,259,7.23,computed,,"csvcell('references/comparison_plan.csv', 'P3.CB.d12.rho', 'se_ceiling')"
-WRITEUP.md,261,217,computed,,tablecount('computed')
-WRITEUP.md,261,278,computed,,tablecount('literal')
+WRITEUP.md,261,223,computed,,tablecount('computed')
+WRITEUP.md,261,280,computed,,tablecount('literal')
 WRITEUP.md,261,165,computed,,recipecount('computed')
-WRITEUP.md,261,103,computed,,recipecount('found')
+WRITEUP.md,261,105,computed,,recipecount('found')
 WRITEUP.md,261,10,computed,,recipecount('unheld')
 results/missed-why.csv,3,"1,000",found,,"find('BENCHMARKS.md', 'Multiple derived: {} / 350 = 2.86')"
 results/missed-why.csv,3,575,found,,"find('BENCHMARKS.md', 'with Chapter 15, {} / 350 = 1.64')"
@@ -272,8 +272,10 @@ results/missed-why.csv,17,20,computed,,"sum(cell('results/mac-m4max/qs-check-202
 results/missed-why.csv,17,"3,420",computed,,"sum(cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parameters.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;parity.through-parity.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.market-fixed.exact;comparisons'), cell('results/linux-zen1/qs-check-20261117T224419Z.txt', 'qs_check_tallies;prices.through-parity.exact;comparisons'))"
 results/missed-why.csv,18,0.228,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202411;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
 results/missed-why.csv,18,0.667,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202412;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
-README.md,25,217,computed,,tablecount('computed')
-README.md,25,278,computed,,tablecount('literal')
+README.md,3,1,found,,"find('src/platform/cpu_info.cpp', 'return ""Zen {}: 128-bit FP datapath"";')"
+README.md,5,1,found,,"find('src/platform/cpu_info.cpp', 'return ""Zen {}: 128-bit FP datapath"";')"
+README.md,25,223,computed,,tablecount('computed')
+README.md,25,280,computed,,tablecount('literal')
 README.md,25,165,computed,,recipecount('computed')
-README.md,25,103,computed,,recipecount('found')
+README.md,25,105,computed,,recipecount('found')
 README.md,25,10,computed,,recipecount('unheld')

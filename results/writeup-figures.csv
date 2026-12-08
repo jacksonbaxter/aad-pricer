@@ -427,10 +427,10 @@ WRITEUP.md,259,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_
 WRITEUP.md,259,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
 WRITEUP.md,259,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,259,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,261,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-WRITEUP.md,261,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,261,223,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+WRITEUP.md,261,280,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
 WRITEUP.md,261,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
-WRITEUP.md,261,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+WRITEUP.md,261,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 WRITEUP.md,261,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
 results/missed-why.csv,2,2.20,ratio,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier.tape;aad1-barrier.price
@@ -489,8 +489,16 @@ results/missed-why.csv,18,0.958,cell,results/mac-m4max/svi-fit-report-20261118T0
 results/missed-why.csv,18,1.397,cell,results/mac-m4max/svi-fit-report-20261118T053339Z.txt,svi_fit_error;202412;svi11
 results/missed-why.csv,18,0.228,literal,,"svi_fit_error 202411 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
 results/missed-why.csv,18,0.667,literal,,"svi_fit_error 202412 svi11 less the 0.73 of BENCHMARKS.md SVI-11 heading, results/mac-m4max/svi-fit-report-20261118T053339Z.txt"
-README.md,25,217,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-README.md,25,278,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,3,23,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,cxx_standard
+README.md,3,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
+README.md,5,1,literal,,"the host's display name in the generated tables, ""Zen 1"" for linux-zen1: a name, not a figure; no file holds it"
+README.md,5,2.18,ratio,results/linux-zen1/aad1-barrier-20261117T070836Z.txt,aad1-barrier.tape;aad1-barrier.price
+README.md,5,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
+README.md,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
+README.md,5,1.72,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.hand
+README.md,5,1.25,heading,BENCHMARKS.md,AAD-5
+README.md,25,223,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
+README.md,25,280,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
 README.md,25,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
-README.md,25,103,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
+README.md,25,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 README.md,25,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
