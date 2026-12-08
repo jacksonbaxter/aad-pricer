@@ -13,6 +13,10 @@
 // for the tape and the hand adjoint, which are pathwise derivatives up to round-off), and
 // RMSE^2 x time, RMSE^2 = SE^2 + bias^2, the cost of a given accuracy.
 //
+// A variant whose row is unsteady (results/table.hpp) is marked beside its name in both tables,
+// which holds the figures of its row that read only its own time; a figure that reads another
+// row's time carries that row's mark in its own cell if that row is unsteady.
+//
 // A workload whose in-run checks did not all pass is marked INVALID, and its multiples are not
 // printed.
 #ifndef AADP_RESULTS_AAD_TABLE_HPP_
@@ -50,6 +54,8 @@ struct AadWorkload {
   double paths = 0.0;
   std::map<std::string, double, std::less<>> times_ns;  // variant -> mean real time of one run
   std::map<std::string, double, std::less<>> peak_rss;  // variant -> bytes
+  // variant -> "unsteady, cv 13.8%", for each variant whose row is unsteady (results/table.hpp)
+  std::map<std::string, std::string, std::less<>> unsteady;
 };
 
 // Every AAD section of the file, in file order; empty if it has none.

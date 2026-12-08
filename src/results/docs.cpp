@@ -11,6 +11,7 @@
 #include <expected>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -1635,6 +1636,9 @@ struct ResultsEntry {
   // The names in its benchmark section, each a run_name up to its first '/', sorted, each once;
   // empty for a report file.
   std::vector<std::string> benchmarks;
+  // The cv of each of those names that has one, Google Benchmark's "cv" aggregate of its real
+  // time; a row is unsteady at kUnsteadyCv or more (results/table.hpp).
+  std::map<std::string, double, std::less<>> cv;
 };
 
 struct FaultEntry {
@@ -1692,6 +1696,30 @@ std::expected<std::vector<std::string>, std::string> benchmark_names(const Resul
   return names;
 }
 
+// The cv of each of `names` that has one in the file's benchmark section.
+std::expected<std::map<std::string, double, std::less<>>, std::string> benchmark_cvs(
+    const ResultsFile& file, const std::vector<std::string>& names) {
+  std::map<std::string, double, std::less<>> out;
+  const ResultsSection* section = file.section(kBenchmarkSection);
+  if (section == nullptr) {
+    return out;
+  }
+  const auto json = parse_json(section->body);
+  if (!json) {
+    return std::unexpected("benchmark JSON: " + json.error());
+  }
+  for (const std::string& name : names) {
+    const auto cv = benchmark_cv(*json, name);
+    if (!cv) {
+      return std::unexpected(cv.error());
+    }
+    if (*cv) {
+      out[name] = **cv;
+    }
+  }
+  return out;
+}
+
 // A file of results/<host>/ to its host's results, or one of results/<host>/replaced/ to its
 // host's replaced files, which hold no fault report.
 std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts, bool replaced = false) {
@@ -1746,12 +1774,17 @@ std::expected<void, std::string> add_file(const DocsFile& in, Hosts& hosts, bool
   if (!names) {
     return std::unexpected(where + ": " + names.error());
   }
+  auto cv = benchmark_cvs(*file, *names);
+  if (!cv) {
+    return std::unexpected(where + ": " + cv.error());
+  }
   (replaced ? host.replaced : host.results)
       .push_back({.name = in.name,
                   .file = std::move(*file),
                   .workloads = std::move(*workloads),
                   .reports = std::move(reports),
-                  .benchmarks = std::move(*names)});
+                  .benchmarks = std::move(*names),
+                  .cv = std::move(*cv)});
   return {};
 }
 
@@ -1827,6 +1860,8 @@ struct Evaluated {
   double value = 0.0;       // the figure, as a number
   bool uses_chain = false;  // a report_cell row whose section is derived from the option chain
   const ResultsEntry* entry = nullptr;  // the source file; none for an oracle run
+  // " (<variant> unsteady, cv X.X%)" for each unsteady row the figure reads, also in `measured`
+  std::string unsteady;
 };
 
 std::string link(std::string_view path) {
@@ -1964,6 +1999,14 @@ std::expected<Evaluated, std::string> evaluate_workload(const HeadlineRow& row,
     return out;
   }
   out.measured = measured_text(row, value);
+  // The figure reads the times of the parts' rows: each unsteady one is marked beside it.
+  for (std::size_t i = 0; i < parts.size(); ++i) {
+    const auto unsteady = w.unsteady.find(parts[i]);
+    if (unsteady != w.unsteady.end() && (i == 0 || parts[i] != parts.front())) {
+      out.unsteady += " (" + std::string(parts[i]) + " " + unsteady->second + ")";
+    }
+  }
+  out.measured += out.unsteady;
   out.verdict = verdict(row, value);
   out.value = value;
   return out;
@@ -2354,7 +2397,9 @@ std::string first_screen(const std::vector<HeadlineRow>& rows,
     out += cell(figure_of(row, cells[i]));
     out += "](";
     out += path;
-    out += ") | ";
+    out += ')';
+    out += cell(cells[i].unsteady);
+    out += " | ";
     out += cell(outcome_of(cells[i]));
     out += " |\n";
   }
@@ -4138,7 +4183,10 @@ struct RunRecords {
   std::map<const VerdictRow*, std::string> why;           // a row the summary does not judge -> why
   std::map<const VerdictRow*, std::string> figures;       // a row citing the run's files -> figures
   std::map<std::string, std::string, std::less<>> reads;  // path -> what on the pages reads it
-  std::map<std::string, std::string, std::less<>> withdrawn;  // step -> its step record's reason
+  std::map<std::string, std::string, std::less<>> withdrawn;     // step -> its step record's reason
+  std::map<std::string, std::string, std::less<>> withdrawn_in;  // step -> that record's path
+  // Each row of the summary's rerun_rows that names a file -> the cv the tool reads in that file.
+  std::map<std::string, double, std::less<>> cv;
 };
 
 using HostRuns = std::map<std::string, RunRecords, std::less<>>;
@@ -4224,10 +4272,11 @@ std::expected<void, std::string> check_step_record(std::string_view label, const
 
 // One step record's sentence: how many steps it names and each withdrawn one with the record's
 // reason. A results file of a withdrawn step, of the record's commit, is refused.
-std::expected<std::string, std::string> steps_sentence(
-    std::string_view label, const HostFiles& host, const std::optional<std::string>& pin,
-    const std::string& path, const std::string& text,
-    std::map<std::string, std::string, std::less<>>& reasons) {
+std::expected<std::string, std::string> steps_sentence(std::string_view label,
+                                                       const HostFiles& host,
+                                                       const std::optional<std::string>& pin,
+                                                       const std::string& path,
+                                                       const std::string& text, RunRecords& runs) {
   const auto file = parse_results_file(text);
   const auto tables = record_tables(path, text);
   if (!tables) {
@@ -4258,8 +4307,16 @@ std::expected<std::string, std::string> steps_sentence(
                                " says was withdrawn: a withdrawn step has no file");
       }
     }
+    // Two records naming one step withdrawn for two reasons: neither is taken over the other.
+    if (const auto named = runs.withdrawn.find(row.key);
+        named != runs.withdrawn.end() && named->second != *reason) {
+      return std::unexpected("step " + row.key + " is withdrawn for \"" + named->second + "\" in " +
+                             runs.withdrawn_in.at(row.key) + " and for \"" + *reason + "\" in " +
+                             path + ": one step has one reason");
+    }
     withdrawn.push_back("`" + row.key + "` (" + *reason + ")");
-    reasons[row.key] = *reason;
+    runs.withdrawn[row.key] = *reason;
+    runs.withdrawn_in[row.key] = path;
   }
   std::string out = "\nThe step record of the run at `" + short_commit(commit) +
                     "` on this host ([" + path.substr(path.rfind('/') + 1) + "](" + path +
@@ -4719,6 +4776,120 @@ std::expected<std::string, std::string> loop_words(const std::vector<ReportTable
   return out + ", " + *sites;
 }
 
+// The cv the tool reads for each row of the summary's rerun_rows that names a file, by the row's
+// key, from that file of the host: its one benchmark row, or the row the key names. The summary's
+// unsteady cell must be the tool's reading, and every unsteady row of a file of the run (a
+// corrected-bench file of the run's commit) must be a row the summary says is unsteady: the two
+// lists of unsteady rows are one list. Refused otherwise, naming the row.
+// One row of rerun_rows (key `key`) that names file `file`: the name of its row in that file and
+// the cv the tool reads there, the summary's unsteady cell `said` being the tool's reading.
+// Refused otherwise.
+std::expected<std::pair<std::string, double>, std::string> run_row_cv(const HostFiles& host,
+                                                                      const std::string& key,
+                                                                      const std::string& file,
+                                                                      const std::string& said) {
+  const std::string at = "rerun_rows, " + key + ": ";
+  const auto entry = std::ranges::find(host.results, file, &ResultsEntry::name);
+  if (entry == host.results.end()) {
+    return std::unexpected(at + "its file " + file + " is not among the host's results");
+  }
+  const std::string name = entry->benchmarks.size() == 1 ? entry->benchmarks.front() : key;
+  const auto cv = entry->cv.find(name);
+  if (cv == entry->cv.end()) {
+    return std::unexpected(at + file + " has no cv of a row " + name);
+  }
+  const std::string unsteady = unsteady_words(cv->second).empty() ? "no" : "yes";
+  if (said != unsteady) {
+    return std::unexpected(at + "unsteady " + said + ", but the cv of " + name + " in " + file +
+                           " is " + format("%.1f", cv->second * 100.0) + "% against the line of " +
+                           format("%g", kUnsteadyCv * 100.0) + "%");
+  }
+  return std::pair{name, cv->second};
+}
+
+// The words refusing a summary that does not say that row `name` of `file`, a file of the run, is
+// unsteady at cv `cv`.
+std::string unsaid_unsteady(const std::string& name, const std::string& file, double cv) {
+  return "rerun_rows does not say that " + name + " of " + file +
+         ", a file of the run, is unsteady (cv " + format("%.1f", cv * 100.0) + "%)";
+}
+
+std::expected<std::map<std::string, double, std::less<>>, std::string> run_row_cvs(
+    const HostFiles& host, const std::vector<ReportTable>& tables, std::string_view commit) {
+  const auto table = std::ranges::find(tables, "rerun_rows", &ReportTable::name);
+  if (table == tables.end()) {
+    return std::unexpected("no table rerun_rows, so its unsteady rows cannot be held");
+  }
+  std::map<std::string, double, std::less<>> out;
+  std::set<std::pair<std::string, std::string>, std::less<>> said;  // (file, row) said unsteady
+  for (const ReportRow& row : table->rows) {
+    const auto c = summary_cells(tables, "rerun_rows", row.key, {"file", "unsteady"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    if (c->at("file") == "none") {
+      continue;  // a withdrawn step: no file
+    }
+    const auto read = run_row_cv(host, row.key, c->at("file"), c->at("unsteady"));
+    if (!read) {
+      return std::unexpected(read.error());
+    }
+    if (!unsteady_words(read->second).empty()) {
+      said.emplace(c->at("file"), read->first);
+    }
+    out[row.key] = read->second;
+  }
+  for (const ResultsEntry& e : host.results) {
+    if (!is_corrected_simd(e.file) || e.file.required("commit") != commit) {
+      continue;
+    }
+    const auto unsaid = std::ranges::find_if(e.cv, [&](const auto& kv) {
+      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first});
+    });
+    if (unsaid != e.cv.end()) {
+      return std::unexpected(unsaid_unsteady(unsaid->first, e.name, unsaid->second));
+    }
+  }
+  return out;
+}
+
+// The marks of the unsteady rows, by rerun_rows key, that a figure of the run reads: each
+// " (<key> unsteady, cv X.X%)".
+std::string run_marks(const std::map<std::string, double, std::less<>>& cv,
+                      std::initializer_list<std::string> keys) {
+  std::string out;
+  for (const std::string& key : keys) {
+    const auto found = cv.find(key);
+    const std::string words = found == cv.end() ? std::string() : unsteady_words(found->second);
+    if (!words.empty()) {
+      out += " (";
+      out += key;
+      out += ' ';
+      out += words;
+      out += ')';
+    }
+  }
+  return out;
+}
+
+// The widest lanes' key among those starting with `prefix` ("simd-math.exp-lanes-"), or empty.
+std::string widest_key(const std::map<std::string, double, std::less<>>& cv,
+                       const std::string& prefix) {
+  std::string out;
+  std::size_t widest = 1;
+  for (const auto& [key, value] : cv) {
+    if (!key.starts_with(prefix)) {
+      continue;
+    }
+    const auto lanes = parse_count(std::string_view(key).substr(prefix.size()));
+    if (lanes && *lanes > widest) {
+      widest = *lanes;
+      out = key;
+    }
+  }
+  return out;
+}
+
 // What the line of a withdrawn plain step's loop is: of the build, not of a timed run.
 constexpr std::string_view kUntimedPlain =
     "no time of that build was measured on this host; the compiler's record of the build, "
@@ -4730,7 +4901,8 @@ constexpr std::string_view kUntimedPlain =
 // its loop's line is given as the record's of the build; the step record must name it withdrawn.
 std::expected<std::string, std::string> verdict_figures(
     const std::vector<ReportTable>& tables, std::string_view target, std::string_view kernel,
-    const std::string& link, const std::string& record, std::string_view withdrawn) {
+    const std::string& link, const std::string& record, std::string_view withdrawn,
+    const std::map<std::string, double, std::less<>>& cv) {
   const auto c = summary_cells(tables, "rerun_verdicts", target, {"unit", "novec", "plain"});
   if (!c) {
     return std::unexpected(c.error());
@@ -4744,7 +4916,9 @@ std::expected<std::string, std::string> verdict_figures(
   if (!line) {
     return std::unexpected(line.error());
   }
-  std::string plain = "plain " + c->at("plain") + " " + unit + " (" + *line + ")";
+  const std::string step = "simd-math-" + std::string(kernel);
+  std::string plain = "plain " + c->at("plain") + " " + unit + run_marks(cv, {step + "-plain"}) +
+                      " (" + *line + ")";
   if (c->at("plain") == "none") {
     if (withdrawn.empty()) {
       return std::unexpected("rerun_verdicts, " + std::string(target) +
@@ -4756,7 +4930,8 @@ std::expected<std::string, std::string> verdict_figures(
             "), not judged: " + std::string(kUntimedPlain) + *line;
   }
   return "registered run 5's summary (" + link + ") and the compiler's record (" + record +
-         "): novec " + c->at("novec") + " " + unit + " (" + *novec + "), " + plain;
+         "): novec " + c->at("novec") + " " + unit + run_marks(cv, {step + "-novec"}) + " (" +
+         *novec + "), " + plain;
 }
 
 constexpr std::string_view kOffRatio =
@@ -4768,10 +4943,17 @@ constexpr std::string_view kOffRatio =
 // page does not publish the second build's rows (`unpublished` is the page's why), the ratio
 // as built stands alone with that why, and a summary that gives the ratio over them, or does
 // not judge it for its unit record's reason while the page publishes them, is refused.
-std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTable>& tables,
-                                                      const std::string& link,
-                                                      std::string_view unpublished) {
+std::expected<std::string, std::string> simd1_figures(
+    const std::vector<ReportTable>& tables, const std::string& link, std::string_view unpublished,
+    const std::map<std::string, double, std::less<>>& cv) {
   std::string out = "registered run 5's summary (" + link + "), each over the widest lanes: ";
+  // A ratio given as a number carries the mark of each unsteady row it reads, the widest lanes'
+  // among them.
+  const auto marked = [&cv](const std::string& words, std::string_view value,
+                            const std::string& key, const std::string& widest) {
+    const bool number = !value.starts_with("not-") && value != "none";
+    return number ? words + run_marks(cv, {key, widest}) : words;
+  };
   const auto kernels = std::ranges::find(tables, "rerun_simd1", &ReportTable::name);
   const auto pricing = std::ranges::find(tables, "rerun_simd1_pricing", &ReportTable::name);
   if (kernels == tables.end() || pricing == tables.end()) {
@@ -4784,9 +4966,17 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
     if (!c) {
       return std::unexpected(c.error());
     }
-    parts.push_back(row.key + ": " + ratio_words("novec", c->at("over_novec"), c->at("file")) +
-                    ", " + ratio_words("plain", c->at("over_plain"), c->at("file")) + ", " +
-                    ratio_words("one lane", c->at("over_lanes_1"), c->at("file")));
+    const std::string base = "simd-math." + row.key + "-";
+    const std::string widest = widest_key(cv, base + "lanes-");
+    parts.push_back(row.key + ": " +
+                    marked(ratio_words("novec", c->at("over_novec"), c->at("file")),
+                           c->at("over_novec"), base + "novec", widest) +
+                    ", " +
+                    marked(ratio_words("plain", c->at("over_plain"), c->at("file")),
+                           c->at("over_plain"), base + "plain", widest) +
+                    ", " +
+                    marked(ratio_words("one lane", c->at("over_lanes_1"), c->at("file")),
+                           c->at("over_lanes_1"), base + "lanes-1", widest));
   }
   for (const ReportRow& row : pricing->rows) {
     const auto c = summary_cells(
@@ -4800,6 +4990,8 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
     const std::string& reason = c->at("reason");
     std::string part = row.key + ": ";
     std::string refused = "rerun_simd1_pricing, " + row.key + ": ";
+    const std::string scalar = row.key + ".scalar";
+    const std::string widest = widest_key(cv, row.key + ".lanes-");
     if (!unpublished.empty() && !off.starts_with("not-judged")) {  // whatever `built` says
       refused += "the ratio over the scalar with the vectorisers off is ";
       refused += off;
@@ -4813,13 +5005,13 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
       part += ratio_words(kOffRatio, off, reason);
     } else if (!unpublished.empty()) {
       part += "the scalar as built ";
-      part += built;
+      part += built + run_marks(cv, {scalar, widest});
       part += " alone (the second build's rows are not published: ";
       part += unpublished;
       part += ')';
     } else if (off == "not-judged" && reason == "withdrawn") {
       part += "the scalar as built ";
-      part += built;
+      part += built + run_marks(cv, {scalar, widest});
       part += ", the scalar with the vectorisers off not given (its step was withdrawn)";
     } else if (off.starts_with("not-judged")) {
       refused += "the ratio over the scalar with the vectorisers off is not judged (";
@@ -4828,14 +5020,15 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
       return std::unexpected(refused);
     } else {
       part += "the scalar as built ";
-      part += built;
+      part += built + run_marks(cv, {scalar, widest});
       part += ", ";
       part += kOffRatio;
       part += ' ';
-      part += off;
+      part += off + run_marks(cv, {row.key + "-scalar-vectorisers-off", widest});
     }
     part += ", ";
-    part += ratio_words("one lane", c->at("over_lanes_1"), reason);
+    part += marked(ratio_words("one lane", c->at("over_lanes_1"), reason), c->at("over_lanes_1"),
+                   row.key + ".lanes-1", widest);
     parts.push_back(std::move(part));
   }
   for (std::size_t i = 0; i < parts.size(); ++i) {
@@ -4856,7 +5049,7 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
   if (std::ranges::none_of(verdicts, cites)) {
     return {};
   }
-  const auto figures = simd1_figures(tables, link, builds.why);
+  const auto figures = simd1_figures(tables, link, builds.why, runs.cv);
   if (!figures) {
     return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
   }
@@ -5192,7 +5385,7 @@ std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std:
     if (!path.starts_with(steps)) {
       continue;
     }
-    auto sentence = steps_sentence(label, host, pin, path, text, runs.withdrawn);
+    auto sentence = steps_sentence(label, host, pin, path, text, runs);
     if (!sentence) {
       return std::unexpected(sentence.error());
     }
@@ -5247,7 +5440,7 @@ std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
   const std::string name = record->substr(record->rfind('/') + 1);
   const auto plain = runs.withdrawn.find("simd-math-" + std::string(*kernel) + "-plain");
   auto figures = verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")",
-                                 plain == runs.withdrawn.end() ? "" : plain->second);
+                                 plain == runs.withdrawn.end() ? "" : plain->second, runs.cv);
   if (!figures) {
     return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
   }
@@ -5271,6 +5464,11 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
   if (!tables || table == tables->end()) {
     return std::unexpected(path + " has no table rerun_verdicts");
   }
+  auto cv = run_row_cvs(host, *tables, summary.required("run_commit"));
+  if (!cv) {
+    return std::unexpected(path + ": " + cv.error());
+  }
+  runs.cv = std::move(*cv);
   for (const ReportRow& row : table->rows) {
     const auto verdict = cell_of(*tables, "rerun_verdicts", row.key, "verdict");
     if (!verdict) {
@@ -6782,10 +6980,245 @@ void append_part(std::string& note, std::string_view part) {
   note += part;
 }
 
+// --- results/unsteady-sentences.csv: what BENCHMARKS.md, a page by hand, does with each unsteady
+// row of a file a verdict row cites ---
+
+constexpr std::string_view kUnsteadySheet = "results/unsteady-sentences.csv";
+constexpr std::string_view kUnsteadyHeader = "target,host,file,row,kind,words";
+
+struct UnsteadySentence {
+  std::string target;
+  std::string host;
+  std::string file;  // results/<host>/<name>
+  std::string row;   // its benchmark name
+  std::string kind;  // marked: words of a Measured line, the row's mark among them; not-read: why
+  std::string words;
+};
+
+// A line of the sheet split at its first five commas, the words the rest; none if it has fewer
+// than six fields.
+std::optional<UnsteadySentence> sheet_fields(std::string_view line) {
+  std::array<std::string, 5> fields;
+  for (std::string& field : fields) {
+    const std::size_t comma = line.find(',');
+    if (comma == std::string_view::npos) {
+      return std::nullopt;
+    }
+    field = line.substr(0, comma);
+    line.remove_prefix(comma + 1);
+  }
+  return UnsteadySentence{.target = std::move(fields[0]),
+                          .host = std::move(fields[1]),
+                          .file = std::move(fields[2]),
+                          .row = std::move(fields[3]),
+                          .kind = std::move(fields[4]),
+                          .words = std::string(line)};
+}
+
+// Whether `row` is a second row for a row of `rows` (the same row of one file under one target and
+// host): refused where either is not-read or both give the same words.
+bool repeats_sheet_row(const std::vector<UnsteadySentence>& rows, const UnsteadySentence& row) {
+  return std::ranges::any_of(rows, [&row](const UnsteadySentence& other) {
+    const bool same = other.target == row.target && other.host == row.host &&
+                      other.file == row.file && other.row == row.row;
+    return same && (other.kind == "not-read" || row.kind == "not-read" || other.words == row.words);
+  });
+}
+
+std::expected<std::vector<UnsteadySentence>, std::string> parse_unsteady_sentences(
+    std::string_view text) {
+  std::vector<UnsteadySentence> rows;
+  bool header_seen = false;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(text)) {
+    ++number;
+    if (line.empty() || line.starts_with('#')) {
+      continue;
+    }
+    const std::string where = std::string(kUnsteadySheet) + ": line " + std::to_string(number);
+    if (!header_seen) {
+      if (line != kUnsteadyHeader) {
+        return std::unexpected(where + " is not the header");
+      }
+      header_seen = true;
+      continue;
+    }
+    auto row = sheet_fields(line);
+    if (!row) {
+      return std::unexpected(where + " has fewer than six fields");
+    }
+    if (!is_target_id(row->target) || !is_known_host(row->host) ||
+        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||
+        (row->kind != "marked" && row->kind != "not-read")) {
+      return std::unexpected(where +
+                             ": not a target, a host, a file of its folder, a row, marked or "
+                             "not-read, and words");
+    }
+    if (repeats_sheet_row(rows, *row)) {
+      return std::unexpected(where + ": a second row for " + row->row + " of " + row->file +
+                             " under " + row->target + " on " + row->host);
+    }
+    rows.push_back(std::move(*row));
+  }
+  if (!text.empty() && !header_seen) {
+    return std::unexpected(std::string(kUnsteadySheet) + " has no header");
+  }
+  return rows;
+}
+
+const ResultsEntry* cited_entry(const Hosts& hosts, std::string_view host, std::string_view path) {
+  const auto found = hosts.find(host);
+  if (found == hosts.end()) {
+    return nullptr;
+  }
+  const std::string_view name = path.substr(path.rfind('/') + 1);
+  const auto entry = std::ranges::find(found->second.results, name, &ResultsEntry::name);
+  return entry == found->second.results.end() ? nullptr : &*entry;
+}
+
+// One row of results/unsteady-sentences.csv held: it is of an unsteady row of a file a verdict
+// row of its target and host cites; if `marked`, its words carry the row's mark and stand on a
+// Measured line of that target and host. Refused otherwise.
+std::expected<void, std::string> hold_sheet_row(const UnsteadySentence& s,
+                                                const std::vector<VerdictRow>& rows,
+                                                const Hosts& hosts,
+                                                const std::vector<MeasuredLine>& lines) {
+  const std::string at = std::string(kUnsteadySheet) + ": " + s.row + " of " + s.file + " under " +
+                         s.target + " on " + s.host;
+  const bool cited = std::ranges::any_of(rows, [&s](const VerdictRow& r) {
+    return r.target == s.target && r.host == s.host && r.basis == "files" &&
+           std::ranges::find(r.files, s.file) != r.files.end();
+  });
+  const ResultsEntry* entry = cited_entry(hosts, s.host, s.file);
+  if (!cited || entry == nullptr) {
+    return std::unexpected(at + ": no verdict row of " + s.target + " on " + s.host +
+                           " cites that file");
+  }
+  const auto cv = entry->cv.find(s.row);
+  const std::string words = cv == entry->cv.end() ? std::string() : unsteady_words(cv->second);
+  if (words.empty()) {
+    return std::unexpected(at + ": not an unsteady row of that file");
+  }
+  if (s.kind != "marked") {
+    return {};
+  }
+  if (!s.words.contains("(" + words + ")")) {
+    return std::unexpected(at + ": the words do not carry the row's mark \"(" + words + ")\"");
+  }
+  const bool on_line = std::ranges::any_of(lines, [&s](const MeasuredLine& l) {
+    return l.target == s.target && std::ranges::find(l.hosts, s.host) != l.hosts.end() &&
+           l.text.contains(s.words);
+  });
+  if (!on_line) {
+    return std::unexpected(at + ": no Measured line of " + s.target + " on " + s.host +
+                           " in BENCHMARKS.md holds \"" + s.words + "\"");
+  }
+  return {};
+}
+
+// What the note of verdict row `row` says of unsteady row `name` (its mark's words `words`) of the
+// file at `path`: the row, its cv, and what its sheet row says BENCHMARKS.md does with it. A met
+// or missed row's unsteady row with no sheet row is refused.
+std::expected<std::string, std::string> unsteady_part(const VerdictRow& row,
+                                                      const std::string& path,
+                                                      const std::string& name,
+                                                      const std::string& words,
+                                                      const std::vector<UnsteadySentence>& sheet) {
+  const auto listed = std::ranges::find_if(sheet, [&](const UnsteadySentence& s) {
+    return s.target == row.target && s.host == row.host && s.file == path && s.row == name;
+  });
+  if (listed == sheet.end() && is_judged(row)) {
+    return std::unexpected(std::string(kUnsteadySheet) + " has no row for " + name + " of " + path +
+                           " (" + words + "), a file the " + row.verdict + " row of " + row.target +
+                           " on " + row.host + " cites");
+  }
+  std::string part = "`" + name + "` of " + path.substr(path.rfind('/') + 1) + " (" + words + ")";
+  if (listed != sheet.end()) {
+    part += listed->kind == "marked"
+                ? ", marked where BENCHMARKS.md gives a figure of it"
+                : ", no figure of it on BENCHMARKS.md's line: " + cell(listed->words);
+  }
+  return part;
+}
+
+// The parts (unsteady_part) for every unsteady row of the files verdict row `row` cites, joined by
+// "; ", or empty.
+std::expected<std::string, std::string> row_unsteady_parts(
+    const VerdictRow& row, const Hosts& hosts, const std::vector<UnsteadySentence>& sheet) {
+  std::string parts;
+  for (const std::string& path : row.basis == "files" ? row.files : std::vector<std::string>{}) {
+    const ResultsEntry* entry = cited_entry(hosts, row.host, path);
+    for (const auto& [name, cv] : entry == nullptr ? decltype(entry->cv){} : entry->cv) {
+      const std::string words = unsteady_words(cv);
+      if (words.empty()) {
+        continue;
+      }
+      const auto one = unsteady_part(row, path, name, words, sheet);
+      if (!one) {
+        return std::unexpected(one.error());
+      }
+      parts += parts.empty() ? "" : "; ";
+      parts += *one;
+    }
+  }
+  return parts;
+}
+
+// Each verdict row that cites a file with an unsteady row -> the part of its note that names each
+// such row with its cv, and what BENCHMARKS.md does with it. Every sheet row is held
+// (hold_sheet_row), and a met or missed row's every such unsteady row has its sheet row. Refused
+// otherwise.
+std::expected<std::map<const VerdictRow*, std::string>, std::string> unsteady_notes(
+    const DocsInputs& inputs, const std::vector<VerdictRow>& rows, const Hosts& hosts,
+    const std::vector<MeasuredLine>& lines) {
+  const auto sheet = parse_unsteady_sentences(inputs.unsteady_sentences);
+  if (!sheet) {
+    return std::unexpected(sheet.error());
+  }
+  for (const UnsteadySentence& s : *sheet) {
+    if (const auto held = hold_sheet_row(s, rows, hosts, lines); !held) {
+      return std::unexpected(held.error());
+    }
+  }
+  std::map<const VerdictRow*, std::string> out;
+  for (const VerdictRow& row : rows) {
+    const auto part = row_unsteady_parts(row, hosts, *sheet);
+    if (!part) {
+      return std::unexpected(part.error());
+    }
+    if (!part->empty()) {
+      out[&row] = "a file it cites has an unsteady row: " + *part;
+    }
+  }
+  return out;
+}
+
+// The count of unsteady rows, said once on the page with what the mark is and is not.
+std::string unsteady_paragraph(const Hosts& hosts) {
+  std::size_t count = 0;
+  for (const auto& [label, host] : hosts) {
+    for (const ResultsEntry& e : host.results) {
+      count += static_cast<std::size_t>(std::ranges::count_if(
+          e.cv, [](const auto& row) { return !unsteady_words(row.second).empty(); }));
+    }
+  }
+  return "Unsteady rows: " + count_of(count, "timing row") +
+         " of the results files on these pages " + (count == 1 ? "has" : "have") + " a cv of " +
+         format("%g", kUnsteadyCv * 100.0) +
+         "% or more, Google Benchmark's coefficient of variation of the row's real time over its "
+         "repetitions, read from the file. Each is marked \"(unsteady, cv X.X%)\" after its name "
+         "in its host's tables, beside every figure the pages derive from its times, and on every "
+         "verdict row citing its file. The " +
+         format("%g", kUnsteadyCv * 100.0) +
+         "% line was set after these rows were seen. The mark withdraws no row and changes no "
+         "verdict.\n";
+}
+
 std::string verdicts_table(const std::vector<VerdictRow>& rows,
                            const std::map<std::string, TargetLink, std::less<>>& links,
                            const Hosts& hosts, const Conditions& conditions, const Remeasure& notes,
-                           const Builds& builds, const HostRuns& runs) {
+                           const Builds& builds, const HostRuns& runs,
+                           const std::map<const VerdictRow*, std::string>& unsteady) {
   std::string out =
       "| target | host | condition | verdict | runs | headline row | files | run conditions | "
       "note |\n|---|---|---|---|---|---|---|---|---|\n";
@@ -6801,6 +7234,9 @@ std::string verdicts_table(const std::vector<VerdictRow>& rows,
       note += (note.empty() ? "" : "; ") + cell(row.note);
     }
     append_part(note, run_words(runs, row, &RunRecords::figures));
+    if (const auto marked = unsteady.find(&row); marked != unsteady.end()) {
+      append_part(note, marked->second);
+    }
     out += "| " + target_link(row.target, links) + " | " + row.host + " | " +
            (row.condition.empty() ? "-" : cell(row.condition)) + " | " + verdict_cell(row) + " | " +
            runs_cell(row) + " | " + (row.headline.empty() ? "-" : "`" + row.headline + "`") +
@@ -7072,9 +7508,18 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "that record, which the summary names and which is in the host's `records/` and of its "
       "binary. "
       "Where a judged row's plain step was withdrawn, the row gives the step record's reason "
-      "and \"not judged\", says that no time of that build was measured on the host, and gives "
-      "plain's loop line from that record, which is of the build and made whether or not the "
-      "step ran; a summary whose copy of the record holds no line for that loop is refused. "
+      "and \"not judged\", says that no time of the plain build was measured on the host, and "
+      "gives plain's loop line from the compiler's record of the plain build, which is made "
+      "whether or not the step ran; a summary whose copy of that record holds no line for that "
+      "loop is refused. "
+      "It holds each unsteady row's mark, its cv read from its file: after the row's name in "
+      "its host's tables, beside every figure the pages derive from its times, and on every "
+      "verdict row citing its file; and a host's summary of registered run 5 says unsteady of "
+      "exactly the rows of the run's files that the tool reads as unsteady. Each unsteady row "
+      "of a file a met or missed row cites has its row in `results/unsteady-sentences.csv`: "
+      "the words of a \"Measured\" line of that target and host in BENCHMARKS.md that carry "
+      "its mark with that cv, or why no such line gives a figure of it, printed beside the "
+      "verdict row. "
       "In BENCHMARKS.md, in the section of a target whose figures on a host are registered run "
       "5's (a row of the target there cites a file of the run, or the target is RNG-4 or RNG-1 "
       "and the host has its summary), from the target's `###` heading to the next `#`, `##` "
@@ -7100,6 +7545,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "lines, the faults for another system counted apart from those run. "
       "It does not read: the README's sentences by hand on the faults after their count, on how "
       "a fault is run and on the full runs and what they caught; "
+      "a figure of an unsteady row in BENCHMARKS.md on a line that "
+      "`results/unsteady-sentences.csv` does not list, or rounded otherwise or combined with "
+      "other rows, and the reason that table gives where no line reads the row, which it "
+      "prints and does not judge; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
       "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
@@ -7430,8 +7879,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const auto recorded = run_records(inputs, hosts, *verdicts, *builds);
   const auto figures = recorded.and_then(
       [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
-  if (!figures) {
-    return std::unexpected(figures.error());
+  const auto unsteady = figures.and_then(
+      [&](const auto&) { return unsteady_notes(inputs, *verdicts, hosts, lines); });
+  if (!unsteady) {
+    return std::unexpected(unsteady.error());
   }
   const std::string note = hosts_note(spec->rows, cells, hosts, *conditions);
   const std::string readme_counts = count_line(*verdicts, *links, hosts, *remeasured);
@@ -7439,8 +7890,9 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::string readme_table = first_screen(spec->rows, cells);
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
-  const std::string table =
-      verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured, *builds, *recorded);
+  const std::string unsteady_count = unsteady_paragraph(hosts);
+  const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured,
+                                           *builds, *recorded, *unsteady);
   const std::string table_notes = verdict_notes(*remeasured);
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
       !marked) {
@@ -7453,13 +7905,16 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   Docs docs{.headline = readme_table + "\n" + readme_counts,
             .fault_count = std::move(*fault_count),
             .results_md = std::string(kResultsIntro) + page_table + "\n" + note +
-                          "\n## Verdicts\n\n" + page_counts + "\n" + table + table_notes + "\n" +
-                          oracle_runs,
+                          "\n## Verdicts\n\n" + page_counts + "\n" + unsteady_count + "\n" + table +
+                          table_notes + "\n" + oracle_runs,
             .inventory = {},
             .hand_inventory = hand_inventory_of(*figures),
             .counts = readme_counts,
             .figures = headline_figures(spec->rows, cells)};
-  std::vector<std::string> computed = {readme_table, page_table, note, oracle_runs, table_notes};
+  std::vector<std::string> computed = {readme_table, page_table,  note,
+                                       oracle_runs,  table_notes, unsteady_count};
+  std::ranges::transform(*unsteady, std::back_inserter(computed),
+                         [](const auto& row) { return row.second; });
   const std::vector<std::string> copied = run_figures(*recorded);
   const auto sections =
       host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds, *recorded);

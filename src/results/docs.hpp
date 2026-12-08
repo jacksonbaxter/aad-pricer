@@ -312,8 +312,12 @@ struct DocsFolder {
 struct DocsInputs {
   std::string spec;
   std::string verdicts;
-  std::string run_conditions;           // results/run_conditions.csv
-  std::string stated;                   // results/stated.csv
+  std::string run_conditions;  // results/run_conditions.csv
+  std::string stated;          // results/stated.csv
+  // results/unsteady-sentences.csv, empty when the tree has none: for each unsteady row of a
+  // file a verdict row cites, the hand sentence of BENCHMARKS.md that gives a figure of it with
+  // its mark (`marked`), or why no hand sentence reads it (`not-read`).
+  std::string unsteady_sentences;
   std::vector<std::string> tests;       // test_names of every source file under tests/
   std::vector<std::string> references;  // "references/<name>", every file under references/
   std::string folders_table;            // results/folders.csv

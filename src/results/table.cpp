@@ -1,7 +1,10 @@
 #include "results/table.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <expected>
 #include <map>
 #include <optional>
@@ -122,6 +125,18 @@ std::string attribution_block(std::string_view text) {
   return out;
 }
 
+// A row's mark after its name, " (unsteady, cv X.X%)", where its cv is at or above the line; else
+// empty.
+std::expected<std::string, std::string> unsteady_mark(const JsonValue& json,
+                                                      std::string_view name) {
+  const auto cv = benchmark_cv(json, name);
+  if (!cv) {
+    return std::unexpected(cv.error());
+  }
+  const std::string unsteady = unsteady_words(*cv);
+  return unsteady.empty() ? std::string() : " (" + unsteady + ")";
+}
+
 // One table row per histogram in an admitted file.
 std::expected<std::string, std::string> file_rows(const ResultsFile& file,
                                                   const TableOptions& options) {
@@ -170,6 +185,11 @@ std::expected<std::string, std::string> file_rows(const ResultsFile& file,
       const auto mark = marked->second.find(name);
       rows += mark == marked->second.end() ? "" : " (" + mark->second + ")";
     }
+    const auto unsteady = unsteady_mark(*json, name);
+    if (!unsteady) {
+      return std::unexpected(unsteady.error());
+    }
+    rows += *unsteady;
     rows += " | " + build + " | " + cell(file.required("repetitions")) + " | " +
             cell(histogram_value(values, "batches")) + " | " + cell(*mean) + " | " +
             cell(histogram_value(values, "p50")) + " | " + cell(histogram_value(values, "p99")) +
@@ -224,6 +244,47 @@ std::expected<std::string, std::string> benchmark_mean_time(const JsonValue& roo
   }
   return std::unexpected(std::string(name) + " has " + std::to_string(runs.size()) +
                          " runs and no mean aggregate");
+}
+
+std::expected<std::optional<double>, std::string> benchmark_cv(const JsonValue& root,
+                                                               std::string_view name) {
+  const JsonValue* list = find_member(root, "benchmarks");
+  if (list == nullptr) {
+    return std::nullopt;
+  }
+  std::optional<double> cv;
+  const std::string prefix = std::string(name) + "/";
+  for (const JsonValue& entry : list->items) {
+    const JsonValue* run_name = find_member(entry, "run_name");
+    const JsonValue* aggregate = find_member(entry, "aggregate_name");
+    if (run_name == nullptr || aggregate == nullptr || aggregate->text != "cv" ||
+        !(run_name->text == name || run_name->text.starts_with(prefix))) {
+      continue;
+    }
+    const JsonValue* real_time = find_member(entry, "real_time");
+    // strtod, not std::from_chars: libc++ keeps the double overload in a dylib that older
+    // macOS releases lack (src/data/decimal.hpp).
+    char* end = nullptr;
+    const std::string text = real_time == nullptr ? std::string() : real_time->text;
+    const double value = std::strtod(text.c_str(), &end);
+    if (text.empty() || end != text.c_str() + text.size() || !(value >= 0.0)) {
+      return std::unexpected(std::string(name) + "'s cv is not a number");
+    }
+    if (cv) {
+      return std::unexpected(std::string(name) + " has two cv aggregates");
+    }
+    cv = value;
+  }
+  return cv;
+}
+
+std::string unsteady_words(std::optional<double> cv) {
+  if (!cv || *cv < kUnsteadyCv) {
+    return {};
+  }
+  std::array<char, 32> buffer{};
+  std::snprintf(buffer.data(), buffer.size(), "%.1f", *cv * 100.0);
+  return "unsteady, cv " + std::string(buffer.data()) + "%";
 }
 
 std::expected<std::string, std::string> render_report_tables(std::span<const ResultsFile> files,

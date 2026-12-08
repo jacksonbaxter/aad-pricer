@@ -18186,8 +18186,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "         name == kRemeasureName || name == kBenchmarksFiguresName)) {",
-          "replace": "         name == kRemeasureName)) {"
+          "find": "         name == kRemeasureName || name == kBenchmarksFiguresName || name == kUnsteadyName)) {",
+          "replace": "         name == kRemeasureName || name == kUnsteadyName)) {"
         }
       ],
       "preset": "release",
@@ -18414,8 +18414,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + \" (\" + *line + \")\";",
-          "replace": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit;"
+          "find": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"}) +\n                      \" (\" + *line + \")\";",
+          "replace": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"});"
         }
       ],
       "preset": "release",
@@ -18832,8 +18832,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  const auto figures = simd1_figures(tables, link, builds.why);",
-          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0));"
+          "find": "  const auto figures = simd1_figures(tables, link, builds.why, runs.cv);",
+          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0), runs.cv);"
         }
       ],
       "preset": "release",
@@ -19469,6 +19469,755 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "unsteady-row-unmarked",
+      "kind": "check",
+      "covers": "a timing row whose cv is 5% or more is marked after its name in its host's table",
+      "bug": "An unsteady row's mean stands in the host's table as if its repetitions agreed.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  return unsteady.empty() ? std::string() : \" (\" + unsteady + \")\";",
+          "replace": "  return unsteady.empty() ? std::string() : std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-line-exclusive",
+      "kind": "check",
+      "covers": "a row whose cv is exactly 5% is unsteady: the line is at or above",
+      "bug": "A row at the line itself is shown steady.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  if (!cv || *cv < kUnsteadyCv) {",
+          "replace": "  if (!cv || *cv <= kUnsteadyCv) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-cv-not-number-accepted",
+      "kind": "check",
+      "covers": "a cv aggregate whose real_time is not a number at or above zero is refused",
+      "bug": "A negative or non-numeric cv is read as a steady row.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "    if (text.empty() || end != text.c_str() + text.size() || !(value >= 0.0)) {",
+          "replace": "    if (text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-two-cvs-accepted",
+      "kind": "check",
+      "covers": "a row given two cv aggregates is refused",
+      "bug": "Of two cv aggregates of one row, the last is taken without a word.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "    if (cv) {\n      return std::unexpected(std::string(name) + \" has two cv",
+          "replace": "    if (cv && name.empty()) {\n      return std::unexpected(std::string(name) + \" has two cv"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-count-inverted",
+      "kind": "check",
+      "covers": "the page counts the unsteady rows of the results files once",
+      "bug": "The count of unsteady rows counts the steady ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "          e.cv, [](const auto& row) { return !unsteady_words(row.second).empty(); }));",
+          "replace": "          e.cv, [](const auto& row) { return unsteady_words(row.second).empty(); }));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-paragraph-dropped",
+      "kind": "check",
+      "covers": "the paragraph on unsteady rows (the count, the line set after the rows were seen) stands in the Verdicts section",
+      "bug": "The page marks rows unsteady without saying what the mark is or when its line was set.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "\"\\n## Verdicts\\n\\n\" + page_counts + \"\\n\" + unsteady_count + \"\\n\" + table +",
+          "replace": "\"\\n## Verdicts\\n\\n\" + page_counts + \"\\n\" + unsteady_count.substr(0, 0) + \"\\n\" + table +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-verdict-part-dropped",
+      "kind": "check",
+      "covers": "a verdict row citing a file with an unsteady row names the row, its cv and what BENCHMARKS.md does with it",
+      "bug": "A verdict resting on an unsteady row reads as resting on steady ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      append_part(note, marked->second);",
+          "replace": "      append_part(note, \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-variant-unmarked",
+      "kind": "check",
+      "covers": "an unsteady AAD row is marked beside its variant in the cost and accuracy tables",
+      "bug": "The AAD tables show an unsteady variant's figures unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "  return std::string(variant) + (found == unsteady.end() ? \"\" : \" (\" + found->second + \")\");",
+          "replace": "  return std::string(variant) + (found == unsteady.end() ? \"\" : \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-scalar-primal-unmarked",
+      "kind": "check",
+      "covers": "the x scalar primal cell of another variant carries the unsteady primal's mark",
+      "bug": "A multiple over an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "           (valid ? format(\"%.3g\", time->second / primal) + read_marks(unsteady, variant, {\"price\"})",
+          "replace": "           (valid ? format(\"%.3g\", time->second / primal) + read_marks(unsteady, variant, {})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-fastest-primal-unmarked",
+      "kind": "check",
+      "covers": "the x fastest primal cell carries the marks of the unsteady primals it reads",
+      "bug": "A multiple over the fastest primal stands unmarked when the scalar primal is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "                                      read_marks(unsteady, variant, {\"price\", \"price-lanes\"})",
+          "replace": "                                      read_marks(unsteady, variant, {\"price-lanes\"})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-tape-note-unmarked",
+      "kind": "check",
+      "covers": "the tape's note, with tape-record, carries the unsteady primal's mark for its x primal",
+      "bug": "The reverse sweep's multiple of an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return times.contains(\"tape-record\") ? read_marks(unsteady, variant, {\"tape-record\", \"price\"})",
+          "replace": "    return times.contains(\"tape-record\") ? read_marks(unsteady, variant, {\"tape-record\"})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-lanes-note-unmarked",
+      "kind": "check",
+      "covers": "the price-lanes note carries the unsteady primal's mark for price / price-lanes",
+      "bug": "The lane speedup over an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "headline-cell-unmarked",
+      "kind": "check",
+      "covers": "the README's headline cell carries the marks of the unsteady rows its figure reads",
+      "bug": "The README's first screen shows a figure of an unsteady row unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out += cell(cells[i].unsteady);",
+          "replace": "    out += std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "measured-figure-unmarked",
+      "kind": "check",
+      "covers": "a headline figure's marks are made from the parts it reads",
+      "bug": "A headline figure reading an unsteady row is given no mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out.unsteady += \" (\" + std::string(parts[i]) + \" \" + unsteady->second + \")\";",
+          "replace": "      out.unsteady += \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-row-missing-accepted",
+      "kind": "check",
+      "covers": "a met or missed row citing a file with an unsteady row needs its row in results/unsteady-sentences.csv",
+      "bug": "BENCHMARKS.md gives a figure of an unsteady row unmarked and nothing asks why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (listed == sheet.end() && is_judged(row)) {",
+          "replace": "  if (listed == sheet.end() && !is_judged(row)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-mark-words-unchecked",
+      "kind": "check",
+      "covers": "a marked sheet row's words carry the row's mark with the cv read from the file",
+      "bug": "A sheet row's words carry a cv other than the file's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!s.words.contains(\"(\" + words + \")\")) {",
+          "replace": "  if (s.words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-line-unchecked",
+      "kind": "check",
+      "covers": "a marked sheet row's words stand on a Measured line of its target and host",
+      "bug": "The sheet says a mark stands on BENCHMARKS.md that the page does not hold.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!on_line) {",
+          "replace": "  if (!on_line && s.words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-steady-row-accepted",
+      "kind": "check",
+      "covers": "a sheet row names an unsteady row of its file",
+      "bug": "The sheet lists a steady row as unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (words.empty()) {\n    return std::unexpected(at + \": not an unsteady",
+          "replace": "  if (words.empty() && s.kind == \"marked\") {\n    return std::unexpected(at + \": not an unsteady"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-uncited-file-accepted",
+      "kind": "check",
+      "covers": "a sheet row's file is cited by a verdict row of its target and host",
+      "bug": "The sheet speaks for a verdict row that does not cite the file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!cited || entry == nullptr) {",
+          "replace": "  if ((!cited && s.row.empty()) || entry == nullptr) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-same-marked-words-twice",
+      "kind": "check",
+      "covers": "two sheet rows of one row giving the same marked words are refused",
+      "bug": "A sheet row repeated word for word is taken as two lines that mark the row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(other.kind == \"not-read\" || row.kind == \"not-read\" || other.words == row.words);",
+          "replace": "(other.kind == \"not-read\" || row.kind == \"not-read\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-header-unchecked",
+      "kind": "check",
+      "covers": "results/unsteady-sentences.csv's first line that is not a comment is its header",
+      "bug": "A sheet with another header is read by position.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (line != kUnsteadyHeader) {",
+          "replace": "      if (line == kUnsteadyHeader.substr(1)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-short-line-accepted",
+      "kind": "check",
+      "covers": "a sheet line with fewer than six fields is refused",
+      "bug": "A short sheet line is read with its last field repeated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (comma == std::string_view::npos) {\n      return std::nullopt;",
+          "replace": "    if (comma == std::string_view::npos && line.empty()) {\n      return std::nullopt;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-kind-unchecked",
+      "kind": "check",
+      "covers": "a sheet row's kind is marked or not-read",
+      "bug": "A sheet row of another kind is read as not-read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(row->kind != \"marked\" && row->kind != \"not-read\"))",
+          "replace": "(row->kind != \"marked\" && row->kind != \"not-read\" && row->kind != \"unread\"))"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-headerless-accepted",
+      "kind": "check",
+      "covers": "a sheet of comments alone, with no header, is refused",
+      "bug": "A sheet whose header was lost is read as empty.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!text.empty() && !header_seen) {",
+          "replace": "  if (text.empty() && !header_seen) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-unsteady-mismatch-accepted",
+      "kind": "check",
+      "covers": "the summary's rerun_rows says unsteady of a run file's row exactly when its cv is 5% or more",
+      "bug": "The run's summary calls a row steady that the file shows unsteady, or the reverse.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (said != unsteady) {",
+          "replace": "  if (said != unsteady && unsteady == \"maybe\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-unsteady-unlisted-accepted",
+      "kind": "check",
+      "covers": "every unsteady row of a corrected-bench file of the run is in the summary's rerun_rows",
+      "bug": "An unsteady row of the run that the summary omits goes unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first});",
+          "replace": "      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first}) && e.cv.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-table-optional",
+      "kind": "check",
+      "covers": "a summary with no rerun_rows table is refused",
+      "bug": "A summary that does not say which rows are unsteady is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"no table rerun_rows, so its unsteady rows cannot be held\");",
+          "replace": "    return std::map<std::string, double, std::less<>>{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-foreign-file-skipped",
+      "kind": "check",
+      "covers": "a rerun_rows file that is not among the host's results is refused",
+      "bug": "A summary row naming a file the tree does not hold is skipped.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(at + \"its file \" + file + \" is not among the host's results\");",
+          "replace": "    return std::pair{std::string(), 0.0};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-cvless-skipped",
+      "kind": "check",
+      "covers": "a rerun_rows row whose file gives no cv of it is refused",
+      "bug": "A run row with no cv in its file is taken as steady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(at + file + \" has no cv of a row \" + name);",
+          "replace": "    return std::pair{name, 0.0};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-novec-figure-unmarked",
+      "kind": "check",
+      "covers": "a judged run-5 row's novec figure carries the mark of its unsteady row",
+      "bug": "RNG-4's novec cycles stand unmarked though their row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + run_marks(cv, {step + \"-novec\"}) + \" (\" +",
+          "replace": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + \" (\" +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-plain-figure-unmarked",
+      "kind": "check",
+      "covers": "a judged run-5 row's plain figure carries the mark of its unsteady row",
+      "bug": "RNG-4's plain cycles stand unmarked though their row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "unit + run_marks(cv, {step + \"-plain\"}) +",
+          "replace": "unit + std::string() +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-kernel-ratio-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 kernel ratio carries the mark of the unsteady row it is over",
+      "bug": "SIMD-1's ratio over an unsteady novec row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return number ? words + run_marks(cv, {key, widest}) : words;",
+          "replace": "    return number ? words + run_marks(cv, {widest, key.substr(0, 0)}) : words;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-scalar-ratio-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 pricing ratio over the scalar as built carries the scalar row's mark",
+      "bug": "SIMD-1's speedup over an unsteady scalar row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      part += built + run_marks(cv, {scalar, widest});\n      part += \" alone (the second build's",
+          "replace": "      part += built + run_marks(cv, {widest});\n      part += \" alone (the second build's"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-widest-lanes-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 pricing ratio carries the mark of the widest lanes' unsteady row",
+      "bug": "SIMD-1's ratios over the widest lanes stand unmarked though that row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const std::string widest = widest_key(cv, row.key + \".lanes-\");",
+          "replace": "    const std::string widest = widest_key(cv, row.key + \".lanes-0\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "rng1-plain-step-of-rng4",
+      "kind": "check",
+      "covers": "RNG-1's withdrawn plain step is the philox plain step, read under RNG-1's own kernel",
+      "bug": "RNG-1's row looks for the inverse-normal plain step and misses its own.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto plain = runs.withdrawn.find(\"simd-math-\" + std::string(*kernel) + \"-plain\");",
+          "replace": "  const auto plain = runs.withdrawn.find(\"simd-math-inverse-normal-plain\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOnesWithdrawnPlainStepGivesItsLoopLineUntimed(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-two-reasons-accepted",
+      "kind": "check",
+      "covers": "two step records naming one step withdrawn for two reasons are refused, naming both",
+      "bug": "Of two reasons for one withdrawn step, the first read is printed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
+          "replace": "        named != runs.withdrawn.end() && named->second != *reason && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-same-reason-refused",
+      "kind": "check",
+      "covers": "two step records naming one step withdrawn for the same reason stand",
+      "bug": "A step record repeated is refused as a second reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
+          "replace": "        named != runs.withdrawn.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-results-docs-unsteady-hand-mark",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: a marked row of results/unsteady-sentences.csv stands on BENCHMARKS.md",
+      "bug": "SIMD-1's Measured line loses the mark of the unsteady exp-scalar row, so the page gives a figure of that row unmarked.",
+      "edits": [
+        {
+          "file": "BENCHMARKS.md",
+          "find": "`exp` 2.53 (unsteady, cv 13.8%), `log` 2.74",
+          "replace": "`exp` 2.53, `log` 2.74"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.exp-scalar of results/linux-zen1/simd-math-20261117T103815Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "check-results-docs-unsteady-sheet-unread",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: the tool reads results/unsteady-sentences.csv",
+      "bug": "The tool does not read the sheet, so no verdict row says what BENCHMARKS.md does with an unsteady row.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "fs::is_regular_file(table)) {",
+          "replace": "fs::is_regular_file(table) && false) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv has no row for \\S+ of results/linux-zen1/\\S+\\.txt \\(unsteady, cv [0-9.]+%\\), a file the \\S+ row of \\S+ on linux-zen1 cites",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
     }
   ]
 }

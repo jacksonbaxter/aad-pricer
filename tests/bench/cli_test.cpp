@@ -690,7 +690,11 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
              commit + "\nbinary_sha256: " + first + "\n\n@section report_rerun_verdicts" + table +
              "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
              "column plain_vectorised text none\ncolumn verdict text none\n"
-             "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n";
+             "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n"
+             "@section report_rerun_rows" +
+             table +
+             "column file text none\ncolumn unsteady text none\n"
+             "row simd-math-xoshiro256pp-scalar none none\n";
   std::ofstream(repo / "results" / "verdicts.csv", std::ios::app)
       << "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
   std::ofstream(repo / "BENCHMARKS.md", std::ios::app)
@@ -748,7 +752,8 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
              "row philox-plain no 1 yes none\n@section report_rerun_record_slp" +
              table +
              "column function text none\ncolumn source_line text none\n"
-             "row philox-novec.0 none none\nrow philox-plain.0 none none\n";
+             "row philox-novec.0 none none\nrow philox-plain.0 none none\n" +
+             summary.substr(summary.find("@section report_rerun_rows"));
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
   expect_reason(dir,
                 "results/linux-zen1/records/simd-rerun-summary.txt: it names the compiler's record "

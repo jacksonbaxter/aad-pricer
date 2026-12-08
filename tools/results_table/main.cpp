@@ -43,6 +43,7 @@ constexpr std::string_view kWhyName = "missed-why.csv";
 constexpr std::string_view kGroupsName = "missed-groups.csv";
 constexpr std::string_view kFiguresName = "writeup-figures.csv";
 constexpr std::string_view kBenchmarksFiguresName = "benchmarks-figures.csv";
+constexpr std::string_view kUnsteadyName = "unsteady-sentences.csv";
 constexpr std::string_view kRetiredName = "retired-names.csv";
 constexpr std::string_view kRegistrationsName = "registrations.csv";
 constexpr std::string_view kRemeasureName = "remeasure-notes.csv";
@@ -187,7 +188,8 @@ bool read_host_directory(const fs::path& path, const std::string& name,
 }
 
 // results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv,
-// retired-names.csv, registrations.csv, remeasure-notes.csv, benchmarks-figures.csv, the
+// retired-names.csv, registrations.csv, remeasure-notes.csv, benchmarks-figures.csv,
+// unsteady-sentences.csv, the
 // write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per
 // host, each of
 // .txt files and folders, and nothing else.
@@ -203,7 +205,7 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
          name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
          name == kFiguresName || name == kRetiredName || name == kRegistrationsName ||
-         name == kRemeasureName || name == kBenchmarksFiguresName)) {
+         name == kRemeasureName || name == kBenchmarksFiguresName || name == kUnsteadyName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -356,6 +358,13 @@ bool read_table(const fs::path& root, std::string_view name, std::string& text) 
   return read_input(root, "results/" + std::string(name), text);
 }
 
+// A table of results/ that the pages read when it is there: its text, else left empty.
+void read_table_if_there(const fs::path& root, std::string_view name, std::string& text) {
+  if (const fs::path table = root / "results" / name; fs::is_regular_file(table)) {
+    text = slurp(table);
+  }
+}
+
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
 // nothing.
 // BENCHMARKS.md's figures of registered run 5, and every results file its rows may read, when
@@ -388,6 +397,7 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   inputs.stated = slurp(stated);
+  read_table_if_there(root, kUnsteadyName, inputs.unsteady_sentences);
   const fs::path folders = root / "results" / kFoldersName;
   if (!fs::is_regular_file(folders)) {
     std::cerr << "results_table: results/" << kFoldersName << " is missing\n";
