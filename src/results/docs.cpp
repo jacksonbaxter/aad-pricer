@@ -7216,6 +7216,111 @@ std::string unsteady_paragraph(const Hosts& hosts) {
          "verdict.\n";
 }
 
+// The opening of the mark "(unsteady, cv X.X%)" a figure of an unsteady row carries.
+constexpr std::string_view kMarkOpen = "(unsteady, cv ";
+
+bool is_word_char(char c) {
+  return is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
+}
+
+// The figure a mark at `end` of `line` stands beside: the last number before it that no letter,
+// digit, '-' or '_' touches, as the 3.56 of "the 3.56 `aad3-barrier-mt`'s (unsteady"; empty if
+// none.
+std::string figure_before(std::string_view line, std::size_t end) {
+  std::size_t at = end;
+  while (at > 0) {
+    const std::size_t last = line.find_last_of("0123456789", at - 1);
+    if (last == std::string_view::npos) {
+      return {};
+    }
+    std::size_t first = last;
+    while (first > 0 && (is_digit(line[first - 1]) || line[first - 1] == '.')) {
+      --first;
+    }
+    while (line[first] == '.') {
+      ++first;
+    }
+    const bool touched = (first > 0 && is_word_char(line[first - 1])) ||
+                         (last + 1 < line.size() && is_word_char(line[last + 1]));
+    if (!touched) {
+      return std::string(line.substr(first, last + 1 - first));
+    }
+    at = first;
+  }
+  return {};
+}
+
+// Whether the mark at `at` of line `number` of BENCHMARKS.md is held: it stands inside the words
+// of a marked row of results/unsteady-sentences.csv, on a Measured line of that row's target and
+// host (hold_sheet_row holds the words' mark and cv).
+bool mark_held(std::string_view line, std::size_t number, std::size_t at,
+               const std::vector<UnsteadySentence>& sheet,
+               const std::vector<MeasuredLine>& measured) {
+  return std::ranges::any_of(sheet, [&](const UnsteadySentence& s) {
+    const bool on_its_line = std::ranges::any_of(measured, [&](const MeasuredLine& l) {
+      return l.line == number && l.target == s.target &&
+             std::ranges::find(l.hosts, s.host) != l.hosts.end();
+    });
+    if (s.kind != "marked" || !on_its_line) {
+      return false;
+    }
+    for (std::size_t q = line.find(s.words); q != std::string_view::npos;
+         q = line.find(s.words, q + 1)) {
+      if (q <= at && at + kMarkOpen.size() <= q + s.words.size()) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+// The holds paragraph's words on BENCHMARKS.md's marks "(unsteady, cv X.X%)": how many the page
+// has, and each that no marked row of results/unsteady-sentences.csv holds (mark_held), by the
+// figure it stands beside and where: under the target whose section or bar item holds its line,
+// else in the section of the heading above it.
+std::string unread_marks(std::string_view benchmarks, std::string_view sheet_text,
+                         const std::vector<MeasuredLine>& measured) {
+  const auto sheet = parse_unsteady_sentences(sheet_text);
+  const std::vector<UnsteadySentence> rows = sheet ? *sheet : std::vector<UnsteadySentence>{};
+  BenchmarksSections sections;
+  std::string heading;
+  std::size_t number = 0;
+  std::size_t marks = 0;
+  std::vector<std::string> unread;
+  for (const std::string_view line : lines(benchmarks)) {
+    ++number;
+    sections.take(line);
+    if (sections.level > 0) {
+      heading = std::string(heading_text(line));
+    }
+    for (std::size_t at = line.find(kMarkOpen); at != std::string_view::npos;
+         at = line.find(kMarkOpen, at + 1)) {
+      ++marks;
+      if (mark_held(line, number, at, rows, measured)) {
+        continue;
+      }
+      const std::string figure = figure_before(line, at);
+      unread.push_back((figure.empty() ? "a mark with no figure before it" : "the " + figure) +
+                       (sections.target.empty() ? " in the section \"" + heading + "\""
+                                                : " under " + sections.target));
+    }
+  }
+  const std::string form = "\"(unsteady, cv X.X%)\"";
+  if (marks == 0) {
+    return "BENCHMARKS.md has no mark " + form + ";";
+  }
+  if (unread.empty()) {
+    return "each of BENCHMARKS.md's " + count_of(marks, "mark") + " " + form +
+           " stands in such words;";
+  }
+  std::string out = "of BENCHMARKS.md's " + count_of(marks, "mark") + " " + form +
+                    ", no check reads " + std::to_string(unread.size()) + ": ";
+  for (std::size_t i = 0; i < unread.size(); ++i) {
+    out += (i == 0 ? "" : ", ") + unread[i];
+  }
+  return out + ";";
+}
+
 std::string verdicts_table(const std::vector<VerdictRow>& rows,
                            const std::map<std::string, TargetLink, std::less<>>& links,
                            const Hosts& hosts, const Conditions& conditions, const Remeasure& notes,
@@ -7466,7 +7571,7 @@ std::vector<InventoryRow> hand_inventory_of(const FigureCounts& figures) {
 
 // RESULTS.md's last section: what --check holds and does not read, and the inventory of numbers.
 std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& inventory,
-                          const std::vector<InventoryRow>& hand) {
+                          const std::vector<InventoryRow>& hand, std::string_view unread) {
   std::size_t reportable = 0;
   std::size_t exported = 0;
   for (const auto& [label, host] : hosts) {
@@ -7578,10 +7683,12 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "lines, the faults for another system counted apart from those run. "
       "It does not read: the README's sentences by hand on the faults after their count, on how "
       "a fault is run and on the full runs and what they caught; "
-      "a figure of an unsteady row in BENCHMARKS.md on a line that "
-      "`results/unsteady-sentences.csv` does not list, or rounded otherwise or combined with "
-      "other rows, and the reason that table gives where no line reads the row, which it "
-      "prints and does not judge; "
+      "a figure of an unsteady row in BENCHMARKS.md anywhere but in the words "
+      "`results/unsteady-sentences.csv` lists as marked, which it reads on a Measured line of "
+      "their target and host with the row's mark and cv; " +
+      std::string(unread) +
+      " nor the reason that table gives where no line reads the row, which it prints and does "
+      "not judge; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
       "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
       "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
@@ -7979,6 +8086,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
   const std::string unsteady_count = unsteady_paragraph(hosts);
+  const std::string unread = unread_marks(inputs.benchmarks, inputs.unsteady_sentences, lines);
   const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured,
                                            *builds, *recorded, *unsteady);
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
@@ -8017,12 +8125,12 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::vector<std::string> counts = {readme_counts, page_counts};
   Docs whole = docs;
   for (int pass = 0; pass < 2; ++pass) {
-    whole.results_md =
-        docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
+    whole.results_md = docs.results_md + "\n" +
+                       check_section(hosts, whole.inventory, whole.hand_inventory, unread);
     whole.inventory = inventory_of(whole, computed, copied, counts, *verdicts, *conditions);
   }
   whole.results_md =
-      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory);
+      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory, unread);
   if (auto screen = check_first_screen(whole.headline); !screen) {
     return std::unexpected(screen.error());
   }

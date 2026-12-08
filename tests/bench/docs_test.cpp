@@ -5080,5 +5080,66 @@ TEST(Unsteady, AMalformedCvOrSheetLineIsRefused) {
                  at + "3: a second row for w.price");
 }
 
+// The holds paragraph counts BENCHMARKS.md's marks and names, by its figure and its place, each
+// that no marked row of results/unsteady-sentences.csv holds on a Measured line of the row's
+// target and host: a held mark is not named; the sheet's words off a Measured line hold nothing;
+// a digit inside a name is no figure.
+TEST(Unsteady, TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold) {
+  DocsInputs in = unsteady_price();
+  in.unsteady_sentences = std::string(kSheetHeader) +
+                          "AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,marked,met "
+                          "(unsteady, cv 22.8%)\n" +
+                          std::string(kOtherSheetRows);
+  in.benchmarks = swapped(in.benchmarks, "2 on scalar code, met;",
+                          "2 on scalar code, met (unsteady, cv 22.8%);");
+  const auto held = render_docs(in);
+  ASSERT_TRUE(held.has_value()) << held.error();
+  EXPECT_TRUE(has(held->results_md,
+                  "with the row's mark and cv; each of BENCHMARKS.md's 1 mark \"(unsteady, cv "
+                  "X.X%)\" stands in such words; nor the reason"))
+      << held->results_md;
+
+  in.benchmarks = swapped(in.benchmarks, "met (unsteady, cv 22.8%); on lanes it misses.\n",
+                          "met (unsteady, cv 22.8%); on lanes it misses.\n\nA note: 7.5, met "
+                          "(unsteady, cv 22.8%).\n");
+  in.benchmarks += "\n## Notes\n\nThe 9.75 of `w2x` (unsteady, cv 22.8%).\n";
+  const auto named = render_docs(in);
+  ASSERT_TRUE(named.has_value()) << named.error();
+  EXPECT_TRUE(has(named->results_md,
+                  "with the row's mark and cv; of BENCHMARKS.md's 3 marks \"(unsteady, cv "
+                  "X.X%)\", no check reads 2: the 7.5 under AAD-1, the 9.75 in the section "
+                  "\"Notes\"; nor the reason"))
+      << named->results_md;
+}
+
+// A line of results/unsteady-sentences.csv that one field makes wrong is refused, naming the line.
+void expect_sheet_line_refused(std::string_view line) {
+  DocsInputs in = unsteady_price();
+  in.unsteady_sentences = std::string(kSheetHeader) + std::string(line) + "\n";
+  expect_refused(in,
+                 "results/unsteady-sentences.csv: line 2: not a target, a host, a file of its "
+                 "folder, a row, marked or not-read, and words");
+}
+
+TEST(Unsteady, ASheetRowWhoseTargetIsNoTargetIdIsRefused) {
+  expect_sheet_line_refused("aad-1,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,a");
+}
+
+TEST(Unsteady, ASheetRowOfAnUnknownHostIsRefused) {
+  expect_sheet_line_refused("AAD-1,linux-zen9,results/linux-zen9/a.txt,w.price,not-read,a");
+}
+
+TEST(Unsteady, ASheetRowWhoseFileIsNotInItsHostsFolderIsRefused) {
+  expect_sheet_line_refused("AAD-1,linux-zen1,results/mac-m4max/a.txt,w.price,not-read,a");
+}
+
+TEST(Unsteady, ASheetRowNamingNoRowIsRefused) {
+  expect_sheet_line_refused("AAD-1,linux-zen1,results/linux-zen1/a.txt,,not-read,a");
+}
+
+TEST(Unsteady, ASheetRowWithNoWordsIsRefused) {
+  expect_sheet_line_refused("AAD-1,linux-zen1,results/linux-zen1/a.txt,w.price,not-read,");
+}
+
 }  // namespace
 }  // namespace aadp::results

@@ -7,6 +7,11 @@
 # file with an unsteady row that this table does not list. The words run to the end of the line.
 target,host,file,row,kind,words
 AAD-3,linux-zen1,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape,marked,the scalar tape 3.56, missing 2.86 by 0.70 (unsteady, cv 5.8%)
+B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,0.4675 ms a call (unsteady, cv 22.8%)
+B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,`tape` 25.9 times (unsteady, cv 22.8%)
+B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,`hand` 0.629 times (unsteady, cv 22.8%)
+B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,the bumps 56.9 (unsteady, cv 22.8%)
+B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,and 28.5 (unsteady, cv 22.8%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt,simd-math.philox-scalar,marked,1.140 cycles per byte, met by 2.46 (unsteady, cv 93.1%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt,simd-math.philox-lanes-1,marked,at 1 lane 2.657 (unsteady, cv 34.4%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261117T104157Z.txt,simd-math.philox-lanes-4,marked,at 4 lanes 1.255 (unsteady, cv 32.6%)

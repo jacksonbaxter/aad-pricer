@@ -22825,6 +22825,253 @@
       "mutated_exit": 1,
       "configure": ["release"],
       "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "aad-tape-lanes-note-unmarked",
+      "kind": "check",
+      "covers": "the vector tape's note, tape / tape-lanes, carries an unsteady tape's mark",
+      "bug": "The vector tape's multiple of an unsteady tape stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"tape\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheVectorTapesNoteCarriesAnUnsteadyTapesMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-cond-tape-note-unmarked",
+      "kind": "check",
+      "covers": "cond-tape's note, its multiple of cond-price, carries an unsteady cond-price's mark",
+      "bug": "The conditional tape's multiple of an unsteady conditional primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"cond-price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheConditionalTapesNoteCarriesAnUnsteadyConditionalPrimalsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-for-spot-notes-unmarked",
+      "kind": "check",
+      "covers": "for-spot's and for-spot-vol's notes carry the marks of an unsteady cond-tape and cond-price",
+      "bug": "The forward-over-reverse multiples of unsteady bases stand unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"cond-tape\", \"cond-price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheForwardOverReverseNotesCarryTheirBasesMarks(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-target-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv whose target is no target id is refused",
+      "bug": "The sheet's target field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_target_id(row->target) || !is_known_host(row->host) ||",
+          "replace": "    if (!is_known_host(row->host) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWhoseTargetIsNoTargetIdIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-host-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv of an unknown host is refused",
+      "bug": "The sheet's host field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_target_id(row->target) || !is_known_host(row->host) ||",
+          "replace": "    if (!is_target_id(row->target) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowOfAnUnknownHostIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-file-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv whose file is not in its host's folder is refused",
+      "bug": "The sheet's file field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        row->row.empty() || row->words.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWhoseFileIsNotInItsHostsFolderIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-row-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv naming no row is refused",
+      "bug": "The sheet's row field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        !is_results_path(row->file, row->host) || row->words.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowNamingNoRowIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-words-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv with no words is refused",
+      "bug": "The sheet's words are not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        !is_results_path(row->file, row->host) || row->row.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWithNoWordsIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-held-off-its-line",
+      "kind": "check",
+      "covers": "a BENCHMARKS.md mark is held only on a Measured line of its sheet row's target and host",
+      "bug": "A mark in the sheet's words on any line counts as held, so the clause leaves it unnamed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (s.kind != \"marked\" || !on_its_line) {",
+          "replace": "    if (s.kind != \"marked\" || !(on_its_line || true)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-never-held",
+      "kind": "check",
+      "covers": "a BENCHMARKS.md mark inside a marked sheet row's words is held and not named",
+      "bug": "No mark counts as held, so the clause names marks the check reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size()) {",
+          "replace": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size() && false) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-figure-in-a-name",
+      "kind": "check",
+      "covers": "the figure an unread mark is named by is a number no letter or digit touches",
+      "bug": "A digit inside a name is taken as the mark's figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!touched) {",
+          "replace": "    if (!touched || true) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-place-not-target",
+      "kind": "check",
+      "covers": "an unread mark in a target's section or bar item is named under its target",
+      "bug": "Every unread mark is placed by its heading only.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                       (sections.target.empty() ? \" in the section \\\"\" + heading + \"\\\"\"",
+          "replace": "                       (true ? \" in the section \\\"\" + heading + \"\\\"\""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-marks-uncounted",
+      "kind": "check",
+      "covers": "the clause counts BENCHMARKS.md's marks",
+      "bug": "The marks are not counted, so the clause says the page has none.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      ++marks;",
+          "replace": "      marks += 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }
