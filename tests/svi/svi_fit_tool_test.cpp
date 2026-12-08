@@ -473,12 +473,12 @@ TEST_F(SviFitReport, TheTimedSectionHasEverySliceAndItsRepetitions) {
   }
   // SVI-8, the surface: the three fits and every check, timed apart from the slices' fits. Its
   // row holds its own readings: neither its least nor its median is any slice's least or median,
-  // compared exactly, so a row written from a slice's readings fails here every time. No order
-  // is asserted. This test used to assert that the surface's least was longer than any one
-  // slice's fit. The surface's work is longer, but two readings taken at different moments need
-  // not be, and the tool holds no order between them: in one run of the whole check, 202412's
-  // least read 128.8 ms and the surface's 124.2 ms (docs/NOTES.md, 2026-12-08). With correct
-  // code this fails only if two such readings agree to the last digit.
+  // compared exactly, so a surface value written from a slice's least or median fails here every
+  // time. No order is asserted. This test used to assert that the surface's least was longer than
+  // any one slice's fit. The surface's work is longer, but two readings taken at different
+  // moments need not be, and the tool holds no order between them: in one run of the whole check,
+  // 202412's least read 128.8 ms and the surface's 124.2 ms (docs/NOTES.md, 2026-12-08). With
+  // correct code this fails only if two such readings agree to the last digit.
   const double least = Real("svi_fit_surface_time", "surface", "min");
   const double median = Real("svi_fit_surface_time", "surface", "median");
   EXPECT_GT(least, 0.0);
