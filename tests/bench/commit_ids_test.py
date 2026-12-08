@@ -530,11 +530,14 @@ def two_commits_cases(scratch):
     code, out, err = resolved(r.root, prefix)
     expect("resolve: it refuses a prefix of two commits of the history, printing nothing",
            code == 1 and out == "" and "is a prefix of two commits of this history" in err)
-    # Listed with no row, the prefix is refused by the test itself, whatever the command names.
+    # Listed with no row, the prefix is refused by the test itself. The page's command names the
+    # first of the two commits in the order of their ids, the one the prefix would be read as if
+    # the test took the first of its commits: that commit, its tree and its place in the history
+    # of HEAD all hold, so the test's own refusal alone fails the listed id.
     for script in ("check_commit_ids.py", "git_environment.py"):
         shutil.copy2(os.path.join(SCRIPTS, script), os.path.join(r.root, "scripts", script))
-    r.file("docs/FAILING_COMMITS.md", "# Failing commits\n\nRun `git log -1 HEAD # resolve "
-           f"<hash>`.\n\n| 1 | `{prefix}` | a test | kind |\n")
+    r.file("docs/FAILING_COMMITS.md", f"# Failing commits\n\nRun `git log -1 {min(made)} # "
+           f"resolve <hash>`.\n\n| 1 | `{prefix}` | a test | kind |\n")
     done = subprocess.run([sys.executable, "-I", COMMAND_TEST, r.root], capture_output=True,
                           text=True, check=False)
     expect("command: a listed id with no row that is a prefix of two commits fails",
