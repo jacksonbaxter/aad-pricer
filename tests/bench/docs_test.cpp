@@ -3825,20 +3825,55 @@ TEST(RunSummary, TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord) {
   expect_refused(other, std::string(kLoopRecord) +
                             " is not the compiler's record of linux-zen1's measured binary");
 
-  // The plain step withdrawn: "plain withdrawn", and plain's line is not read.
+  // The plain step withdrawn: "plain withdrawn" with the step record's reason, not judged, no
+  // figure of plain, and plain's loop line from the compiler's record, which is of the build and
+  // made whether or not the step ran; no time of that build was measured.
   DocsInputs withdrawn = summary_inputs("missed", run_files({kNovec}));
   withdrawn.files.erase(std::ranges::find(withdrawn.files, std::string(kPlain), &DocsFile::name));
   withdrawn.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
       "row simd-math-inverse-normal-novec ran none\n"
       "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n"
       "row simd-math-inverse-normal-lanes-4 ran none\n");
-  withdrawn.run_records[std::string(kSummary)] = summary_text(
-      "missed", "linux-zen1", testing::kCommit, "", "", "none",
-      loop_tables(swapped(std::string(kLoopLines), "row inverse-normal-plain", "row other")));
+  withdrawn.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, "", "", "none");
   const auto alone = render_docs(withdrawn);
   ASSERT_TRUE(alone.has_value()) << alone.error();
-  EXPECT_TRUE(has(alone->results_md, "no straight-line site), plain withdrawn |\n"))
+  EXPECT_TRUE(
+      has(alone->results_md,
+          "no straight-line site), plain withdrawn (cpu5-busy), not judged: no time of "
+          "that build was measured on this host; the compiler's record of the build, "
+          "made whether or not the step ran, gives its line: its loop vectorised 4 wide, "
+          "the kernel not wholly inlined: `aadp::math::inverse_normal_detail::SelectForm`, "
+          "`g` called out of line, its straight-line sites: `f` at `inverse_normal.hpp:40`, "
+          "`g` at `inverse_normal.hpp:52` |\n"))
       << alone->results_md;
+  EXPECT_FALSE(has(alone->results_md, "48.3")) << alone->results_md;
+  EXPECT_TRUE(has(alone->results_md,
+                  "Where a judged row's plain step was withdrawn, the row gives the step record's "
+                  "reason and \"not judged\", says that no time of that build was measured on the "
+                  "host, and gives plain's loop line from that record, which is of the build and "
+                  "made whether or not the step ran; a summary whose copy of the record holds no "
+                  "line for that loop is refused. "))
+      << alone->results_md;
+  // With no line for plain's loop in the summary's copy of the record: refused, not printed
+  // without it.
+  DocsInputs unlined = withdrawn;
+  unlined.run_records[std::string(kSummary)] = summary_text(
+      "missed", "linux-zen1", testing::kCommit, "", "", "none",
+      loop_tables(swapped(std::string(kLoopLines), "row inverse-normal-plain", "row other")));
+  expect_refused(unlined,
+                 "results/linux-zen1/records/simd-rerun-summary.txt: no cell vectorised "
+                 "of row inverse-normal-plain in rerun_record");
+  // Plain given no figure while the step record does not name its step withdrawn: refused.
+  DocsInputs unnamed = withdrawn;
+  unnamed.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec ran none\n"
+      "row simd-math-inverse-normal-plain ran none\n"
+      "row simd-math-inverse-normal-lanes-4 ran none\n");
+  expect_refused(unnamed,
+                 "results/linux-zen1/records/simd-rerun-summary.txt: rerun_verdicts, "
+                 "RNG-4: plain gives no figure, and no step record of the host names "
+                 "the step simd-math-inverse-normal-plain withdrawn");
 }
 
 // A row citing a file of the run holds words only in its note; the figures beside it are the

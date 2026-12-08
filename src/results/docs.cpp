@@ -4719,13 +4719,18 @@ std::expected<std::string, std::string> loop_words(const std::vector<ReportTable
   return out + ", " + *sites;
 }
 
+// What the line of a withdrawn plain step's loop is: of the build, not of a timed run.
+constexpr std::string_view kUntimedPlain =
+    "no time of that build was measured on this host; the compiler's record of the build, "
+    "made whether or not the step ran, gives its line: ";
+
 // The figures of a target the summary judges, beside its row: novec's and plain's, in its unit,
-// each with its loop's line of the compiler's record (`record`, linked).
-std::expected<std::string, std::string> verdict_figures(const std::vector<ReportTable>& tables,
-                                                        std::string_view target,
-                                                        std::string_view kernel,
-                                                        const std::string& link,
-                                                        const std::string& record) {
+// each with its loop's line of the compiler's record (`record`, linked). Where the plain step was
+// withdrawn (`withdrawn` is its step record's reason), plain is not judged and has no figure, and
+// its loop's line is given as the record's of the build; the step record must name it withdrawn.
+std::expected<std::string, std::string> verdict_figures(
+    const std::vector<ReportTable>& tables, std::string_view target, std::string_view kernel,
+    const std::string& link, const std::string& record, std::string_view withdrawn) {
   const auto c = summary_cells(tables, "rerun_verdicts", target, {"unit", "novec", "plain"});
   if (!c) {
     return std::unexpected(c.error());
@@ -4735,13 +4740,20 @@ std::expected<std::string, std::string> verdict_figures(const std::vector<Report
   if (!novec) {
     return std::unexpected(novec.error());
   }
-  std::string plain = "plain withdrawn";
-  if (c->at("plain") != "none") {
-    const auto line = loop_words(tables, kernel, "plain");
-    if (!line) {
-      return std::unexpected(line.error());
+  const auto line = loop_words(tables, kernel, "plain");
+  if (!line) {
+    return std::unexpected(line.error());
+  }
+  std::string plain = "plain " + c->at("plain") + " " + unit + " (" + *line + ")";
+  if (c->at("plain") == "none") {
+    if (withdrawn.empty()) {
+      return std::unexpected("rerun_verdicts, " + std::string(target) +
+                             ": plain gives no figure, and no step record of the host names the "
+                             "step simd-math-" +
+                             std::string(kernel) + "-plain withdrawn");
     }
-    plain = "plain " + c->at("plain") + " " + unit + " (" + *line + ")";
+    plain = "plain withdrawn (" + std::string(withdrawn) +
+            "), not judged: " + std::string(kUntimedPlain) + *line;
   }
   return "registered run 5's summary (" + link + ") and the compiler's record (" + record +
          "): novec " + c->at("novec") + " " + unit + " (" + *novec + "), " + plain;
@@ -5233,7 +5245,9 @@ std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
     return std::unexpected(record.error());
   }
   const std::string name = record->substr(record->rfind('/') + 1);
-  auto figures = verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")");
+  const auto plain = runs.withdrawn.find("simd-math-" + std::string(*kernel) + "-plain");
+  auto figures = verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")",
+                                 plain == runs.withdrawn.end() ? "" : plain->second);
   if (!figures) {
     return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
   }
@@ -7057,6 +7071,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "loops' lines of the compiler's record as the summary copies them, beside a link to "
       "that record, which the summary names and which is in the host's `records/` and of its "
       "binary. "
+      "Where a judged row's plain step was withdrawn, the row gives the step record's reason "
+      "and \"not judged\", says that no time of that build was measured on the host, and gives "
+      "plain's loop line from that record, which is of the build and made whether or not the "
+      "step ran; a summary whose copy of the record holds no line for that loop is refused. "
       "In BENCHMARKS.md, in the section of a target whose figures on a host are registered run "
       "5's (a row of the target there cites a file of the run, or the target is RNG-4 or RNG-1 "
       "and the host has its summary), from the target's `###` heading to the next `#`, `##` "

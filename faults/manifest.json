@@ -18414,8 +18414,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    plain = \"plain \" + c->at(\"plain\") + \" \" + unit + \" (\" + *line + \")\";",
-          "replace": "    plain = \"plain \" + c->at(\"plain\") + \" \" + unit;"
+          "find": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + \" (\" + *line + \")\";",
+          "replace": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit;"
         }
       ],
       "preset": "release",
@@ -19411,6 +19411,63 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "summary-plain-untimed-unsaid",
+      "kind": "check",
+      "covers": "a judged row whose plain step was withdrawn says no time of that build was measured on the host and that the record's line is of the build, made whether or not the step ran",
+      "bug": "The loop line of a withdrawn plain step reads as if that build had been timed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    \"no time of that build was measured on this host; the compiler's record of the build, \"",
+          "replace": "    \"\""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "summary-plain-unwithdrawn-accepted",
+      "kind": "check",
+      "covers": "a summary giving plain no figure while no step record names the plain step withdrawn is refused",
+      "bug": "A plain step with no figure is printed as withdrawn with no reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (withdrawn.empty()) {",
+          "replace": "    if (withdrawn.empty() && target.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-plain-withdrawn-row-unsaid",
+      "kind": "check",
+      "covers": "the page says what a judged row gives where its plain step was withdrawn",
+      "bug": "The page leaves out what the row of a withdrawn plain step holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"Where a judged row's plain step was withdrawn, the row gives the step record's reason \"",
+          "replace": "      \"Where a judged row's plain step was withdrawn, \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
