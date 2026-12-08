@@ -530,7 +530,9 @@ jobs:
 
   # The code the reported runs measured, comments aside: the tree against the table, and the
   # table against the pinned commits, read through scripts/commit_ids.csv, which needs the whole
-  # history.
+  # history. Then the map itself: its rows against the files that cite them, each row's commit and
+  # tree against the history, and the command docs/FAILING_COMMITS.md gives, for every commit it
+  # lists.
   measured-sources:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -541,6 +543,9 @@ jobs:
           fetch-depth: 0
       - run: python3 -I scripts/check_measured_sources.py check
       - run: python3 -I scripts/check_measured_sources.py history
+      - run: python3 -I scripts/check_commit_ids.py check
+      - run: python3 -I scripts/check_commit_ids.py history
+      - run: python3 -I tests/bench/failing_commits_command_test.py .
 
   actionlint:
     runs-on: ubuntu-24.04

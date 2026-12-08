@@ -58,9 +58,11 @@ The table's commit ids are the ones the results files carry, and those files are
 repository's history was rewritten (the rewritten history was published on 2026-12-05), and every
 commit id changed, so an id of the history before is not in a clone of this one.
 scripts/commit_ids.csv, read from --root, says for such an id which commit of this history has the
-same tree: columns cited_id (the id as the table carries it or as docs/REGISTERED-RUNS.md cites
-it, at least 7 hex digits, its length not otherwise checked), commit and tree, each a full hash,
-rows sorted by cited_id. Every git question the script asks about a table id, in every mode,
+same tree: columns cited_id (the id in the longest form a tracked file cites it), commit and
+tree, each a full hash, rows sorted by cited_id. Its form has one reader, read_map of
+scripts/check_commit_ids.py, loaded here by its path; that script also holds which rows the map
+may have (each for an id a tracked file cites, in its longest form) and each row's commit and
+tree against the history. Every git question this script asks about a table id, in every mode,
 goes through one resolver. An id with a row is read at the row's commit, always; it fails if that
 commit's tree is not the row's tree, and, where the cited id is in the repository too, if its tree
 is not the row's tree. An id with no row is read at itself. Either way the commit read must be
@@ -68,13 +70,12 @@ HEAD or an ancestor of it, not merely an object of the repository, or it fails; 
 the repository at all, history and write exit 77 as above, and check prints a NOT COMPARED line
 for a remeasure-pending row's measured commit as above. The row's
 commit is not trusted to be the one measured: history still recomputes every line count and hash
-at it, and history reads every row of the map through the same resolver, so a row of the page's
-is held to its tree and its ancestry too. Every mode that reads the table refuses a map not of its
-form: those three columns, the cited id of 7 to 40 hex digits and the other two full hashes, rows
-sorted by cited_id, no cited id that matches two rows (equal, or one a prefix of the other), and no
-row whose cited id the table does not carry and docs/REGISTERED-RUNS.md does not cite as a whole
-hex word, not inside a longer one. So the map holds ids of the table and of that page, and no
-other. No map is a map with no rows.
+at it, and history reads every row of the map through the same resolver, so a row for an id the
+table does not carry is held to its tree and its ancestry too. Every mode that reads the table
+refuses a map not of its form, through that reader: those three columns, the cited id of 7 to 40
+hex digits and the other two full hashes, rows sorted by cited_id, and no cited id that matches
+two rows (equal, or one a prefix of the other). Which ids may have a row is not judged here but
+by scripts/check_commit_ids.py check. No map is a map with no rows.
 
 Re-pinning a stamping row after a deliberate change: in the commit that makes the change, set
 the row's pinned to "uncommitted", write in why what changed and why no timing can depend on it,
@@ -108,6 +109,7 @@ them), 77 (history, write) a pinned commit is not in the repository. Standard li
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import os
 import re
@@ -123,9 +125,6 @@ DEFAULT_ROOT = os.path.dirname(HERE)
 TABLE = "scripts/measured_sources.csv"
 COLUMNS = ["path", "class", "measured", "pinned", "rule", "lines", "sha256", "why"]
 MAP = "scripts/commit_ids.csv"
-MAP_COLUMNS = ["cited_id", "commit", "tree"]
-FULL = re.compile(r"[0-9a-f]{40}")
-CITED = re.compile(r"[0-9a-f]{7,40}")
 PENDING = "remeasure-pending"
 CLASSES = ("timed", "stamping", PENDING)
 RULES = ("c", "hash", "exact", "lookup")
@@ -358,52 +357,25 @@ def read_table(path):
     return rows
 
 
-def read_map(root, rows):
-    """{cited_id: (commit, tree)} from the map in root, refused unless of its form; {} when
-    there is no map."""
-    path = os.path.join(root, MAP)
-    if not os.path.isfile(path):
-        return {}
-    with open(path, encoding="utf-8") as h:
-        body = [line for line in h if not line.startswith("#")]
-    reader = csv.DictReader(io.StringIO("".join(body)))
-    if reader.fieldnames != MAP_COLUMNS:
-        _fail(f"{MAP}: the columns must be {','.join(MAP_COLUMNS)}")
-    carried = {r["measured"] for r in rows} | {r["pinned"] for r in rows}
-    page = registrations_page(root)
-    ids = {}
-    last = ""
-    for entry in reader:
-        values = [entry.get(c) or "" for c in MAP_COLUMNS]
-        if None in entry or not (CITED.fullmatch(values[0]) and FULL.fullmatch(values[1]) and
-                                 FULL.fullmatch(values[2])):
-            _fail(f"{MAP}: a row is not a cited id of 7 to 40 hex digits and two full commit "
-                  f"hashes: {','.join(values)}")
-        cited, commit, tree = values
-        if any(c.startswith(cited) or cited.startswith(c) for c in ids):
-            _fail(f"{MAP}: {cited[:7]} matches two rows")
-        if cited < last:
-            _fail(f"{MAP}: the rows are not sorted by cited_id ({cited[:7]} after {last[:7]})")
-        if cited not in carried and not cited_on_page(page, cited):
-            _fail(f"{MAP}: {cited[:7]} is not a commit the table carries or {REGISTRATIONS} "
-                  f"cites")
-        ids[cited] = (commit, tree)
-        last = cited
-    return ids
+def _commit_ids():
+    """scripts/check_commit_ids.py, loaded by its path beside this script, from any directory."""
+    spec = importlib.util.spec_from_file_location("check_commit_ids",
+                                                  os.path.join(HERE, "check_commit_ids.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def registrations_page(root):
-    """The text of the registrations page in root, or "" when there is none."""
-    path = os.path.join(root, REGISTRATIONS)
-    if not os.path.isfile(path):
-        return ""
-    with open(path, encoding="utf-8") as h:
-        return h.read()
+commit_ids = _commit_ids()
 
 
-def cited_on_page(page, cited):
-    """True when the page holds the id as a whole hex word, not inside a longer one."""
-    return re.search(rf"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])", page) is not None
+def read_map(root):
+    """{cited_id: (commit, tree)} from the map in root, through the one reader of its form,
+    scripts/check_commit_ids.py; refused unless of its form; {} when there is no map."""
+    try:
+        return commit_ids.read_map(root)
+    except commit_ids.MapError as e:
+        _fail(str(e))
 
 
 def git(root, *args, binary=False):
@@ -563,7 +535,7 @@ def pending_summary(rows):
 
 def run_check(root, table_path):
     rows = read_table(table_path)
-    commits = Commits(root, read_map(root, rows))
+    commits = Commits(root, read_map(root))
     files = tree_files(root)
     history = os.path.exists(os.path.join(root, ".git"))
     listed = {row["path"] for row in rows}
@@ -661,7 +633,7 @@ def recompute(commits, rows, tree=False):
 
 def run_history(root, table_path):
     rows = read_table(table_path)
-    commits = Commits(root, read_map(root, rows))
+    commits = Commits(root, read_map(root))
     failures = []
     for row, lines, sha in recompute(commits, rows):
         where = f"{row['path']} at {row['pinned'][:7]}"
@@ -696,7 +668,7 @@ def run_write(root, table_path):
     with open(table_path, encoding="utf-8") as h:
         header = [line for line in h if line.startswith("#")]
     rows = read_table(table_path)
-    commits = Commits(root, read_map(root, rows))
+    commits = Commits(root, read_map(root))
     for row, lines, sha in recompute(commits, rows, tree=True):
         if lines is None:
             _fail(f"{row['path']} is not at {row['pinned'][:7]}")

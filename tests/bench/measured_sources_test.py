@@ -389,9 +389,20 @@ def pending_history_cases(scratch):
            code == 1 and "registered run 2 does not name the file" in out)
 
 
+def ids_check(root):
+    """scripts/check_commit_ids.py check on root, with every file of it tracked for the check
+    and the index put back as HEAD has it after."""
+    git(root, "add", "-A")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = cms.commit_ids.main(["check", "--root", root])
+    git(root, "read-tree", "HEAD")
+    return code, out.getvalue()
+
+
 def id_map(root, rows):
     with open(os.path.join(root, cms.MAP), "w", encoding="utf-8") as h:
-        h.write("# a scratch map\n" + ",".join(cms.MAP_COLUMNS) + "\n")
+        h.write("# a scratch map\n" + ",".join(cms.commit_ids.MAP_COLUMNS) + "\n")
         for r in rows:
             h.write(",".join(r) + "\n")
 
@@ -477,12 +488,17 @@ def map_cases(scratch):
     expect("history: a pinned commit off the history of HEAD fails with no row too",
            code == 1 and f"FAIL {side[:7]}, read for {side[:7]}, is not HEAD or an ancestor" in out)
 
+    # Which ids may have a row is the map check's rule (scripts/check_commit_ids.py check), over
+    # every tracked file; this checker reads such a row like any other.
     code, out = history_with([a_row(old)], [["9" * 40, noted, tree[noted]],
                                             [old, noted, tree[noted]]])
-    expect("history: a map row whose cited id the table does not carry is refused",
-           code == 2 and "scripts/commit_ids.csv: 9999999 is not a commit the table carries" in out)
-    table(root, [a_row(old)])
-    expect("check: it refuses the stray row too", run("check", "--root", root)[0] == 2)
+    code, out = ids_check(root)
+    expect("commit ids: a map row whose cited id no tracked file cites is refused",
+           code == 1 and f"FAIL scripts/commit_ids.csv: the row for {'9' * 40} is for an id that "
+           "no tracked file but the map cites" in out)
+    expect("check: it leaves the stray row to the map check, which refuses it",
+           run("check", "--root", root)[0] == 0 and run("history", "--root", root)[0] == 0
+           and ids_check(root)[0] == 1)
     code, out = history_with([a_row(old)], [[old, noted, tree[noted]], [old, noted, tree[noted]]])
     expect("history: a cited id that matches two rows is refused",
            code == 2 and "scripts/commit_ids.csv: ddddddd matches two rows" in out)
@@ -510,21 +526,21 @@ def map_cases(scratch):
     expect("history: a page's row whose commit has another tree fails",
            code == 1 and f"FAIL scripts/commit_ids.csv: abcdef1 is read at {first[:7]}" in out)
     write(page, "# Registered runs\n\nNo commit is named here.\n")
-    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
-                                            [old, noted, tree[noted]]])
-    expect("history: a short map row whose id the page does not cite is refused",
-           code == 2 and "abcdef1 is not a commit the table carries or docs/REGISTERED-RUNS.md "
-           "cites" in out)
+    uncited = "FAIL scripts/commit_ids.csv: the row for abcdef1 is for an id that no tracked file"
+    history_with([a_row(old)], [[short, noted, tree[noted]], [old, noted, tree[noted]]])
+    code, out = ids_check(root)
+    expect("commit ids: a short map row whose id no tracked file cites is refused",
+           code == 1 and uncited in out)
     write(page, f"# Registered runs\n\nThe window exported `{longer}`.\n")
-    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
-                                            [old, noted, tree[noted]]])
-    expect("history: a cited id found only inside a longer hex word on its right is refused",
-           code == 2 and "abcdef1 is not a commit the table carries" in out)
+    history_with([a_row(old)], [[short, noted, tree[noted]], [old, noted, tree[noted]]])
+    code, out = ids_check(root)
+    expect("commit ids: a cited id found only inside a longer hex word on its right is refused",
+           code == 1 and uncited in out)
     write(page, f"# Registered runs\n\nThe window exported `a{short}`.\n")
-    code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
-                                            [old, noted, tree[noted]]])
-    expect("history: a cited id found only inside a longer hex word on its left is refused",
-           code == 2 and "abcdef1 is not a commit the table carries" in out)
+    history_with([a_row(old)], [[short, noted, tree[noted]], [old, noted, tree[noted]]])
+    code, out = ids_check(root)
+    expect("commit ids: a cited id found only inside a longer hex word on its left is refused",
+           code == 1 and uncited in out)
     write(page, f"# Registered runs\n\n`{short}` and `{longer}`.\n")
     code, out = history_with([a_row(old)], [[short, noted, tree[noted]],
                                             [longer, noted, tree[noted]],

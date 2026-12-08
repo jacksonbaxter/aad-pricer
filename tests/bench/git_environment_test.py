@@ -189,8 +189,14 @@ def main():
     clang_format, format_list = stand_in_clang_format(scratch, pinned)
     verify_home = os.path.join(scratch, "verify-home")
     verifier = read_text(os.path.join(SOURCE, "scripts", "verify_commits.sh"))
-    verify_head = make_repo(verify_home, {"scripts/verify_commits.sh": verifier,
-                                          "scripts/git_environment.sh": helper})  # fmt: skip
+    # The verifier resolves each end of its range with scripts/check_commit_ids.py, which needs
+    # scripts/git_environment.py beside it.
+    verify_head = make_repo(verify_home, {
+        "scripts/verify_commits.sh": verifier, "scripts/git_environment.sh": helper,
+        "scripts/check_commit_ids.py": read_text(os.path.join(SOURCE, "scripts",
+                                                              "check_commit_ids.py")),
+        "scripts/git_environment.py": read_text(os.path.join(SOURCE, "scripts",
+                                                             "git_environment.py"))})  # fmt: skip
     empty_range = f"{verify_head}..{verify_head}"
     manifest = static_manifest(scratch)
 

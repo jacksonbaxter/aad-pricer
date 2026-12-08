@@ -13588,13 +13588,13 @@
     {
       "id": "measured-sources-map-stray-row",
       "kind": "check",
-      "covers": "scripts/commit_ids.csv holds only ids the table carries or docs/REGISTERED-RUNS.md cites, scripts/check_measured_sources.py",
-      "bug": "A row of scripts/commit_ids.csv for an id that neither the table carries nor docs/REGISTERED-RUNS.md cites is accepted.",
+      "covers": "scripts/commit_ids.csv holds only ids a tracked file cites, scripts/check_commit_ids.py",
+      "bug": "A row of scripts/commit_ids.csv for an id that no tracked file cites is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "        if cited not in carried and not cited_on_page(page, cited):",
-          "replace": "        if False:"
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if cited not in words:\n",
+          "replace": "        if False:\n"
         }
       ],
       "preset": "release",
@@ -13606,18 +13606,18 @@
         "build/fault-measured-sources"
       ],
       "detect": "test",
-      "reason": "^FAIL history: a map row whose cited id the table does not carry is refused$",
+      "reason": "^FAIL commit ids: a map row whose cited id no tracked file cites is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
     {
       "id": "measured-sources-map-two-rows",
       "kind": "check",
-      "covers": "a cited id of scripts/commit_ids.csv matches one row, scripts/check_measured_sources.py",
+      "covers": "a cited id of scripts/commit_ids.csv matches one row, read by scripts/check_measured_sources.py, scripts/check_commit_ids.py",
       "bug": "A cited id that matches two rows of scripts/commit_ids.csv is accepted, the later row taken.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
+          "file": "scripts/check_commit_ids.py",
           "find": "        if any(c.startswith(cited) or cited.startswith(c) for c in ids):",
           "replace": "        if False:"
         }
@@ -13638,11 +13638,11 @@
     {
       "id": "measured-sources-map-prefix-rows",
       "kind": "check",
-      "covers": "a cited id of scripts/commit_ids.csv is not a prefix of another row's, scripts/check_measured_sources.py",
+      "covers": "a cited id of scripts/commit_ids.csv is not a prefix of another row's, read by scripts/check_measured_sources.py, scripts/check_commit_ids.py",
       "bug": "Only an equal cited id counts as matching two rows, so a short cited id that is a prefix of another row's is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
+          "file": "scripts/check_commit_ids.py",
           "find": "        if any(c.startswith(cited) or cited.startswith(c) for c in ids):",
           "replace": "        if cited in ids:"
         }
@@ -13663,13 +13663,13 @@
     {
       "id": "measured-sources-map-page-citation-unread",
       "kind": "check",
-      "covers": "a row of scripts/commit_ids.csv for an id the table does not carry needs the registrations page's citation, scripts/check_measured_sources.py",
-      "bug": "Every id counts as cited by docs/REGISTERED-RUNS.md, so a row for an id that neither the table nor the page names is accepted.",
+      "covers": "a row of scripts/commit_ids.csv needs a tracked file's citation, scripts/check_commit_ids.py",
+      "bug": "Every row counts as cited, so a row for an id that no tracked file names is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
-          "replace": "    return True"
+          "file": "scripts/check_commit_ids.py",
+          "find": "    words = words_of(texts)\n",
+          "replace": "    words = {**words_of(texts), **dict.fromkeys(ids, (MAP, 0))}\n"
         }
       ],
       "preset": "release",
@@ -13681,20 +13681,20 @@
         "build/fault-measured-sources"
       ],
       "detect": "test",
-      "reason": "^FAIL history: a short map row whose id the page does not cite is refused$",
+      "reason": "^FAIL commit ids: a short map row whose id no tracked file cites is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
     {
       "id": "measured-sources-map-page-lookbehind-dropped",
       "kind": "check",
-      "covers": "the registrations page cites a map row's id only as a whole hex word, a hex digit on its left counted, scripts/check_measured_sources.py",
-      "bug": "The id counts as cited by docs/REGISTERED-RUNS.md when it ends a longer hex word, so a row for an id the page does not cite is accepted.",
+      "covers": "a tracked file cites a map row's id only as a whole hex word, a hex digit on its left counted, scripts/check_commit_ids.py",
+      "bug": "The id counts as cited when it ends a longer hex word, so a row for an id no tracked file cites is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
-          "replace": "    return re.search(rf\"{cited}(?![0-9a-fA-F])\", page) is not None"
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if cited not in words:\n",
+          "replace": "        if not any(w.endswith(cited) for w in words):\n"
         }
       ],
       "preset": "release",
@@ -13706,20 +13706,20 @@
         "build/fault-measured-sources"
       ],
       "detect": "test",
-      "reason": "^FAIL history: a cited id found only inside a longer hex word on its left is refused$",
+      "reason": "^FAIL commit ids: a cited id found only inside a longer hex word on its left is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
     {
       "id": "measured-sources-map-page-lookahead-dropped",
       "kind": "check",
-      "covers": "the registrations page cites a map row's id only as a whole hex word, a hex digit on its right counted, scripts/check_measured_sources.py",
-      "bug": "The id counts as cited by docs/REGISTERED-RUNS.md when it begins a longer hex word, so a row for an id the page does not cite is accepted.",
+      "covers": "a tracked file cites a map row's id only as a whole hex word, a hex digit on its right counted, scripts/check_commit_ids.py",
+      "bug": "The id counts as cited when it begins a longer hex word, so a row for an id no tracked file cites is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}(?![0-9a-fA-F])\", page) is not None",
-          "replace": "    return re.search(rf\"(?<![0-9a-fA-F]){cited}\", page) is not None"
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if cited not in words:\n",
+          "replace": "        if not any(w.startswith(cited) for w in words):\n"
         }
       ],
       "preset": "release",
@@ -13731,18 +13731,18 @@
         "build/fault-measured-sources"
       ],
       "detect": "test",
-      "reason": "^FAIL history: a cited id found only inside a longer hex word on its right is refused$",
+      "reason": "^FAIL commit ids: a cited id found only inside a longer hex word on its right is refused$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
     {
       "id": "measured-sources-map-unsorted",
       "kind": "check",
-      "covers": "the rows of scripts/commit_ids.csv are sorted by cited_id, scripts/check_measured_sources.py",
+      "covers": "the rows of scripts/commit_ids.csv are sorted by cited_id, read by scripts/check_measured_sources.py, scripts/check_commit_ids.py",
       "bug": "Rows of scripts/commit_ids.csv out of order by cited_id are accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
+          "file": "scripts/check_commit_ids.py",
           "find": "        if cited < last:",
           "replace": "        if False:"
         }
@@ -13763,13 +13763,13 @@
     {
       "id": "measured-sources-map-short-commit",
       "kind": "check",
-      "covers": "the commit and tree of a row of scripts/commit_ids.csv are full hashes, scripts/check_measured_sources.py",
+      "covers": "the commit and tree of a row of scripts/commit_ids.csv are full hashes, read by scripts/check_measured_sources.py, scripts/check_commit_ids.py",
       "bug": "A row's commit cell is held to the cited id's form, so a short commit is accepted.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "        if None in entry or not (CITED.fullmatch(values[0]) and FULL.fullmatch(values[1]) and",
-          "replace": "        if None in entry or not (CITED.fullmatch(values[0]) and CITED.fullmatch(values[1]) and"
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if len(values) != 3 or not (CITED.fullmatch(values[0]) and FULL.fullmatch(values[1]) and",
+          "replace": "        if len(values) != 3 or not (CITED.fullmatch(values[0]) and CITED.fullmatch(values[1]) and"
         }
       ],
       "preset": "release",
@@ -13788,13 +13788,13 @@
     {
       "id": "measured-sources-map-short-tree",
       "kind": "check",
-      "covers": "the tree cell of a row of scripts/commit_ids.csv is a full hash, refused as a malformed map, scripts/check_measured_sources.py",
+      "covers": "the tree cell of a row of scripts/commit_ids.csv is a full hash, refused as a malformed map, read by scripts/check_measured_sources.py, scripts/check_commit_ids.py",
       "bug": "A row's tree cell is held to the cited id's form, so a short tree passes the form check and is left to the tree comparison.",
       "edits": [
         {
-          "file": "scripts/check_measured_sources.py",
-          "find": "                                 FULL.fullmatch(values[2])):",
-          "replace": "                                 CITED.fullmatch(values[2])):"
+          "file": "scripts/check_commit_ids.py",
+          "find": "                                    FULL.fullmatch(values[2])):",
+          "replace": "                                    CITED.fullmatch(values[2])):"
         }
       ],
       "preset": "release",
@@ -13959,6 +13959,731 @@
       "reason": "^FAIL history: a row naming another commit with that commit's tree fails on the hash$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-map-header",
+      "kind": "check",
+      "covers": "the header of scripts/commit_ids.csv is cited_id,commit,tree",
+      "bug": "Any header line is taken, so a map whose columns are named otherwise is read.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    if not body or body[0] != \",\".join(MAP_COLUMNS):",
+          "replace": "    if not body:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a map with a header that is not cited_id,commit,tree is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-map-cells",
+      "kind": "check",
+      "covers": "a row of scripts/commit_ids.csv has three cells",
+      "bug": "A row with more than three cells is read, the rest dropped.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if len(values) != 3 or not (",
+          "replace": "        if len(values) < 3 or not ("
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a map with a row of four cells is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-map-hex",
+      "kind": "check",
+      "covers": "the cells of scripts/commit_ids.csv are lowercase hex",
+      "bug": "A cited id in capital hex digits is accepted, though no file cites an id so.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "CITED = re.compile(r\"[0-9a-f]{7,40}\")",
+          "replace": "CITED = re.compile(r\"[0-9a-fA-F]{7,40}\")"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a map with a cited id in capitals is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-map-cites-itself",
+      "kind": "check",
+      "covers": "a row's citation is in a tracked file other than the map",
+      "bug": "The map's own text counts as citing, so every row is cited and a stray row is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if path == MAP:",
+          "replace": "        if path == None:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a row for an id that no tracked file cites fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-untracked-cites",
+      "kind": "check",
+      "covers": "a row's citation is in a file git tracks",
+      "bug": "Where the tree has a .git, every file on disk is read as tracked, so a file never committed can keep a row.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    if has_git(root):\n        code, out = git(root, \"ls-files\", \"-z\")",
+          "replace": "    if False:\n        code, out = git(root, \"ls-files\", \"-z\")"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a file that git does not track does not count as citing$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-longest-form",
+      "kind": "check",
+      "covers": "a row of scripts/commit_ids.csv carries the longest form cited",
+      "bug": "A tracked word longer than a row's cited id, with it as a prefix, is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "            if n < len(w) and w[:n] in ids:",
+          "replace": "            if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a tracked word longer than a row's cited id fails: the row must carry it$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-word-two-rows",
+      "kind": "check",
+      "covers": "a tracked hex word matches at most one row of scripts/commit_ids.csv",
+      "bug": "A tracked word that is a prefix of two rows' cited ids is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        matched = rows_for(ids, w)\n        if len(matched) > 1:",
+          "replace": "        matched = rows_for(ids, w)\n        if False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a tracked word that matches two rows fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-strict-two-rows",
+      "kind": "check",
+      "covers": "an id at a strict position matches at most one row",
+      "bug": "An id at a strict position that matches two rows is counted as resolved through one.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if len(matched) > 1:\n            failures.append(f\"{where(path, line)}: {cited} ({what}) matches two rows, \"",
+          "replace": "        if False:\n            failures.append(f\"{where(path, line)}: {cited} ({what}) matches two rows, \""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a strict id that matches two rows fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-strict-unjudged-uncounted",
+      "kind": "check",
+      "covers": "check says how many ids at strict positions it could not judge without the history",
+      "bug": "check no longer gives the count of strict-position ids with no row, so what it left to the history is not said.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    print(f\"check_commit_ids: {unjudged} id(s) at strict positions with no row, not judged here: \"",
+          "replace": "    print(f\"check_commit_ids: id(s) at strict positions with no row, not judged here: \""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: a strict id with no row is counted as not judged, not passed in silence$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-tree",
+      "kind": "check",
+      "covers": "history: each row's commit has the row's tree",
+      "bug": "A row whose commit has another tree than the row's is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    elif history.trees[commit] != tree:",
+          "replace": "    elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row whose commit has another tree fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-any-ref",
+      "kind": "check",
+      "covers": "history: each row's commit is HEAD or an ancestor of it",
+      "bug": "The history read is every commit a ref names, not the history of HEAD, so a row's commit on another branch is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        code, out = git(root, \"log\", \"--format=%H %T\", \"HEAD\")",
+          "replace": "        code, out = git(root, \"log\", \"--format=%H %T\", \"--all\")"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row whose commit is off the history of HEAD fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-row-ambiguous",
+      "kind": "check",
+      "covers": "history: a row's cited id is not also a commit of this history",
+      "bug": "A cited id that is also a prefix of a commit of this history is accepted, one id with two meanings.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    own = history.commits_for(cited)\n    if own:",
+          "replace": "    own = []\n    if own:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a row whose cited id is also a commit of the history fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-not-judged-silent",
+      "kind": "check",
+      "covers": "history says NOT JUDGED and exits 77 where the tree has no history",
+      "bug": "Where the tree has no history, history exits 0 and says nothing.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        return not_judged(history.why_not, \"history\")",
+          "replace": "        return 0"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a tree with no \\.git is not judged, saying so, exit 77$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-strict-unresolved",
+      "kind": "check",
+      "covers": "history: an id at a strict position with no row is a commit of this history",
+      "bug": "An id at a strict position that has no row and is no commit of the history is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        elif not matched and len(own) != 1:",
+          "replace": "        elif False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a strict id that resolves neither way fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-history-strict-ambiguous",
+      "kind": "check",
+      "covers": "history: an id at a strict position does not name a row and a commit both",
+      "bug": "An id at a strict position that names a row and a commit of this history is accepted.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if matched and own:\n            failures.append(",
+          "replace": "        if False:\n            failures.append("
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: a strict id that names a row and a commit of the history fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-tool-commit",
+      "kind": "check",
+      "covers": "the strict positions hold the tool_commit lines of the results files",
+      "bug": "The tool_commit line of a results file is not read as a strict position.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "re.compile(r\"^(?:commit|tool_commit|wrapper_commit)[: \\t].*$\", re.M),",
+          "replace": "re.compile(r\"^(?:commit|wrapper_commit)[: \\t].*$\", re.M),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at the commit line of a results file or record fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-failing-commits",
+      "kind": "check",
+      "covers": "the strict positions hold the commits docs/FAILING_COMMITS.md lists",
+      "bug": "The page's list of failing commits is looked for under another name, so it is not read.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "_named(\"docs/FAILING_COMMITS.md\"),",
+          "replace": "_named(\"docs/FAILING_COMMIT.md\"),"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at a commit listed on docs/FAILING_COMMITS\\.md fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-position-file-name",
+      "kind": "check",
+      "covers": "the strict positions hold an id in a tracked file's name",
+      "bug": "Tracked files' names are not read for ids.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    for path in files:\n        for m in PATH_ID.finditer(path):",
+          "replace": "    for path in []:\n        for m in PATH_ID.finditer(path):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL history: an id that resolves neither way at a part of a tracked file's name fails$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-resolve-row-unchecked",
+      "kind": "check",
+      "covers": "resolve gives a row's commit only when it is in the history with the row's tree",
+      "bug": "resolve prints a row's commit whatever its tree and ancestry.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        failures = row_failures(history, matched[0], commit, tree)",
+          "replace": "        failures = []"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL resolve: it refuses the id of a row whose commit has another tree, printing nothing$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-resolve-ambiguous",
+      "kind": "check",
+      "covers": "resolve refuses an id that names a row and a commit of this history",
+      "bug": "resolve takes the row for an id that is also a prefix of a commit of this history.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    if matched and own:\n        return None, (",
+          "replace": "    if False:\n        return None, ("
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL resolve: it refuses an id that names a row and a commit of the history, naming both$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-resolve-two-rows",
+      "kind": "check",
+      "covers": "resolve refuses an id that matches two rows",
+      "bug": "resolve takes the first of two rows an id matches.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    if len(matched) > 1:\n        return None, f\"{cited} matches two rows",
+          "replace": "    if False:\n        return None, f\"{cited} matches two rows"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL resolve: it refuses an id that matches two rows$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-resolve-map-unread",
+      "kind": "check",
+      "covers": "resolve reads an id through scripts/commit_ids.csv",
+      "bug": "resolve no longer reads the map, so an id of the earlier history resolves to nothing.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "    matched = rows_for(ids, cited)\n    own = history.commits_for(cited)\n    if len(matched)",
+          "replace": "    matched = []\n    own = history.commits_for(cited)\n    if len(matched)"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL resolve: a mapped id prints the full id of its row's commit, alone$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-not-the-page",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py runs the command docs/FAILING_COMMITS.md gives",
+      "bug": "The test runs git log on the map's commit itself, not the page's command, so a commit the page's command cannot read passes.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "        done = subprocess.run([\"/bin/sh\", \"-c\", command.replace(\"<hash>\", cited)], cwd=root,",
+          "replace": "        done = subprocess.run([\"/bin/sh\", \"-c\", \"git log -1 \" + (found[0][1] if found else cited)], cwd=root,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: a row the resolver refuses fails the listed commit$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "failing-commits-command-first-only",
+      "kind": "check",
+      "covers": "tests/bench/failing_commits_command_test.py runs the command for every listed commit",
+      "bug": "Only the first commit the page lists is read.",
+      "edits": [
+        {
+          "file": "tests/bench/failing_commits_command_test.py",
+          "find": "    listed = LISTED.findall(page)",
+          "replace": "    listed = LISTED.findall(page)[:1]"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL command: the page's command reads every listed commit at the commit the map gives$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-map-reader-bypassed",
+      "kind": "check",
+      "covers": "scripts/check_measured_sources.py reads scripts/commit_ids.csv through the one reader of its form, scripts/check_commit_ids.py",
+      "bug": "The measured-sources check reads no map, so it neither refuses a malformed one nor reads an id through it.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        return commit_ids.read_map(root)",
+          "replace": "        return {}"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL check: both checks refuse a map not of its form in the same words$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "verify-commits-map-unread",
+      "kind": "check",
+      "covers": "scripts/verify_commits.sh resolves an end of its range through scripts/commit_ids.csv",
+      "bug": "Every end of the range goes to git as given, so a range by ids of the earlier history, as the pages give them, is refused.",
+      "edits": [
+        {
+          "file": "scripts/verify_commits.sh",
+          "find": "  if [[ $end =~ ^[0-9a-f]{7,40}$ ]]; then",
+          "replace": "  if false; then"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/verify_commits_test.py", "{build}/data_test_scratch/verify_commits"],
+      "detect": "test",
+      "reason": "^FAILED verify_commits: a range of mapped ids exits 1, as the same range does: ",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "verify-commits-unresolved-end",
+      "kind": "check",
+      "covers": "scripts/verify_commits.sh stops on a range end that resolves neither way, naming it",
+      "bug": "An end that resolves neither through the map nor in the history is passed to git as given.",
+      "edits": [
+        {
+          "file": "scripts/verify_commits.sh",
+          "find": "  if [[ -z $end || $end == *..* ]] || ! commit=$(resolve_end \"$end\") || [[ -z $commit ]]; then",
+          "replace": "  commit=$(resolve_end \"$end\") || commit=$end\n  if false; then"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/data/verify_commits_test.py", "{build}/data_test_scratch/verify_commits"],
+      "detect": "test",
+      "reason": "^FAILED verify_commits: it names the end: ",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-tree-stray-row",
+      "kind": "check",
+      "covers": "scripts/commit_ids.csv in this tree: a row that no tracked file cites, scripts/check_commit_ids.py",
+      "bug": "The map gains a row for an id no tracked file cites.",
+      "edits": [
+        {
+          "file": "scripts/commit_ids.csv",
+          "find": "cited_id,commit,tree\n",
+          "replace": "cited_id,commit,tree\n\u0030000001,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "scripts/check_commit_ids.py", "check"],
+      "detect": "test",
+      "reason": "^check_commit_ids: FAIL scripts/commit_ids\\.csv: the row for [0]000001 is for an id that no tracked file but the map cites$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-tree-longer-citation",
+      "kind": "check",
+      "covers": "scripts/commit_ids.csv in this tree: a row carries the longest form a tracked file cites, scripts/check_commit_ids.py",
+      "bug": "A tracked file cites a row's id with one digit more than the row carries.",
+      "edits": [
+        {
+          "file": "tests/bench/lax_wendroff_test.cpp",
+          "find": "at \u0063e6e805,",
+          "replace": "at \u0063e6e8051,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "scripts/check_commit_ids.py", "check"],
+      "detect": "test",
+      "reason": "^check_commit_ids: FAIL tests/bench/lax_wendroff_test\\.cpp:18: ce6e805[1] has the row ce6e805 as a proper prefix",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-tree-columns",
+      "kind": "check",
+      "covers": "scripts/commit_ids.csv in this tree: its header, scripts/check_commit_ids.py",
+      "bug": "The map's commit and tree columns are swapped in its header.",
+      "edits": [
+        {
+          "file": "scripts/commit_ids.csv",
+          "find": "cited_id,commit,tree\n",
+          "replace": "cited_id,tree,commit\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "scripts/check_commit_ids.py", "check"],
+      "detect": "test",
+      "reason": "^check_commit_ids: scripts/commit_ids\\.csv: the columns must be cited_id,commit,tree$",
+      "timeout_s": 120,
+      "mutated_exit": 2
     },
     {
       "id": "vectorisation-record-novec-unchecked",

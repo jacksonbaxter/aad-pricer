@@ -1,6 +1,6 @@
 # Failing commits
 
-For anyone bisecting this history: the commits that fail the per-commit check, by full hash, with what fails. `git log -1 <hash>` gives each one's message.
+For anyone bisecting this history: the commits that fail the per-commit check, by full hash, with what fails. The hashes are of this repository's history before I rewrote it (the rewritten history was published on 2026-12-05), which a clone of this history does not hold. In such a clone, run from the top of the tree, `git log -1 "$(python3 -I scripts/check_commit_ids.py resolve <hash>)"` gives each one's message: the inner command prints the full id of the commit of this history with the same tree, from `scripts/commit_ids.csv`, and `git log -1` shows that commit.
 
 The per-commit check (`scripts/verify_commits.sh`) configures, builds and tests each commit on its own, from an export, with nothing checked out. On the Linux host, `linux-zen1` (an AMD Zen 1 machine running Debian 13), with the `release` preset, it ran every commit of a1d9325..2444dc8 (the range's base itself not included): 225 commits, through 2444dc8. 144 pass and 81 fail; every one of the 81 configured and built, and failed in its tests. After a commit's run, each test that failed was run again by itself on that commit's build. The commits after 2444dc8 are not in this record. The record names each failing test and its result alone; it does not record the compiler or how busy the host was.
 

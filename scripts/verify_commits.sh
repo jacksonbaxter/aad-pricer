@@ -3,8 +3,10 @@
 #
 #   scripts/verify_commits.sh [--jobs <n>] [--allow-skipped <regex>] <range>
 #
-# <range> goes to git rev-list, for example main..jb-build or HEAD~3..HEAD. Commits run oldest
-# first. Each is exported with git archive into build/commit-check/src. Only files that changed
+# <range> is <commit> or <base>..<tip>, for example main..jb-build or HEAD~3..HEAD, or a range
+# that the pages give by ids of this repository's history before it was rewritten: each end is
+# resolved first, as below, and the range of the resolved commits goes to git rev-list. Commits run
+# oldest first. Each is exported with git archive into build/commit-check/src. Only files that changed
 # are replaced there, by scripts/sync_tree.py, so build/commit-check/build and its FetchContent
 # downloads carry over from one commit to the next. Real-file tests see the existing data/
 # through a link. This reads history and never rewrites it. No commit is ever checked out.
@@ -70,6 +72,44 @@ level=${level//[[:space:]]/}
 if [[ $level != 0 ]]; then
   printf 'verify_commits: nice level is %s and must be 0, or the stamping tests fail\n' "$level" >&2
   exit 2
+fi
+
+# Each end of the range is resolved before git is asked for the commits between. An id of 7 to 40
+# hex digits, as the pages give them, goes through scripts/check_commit_ids.py resolve: an id of
+# this repository's history before it was rewritten is read at the commit of this history that
+# scripts/commit_ids.csv gives, and any other id must be a commit in the history of HEAD. Any
+# other end (a branch, HEAD~3) is asked of git. An end that resolves neither way stops the run.
+resolve_end() {
+  local end=$1
+  if [[ $end =~ ^[0-9a-f]{7,40}$ ]]; then
+    python3 -I "$repo_root/scripts/check_commit_ids.py" resolve --root "$repo_root" "$end"
+  else
+    git rev-parse --verify --quiet "$end^{commit}"
+  fi
+}
+case $range in
+  *...*)
+    printf 'verify_commits: give <commit> or <base>..<tip>, not %s\n' "$range" >&2
+    exit 2
+    ;;
+  *..*)
+    ends=("${range%%..*}" "${range#*..}")
+    ;;
+  *) ends=("$range") ;;
+esac
+resolved=()
+for end in "${ends[@]}"; do
+  if [[ -z $end || $end == *..* ]] || ! commit=$(resolve_end "$end") || [[ -z $commit ]]; then
+    printf 'verify_commits: the range end %s resolves neither through %s nor in this history\n' \
+      "$end" scripts/commit_ids.csv >&2
+    exit 2
+  fi
+  resolved+=("$commit")
+done
+if ((${#resolved[@]} == 2)); then
+  range=${resolved[0]}..${resolved[1]}
+else
+  range=${resolved[0]}
 fi
 
 commits=$(git rev-list --reverse "$range") || exit 2

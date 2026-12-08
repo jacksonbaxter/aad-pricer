@@ -45,8 +45,8 @@ set -uo pipefail
 
 readonly MAX_JOBS=6
 readonly COULD_NOT_RUN=77
-readonly ALL_STEPS='nice fault-edits fault-count format tidy repo-scan release debug asan-ubsan
-  tsan fuzz measured-plan results-docs data-verify actionlint fault-injection'
+readonly ALL_STEPS='nice fault-edits fault-count format tidy repo-scan commit-ids release debug
+  asan-ubsan tsan fuzz measured-plan results-docs data-verify actionlint fault-injection'
 
 usage() {
   printf 'usage: check.sh [--only <step,...>] [--allow-skip-step <step,...>]\n' >&2
@@ -169,6 +169,26 @@ step_fuzz() {
   tool python3 -I scripts/run_tests.py fuzz --seconds "$fuzz_seconds"
 }
 
+# The map of commit ids, scripts/commit_ids.csv. Its check mode needs no history; its history
+# mode and the command docs/FAILING_COMMITS.md gives its reader need this checkout's history, and
+# where there is none (an export, a shallow clone) they say so and exit 77, so the step could not
+# run. A failure of any of the three fails the step.
+step_commit_ids() {
+  local codes=() code
+  python3 -I scripts/check_commit_ids.py check
+  codes+=($?)
+  python3 -I scripts/check_commit_ids.py history
+  codes+=($?)
+  python3 -I tests/bench/failing_commits_command_test.py .
+  codes+=($?)
+  for code in "${codes[@]}"; do
+    ((code == 0 || code == 2 || code == COULD_NOT_RUN)) || return 1
+  done
+  for code in "${codes[@]}"; do
+    ((code == 0)) || return "$COULD_NOT_RUN"
+  done
+}
+
 # The committed rows must come back byte for byte. aadp_thread_invariance_test shows that the
 # thread count changes no bit of a result, so this can honour the job cap.
 step_measured_plan() {
@@ -224,6 +244,7 @@ run_body() {
     format) tool scripts/check_format.sh ;;
     tidy) tool scripts/run_clang_tidy.sh --jobs "$jobs" release fuzz ;;
     repo-scan) tool python3 -I scripts/scan_repo.py ;;
+    commit-ids) step_commit_ids ;;
     release | debug | asan-ubsan | tsan) step_preset "$1" ;;
     fuzz) step_fuzz ;;
     measured-plan) step_measured_plan ;;

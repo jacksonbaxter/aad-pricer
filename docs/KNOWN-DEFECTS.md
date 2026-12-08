@@ -433,19 +433,20 @@ address of the hosting service as author and committer; the rewritten history wa
 replaces (compared pair by pair; that comparison is not committed).
 
 *What changed:* the check now reads an id of the history before the rewrite through
-`scripts/commit_ids.csv`, which names, for each such id the table carries and for 8425f76, an id
-of that history that `docs/REGISTERED-RUNS.md` cites, the commit of this history with the same
-tree.
+`scripts/commit_ids.csv`, which names, for each id of that history that a tracked file cites, the
+commit of this history with the same tree.
 The check fails if that commit has another tree, or is not the checked commit or one of its
 ancestors. The table is unchanged, because the results files carry those ids and are not edited,
 and the line counts and hashes `history` recomputes at the commits of this history are the same
-as before.
+as before. `scripts/check_commit_ids.py` holds the map itself: a row for an id that no tracked
+file cites, a row shorter than an id a tracked file carries, a cited word that matches two rows,
+and a row whose commit is not in this history or has another tree all fail it
+(`docs/NOTES.md`, "Commit ids written before the rewritten history").
 
 *What it does not do:* the map's statement that an id of the history before the rewrite had that
 tree is checked only where that old commit is present, which it is not in a clone of this
 history. Other pages and records still carry commit ids from before the rewrite, which are not in
-this history; they stay as written, and the map holds only the ids the table carries and
-8425f76.
+this history; they stay as written, and the map gives the commit of this history for each.
 
 ## What changed in the measured binaries since the measured commit
 

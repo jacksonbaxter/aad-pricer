@@ -76,6 +76,20 @@ if(AADP_BUILD_TESTS)
       "${PROJECT_BINARY_DIR}/bench-test-scratch/measured-sources"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   set_tests_properties(aadp_measured_sources_script PROPERTIES LABELS "unit;fast")
+  # The map of commit ids, scripts/commit_ids.csv, on the tree: its form, each row cited by a
+  # tracked file in its longest form, no word matching two rows, and the ids at strict positions
+  # through it. That needs no history; the check against the history (each row's commit and
+  # tree) runs in CI's measured-sources job and in scripts/check.sh's commit-ids step. Then the
+  # check's modes and the command docs/FAILING_COMMITS.md gives, on scratch repositories.
+  add_test(NAME aadp_commit_ids
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/check_commit_ids.py" check
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_commit_ids PROPERTIES LABELS "unit;fast")
+  add_test(NAME aadp_commit_ids_script
+    COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tests/bench/commit_ids_test.py"
+      "${PROJECT_BINARY_DIR}/bench-test-scratch/commit-ids"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(aadp_commit_ids_script PROPERTIES LABELS "unit;fast")
   # The vectorisation record's script (registered run 5) on synthetic sources, records and a
   # stand-in compiler: every refusal, and both shapes of the bench file.
   add_test(NAME aadp_simd_vectorisation_record_script

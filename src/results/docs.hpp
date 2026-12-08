@@ -332,8 +332,8 @@ struct DocsInputs {
   std::map<std::string, std::string, std::less<>> note_files;
   std::string faults_manifest;  // faults/manifest.json
   // scripts/commit_ids.csv, empty when there is none: for each commit id of the history before
-  // the rewrite that scripts/measured_sources.csv carries, the commit of this history with the
-  // same tree. The notes' commits that have a row are named with theirs under the notes.
+  // the rewrite that a tracked file cites, the commit of this history with the same tree. The
+  // notes' commits that have a row are named with theirs under the notes.
   std::string commit_ids;
 };
 

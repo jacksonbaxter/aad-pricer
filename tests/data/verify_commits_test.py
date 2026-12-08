@@ -20,6 +20,9 @@ SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "..", "scripts"))
 SYNC = os.path.join(SCRIPTS, "sync_tree.py")
 VERIFY = os.path.join(SCRIPTS, "verify_commits.sh")
 GIT_ENVIRONMENT = os.path.join(SCRIPTS, "git_environment.sh")  # The verifier sources it.
+# It resolves each end of a range through this, which imports the other.
+COMMIT_IDS = os.path.join(SCRIPTS, "check_commit_ids.py")
+GIT_ENVIRONMENT_PY = os.path.join(SCRIPTS, "git_environment.py")
 
 sys.dont_write_bytecode = True  # no scripts/__pycache__ in the tracked tree
 sys.path.insert(0, SCRIPTS)
@@ -244,7 +247,7 @@ def verify_cases(scratch):
     yield "verify_commits: rsync is not on its PATH", shutil.which("rsync", path=bin_dir), None, ""
 
     os.makedirs(os.path.join(repo, "scripts"))
-    for script in (VERIFY, SYNC, GIT_ENVIRONMENT):
+    for script in (VERIFY, SYNC, GIT_ENVIRONMENT, COMMIT_IDS, GIT_ENVIRONMENT_PY):
         shutil.copy2(script, os.path.join(repo, "scripts"))
     git(repo, "init", "-q")
     write(os.path.join(repo, "CMakeLists.txt"), "cmake_minimum_required(VERSION 3.25)\n")
@@ -318,6 +321,33 @@ def verify_cases(scratch):
         sorted(os.listdir(os.path.join(repo, "data"))),
         ["real.txt"],
         "",
+    )
+
+    # A range by ids of a history the repository does not hold, read through a map in its
+    # scripts/commit_ids.csv, as the pages give such ranges; and an end that resolves neither way.
+    trees = {c: git(repo, "rev-parse", c + "^{tree}") for c in (first, second)}
+    write(
+        os.path.join(repo, "scripts", "commit_ids.csv"),
+        "cited_id,commit,tree\n"
+        f"1234567,{first},{trees[first]}\nabcdef0,{second},{trees[second]}\n",
+    )
+    code, output = verify(repo, bin_dir, "1234567..abcdef0")
+    lines = read(summary).splitlines() if os.path.isfile(summary) else []
+    yield "verify_commits: a range of mapped ids exits 1, as the same range does", code, 1, output
+    yield (
+        "verify_commits: a range of mapped ids checks the commits the map gives",
+        lines,
+        [f"{short} | second / with a bar | configure=fail | build=- | tests=- | verdict=fail"],
+        output,
+    )
+    code, output = verify(repo, bin_dir, "1234567..fedcba9")
+    yield "verify_commits: an end that resolves neither way stops the run", code, 2, output
+    yield (
+        "verify_commits: it names the end",
+        "verify_commits: the range end fedcba9 resolves neither through scripts/commit_ids.csv "
+        "nor in this history" in output,
+        True,
+        output,
     )
 
 
