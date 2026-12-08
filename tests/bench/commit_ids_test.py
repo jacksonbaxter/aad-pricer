@@ -187,44 +187,121 @@ USAGE = "usage: check_commit_ids.py {check,history,resolve} [id] [--root ROOT]\n
 
 def order_cases(r):
     """The one order, the mode, then the id if any, then options, held by the script itself on
-    every Python (the parser of 3.9.6 refuses resolve --root <dir> <id>, that of 3.15.2 takes
-    it): each other order is refused with the usage line and exit 2, nothing on stdout."""
+    every Python: it reads every word before the parser does (the parser of 3.9.6 refuses
+    resolve --root <dir> <id> and resolve --root <dir> -, that of 3.15.2 takes both). Each list
+    it does not take is refused with the usage line, its reason and exit 2, nothing on stdout;
+    the help heads its options "options", as it reads under 3.9.6 and 3.15.2."""
     root = r.root
-    code, out, err = argv_run(["resolve", A, "--root", root])
-    expect("order: resolve <id> --root <dir> resolves",
-           code == 0 and out == r.commits[0] + "\n" and err == "")
-    code, out, err = argv_run(["resolve", A, "--root=" + root])
-    expect("order: resolve <id> --root=<dir> resolves", code == 0 and out == r.commits[0] + "\n")
-    code, out, err = argv_run(["check", "--root", root])
-    expect("order: check --root <dir> passes", code == 0 and "every row cited" in out)
-    code, out, err = argv_run(["resolve", "--root", root])
-    expect("order: resolve --root <dir> with no id is in order, and refused for want of an id",
-           code == 2 and "resolve needs an id" in err and out == "")
+    empty = os.path.join(os.path.dirname(root), "order-empty")
+    os.makedirs(empty, exist_ok=True)
+
+    def shown(words):
+        text = " ".join(w if w else "''" for w in words) or "(nothing)"
+        for long, short in ((empty, "<empty>"), (root, "<dir>"), (A, "<id>"), (B, "<id2>")):
+            text = text.replace(long, short)
+        return text
+
     for flag in ("-h", "--help"):
         code, out, err = argv_run([flag])
         expect(f"order: {flag} alone prints the usage line with the help, exit 0",
                code == 0 and out.startswith(USAGE) and err == "")
-    refused = [
-        (["resolve", "--root", root, A], "follows an option"),
-        (["resolve", "--root=" + root, A], "follows an option"),
-        (["--root", root, "resolve", A], "the mode comes first, not --root"),
-        (["--root", root, "check"], "the mode comes first, not --root"),
-        (["--root=" + root, "resolve", A], "the mode comes first, not --root="),
-        (["resolve", A, "--root", root, "extra"], "extra follows an option"),
-        (["resolve", "--bogus", A], "follows an option"),
-        (["resolve", "--", A], "follows an option"),
-        (["resolve", A, "extra"], "unrecognized arguments: extra"),
-        (["resolve", A, "--bogus"], "unrecognized arguments: --bogus"),
-        (["resolve", A, "--root", "-x"], "argument --root: expected one argument"),
-        ([], "the following arguments are required: mode"),
-        (["nomode"], "argument mode: invalid choice"),
-        (["check", A, "--root", root], "check takes no id"),
+        expect(f"order: {flag} alone heads the options \"options\", not \"optional arguments\"",
+               "\noptions:\n" in out and "optional arguments" not in out)
+    # Taken: (argv, exit or None for any, stdout, stderr), each stream ("==", the whole of it),
+    # ("in", words it holds) or None (anything but the usage line on stderr).
+    needs_id = "check_commit_ids: resolve needs an id of 7 to 40 lowercase hex digits\n"
+    taken = [
+        (["resolve", A, "--root", root], 0, ("==", r.commits[0] + "\n"), ("==", "")),
+        (["resolve", A, "--root=" + root], 0, ("==", r.commits[0] + "\n"), ("==", "")),
+        (["check", "--root", root], 0, ("in", "every row cited"), ("==", "")),
+        (["check", "--root", empty], 0, ("in", "every row cited"), ("==", "")),
+        (["history", "--root", empty], 77, ("in", "NOT JUDGED"), ("==", "")),
+        (["resolve"], 2, ("==", ""), ("==", needs_id)),
+        (["resolve", "--root", root], 2, ("==", ""), ("==", needs_id)),
+        (["resolve", "--root", A], 2, ("==", ""), ("==", needs_id)),
+        (["resolve", "--root=" + A], 2, ("==", ""), ("==", needs_id)),
+        (["resolve", A], None, None, None),
+        (["resolve", A, "--root", B], None, None, None),
     ]
-    for argv, word in refused:
+
+    def holds(text, rule):
+        if rule is None:
+            return True
+        return text == rule[1] if rule[0] == "==" else rule[1] in text
+
+    for argv, want, out_rule, err_rule in taken:
         code, out, err = argv_run(argv)
-        shown = " ".join(argv).replace(root, "<dir>").replace(A, "<id>") or "(nothing)"
-        expect(f"order: {shown} is refused, exit 2, with the usage line and \"{word}\"",
-               code == 2 and out == "" and err.startswith(USAGE) and word in err)
+        expect(f"order: {shown(argv)} is taken" + (f", exit {want}" if want is not None else ""),
+               (want is None or code == want) and holds(out, out_rule) and
+               holds(err, err_rule) and not err.startswith("usage:"))
+    options = "the options are --root"
+    follows = "follows an option: the id or file comes right after the mode"
+    modes = "the first word is one of check, history, resolve"
+    refused = [
+        ([], f"no mode: {modes}"),
+        (["nomode"], f"'nomode' is not a mode: {modes}"),
+        (["RESOLVE", A], f"'RESOLVE' is not a mode: {modes}"),
+        ([""], f"'' is not a mode: {modes}"),
+        (["", "resolve"], f"'' is not a mode: {modes}"),
+        (["--root", root, "resolve", A], "the mode comes first, not '--root'"),
+        (["--root=" + root, "resolve", A], f"the mode comes first, not '--root={root}'"),
+        (["--root", root, "check"], "the mode comes first, not '--root'"),
+        (["--root", root, "-h"], "the mode comes first, not '--root'"),
+        (["--bogus", "resolve", A], "the mode comes first, not '--bogus'"),
+        (["--", "resolve", A], "the mode comes first, not '--'"),
+        (["resolve", "--root", root, A], f"'{A}' {follows}"),
+        (["resolve", "--root=" + root, A], f"'{A}' {follows}"),
+        (["check", "--root", empty, A], f"'{A}' {follows}"),
+        (["resolve", A, "--root", root, "extra"], f"'extra' {follows}"),
+        (["resolve", A, B], f"'{B}' is a second id or file: one, right after the mode"),
+        (["resolve", A, B, "--root", root],
+         f"'{B}' is a second id or file: one, right after the mode"),
+        (["resolve", A, "--bogus"], f"'--bogus' is not an option: {options}"),
+        (["resolve", "--bogus", A], f"'--bogus' is not an option: {options}"),
+        (["resolve", A, "-x"], f"'-x' is not an option: {options}"),
+        (["resolve", "-x", A], f"'-x' is not an option: {options}"),
+        (["resolve", "--root", root, "-"], f"'-' is not an option: {options}"),
+        (["resolve", "--root", root, "-", "-"], f"'-' is not an option: {options}"),
+        (["resolve", A, "-"], f"'-' is not an option: {options}"),
+        (["resolve", "-", "--root", root], f"'-' is not an option: {options}"),
+        (["resolve", "-"], f"'-' is not an option: {options}"),
+        (["resolve", "-1234567"], f"'-1234567' is not an option: {options}"),
+        (["resolve", "-5"], f"'-5' is not an option: {options}"),
+        (["resolve", "--root", root, "-a b"], f"'-a b' is not an option: {options}"),
+        (["resolve", "--"], f"'--' is not an option: {options}"),
+        (["resolve", A, "--"], f"'--' is not an option: {options}"),
+        (["resolve", "--", A], f"'--' is not an option: {options}"),
+        (["resolve", A, "--", "--root", root], f"'--' is not an option: {options}"),
+        (["resolve", "--root", root, "--", A], f"'--' is not an option: {options}"),
+        (["resolve", A, "--ro", root], f"'--ro' is not an option: {options}"),
+        (["resolve", "--ro", root, A], f"'--ro' is not an option: {options}"),
+        (["resolve", A, "--ro=" + root], f"'--ro={root}' is not an option: {options}"),
+        (["resolve", A, "--root"], "--root needs a value"),
+        (["resolve", A, "--root", ""], "--root '': a value is not empty and does not begin with -"),
+        (["resolve", A, "--root="], "--root '': a value is not empty and does not begin with -"),
+        (["resolve", A, "--root", "--"],
+         "--root '--': a value is not empty and does not begin with -"),
+        (["resolve", A, "--root", "-x"],
+         "--root '-x': a value is not empty and does not begin with -"),
+        (["resolve", A, "--root", root, "--root", empty], "--root is given twice"),
+        (["resolve", A, "--root=" + root, "--root", root], "--root is given twice"),
+        (["resolve", ""], "an empty word is no argument"),
+        (["resolve", "", "--root", root], "an empty word is no argument"),
+        (["resolve", A, ""], "an empty word is no argument"),
+        (["-h", "resolve", A], "-h stands alone"),
+        (["-h", "--root", root, "resolve", A], "-h stands alone"),
+        (["--help", "resolve"], "--help stands alone"),
+        (["resolve", "-h"], "-h stands alone"),
+        (["resolve", "-h", "extra"], "-h stands alone"),
+        (["resolve", A, "-h"], "-h stands alone"),
+        (["resolve", A, "-h", "--root", root], "-h stands alone"),
+        (["resolve", "--help", A], "--help stands alone"),
+        (["check", A, "--root", empty], "check takes no id"),
+    ]
+    for argv, why in refused:
+        code, out, err = argv_run(argv)
+        expect(f"order: {shown(argv)} is refused: {shown([why])}",
+               code == 2 and out == "" and err == f"{USAGE}check_commit_ids.py: error: {why}\n")
 
 
 def form_cases(r):

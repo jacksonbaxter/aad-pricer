@@ -6,9 +6,10 @@
     python3 -I scripts/check_measured_sources.py strip <file> [--rule <rule>]
     python3 -I scripts/check_measured_sources.py write [--root <dir>] [--table <file>]
 
-The one order: the mode, then the file if any, then options. Any other order is refused with
-the usage line and exit 2 by the rule of scripts/check_commit_ids.py (parse_in_order), before
-Python's argument parser reads the list, so that no Python version decides it.
+The one order: the mode, then the file if any (strip's alone), then options, each of --root,
+--table and --rule once. Every word is read by the rule of scripts/check_commit_ids.py
+(parse_in_order) before Python's argument parser reads the list, and any list that rule does
+not take is refused with the usage line and exit 2, so that no Python version decides it.
 
 The table, scripts/measured_sources.csv, names every file compiled into or run by a reported
 benchmark or report, with its class, the commit its reported runs were measured at, the commit
@@ -112,7 +113,6 @@ or off the history of HEAD, among them), 2 could not run (a table or map not of 
 them), 77 (history, write) a pinned commit is not in the repository. Standard library only.
 """
 
-import argparse
 import csv
 import hashlib
 import importlib.util
@@ -694,16 +694,20 @@ def run_write(root, table_path):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(
-        prog="check_measured_sources.py",
-        usage="%(prog)s {check,history,strip,write} [file] [--root ROOT] [--table TABLE] "
-              f"[--rule {{{','.join(RULES)}}}]")
-    parser.add_argument("mode", choices=("check", "history", "strip", "write"))
+    modes = ("check", "history", "strip", "write")
+    parser, options = commit_ids.parser_for(
+        "check_measured_sources.py",
+        "%(prog)s {check,history,strip,write} [file] [--root ROOT] [--table TABLE] "
+        f"[--rule {{{','.join(RULES)}}}]")
+    parser.add_argument("mode", choices=modes)
     parser.add_argument("file", nargs="?")
-    parser.add_argument("--root", default=DEFAULT_ROOT)
-    parser.add_argument("--table")
-    parser.add_argument("--rule", default="c", choices=RULES)
-    args = commit_ids.parse_in_order(parser, argv, {"--root", "--table", "--rule"})
+    options.add_argument("--root", default=DEFAULT_ROOT)
+    options.add_argument("--table")
+    options.add_argument("--rule", default="c", choices=RULES)
+    args = commit_ids.parse_in_order(parser, argv, modes,
+                                     {"--root": None, "--table": None, "--rule": RULES})
+    if args.file is not None and args.mode != "strip":
+        parser.error(f"{args.mode} takes no file")
     git_environment.clear()
     root = os.path.abspath(args.root)
     table = args.table or os.path.join(root, TABLE)

@@ -193,35 +193,95 @@ def argv_run(argv):
 def order_cases(scratch):
     """The one order, the mode, then the file if any, then options, by the rule of
     scripts/check_commit_ids.py: each other order is refused with this script's usage line and
-    exit 2, nothing on stdout, on every Python."""
+    exit 2, its reason, nothing on stdout, on every Python (the parser of 3.9.6 refuses
+    strip --rule c - and that of 3.15.2 takes it, so the script tries to open a file named "-");
+    the help heads its options "options", as it reads under 3.9.6 and 3.15.2."""
     root = os.path.join(scratch, "order")
     path = os.path.join(root, "a.cpp")
+    table = os.path.join(root, "t.csv")
     write(path, "int a = 1;  // a\n")
-    code, out, err = argv_run(["strip", path, "--rule", "c"])
-    expect("order: strip <file> --rule c strips", code == 0 and out == "int a = 1;\n" and err == "")
-    code, out, err = argv_run(["check", "--root", root, "--table", os.path.join(root, "t.csv")])
-    expect("order: check --root <dir> --table <file> is in order (no table here, exit 2)",
-           code == 2 and "no table at t.csv" in out and err == "")
-    code, out, err = argv_run(["check", "--table", os.path.join(root, "t.csv"), "--root", root])
-    expect("order: the options in either order among themselves", code == 2 and "no table" in out)
+
+    def shown(words):
+        text = " ".join(w if w else "''" for w in words) or "(nothing)"
+        return text.replace(path, "<file>").replace(table, "<table>").replace(root, "<dir>")
+
     for flag in ("-h", "--help"):
         code, out, err = argv_run([flag])
         expect(f"order: {flag} alone prints the usage line with the help, exit 0",
                code == 0 and out.startswith(USAGE) and err == "")
-    refused = [
-        (["strip", "--rule", "c", path], "follows an option"),
-        (["strip", "--rule=c", path], "follows an option"),
-        (["--rule", "c", "strip", path], "the mode comes first, not --rule"),
-        (["--root", root, "check"], "the mode comes first, not --root"),
-        (["strip", path, "--rule", "c", "extra"], "extra follows an option"),
-        (["strip", path, "extra"], "unrecognized arguments: extra"),
-        (["strip", path, "--rule", "nope"], "argument --rule: invalid choice"),
+        expect(f"order: {flag} alone heads the options \"options\", not \"optional arguments\"",
+               "\noptions:\n" in out and "optional arguments" not in out)
+    # Taken: (argv, exit, the whole of stdout); none prints anything on stderr.
+    no_table = "check_measured_sources: no table at t.csv\n"
+    taken = [
+        (["strip", path], 0, "int a = 1;\n"),
+        (["strip", path, "--rule", "c"], 0, "int a = 1;\n"),
+        (["strip", path, "--rule=c"], 0, "int a = 1;\n"),
+        (["strip", path, "--rule", "exact"], 0, "int a = 1;  // a\n"),
+        (["check", "--root", root, "--table", table], 2, no_table),
+        (["check", "--table", table, "--root", root], 2, no_table),
+        (["history", "--root", root, "--table", table], 2, no_table),
     ]
-    for argv, word in refused:
+    for argv, want, whole in taken:
         code, out, err = argv_run(argv)
-        shown = " ".join(argv).replace(path, "<file>").replace(root, "<dir>")
-        expect(f"order: {shown} is refused, exit 2, with the usage line and \"{word}\"",
-               code == 2 and out == "" and err.startswith(USAGE) and word in err)
+        expect(f"order: {shown(argv)} is taken, exit {want}",
+               code == want and out == whole and err == "")
+    options = "the options are --root, --table, --rule"
+    follows = "follows an option: the id or file comes right after the mode"
+    modes = "the first word is one of check, history, strip, write"
+    value = "a value is not empty and does not begin with -"
+    refused = [
+        ([], f"no mode: {modes}"),
+        (["STRIP", path], f"'STRIP' is not a mode: {modes}"),
+        (["", "strip"], f"'' is not a mode: {modes}"),
+        (["--rule", "c", "strip", path], "the mode comes first, not '--rule'"),
+        (["--root", root, "check"], "the mode comes first, not '--root'"),
+        (["--root", root, "write"], "the mode comes first, not '--root'"),
+        (["--", "strip", path], "the mode comes first, not '--'"),
+        (["strip", "--rule", "c", path], f"'{path}' {follows}"),
+        (["strip", "--rule=c", path], f"'{path}' {follows}"),
+        (["check", "--root", root, path], f"'{path}' {follows}"),
+        (["check", "--table", table, "--root", root, path], f"'{path}' {follows}"),
+        (["check", "--root", root, "--table", table, "extra"], f"'extra' {follows}"),
+        (["write", "--root", root, "x"], f"'x' {follows}"),
+        (["strip", path, path], f"'{path}' is a second id or file: one, right after the mode"),
+        (["strip", path, "--bogus"], f"'--bogus' is not an option: {options}"),
+        (["strip", "--bogus", path], f"'--bogus' is not an option: {options}"),
+        (["strip", "--rule", "c", "-"], f"'-' is not an option: {options}"),
+        (["strip", "-", "--rule", "c"], f"'-' is not an option: {options}"),
+        (["strip", path, "-"], f"'-' is not an option: {options}"),
+        (["strip", "-"], f"'-' is not an option: {options}"),
+        (["strip", "-5"], f"'-5' is not an option: {options}"),
+        (["strip", "--rule", "c", "-a b"], f"'-a b' is not an option: {options}"),
+        (["strip", "--"], f"'--' is not an option: {options}"),
+        (["strip", path, "--"], f"'--' is not an option: {options}"),
+        (["strip", "--", path], f"'--' is not an option: {options}"),
+        (["strip", path, "--", "--rule", "c"], f"'--' is not an option: {options}"),
+        (["strip", path, "--rul", "c"], f"'--rul' is not an option: {options}"),
+        (["strip", path, "--r", "c"], f"'--r' is not an option: {options}"),
+        (["strip", "--rul", "c", path], f"'--rul' is not an option: {options}"),
+        (["strip", path, "--rule"], "--rule needs a value"),
+        (["strip", path, "--rule", "nope"], "--rule 'nope': one of " + ", ".join(cms.RULES)),
+        (["strip", path, "--rule", "-x"], f"--rule '-x': {value}"),
+        (["strip", path, "--rule", ""], f"--rule '': {value}"),
+        (["check", "--root", root, "--table", "--root"], f"--table '--root': {value}"),
+        (["strip", path, "--rule", "c", "--rule", "c"], "--rule is given twice"),
+        (["strip", ""], "an empty word is no argument"),
+        (["strip", "", "--rule", "c"], "an empty word is no argument"),
+        (["-h", "strip", path], "-h stands alone"),
+        (["strip", "-h"], "-h stands alone"),
+        (["strip", path, "--help"], "--help stands alone"),
+        (["strip", "--help", path], "--help stands alone"),
+        (["strip"], "strip needs a file"),
+        (["write", "x", "--root", root, "--table", table], "write takes no file"),
+        (["check", path, "--root", root, "--table", table], "check takes no file"),
+        (["history", "x", "--root", root, "--table", table], "history takes no file"),
+    ]
+    for argv, why in refused:
+        code, out, err = argv_run(argv)
+        expect(f"order: {shown(argv)} is refused: {shown([why])}",
+               code == 2 and out == "" and
+               err == f"{USAGE}check_measured_sources.py: error: {why}\n")
 
 
 def tree_cases(scratch):

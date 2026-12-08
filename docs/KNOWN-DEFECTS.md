@@ -484,12 +484,15 @@ runs the suite has a newer one. Under Python 3.9.6 on `mac-m4max` two scripts st
 there).
 
 *What changed:* `scripts/check_commit_ids.py` and `scripts/check_measured_sources.py` take one
-order, the mode, then the id or file if any, then options, and refuse any other themselves, with
-the usage line and exit 2, before Python's parser reads the list. So for these two scripts the
-parser's version no longer decides it, and a caller in another order fails on every Python. Of
-the project's 11 other argument parsers (in `scripts/`, `faults/`, `tools/` and `tests/`), none
-has an optional positional; one, `scripts/run_tests.py`, has sub-commands, whose positionals are
-all required. The verifier now calls `resolve <end> --root <repository>` (`docs/NOTES.md`, "The
+order, the mode, then the id or file if any, then options, and read every word themselves before
+Python's parser reads the list: the id or file is a word that does not begin with "-", right
+after the mode, and every other word is exactly one of the script's options with its value
+(given once, not empty and not beginning with "-"). They refuse any other list themselves, with
+the usage line and exit 2. So for these two scripts the parser's version no longer decides
+it, and a caller in another order fails on every Python. The project's 11 other Python argument
+parsers built on `argparse` are all in `scripts/` (the Python files of `faults/`, `tools/` and
+`tests/` have none); none has an optional positional, and one, `scripts/run_tests.py`, has sub-commands, whose positionals are all
+required. The verifier now calls `resolve <end> --root <repository>` (`docs/NOTES.md`, "The
 verifier's call refused by an older Python's parser").
 
 ## What changed in the measured binaries since the measured commit

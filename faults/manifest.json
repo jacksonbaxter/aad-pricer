@@ -19073,7 +19073,7 @@
       "edits": [
         {
           "file": "scripts/check_commit_ids.py",
-          "find": "    why = misplaced(argv, valued)\n",
+          "find": "    why = refused(argv, modes, options)\n",
           "replace": "    why = None\n"
         }
       ],
@@ -19086,7 +19086,7 @@
         "build/fault-commit-ids"
       ],
       "detect": "test",
-      "reason": "^FAIL order: resolve --root <dir> <id> is refused, exit 2, with the usage line and \"follows an option\"$",
+      "reason": "^FAIL order: resolve --root <dir> <id> is refused: '<id>' follows an option: the id or file comes right after the mode$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -19098,7 +19098,7 @@
       "edits": [
         {
           "file": "scripts/check_measured_sources.py",
-          "find": "    args = commit_ids.parse_in_order(parser, argv, {\"--root\", \"--table\", \"--rule\"})\n",
+          "find": "    args = commit_ids.parse_in_order(parser, argv, modes,\n                                     {\"--root\": None, \"--table\": None, \"--rule\": RULES})\n",
           "replace": "    args = parser.parse_args(argv)\n"
         }
       ],
@@ -19111,7 +19111,7 @@
         "build/fault-measured-sources"
       ],
       "detect": "test",
-      "reason": "^FAIL order: strip --rule c <file> is refused, exit 2, with the usage line and \"follows an option\"$",
+      "reason": "^FAIL order: strip --rule c <file> is refused: '<file>' follows an option: the id or file comes right after the mode$",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -19123,8 +19123,8 @@
       "edits": [
         {
           "file": "scripts/check_commit_ids.py",
-          "find": "        usage=\"%(prog)s {check,history,resolve} [id] [--root ROOT]\",\n",
-          "replace": ""
+          "find": "        \"check_commit_ids.py\", \"%(prog)s {check,history,resolve} [id] [--root ROOT]\",\n",
+          "replace": "        \"check_commit_ids.py\", None,\n"
         }
       ],
       "preset": "release",
@@ -19162,6 +19162,81 @@
       ],
       "detect": "test",
       "reason": "^FAILED verify_commits: the first run exits 1: 2, expected 1$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "commit-ids-any-dash-word-an-option",
+      "kind": "check",
+      "covers": "scripts/check_commit_ids.py refuses any word after the mode that begins with \"-\" and is not exactly one of its options",
+      "bug": "Any word beginning with \"-\" is passed over as an option, as the first form of the rule did, so \"-\", \"-5\" or \"--\" reaches the parser, which reads them by its version.",
+      "edits": [
+        {
+          "file": "scripts/check_commit_ids.py",
+          "find": "        if name not in options:\n            return f\"{word!r} is not an option: the options are {names}\"\n",
+          "replace": "        if name not in options:\n            i += 1\n            continue\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/commit_ids_test.py",
+        "build/fault-commit-ids"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: resolve --root <dir> - is refused: '-' is not an option: the options are --root$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-usage-line-argparse",
+      "kind": "check",
+      "covers": "the usage line of scripts/check_measured_sources.py gives the one order it takes",
+      "bug": "The usage line is argparse's own, which puts the options before the mode, an order the script refuses.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        \"%(prog)s {check,history,strip,write} [file] [--root ROOT] [--table TABLE] \"\n        f\"[--rule {{{','.join(RULES)}}}]\")\n",
+          "replace": "        None)\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: -h alone prints the usage line with the help, exit 0$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "measured-sources-file-for-any-mode",
+      "kind": "check",
+      "covers": "scripts/check_measured_sources.py refuses a file for any mode but strip",
+      "bug": "A file given to check, history or write is taken and ignored, as it was before the rule.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "    if args.file is not None and args.mode != \"strip\":\n        parser.error(f\"{args.mode} takes no file\")\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/bench/measured_sources_test.py",
+        "build/fault-measured-sources"
+      ],
+      "detect": "test",
+      "reason": "^FAIL order: write x --root <dir> --table <table> is refused: write takes no file$",
       "timeout_s": 120,
       "mutated_exit": 1
     }

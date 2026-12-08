@@ -7,12 +7,16 @@ was rewritten to the commits of this history, and resolves an id through it.
     python3 -I scripts/check_commit_ids.py resolve <id> [--root <dir>]
         (prints the full id of the commit of this history that <id> names)
 
-The one order: the mode, then the id if any, then options. Any other order (an option before
-the mode, or the id after an option) is refused with the usage line and exit 2 by this script
-itself, before Python's argument parser reads the list: Python 3.9.6's parser refuses
-`resolve --root <dir> <id>` and 3.15.2's accepts it, so the parser alone would make a caller's
-order pass on one machine and fail on another. scripts/check_measured_sources.py takes its
-arguments by the same rule, through parse_in_order here.
+The one order: the mode, then the id if any, then options. This script reads every word itself
+before Python's argument parser reads the list (refused, below): the id is a word that does
+not begin with "-", right after the mode; every other word is --root with its value, given once,
+the value not empty and not beginning with "-"; -h or --help stands alone. Any other list (an
+option before the mode, the id after an option, "-", "-5", "--", an abbreviated or unknown
+option, an empty word) is refused with the usage line and exit 2. Python 3.9.6's parser refuses
+`resolve --root <dir> <id>` and 3.15.2's accepts it, and the two read a lone "-" after an option
+differently, so the parser alone would make a caller's list pass on one machine and fail on
+another. scripts/check_measured_sources.py takes its arguments by the same rule, through
+parse_in_order here.
 
 I rewrote this repository's history (the rewritten history was published on 2026-12-05): every
 commit id changed and no tree did. The files keep the ids they were written with, so an id
@@ -453,46 +457,89 @@ def resolve(root, cited):
                   f"HEAD")
 
 
-def misplaced(argv, valued):
-    """Why argv is not in the one order, the mode, then its id or file if any, then options;
-    None when it is. valued: the options that take a value as the next word. -h or --help
-    first is left to the parser."""
-    if not argv or argv[0] in ("-h", "--help"):
+def refused(argv, modes, options):
+    """Why this script does not take argv, read word by word; None when it does. It takes -h or
+    --help alone, or one of modes, then an id or file if any (a word that does not begin with
+    "-", right after the mode), then options: each exactly one of the names in options (a dict
+    from each name to its choices, or None), once, as `--name value` or `--name=value`, with a
+    value that is not empty and does not begin with "-" (one of the choices where it has
+    some). Any other word ("-", "-5", "--", an unknown or abbreviated option, a missing value,
+    an empty word) is refused, so that no list reaches Python's argument parser whose reading
+    depends on the parser's version."""
+    if argv in (["-h"], ["--help"]):
         return None
-    if argv[0].startswith("-"):
-        return f"the mode comes first, not {argv[0]}"
-    i, option_seen = 1, False
+    if not argv:
+        return f"no mode: the first word is one of {', '.join(modes)}"
+    mode = argv[0]
+    if mode in ("-h", "--help"):
+        return f"{mode} stands alone"
+    if mode not in modes:
+        if mode.startswith("-"):
+            return f"the mode comes first, not {mode!r}"
+        return f"{mode!r} is not a mode: the first word is one of {', '.join(modes)}"
+    names = ", ".join(options)
+    seen = set()
+    i = 2 if len(argv) > 1 and argv[1] and not argv[1].startswith("-") else 1
     while i < len(argv):
         word = argv[i]
-        if word.startswith("-"):
-            option_seen = True
-            i += 2 if word in valued else 1
-            continue
-        if option_seen:
-            return f"{word} follows an option: the id or file comes right after the mode"
-        i += 1
+        if word == "":
+            return "an empty word is no argument"
+        if word in ("-h", "--help"):
+            return f"{word} stands alone"
+        if not word.startswith("-"):
+            if not seen:
+                return f"{word!r} is a second id or file: one, right after the mode"
+            return f"{word!r} follows an option: the id or file comes right after the mode"
+        name, eq, value = word.partition("=")
+        if name not in options:
+            return f"{word!r} is not an option: the options are {names}"
+        if name in seen:
+            return f"{name} is given twice"
+        seen.add(name)
+        if eq:
+            i += 1
+        else:
+            value = argv[i + 1] if i + 1 < len(argv) else None
+            i += 2
+        if value is None:
+            return f"{name} needs a value"
+        if value == "" or value.startswith("-"):
+            return f"{name} {value!r}: a value is not empty and does not begin with -"
+        if options[name] and value not in options[name]:
+            return f"{name} {value!r}: one of {', '.join(options[name])}"
     return None
 
 
-def parse_in_order(parser, argv, valued):
-    """parser.parse_args(argv) for an argv in the one order; else the usage line, the reason
-    and exit 2, by parser.error, whatever the Python version."""
-    why = misplaced(argv, valued)
+def parser_for(prog, usage, description=None):
+    """An argument parser whose usage line is usage, and the group to add its options to, with
+    the options under one heading, "options", which Python 3.9's parser would call "optional
+    arguments" (so the help reads the same under the two Pythons tried, 3.9.6 and 3.15.2)."""
+    parser = argparse.ArgumentParser(prog=prog, usage=usage, description=description,
+                                     add_help=False)
+    options = parser.add_argument_group("options")
+    options.add_argument("-h", "--help", action="help", help="show this help message and exit")
+    return parser, options
+
+
+def parse_in_order(parser, argv, modes, options):
+    """parser.parse_args(argv) for an argv this script takes (refused); else the usage line, the
+    reason and exit 2, by parser.error, whatever the Python version."""
+    why = refused(argv, modes, options)
     if why:
         parser.error(why)
     return parser.parse_args(argv)
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(
-        prog="check_commit_ids.py",
-        usage="%(prog)s {check,history,resolve} [id] [--root ROOT]",
-        description="resolve <id> prints the full id of the commit of this history that <id> "
-                    "names, through scripts/commit_ids.csv or in the history of HEAD")
-    parser.add_argument("mode", choices=("check", "history", "resolve"))
+    modes = ("check", "history", "resolve")
+    parser, options = parser_for(
+        "check_commit_ids.py", "%(prog)s {check,history,resolve} [id] [--root ROOT]",
+        "resolve <id> prints the full id of the commit of this history that <id> names, through "
+        "scripts/commit_ids.csv or in the history of HEAD")
+    parser.add_argument("mode", choices=modes)
     parser.add_argument("id", nargs="?")
-    parser.add_argument("--root", default=DEFAULT_ROOT)
-    args = parse_in_order(parser, argv, {"--root"})
+    options.add_argument("--root", default=DEFAULT_ROOT)
+    args = parse_in_order(parser, argv, modes, {"--root": None})
     git_environment.clear()
     root = os.path.abspath(args.root)
     try:
