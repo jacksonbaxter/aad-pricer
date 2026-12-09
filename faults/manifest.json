@@ -23739,6 +23739,139 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.ARowReadingAReplacedFileIsRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-folders-figure-reads-dropped",
+      "kind": "check",
+      "covers": "a host folder's line names the files the figures tables' rows read",
+      "bug": "The folder lines are written from the notes and records only, so a folder whose files the write-up's figures read is said to be read by nothing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  add_reads(out, figures);\n  return out;",
+          "replace": "  (void)figures;\n  return out;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folders-benchmarks-figures-dropped",
+      "kind": "check",
+      "covers": "a host folder's line names the files results/benchmarks-figures.csv's rows read",
+      "bug": "BENCHMARKS.md's figures table is left out of the folder lines, so a file its rows read is not named.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const auto reads = csv->has_value() ? figure_reads(**csv, path)",
+          "replace": "    const auto reads = csv->has_value() && path != kBenchmarksFigures ? figure_reads(**csv, path)"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesBenchmarksFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folders-figure-count-singular",
+      "kind": "check",
+      "covers": "a folder line counts one figure as \"1 figure\" and more as \"figures\"",
+      "bug": "One figure is written \"1 figures\".",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(rows == 1 ? \" figure of \" : \" figures of \")",
+          "replace": "(rows == 0 ? \" figure of \" : \" figures of \")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folders-figure-table-error-ignored",
+      "kind": "check",
+      "covers": "a figures table the folder lines cannot read stops the pages",
+      "bug": "A malformed results/writeup-figures.csv is passed over, so the folder lines say nothing reads files its rows name.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!reads) {\n      return std::unexpected(reads.error());\n    }\n    for (const auto& [file, pages] : *reads) {",
+          "replace": "    if (!reads) {\n      continue;\n    }\n    for (const auto& [file, pages] : *reads) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-reads-missed-tables-own-page",
+      "kind": "check",
+      "covers": "the rows of the two missed tables are counted as figures of WRITEUP.md, which shows them",
+      "bug": "A why cell's figure is counted as a figure of results/missed-why.csv, a page a reader does not read.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        f.page == \"results/missed-why.csv\" || f.page == \"results/missed-groups.csv\";",
+          "replace": "        false && (f.page == \"results/missed-why.csv\" || f.page == \"results/missed-groups.csv\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "table-docs-writeup-figures-unread",
+      "kind": "check",
+      "covers": "the tool reads results/writeup-figures.csv for the folder lines",
+      "bug": "The tool never passes the write-up's figures table to the pages, so every folder line leaves its rows out.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    inputs.writeup_figures = slurp(figures);",
+          "replace": "    inputs.writeup_figures.reset();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheWriteupFiguresTable(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-note-reads-replaced-file",
+      "kind": "check",
+      "covers": "a row of results/remeasure-notes.csv that reads a file under a replaced/ folder is refused",
+      "bug": "A note row reading a moved file is read, so the folder's line says nothing reads a file the note reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if ((\"/\" + rule.reads).contains(\"/replaced/\")) {",
+          "replace": "  if (false && (\"/\" + rule.reads).contains(\"/replaced/\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowReadingAReplacedFileIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

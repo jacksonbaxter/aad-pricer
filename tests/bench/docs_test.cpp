@@ -3031,6 +3031,23 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
   refused(named, "a replaced row names \"*\" and reads nothing");
 }
 
+// A row of results/remeasure-notes.csv that reads a file under a replaced/ folder is refused, with
+// its row named: no note is read from a file there.
+TEST(Remeasure, ANoteRowReadingAReplacedFileIsRefused) {
+  DocsInputs in = remeasured_inputs();
+  const std::string moved = "results/linux-zen1/replaced/r.txt";
+  in.remeasure_notes = swapped(in.remeasure_notes, "results/r.txt", moved);
+  in.note_files[moved] = in.note_files.at("results/r.txt");
+  in.note_files.erase("results/r.txt");
+  const auto docs = render_docs(in);
+  ASSERT_FALSE(docs.has_value());
+  EXPECT_TRUE(has(docs.error(), "results/remeasure-notes.csv: line "));
+  EXPECT_TRUE(has(docs.error(), ": " + moved +
+                                    " lies under a replaced/ folder, and no note reads a file "
+                                    "there"))
+      << docs.error();
+}
+
 // On a host that does not wait, every file of the binary among its results is of the pin, while
 // the source waits and once it is timed again: a file of a third commit is refused.
 TEST(Remeasure, EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin) {
@@ -3130,6 +3147,75 @@ TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
                   "a waiting host's files of that binary are of the measured "
                   "commit abc"))
       << none.error();
+}
+
+// A host folder's line names each file of it that a row of results/writeup-figures.csv reads, with
+// the rows that read it counted by the page they are seen on (those of the missed tables on
+// WRITEUP.md); a row pointed at another file of the folder changes the line.
+TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
+  const std::string at = "results/linux-zen1/counters/";
+  const auto with = [&at](std::string_view readme_file) {
+    DocsInputs in = inputs();
+    in.folders_table += "counters,the counter runs,docs/R.md\n";
+    in.folders = {{.host_dir = "linux-zen1", .name = "counters", .files = 3}};
+    in.writeup_figures =
+        "page,line,text,kind,file,cells\n"
+        "WRITEUP.md,3,2.0,cell," +
+        at +
+        "s.txt,t;r;c\n"
+        "WRITEUP.md,4,1.5,cv," +
+        at +
+        "s.txt,w.price\n"
+        "results/missed-why.csv,2,3,cell," +
+        at +
+        "s.txt,t;r;c\n"
+        "README.md,25,4,field," +
+        at + std::string(readme_file) +
+        ",k\n"
+        "WRITEUP.md,5,6,literal,,the sum of two cells of " +
+        at +
+        "u.txt\n"
+        "WRITEUP.md,6,3.0,heading,BENCHMARKS.md,AAD-1\n";
+    return in;
+  };
+  const auto docs = render_docs(with("t.txt"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->results_md,
+          "\n`" + at +
+              "` holds 3 files: the counter runs. The pages read 2 of them: "
+              "[s.txt](" +
+              at +
+              "s.txt), for 3 figures of [WRITEUP.md](WRITEUP.md); "
+              "[t.txt](" +
+              at +
+              "t.txt), for 1 figure of [README.md](README.md). No table, "
+              "figure or verdict reads the other 1, and no time in it is a published timing; "
+              "[docs/R.md](docs/R.md) explains them.\n"))
+      << docs->results_md;
+  const auto repointed = render_docs(with("s.txt"));
+  ASSERT_TRUE(repointed.has_value()) << repointed.error();
+  EXPECT_TRUE(
+      has(repointed->results_md,
+          "The pages read 1 of them: [s.txt](" + at +
+              "s.txt), for 1 figure of "
+              "[README.md](README.md), and 3 figures of [WRITEUP.md](WRITEUP.md). No table, "
+              "figure or verdict reads the other 2, and no time in them is a published "
+              "timing;"))
+      << repointed->results_md;
+
+  DocsInputs none = with("t.txt");
+  none.writeup_figures.reset();
+  const auto unread = render_docs(none);
+  ASSERT_TRUE(unread.has_value()) << unread.error();
+  EXPECT_TRUE(has(unread->results_md,
+                  "the counter runs. No table, figure or verdict on these pages reads them"))
+      << unread->results_md;
+  none.writeup_figures = "page,line,text\n";
+  const auto refused = render_docs(none);
+  ASSERT_FALSE(refused.has_value());
+  EXPECT_TRUE(has(refused.error(), "results/writeup-figures.csv: line 1 is not the header"))
+      << refused.error();
 }
 
 // A note row (call, other or vectorised) stands only while its host waits: one of a placed host,
@@ -4252,6 +4338,22 @@ TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
   expect_refused(absent,
                  "results/benchmarks-figures.csv is missing, and RNG-4 on linux-zen1 "
                  "cites a file of registered run 5");
+}
+
+// A host folder's line names a file that a row of results/benchmarks-figures.csv reads, with the
+// rows that read it, after what else reads it.
+TEST(FolderLines, AFoldersLineNamesTheFilesBenchmarksFiguresRead) {
+  DocsInputs in = figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," +
+                                std::string(kSummary) + ",rerun_verdicts;RNG-4;novec\n");
+  in.folders_table += "records,the run's records,docs/R.md\n";
+  in.folders.push_back({.host_dir = "linux-zen1", .name = "records", .files = 4});
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::size_t from =
+      docs->results_md.find("[simd-rerun-summary.txt](" + std::string(kSummary) + "), for ");
+  ASSERT_NE(from, std::string::npos) << docs->results_md;
+  const std::string read = docs->results_md.substr(from, docs->results_md.find('\n', from) - from);
+  EXPECT_TRUE(has(read, ", and 1 figure of [BENCHMARKS.md](BENCHMARKS.md); ")) << read;
 }
 
 // A row of results/benchmarks-figures.csv that names a file under a replaced/ folder is refused,

@@ -832,6 +832,32 @@ TEST(Table, DocsReadsTheBenchmarksFiguresTable) {
   expect_reason(dir, "results/benchmarks-figures.csv");
 }
 
+// results/writeup-figures.csv is read when it is there: a host folder's line names each file its
+// rows read.
+TEST(Table, DocsReadsTheWriteupFiguresTable) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const fs::path folder = repo / "results" / "linux-zen1" / "counters";
+  fs::create_directories(folder);
+  std::ofstream(folder / "b.txt") << "a run's file\n";
+  std::ofstream(folder / "summary.txt") << "not a results file\n";
+  std::ofstream(repo / "results" / "writeup-figures.csv")
+      << "page,line,text,kind,file,cells\n"
+         "WRITEUP.md,1,2,cell,results/linux-zen1/counters/summary.txt,t;r;c\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_TRUE(
+      page.contains("The pages read 1 of them: "
+                    "[summary.txt](results/linux-zen1/counters/summary.txt), for 1 figure "
+                    "of [WRITEUP.md](WRITEUP.md). No table, figure or verdict reads the "
+                    "other 1,"))
+      << page;
+  std::ofstream(repo / "results" / "writeup-figures.csv") << "page,line\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/writeup-figures.csv: line 1 is not the header");
+}
+
 TEST(Table, DocsReadsTheTestsUnderTests) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");

@@ -244,7 +244,7 @@ WRITEUP.md,114,0.9,cell,results/linux-zen1/counters/branch-counts-summary.txt,br
 WRITEUP.md,114,1.8,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_predictions;aad4-asian12-avx2-tape.ipc;high
 WRITEUP.md,114,3.39,literal,,"percent: -time_cost of the wrapper-cost table, inverse-normal-scalar, results/linux-zen1/counters/branch-counts-summary.txt"
 WRITEUP.md,114,1.135,literal,,"percent: -cycles_cost, same row, results/linux-zen1/counters/branch-counts-summary.txt"
-WRITEUP.md,114,4.40,literal,,"percent: twin_cv, same row, results/linux-zen1/counters/branch-counts-summary.txt"
+WRITEUP.md,114,4.40,cv,results/linux-zen1/counters/br-plain-inverse-normal-scalar-r5-20261201T220402Z.txt,simd-math.inverse-normal-scalar
 WRITEUP.md,114,1,literal,,percent: the registered bound on the wrapper's cost (docs/REGISTERED-RUNS.md entry 2)
 WRITEUP.md,116,1,literal,,the registration's number
 WRITEUP.md,120,0.0573,cell,results/linux-zen1/iteration/simd-call-summary.txt,simd_call_sorted;inverse-normal;m
@@ -427,9 +427,9 @@ WRITEUP.md,259,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_
 WRITEUP.md,259,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
 WRITEUP.md,259,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,259,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,261,230,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
-WRITEUP.md,261,273,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-WRITEUP.md,261,158,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+WRITEUP.md,261,231,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
+WRITEUP.md,261,272,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,261,157,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 WRITEUP.md,261,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 WRITEUP.md,261,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
@@ -497,8 +497,8 @@ README.md,5,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4
 README.md,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
 README.md,5,1.72,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.hand
 README.md,5,1.25,heading,BENCHMARKS.md,AAD-5
-README.md,25,230,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
-README.md,25,273,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-README.md,25,158,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+README.md,25,231,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
+README.md,25,272,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,157,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 README.md,25,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 README.md,25,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"

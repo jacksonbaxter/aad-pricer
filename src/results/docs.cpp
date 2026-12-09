@@ -3112,6 +3112,10 @@ std::expected<NoteRule, std::string> parse_note_row(std::string_view line) {
     }
     return rule;
   }
+  if (("/" + rule.reads).contains("/replaced/")) {
+    return std::unexpected(rule.reads +
+                           " lies under a replaced/ folder, and no note reads a file there");
+  }
   if (rule.names.empty() || (rule.form == "other") != every) {
     return std::unexpected("the form other, and it alone, names \"*\"");
   }
@@ -5113,6 +5117,7 @@ std::expected<void, std::string> simd1_rows(const std::string& label, const Host
 // --- results/benchmarks-figures.csv: BENCHMARKS.md's figures of registered run 5 ---
 
 constexpr std::string_view kBenchmarksFigures = "results/benchmarks-figures.csv";
+constexpr std::string_view kWriteupFigures = "results/writeup-figures.csv";
 
 // A line of BENCHMARKS.md, not blank, in a `### <id>:` target's section or under a top-level
 // `- B<n>.` bar item (BenchmarksSections, as measured_lines reads them). A list item ("- ", "* ",
@@ -7948,7 +7953,13 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
       "Each folder of a host is counted, and its sentence names each file of it that the pages "
-      "read, with what reads it, generated from what the tool reads to make them. "
+      "read, with what reads it, generated from what the tool reads to make them and from the "
+      "rows of `results/writeup-figures.csv` and `results/benchmarks-figures.csv` that name a "
+      "file, counted by the page each row is seen on. The sentence counts what the tool reads: a "
+      "figure that another page quotes from a file of such a folder by hand, as "
+      "`docs/REGISTERED-RUNS.md` quotes outcomes of the registered runs, is not counted, nor is "
+      "a typed figure of `WRITEUP.md` that `scripts/check_writeup_figures.py` works out again "
+      "from such a file. "
       "It holds a host's summary of registered run 5 (`records/simd-rerun-summary.txt`), "
       "required once the host has files of the corrected SIMD bench: "
       "that it is of that host, names its binary's hash and is of the commit of the host's files "
@@ -8016,8 +8027,9 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
       "a literal with its reason, counted below as held by none. A `cv` row reads a row's cv, in "
-      "percent, from its file. A row of that table or of `results/writeup-figures.csv` that "
-      "names a file under a `replaced/` folder is refused: no figure is read from a file there. "
+      "percent, from its file. A row of that table, of `results/writeup-figures.csv` or of "
+      "`results/remeasure-notes.csv` that names a file under a `replaced/` folder is refused: no "
+      "figure or note is read from a file there. "
       "A figure that a `ratio` or `time_ms` row of that table or of "
       "`results/writeup-figures.csv` (WRITEUP.md, its missed table and README.md's lines by "
       "hand) reads from the times of an unsteady row carries the row's mark after it, in its "
@@ -8253,27 +8265,54 @@ std::expected<Hosts, std::string> read_hosts(const DocsInputs& inputs) {
 
 namespace {
 
-// Every committed file under a host's folders that the pages take words or figures from: the
-// note's files and the run's records, each with what reads it.
-FileReads files_read(const Remeasure& notes, const Builds& builds, const HostRuns& runs) {
+// Adds `reads` to `out`, a file's readers joined by ", and ".
+void add_reads(FileReads& out, const FileReads& reads) {
+  for (const auto& [path, words] : reads) {
+    auto [at, added] = out.try_emplace(path, words);
+    if (!added) {
+      at->second += ", and " + words;
+    }
+  }
+}
+
+// Each file that a row of results/writeup-figures.csv or results/benchmarks-figures.csv reads
+// (figure_reads, the rows their checks read), with "<n> figures of <page>" for each page the rows
+// are seen on.
+std::expected<FileReads, std::string> figure_files_read(const DocsInputs& inputs) {
   FileReads out;
-  const auto add = [&out](const FileReads& reads) {
-    for (const auto& [path, words] : reads) {
-      auto [at, added] = out.try_emplace(path, words);
-      if (!added) {
-        at->second += ", and " + words;
+  for (const auto& [csv, path] : {std::pair{&inputs.writeup_figures, kWriteupFigures},
+                                  std::pair{&inputs.benchmarks_figures, kBenchmarksFigures}}) {
+    const auto reads = csv->has_value() ? figure_reads(**csv, path)
+                                        : std::expected<FigureReads, std::string>(FigureReads{});
+    if (!reads) {
+      return std::unexpected(reads.error());
+    }
+    for (const auto& [file, pages] : *reads) {
+      for (const auto& [page, rows] : pages) {
+        add_reads(out, {{file, std::to_string(rows) + (rows == 1 ? " figure of " : " figures of ") +
+                                   link(page)}});
       }
     }
-  };
+  }
+  return out;
+}
+
+// Every committed file under a host's folders that the pages take words or figures from: the
+// note's files, the run's records and the files the figures tables' rows read, each with what
+// reads it.
+FileReads files_read(const Remeasure& notes, const Builds& builds, const HostRuns& runs,
+                     const FileReads& figures) {
+  FileReads out;
   for (const auto& [label, note] : notes.hosts) {
-    add(note.reads);
+    add_reads(out, note.reads);
   }
   for (const auto& [label, built] : builds) {
-    add(built.reads);
+    add_reads(out, built.reads);
   }
   for (const auto& [label, run] : runs) {
-    add(run.reads);
+    add_reads(out, run.reads);
   }
+  add_reads(out, figures);
   return out;
 }
 
@@ -8282,9 +8321,9 @@ FileReads files_read(const Remeasure& notes, const Builds& builds, const HostRun
 std::expected<std::vector<std::string>, std::string> host_sections(
     const Hosts& hosts, const Conditions& conditions, const std::vector<VerdictRow>& verdicts,
     const RegisteredFiles& registered, const Remeasure& notes, const Builds& builds,
-    const HostRuns& runs, const UnsteadyNotes& unsteady) {
+    const HostRuns& runs, const UnsteadyNotes& unsteady, const FileReads& figures) {
   std::vector<std::string> out;
-  const FileReads reads = files_read(notes, builds, runs);
+  const FileReads reads = files_read(notes, builds, runs, figures);
   for (const auto& [label, host] : hosts) {
     const auto files = registered.find(label);
     const auto marks = notes.hosts.find(label);
@@ -8482,8 +8521,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   // The marks the verdicts table puts in the notes of rows that state no verdict.
   std::ranges::copy(unsteady->marks, std::back_inserter(computed));
   const std::vector<std::string> copied = run_figures(*recorded);
-  const auto sections = host_sections(hosts, *conditions, *verdicts, *registered, *remeasured,
-                                      *builds, *recorded, *unsteady);
+  const auto sections = figure_files_read(inputs).and_then([&](const FileReads& by_figures) {
+    return host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds,
+                         *recorded, *unsteady, by_figures);
+  });
   if (!sections) {
     return std::unexpected(sections.error());
   }

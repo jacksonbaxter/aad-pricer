@@ -7,7 +7,7 @@ prediction committed first. So where a defect there changes no published figure,
 the code alone; the defect is stated here, with what shows which figures it can reach and what
 would fix it at the next measured run. An entry with no command shown is seen by reading the lines it names. Five
 entries are not of measured code: one is of the build's input, a third-party archive the build
-fetches, one is of a sentence the results tool writes, which is being corrected, not left,
+fetches, one is of a sentence the results tool wrote, which has been corrected, not left,
 one is of a test of the fault runner that failed once in the hosted CI, its cause not established,
 one is of the measured-sources check, which failed in the hosted CI after I rewrote this
 repository's history, and one is of a call between the scripts that the hosted Linux jobs'
@@ -350,14 +350,14 @@ restores the archive from a cache keyed by the hash
 the configure stops on its hash, run it again, or set `AADP_LBR_ARCHIVE` to a copy whose
 SHA-256 is the pin.
 
-## A sentence the results tool writes that is untrue
+## A sentence the results tool wrote that was untrue
 
-### `RESULTS.md` says no page reads the files of four folders
+### `RESULTS.md` said no page reads the files of four folders
 
-Under each machine's files, `RESULTS.md` says of a folder that holds no published timing: "No
+Under each machine's files, `RESULTS.md` said of a folder that holds no published timing: "No
 table, figure or verdict on these pages reads them, and no time in them is a published timing".
-The tool writes those words for every such folder, whatever the pages read
-(`src/results/docs.cpp:2516`). For four folders the first half is untrue:
+The tool wrote those words for every such folder, whatever the pages read. For four folders the
+first half was untrue:
 
 - `results/linux-zen1/iteration/`: since 420c7f5 the note (R5a) of `RESULTS.md` prints the
   cycles a value of registered run 1, and its outcome, from `simd-call-summary.txt`;
@@ -372,12 +372,22 @@ The tool writes those words for every such folder, whatever the pages read
   prints branch counts from `branch-counts-summary.txt` since 87c0b6e, and `WRITEUP.md` prints
   figures that `results/writeup-figures.csv` holds against that file (52 of its rows).
 
-*Reaches:* no published figure. What is wrong is the sentence about which files the pages read.
+*Reached:* no published figure. What was wrong was the sentence about which files the pages read.
 Each figure read from those files stands beside the file's name or its registered run.
 
-*Fix:* the tool records each file it reads for a page and writes the sentence from that record,
-naming the files read and what each is read for. That change is written and is not in this
-tree: it waits for the review of the commits it comes with.
+*Corrected:* the tool now writes each folder's line from the files its checks read for the
+pages: the files the notes of `RESULTS.md` name, the records and summary of registered run 5
+that `RESULTS.md` reads when the tree has them, and each file that a row of
+`results/writeup-figures.csv`, or of `results/benchmarks-figures.csv` when the tree has it,
+names. It names each file read with what reads it, the rows of those two tables counted by the
+page that shows them, and says that no table, figure or verdict reads the others only of the
+others. The lines above count every row of the table that named the file, 52 and 8; the folder
+lines count the rows read from it, 47 and 7: the other 4 and 1 are typed figures whose words
+cite the file and which `scripts/check_writeup_figures.py` works out again from it, and one,
+the cv of a plain twin, is now read from that twin's own file in the same folder. The untrue
+sentence stood in
+`RESULTS.md` in every commit of `main` from the commits the three lines above name (2026-12-02)
+up to this correction, committed 2026-12-09 (both dates UTC).
 
 ## A test that failed once in the hosted CI
 

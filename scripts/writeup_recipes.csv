@@ -112,7 +112,6 @@ WRITEUP.md,103,2,found,,"find('docs/REGISTERED-RUNS.md', '## {}. Branch counts o
 WRITEUP.md,103,85.0,computed,,"product(200, number('src/math/inverse_normal.hpp', 'inline constexpr double kCentralBound = {};'))"
 WRITEUP.md,114,3.39,computed,,"product(100, cell('results/linux-zen1/counters/branch-counts-summary.txt', 'branch_counts_wrapper_cost;inverse-normal-scalar;time_cost'))"
 WRITEUP.md,114,1.135,computed,,"product(100, cell('results/linux-zen1/counters/branch-counts-summary.txt', 'branch_counts_wrapper_cost;inverse-normal-scalar;cycles_cost'))"
-WRITEUP.md,114,4.40,computed,,"product(100, cell('results/linux-zen1/counters/branch-counts-summary.txt', 'branch_counts_wrapper_cost;inverse-normal-scalar;twin_cv'))"
 WRITEUP.md,114,1,found,,"find('docs/REGISTERED-RUNS.md', 'and the wrapper''s cost under {}% of the bench''s')"
 WRITEUP.md,116,1,found,,"find('docs/REGISTERED-RUNS.md', '## {}. The scalar math variants')"
 WRITEUP.md,120,0.10,found,,"find('docs/REGISTERED-RUNS.md', 'between {} and 0.40 a value, and the sorted')"
@@ -223,9 +222,9 @@ WRITEUP.md,259,11.30,computed,,"csvcell('references/measured_results_run2.csv', 
 WRITEUP.md,259,11.32,computed,,"csvcell('references/measured_results_run2.csv', 'P3.CB.d12.rho', 'se')"
 WRITEUP.md,259,8.16,computed,,"csvcell('references/comparison_plan.csv', 'P3.DB.d12.rho', 'se_ceiling')"
 WRITEUP.md,259,7.23,computed,,"csvcell('references/comparison_plan.csv', 'P3.CB.d12.rho', 'se_ceiling')"
-WRITEUP.md,261,230,computed,,tablecount('computed')
-WRITEUP.md,261,273,computed,,tablecount('literal')
-WRITEUP.md,261,158,computed,,recipecount('computed')
+WRITEUP.md,261,231,computed,,tablecount('computed')
+WRITEUP.md,261,272,computed,,tablecount('literal')
+WRITEUP.md,261,157,computed,,recipecount('computed')
 WRITEUP.md,261,105,computed,,recipecount('found')
 WRITEUP.md,261,10,computed,,recipecount('unheld')
 results/missed-why.csv,3,"1,000",found,,"find('BENCHMARKS.md', 'Multiple derived: {} / 350 = 2.86')"
@@ -267,8 +266,8 @@ results/missed-why.csv,18,0.228,computed,,"difference(cell('results/mac-m4max/sv
 results/missed-why.csv,18,0.667,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202412;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
 README.md,3,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
 README.md,5,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
-README.md,25,230,computed,,tablecount('computed')
-README.md,25,273,computed,,tablecount('literal')
-README.md,25,158,computed,,recipecount('computed')
+README.md,25,231,computed,,tablecount('computed')
+README.md,25,272,computed,,tablecount('literal')
+README.md,25,157,computed,,recipecount('computed')
 README.md,25,105,computed,,recipecount('found')
 README.md,25,10,computed,,recipecount('unheld')

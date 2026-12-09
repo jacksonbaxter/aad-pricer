@@ -116,6 +116,16 @@ std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
     std::string_view benchmarks);
 
+// The files that the rows of a figures table (`csv`, in results/writeup-figures.csv's schema, at
+// `csv_path`) read, as the figures check reads its rows: each file a row names, by path -> the
+// page a reader sees the row on -> how many rows. The rows of results/missed-why.csv and
+// results/missed-groups.csv are seen on WRITEUP.md, which shows the why cells and the paragraphs.
+using FigureReads =
+    std::map<std::string, std::map<std::string, std::size_t, std::less<>>, std::less<>>;
+
+std::expected<FigureReads, std::string> figure_reads(std::string_view csv,
+                                                     std::string_view csv_path);
+
 // A mark a `cv` row holds (cv_marks), and the texts of the figures it holds it after: those of the
 // rows of the table on the cv row's page and line, of a kind read from a file's times or cells
 // (not cv, literal or heading), that read the cv row's file and name its row among their cells.

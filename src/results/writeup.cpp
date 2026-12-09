@@ -1094,6 +1094,24 @@ std::expected<FigureCounts, std::string> check_page_figures(
   return counts;
 }
 
+std::expected<FigureReads, std::string> figure_reads(std::string_view csv,
+                                                     std::string_view csv_path) {
+  const auto figures = read_figures(csv, csv_path);
+  if (!figures) {
+    return std::unexpected(figures.error());
+  }
+  FigureReads out;
+  for (const Figure& f : *figures) {
+    if (f.file.empty()) {
+      continue;
+    }
+    const bool on_writeup =
+        f.page == "results/missed-why.csv" || f.page == "results/missed-groups.csv";
+    ++out[f.file][on_writeup ? std::string("WRITEUP.md") : f.page];
+  }
+  return out;
+}
+
 namespace {
 
 // The texts of the figures of cv row `cv` (CvHold): the rows of `figures` on its page and line, of

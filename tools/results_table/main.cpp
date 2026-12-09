@@ -388,6 +388,14 @@ void read_benchmarks_figures(const fs::path& root, aadp::results::DocsInputs& in
   }
 }
 
+// The write-up's figures, when results/writeup-figures.csv is there: a host folder's line names
+// each file their rows read.
+void read_writeup_figures(const fs::path& root, aadp::results::DocsInputs& inputs) {
+  if (const fs::path figures = root / "results" / kFiguresName; fs::is_regular_file(figures)) {
+    inputs.writeup_figures = slurp(figures);
+  }
+}
+
 int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
@@ -434,6 +442,7 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
   }
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
   read_benchmarks_figures(root, inputs);
+  read_writeup_figures(root, inputs);
   read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;

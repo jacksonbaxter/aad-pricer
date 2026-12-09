@@ -350,6 +350,10 @@ struct DocsInputs {
   // by its path from the root, which its rows may read.
   std::optional<std::string> benchmarks_figures;
   std::map<std::string, std::string, std::less<>> figure_files;
+  // results/writeup-figures.csv, when the tree has it: the figures of WRITEUP.md, README.md and
+  // the two missed tables, which the write-up's check reads; a host folder's line names each file
+  // a row of it, or of results/benchmarks-figures.csv, reads.
+  std::optional<std::string> writeup_figures;
   // The files of each host's replaced/ folder: a binary's files at the commit a registered run
   // measured again, moved there when that host's new files were placed (results/
   // remeasure-notes.csv, form replaced). No row of a table shows them.
