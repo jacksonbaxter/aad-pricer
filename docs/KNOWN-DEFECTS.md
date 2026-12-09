@@ -420,7 +420,12 @@ up to this correction, committed 2026-12-09 (both dates UTC).
 *Narrowed on 2026-12-09:* the line now says that of the tables the generator writes and of the
 figure and verdict rows it checks, and that a line written by hand may cite the others, as
 B17's Status line in `BENCHMARKS.md` cites the two unit records of `results/linux-zen1/records/`
-and a sentence of `WRITEUP.md` cites that of the AAD workloads' unit.
+and a sentence of `WRITEUP.md` cites that of the AAD workloads' unit. Read alone, the corrected line
+said that no figure reads the others, while this page and `docs/REGISTERED-RUNS.md` give by hand the
+129.420 cycles a value of one indirect run from
+`results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201807Z.txt`, one of the
+others; the check section of `RESULTS.md` said then, as it does now, that a figure quoted by hand is
+not counted.
 
 ## A test that failed once in the hosted CI
 
