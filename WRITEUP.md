@@ -145,7 +145,7 @@ The [rerun](results/linux-zen1/lw-worst-20261201T222458Z.txt) against registered
 | tape over price | 80 to 100 | 93.1 |
 | hand-coded adjoint over price | 2.0 to 2.5 | 2.38 |
 
-So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and linux-zen1's `release` compiler record covers the scalar pricer's unit alone, so no vector width is given. The predicted ranges came from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
+So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and linux-zen1's unregistered `release` compiler [record](results/linux-zen1/records/unit-vectorisation-aad_workloads-20261202T131235Z.txt) lists the Lax-Wendroff loops vectorised. The predicted ranges came from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
 
 ## The option data, and the surface
 

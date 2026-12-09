@@ -462,7 +462,7 @@ Each plants one bug at a time and records whether its check caught it. A fault m
 
 `results/linux-zen1/iteration/` holds 80 files: the diagnosis runs of one iteration and their summary. The pages read 1 of them: [simd-call-summary.txt](results/linux-zen1/iteration/simd-call-summary.txt), for the note (R5a), and 7 figures of [WRITEUP.md](WRITEUP.md). No table, figure or verdict reads the other 79, and no time in them is a published timing; [docs/REGISTERED-RUNS.md](docs/REGISTERED-RUNS.md) explains them.
 
-`results/linux-zen1/records/` holds 2 files: the compiler's records of what it vectorised in a measured build, each made under no registration: the scalar pricer's unit, and each timed scalar loop of the SIMD bench's builds. The pages read 1 of them: [simd-vectorisation-20261202T030627Z.txt](results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt), for the note (R5c), and 1 figure of [WRITEUP.md](WRITEUP.md). No table, figure or verdict reads the other 1, and no time in it is a published timing; [docs/NOTES.md](docs/NOTES.md) explains them.
+`results/linux-zen1/records/` holds 3 files: the compiler's records of what it vectorised in a measured build, each made under no registration: the scalar pricer's unit, the AAD workloads' unit, and each timed scalar loop of the SIMD bench's builds. The pages read 1 of them: [simd-vectorisation-20261202T030627Z.txt](results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt), for the note (R5c), and 1 figure of [WRITEUP.md](WRITEUP.md). No table, figure or verdict reads the other 2, and no time in them is a published timing; [docs/NOTES.md](docs/NOTES.md) explains them.
 
 ### Benchmarks
 
@@ -2307,7 +2307,7 @@ Each plants one bug at a time and records whether its check caught it. A fault m
 |---|---|---|---|---|---|---|
 | [fault-injection-20261103T162544Z.txt](results/mac-m4max/fault-injection-20261103T162544Z.txt) | `4928e8f` | 2026-11-03T16:25:44Z | 41 | 0 | all 41 faults | caught=41 not-caught=0 not-applied=0 baseline-failed=0 |
 
-`results/mac-m4max/records/` holds 1 file: the compiler's records of what it vectorised in a measured build, each made under no registration: the scalar pricer's unit, and each timed scalar loop of the SIMD bench's builds. The pages read it: [simd-vectorisation-20261202T030234Z.txt](results/mac-m4max/records/simd-vectorisation-20261202T030234Z.txt), for the note (R5c). [docs/NOTES.md](docs/NOTES.md) explains them.
+`results/mac-m4max/records/` holds 1 file: the compiler's records of what it vectorised in a measured build, each made under no registration: the scalar pricer's unit, the AAD workloads' unit, and each timed scalar loop of the SIMD bench's builds. The pages read it: [simd-vectorisation-20261202T030234Z.txt](results/mac-m4max/records/simd-vectorisation-20261202T030234Z.txt), for the note (R5c). [docs/NOTES.md](docs/NOTES.md) explains them.
 
 ### Benchmarks
 

@@ -391,10 +391,11 @@ first half was untrue:
 - `results/linux-zen1/records/` and `results/mac-m4max/records/`: since 420c7f5 the note (R5c)
   of `RESULTS.md` says what each machine's compiler record shows of the loop of
   `simd-math.philox-scalar`, and that record is the one file `mac-m4max`'s folder holds and one
-  of the two that `linux-zen1`'s holds; the other is the record of its `release` build's pricer
-  unit, which no generated table or figure reads and B17's Status line in `BENCHMARKS.md` cites;
-  all three were made under no registration; `BENCHMARKS.md` cites the three, and `WRITEUP.md`
-  prints one figure that the table holds against `linux-zen1`'s (1 row).
+  of the three that `linux-zen1`'s holds; the other two are the records of its `release` build's
+  pricer unit and of its AAD workloads' unit, which no generated table or figure reads and B17's
+  Status line in `BENCHMARKS.md` cites; `WRITEUP.md` links the second; all four were made under
+  no registration; `BENCHMARKS.md` cites the four, and `WRITEUP.md` prints one figure that the
+  table holds against `linux-zen1`'s (1 row).
 - `results/linux-zen1/counters/`: `RESULTS.md` reads none of its files, but `BENCHMARKS.md`
   prints branch counts from `branch-counts-summary.txt` since 87c0b6e, and `WRITEUP.md` prints
   figures that `results/writeup-figures.csv` holds against that file (52 of its rows).

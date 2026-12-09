@@ -1,0 +1,93 @@
+aadp-results 1
+summary: unit_vectorisation 1
+summary_tool: scripts/simd_vectorisation_record.py
+commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
+host_label: linux-zen1
+build_dir: release
+unit: bench/aad_workloads.cpp
+unit_sha256: 31fd07e34e582aabd2abbf2a574783de1369a6b05bd834910b48d2a2e2d954ab
+binary: bin/aadp_bench_aad
+binary_sha256: 6a22e74d067677a0e85ec538437ad4a6bf802b84616a181d0098524d192ff9e2
+compiler: clang++
+record_arguments: -Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang yaml
+object: CMakeFiles/aadp_aad_bench_lib.dir/bench/aad_workloads.cpp.o
+object_sha256: faaaaa565a454cdbd350972b66d94ae817d08ea0eccf703c80436ef666f4a24a
+
+@section report_unit_vectorised_loops
+type table
+title Loops of bench/aad_workloads.cpp the record reports vectorised (row none: no such loop)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+column width integer lanes
+row loop-1 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr runner.hpp:103 2
+row loop-2 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_18LwR lax_wendroff.hpp:100 2
+row loop-3 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_18LwR lax_wendroff.hpp:68 2
+row loop-4 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_18LwR lax_wendroff.hpp:81 2
+row loop-5 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_18LwR lax_wendroff.hpp:93 2
+row loop-6 _ZZN4aadp6pricer10RunBatchesILm1EZNS_5bench3aad21NonzeroPayoffFr draws.hpp:39 2
+row loop-7 _ZZN4aadp6pricer10RunBatchesILm1EZZNS_5bench3aad12_GLOBAL__N_112 draws.hpp:39 2
+row loop-8 _ZZN4aadp6pricer10RunBatchesILm6EZNS_2ad4hand20PriceWithHandAdjo draws.hpp:39 2
+row loop-9 _ZZN4aadp6pricer10RunBatchesILm6EZZNS_5bench3aad12_GLOBAL__N_112 draws.hpp:39 2
+row loop-10 aadp::bench::aad::MakeRunner lax_wendroff.hpp:68 2
+row loop-11 aadp::bench::aad::MakeRunner lax_wendroff.hpp:81 2
+row loop-12 aadp::bench::aad::MeasureTape draws.hpp:39 2
+row loop-13 aadp::bench::aad::MeasureTape lax_wendroff.hpp:68 2
+row loop-14 aadp::bench::aad::MeasureTape lax_wendroff.hpp:81 2
+row loop-15 aadp::bench::aad::NonzeroPayoffFraction runner.hpp:103 2
+row loop-16 aadp::bench::aad::anon::LwBumps lax_wendroff.hpp:100 2
+row loop-17 aadp::bench::aad::anon::LwBumps lax_wendroff.hpp:68 2
+row loop-18 aadp::bench::aad::anon::LwBumps lax_wendroff.hpp:81 2
+row loop-19 aadp::bench::aad::anon::LwBumps lax_wendroff.hpp:93 2
+row loop-20 aadp::bench::lw::HandGradient lax_wendroff.hpp:100 2
+row loop-21 aadp::bench::lw::HandGradient lax_wendroff.hpp:152 2
+row loop-22 aadp::bench::lw::HandGradient lax_wendroff.hpp:155 2
+row loop-23 aadp::bench::lw::HandGradient lax_wendroff.hpp:93 2
+@section report_unit_slp
+type table
+title Where the straight-line vectoriser combined operations in bench/aad_workloads.cpp (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row site.1 _ZN4aadp5bench2lw10FunctionalINS_2ad4RealEEET_RKNSt3__15arrayIS5 tape.hpp:232
+row site.2 _ZN4aadp5bench2lw6AdvectINS_2ad4RealEEEvRNSt3__15arrayIT_Lm100EE tape.hpp:232
+row site.3 _ZN4aadp6pricer10RunBatchesILm6EZNS_2ad4hand20PriceWithHandAdjoi runner.hpp:109
+row site.4 _ZNKSt3__110__function6__funcIN4aadp5bench3aad12_GLOBAL__N_112Lw shared_ptr.h:400
+row site.5 _ZNSt3__110__function6__funcIN4aadp5bench3aad12_GLOBAL__N_112LwT tape.hpp:138
+row site.6 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr aad_workloads.cpp:413
+row site.7 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr layout.h:356
+row site.8 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr layout.h:399
+row site.9 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr runner.hpp:109
+row site.10 _ZNSt3__110__function6__funcIZN4aadp5bench3aad12_GLOBAL__N_112Pr swap.h:45
+row site.11 _ZNSt3__15arrayIN4aadp6pricer8EstimateELm5EEaSEOS4_ layout.h:399
+row site.12 _ZNSt3__16vectorINS_5arrayIN4aadp6pricer8EstimateELm5EEENS_9allo layout.h:356
+row site.13 _ZNSt3__16vectorINS_5arrayIN4aadp6pricer8EstimateELm5EEENS_9allo swap.h:45
+row site.14 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE24__emplace_bac swap.h:45
+row site.15 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE7reserveB9nqe23 swap.h:45
+row site.16 _ZZN4aadp6pricer10RunBatchesILm1EZNS_5bench3aad21NonzeroPayoffFr philox.hpp:52
+row site.17 _ZZN4aadp6pricer10RunBatchesILm1EZZNS_5bench3aad12_GLOBAL__N_112 philox.hpp:52
+row site.18 _ZZN4aadp6pricer10RunBatchesILm6EZNS_2ad4hand20PriceWithHandAdjo philox.hpp:52
+row site.19 _ZZN4aadp6pricer10RunBatchesILm6EZNS_2ad4hand20PriceWithHandAdjo runner.hpp:90
+row site.20 _ZZN4aadp6pricer10RunBatchesILm6EZZNS_5bench3aad12_GLOBAL__N_112 philox.hpp:52
+row site.21 _ZZN4aadp6pricer10RunBatchesILm6EZZNS_5bench3aad12_GLOBAL__N_112 runner.hpp:90
+row site.22 _ZZN4aadp6pricer10RunBatchesILm6EZZNS_5bench3aad12_GLOBAL__N_112 tape.hpp:138
+row site.23 aadp::ad::hand::AsianPath hand_adjoint.hpp:186
+row site.24 aadp::ad::hand::EuropeanPath hand_adjoint.hpp:217
+row site.25 aadp::ad::hand::PriceWithHandAdjoint hand_adjoint.hpp:114
+row site.26 aadp::ad::hand::PriceWithHandAdjoint hand_adjoint.hpp:116
+row site.27 aadp::ad::hand::PriceWithHandAdjoint hand_adjoint.hpp:120
+row site.28 aadp::ad::hand::PriceWithHandAdjoint hand_adjoint.hpp:125
+row site.29 aadp::ad::hand::PriceWithHandAdjoint layout.h:356
+row site.30 aadp::bench::aad::MeasureLaneTape aad_workloads.cpp:654
+row site.31 aadp::bench::aad::MeasureTape aad_workloads.cpp:601
+row site.32 aadp::bench::aad::MeasureTape aad_workloads.cpp:605
+row site.33 aadp::bench::aad::MeasureTape philox.hpp:52
+row site.34 aadp::bench::aad::NonzeroPayoffFraction swap.h:45
+row site.35 aadp::bench::aad::anon::MakeWorkloads aad_workloads.cpp:55
+row site.36 aadp::pricer::NormalCdf common.hpp:40
+row site.37 aadp::pricer::NormalCdf exp.hpp:99
+row site.38 aadp::pricer::NormalCdf normal_cdf.hpp:76
