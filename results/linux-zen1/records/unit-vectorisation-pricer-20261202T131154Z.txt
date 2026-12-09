@@ -1,0 +1,42 @@
+aadp-results 1
+summary: unit_vectorisation 1
+summary_tool: scripts/simd_vectorisation_record.py
+commit: 8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c
+host_label: linux-zen1
+build_dir: release
+unit: src/pricer/pricer.cpp
+unit_sha256: 532b7332c010ccca64ed88599399713c81a5bf259dd0da974cf2c240bc570bb7
+binary: bin/aadp_bench_aad
+binary_sha256: 6a22e74d067677a0e85ec538437ad4a6bf802b84616a181d0098524d192ff9e2
+compiler: clang++
+record_arguments: -Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang yaml
+object: CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o
+object_sha256: b7a8a41a07d2dab4f203ea675c240eacd51b6f6d7eb5577cd4472ce8bbef6842
+
+@section report_unit_vectorised_loops
+type table
+title Loops of src/pricer/pricer.cpp the record reports vectorised (row none: no such loop)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+column width integer lanes
+row loop-1 _ZZN4aadp6pricer10RunBatchesILm1EZNS0_5PriceERKNS0_8ContractERKN draws.hpp:39 2
+row loop-2 aadp::pricer::Price runner.hpp:103 2
+@section report_unit_slp
+type table
+title Where the straight-line vectoriser combined operations in src/pricer/pricer.cpp (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row site.1 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE7reserveB9nqe23 swap.h:45
+row site.2 _ZZN4aadp6pricer10RunBatchesILm1EZNS0_5PriceERKNS0_8ContractERKN philox.hpp:52
+row site.3 aadp::pricer::NormalCdf common.hpp:40
+row site.4 aadp::pricer::NormalCdf exp.hpp:99
+row site.5 aadp::pricer::NormalCdf normal_cdf.hpp:76
+row site.6 aadp::pricer::Price swap.h:45
+row site.7 aadp::pricer::anon::WithinRange common.hpp:40
+row site.8 aadp::pricer::anon::WithinRange pricer.cpp:55

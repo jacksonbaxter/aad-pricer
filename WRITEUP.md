@@ -23,7 +23,7 @@ aad-pricer is a C++23 Monte Carlo pricer for Asians, digitals and barriers with 
 
 Central bumps are 2N + 1 = 11 pricings and forward bumps N + 1 = 6; on these three they measure within 0.94% of that on linux-zen1 and 2.4% on mac-m4max. The barrier's knock-out is smoothed, a ramp of half-width 0.05 of S0 at each date; against the same contract by one-step survival on the same seed, 1.0517, the smoothing's bias on linux-zen1 is −0.122 ± 0.0065 (standard errors combined as independent), 12% of the price.
 
-**What the denominator holds.** Each step of a pricing draws one Philox block and inverts a normal; no input reaches these draws, and the tape records none. On linux-zen1 the AVX2 build's [compiler record](results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt) shows the per-step draw loop vectorised 4 wide, and on mac-m4max the records show no vectorised loop inside a path. In numerator and denominator alike, a faster draw loop cannot lower a multiple. What share of a step the draws take waits for the kernel bench's rows, being measured again on both machines; only the rest of a step, below, uses the earlier ones.
+**What the denominator holds.** Each step of a pricing draws one Philox block and inverts a normal; no input reaches these draws, and the tape records none. On linux-zen1 the AVX2 build's unregistered [compiler record](results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt) shows the per-step draw loop vectorised 4 wide, and on mac-m4max the records show no vectorised loop inside a path. In numerator and denominator alike, a faster draw loop cannot lower a multiple. What share of a step the draws take waits for the kernel bench's rows, being measured again on both machines; only the rest of a step, below, uses the earlier ones.
 
 ## Where the time goes
 
@@ -145,7 +145,7 @@ The [rerun](results/linux-zen1/lw-worst-20261201T222458Z.txt) against registered
 | tape over price | 80 to 100 | 93.1 |
 | hand-coded adjoint over price | 2.0 to 2.5 | 2.38 |
 
-So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and linux-zen1's `release` build has no compiler record in the repository yet, so no vector width is given. The predicted ranges came from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
+So the tape measures 93.1 times this price against the 32 to 33 Hogan gives for Adept, which is not a registered comparison: the rerun fails the rule, and linux-zen1's `release` compiler record covers the scalar pricer's unit alone, so no vector width is given. The predicted ranges came from the first file's figures. A pricing inside the bumps took 0.1324 and 0.1317 ms in the first file and 0.1324 and 0.1327 ms in the rerun, against 0.1291 ms alone; why is not established. The loop records 691 statements a step, and tape and adjoints reach 40.9 MB against linux-zen1's 4 MiB L3.
 
 ## The option data, and the surface
 

@@ -36,7 +36,7 @@ Philox or xoshiro256++, whose scalar sides call the generator directly
 (`bench/simd_bench.cpp:436` and `:491`), or any other workload. Philox's
 scalar row of 8bb2116 on `linux-zen1` carries another note: the compiler vectorised its loop
 4 values wide (`results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt`, the compiler's record of
-that build).
+that build, made under no registration).
 
 *Measured, on `linux-zen1` only and iteration only:* registered run 1 (`docs/REGISTERED-RUNS.md`)
 timed each kernel's loop as the published rows have it (`indirect`) against the same loop calling the
@@ -390,9 +390,11 @@ first half was untrue:
   `results/writeup-figures.csv` holds against that file (8 of its rows).
 - `results/linux-zen1/records/` and `results/mac-m4max/records/`: since 420c7f5 the note (R5c)
   of `RESULTS.md` says what each machine's compiler record shows of the loop of
-  `simd-math.philox-scalar`, and that record is the one file each folder holds;
-  `BENCHMARKS.md` cites both records, and `WRITEUP.md` prints one figure that the table holds
-  against `linux-zen1`'s (1 row).
+  `simd-math.philox-scalar`, and that record is the one file `mac-m4max`'s folder holds and one
+  of the two that `linux-zen1`'s holds; the other is the record of its `release` build's pricer
+  unit, which no generated table or figure reads and B17's Status line in `BENCHMARKS.md` cites;
+  all three were made under no registration; `BENCHMARKS.md` cites the three, and `WRITEUP.md`
+  prints one figure that the table holds against `linux-zen1`'s (1 row).
 - `results/linux-zen1/counters/`: `RESULTS.md` reads none of its files, but `BENCHMARKS.md`
   prints branch counts from `branch-counts-summary.txt` since 87c0b6e, and `WRITEUP.md` prints
   figures that `results/writeup-figures.csv` holds against that file (52 of its rows).
