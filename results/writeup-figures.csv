@@ -68,11 +68,11 @@ WRITEUP.md,24,12,literal,,"percent: that bias over the one-step price, aad1-barr
 WRITEUP.md,26,4,cell,results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt,pricer_vectorised_loops;loop-2;width
 WRITEUP.md,30,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
 WRITEUP.md,34,1.04,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.hand;aad4-asian12.price
-WRITEUP.md,34,0.14,literal,,"percent: cv of aad4-asian12.hand over its 3 repetitions, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,34,0.14,cv,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.hand
 WRITEUP.md,35,1.48,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape-record;aad4-asian12.price
-WRITEUP.md,35,0.80,literal,,"percent: cv of aad4-asian12.tape-record, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,35,0.80,cv,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape-record
 WRITEUP.md,36,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.price
-WRITEUP.md,36,0.09,literal,,"percent: cv of aad4-asian12.tape, results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
+WRITEUP.md,36,0.09,cv,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape
 WRITEUP.md,37,0.30,literal,,"(tape - tape-record) / price, mean times of results/linux-zen1/aad4-asian12-20261117T074943Z.txt"
 WRITEUP.md,39,0.85,literal,,"(tape-record - price) / price, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
 WRITEUP.md,39,0.33,literal,,"(tape - tape-record) / price, results/linux-zen1/aad1-barrier-20261117T070836Z.txt"
@@ -272,7 +272,7 @@ WRITEUP.md,133,12,field,results/mac-m4max/aad4-asian12-20261118T042112Z.txt,aad4
 WRITEUP.md,133,0.78,literal,,"percent: aad4-asian12.tape-skip over aad4-asian12.tape, less 1, results/mac-m4max/aad4-asian12-20261118T042112Z.txt"
 WRITEUP.md,137,"2,000",field,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst;steps
 WRITEUP.md,137,100,field,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst;inputs
-WRITEUP.md,137,22.8,literal,,"percent: cv of lw-worst.price, results/linux-zen1/lw-worst-20261117T083521Z.txt"
+WRITEUP.md,137,22.8,cv,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price
 WRITEUP.md,137,201,literal,,bump pricings: 2N + 1 and N + 1 for N = 100 inputs (aad_lw-worst inputs of results/linux-zen1/lw-worst-20261117T083521Z.txt)
 WRITEUP.md,137,101,literal,,bump pricings: 2N + 1 and N + 1 for N = 100 inputs (aad_lw-worst inputs of results/linux-zen1/lw-worst-20261117T083521Z.txt)
 WRITEUP.md,137,56.9,ratio,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.bump-central;lw-worst.price
@@ -282,8 +282,8 @@ WRITEUP.md,137,1,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 
 WRITEUP.md,137,2,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
 WRITEUP.md,137,201,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
 WRITEUP.md,137,101,literal,,"the registered rule, docs/REGISTERED-RUNS.md entry 4 (cv under 1%; bumps within 2% of 201 and 101 pricings)"
-WRITEUP.md,137,0.36,literal,,"percent: cv of lw-worst.price, results/linux-zen1/lw-worst-20261201T222458Z.txt"
-WRITEUP.md,137,0.32,literal,,"percent: cv of lw-worst.tape, results/linux-zen1/lw-worst-20261201T222458Z.txt"
+WRITEUP.md,137,0.36,cv,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.price
+WRITEUP.md,137,0.32,cv,results/linux-zen1/lw-worst-20261201T222458Z.txt,lw-worst.tape
 WRITEUP.md,137,2.51,literal,,"percent: bump-central over 201 prices, less 1, results/linux-zen1/lw-worst-20261201T222458Z.txt"
 WRITEUP.md,137,2.74,literal,,"percent: bump-forward over 101 prices, less 1, results/linux-zen1/lw-worst-20261201T222458Z.txt"
 WRITEUP.md,139,4,literal,,the registration's number
@@ -427,9 +427,9 @@ WRITEUP.md,259,11.30,literal,,"se of P3.DB.d12.rho, references/measured_results_
 WRITEUP.md,259,11.32,literal,,"se of P3.CB.d12.rho, references/measured_results_run2.csv"
 WRITEUP.md,259,8.16,literal,,"se_ceiling of P3.DB.d12.rho, references/comparison_plan.csv"
 WRITEUP.md,259,7.23,literal,,"se_ceiling of P3.CB.d12.rho, references/comparison_plan.csv"
-WRITEUP.md,261,223,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-WRITEUP.md,261,280,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-WRITEUP.md,261,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+WRITEUP.md,261,230,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
+WRITEUP.md,261,273,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+WRITEUP.md,261,158,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 WRITEUP.md,261,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 WRITEUP.md,261,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"
 results/missed-why.csv,2,4,field,results/linux-zen1/aad1-barrier-avx2-20261117T110605Z.txt,aad1-barrier;lane_count
@@ -440,7 +440,7 @@ results/missed-why.csv,3,575,literal,,"another author's figure: Savine's ms, BEN
 results/missed-why.csv,3,4,field,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt;lane_count
 results/missed-why.csv,3,2.54,ratio,results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt,aad3-barrier-mt.tape;aad3-barrier-mt.price
 results/missed-why.csv,3,0.90,literal,,"aad3-barrier-mt.tape over .price, less the stretch 1.64 of BENCHMARKS.md AAD-3 heading, results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt"
-results/missed-why.csv,3,5.8,literal,,"percent: cv of aad3-barrier-mt.tape, results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt"
+results/missed-why.csv,3,5.8,cv,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape
 results/missed-why.csv,4,4,field,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12;lane_count
 results/missed-why.csv,4,1.85,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape;aad4-asian12.price
 results/missed-why.csv,4,2.09,ratio,results/linux-zen1/aad4-asian12-avx2-20261117T114352Z.txt,aad4-asian12.tape-lanes;aad4-asian12.price-lanes
@@ -497,8 +497,8 @@ README.md,5,1.79,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4
 README.md,5,12,field,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12;steps
 README.md,5,1.72,ratio,results/linux-zen1/aad4-asian12-20261117T074943Z.txt,aad4-asian12.tape;aad4-asian12.hand
 README.md,5,1.25,heading,BENCHMARKS.md,AAD-5
-README.md,25,223,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading)"
-README.md,25,280,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
-README.md,25,165,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
+README.md,25,230,literal,,"a count: the rows of results/writeup-figures.csv of a computed kind (ratio, time_ms, cell, field, heading, cv)"
+README.md,25,273,literal,,"a count: the rows of results/writeup-figures.csv whose kind is literal, this row among them"
+README.md,25,158,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class computed, read by scripts/check_writeup_figures.py"
 README.md,25,105,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class found, read by scripts/check_writeup_figures.py"
 README.md,25,10,literal,,"a count: the recipes of scripts/writeup_recipes.csv of class unheld, read by scripts/check_writeup_figures.py"

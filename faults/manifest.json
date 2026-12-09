@@ -23540,6 +23540,34 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Unsteady\\.AQuoteOfMarkedWordsKeepsTheirMark(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "check-results-docs-writeup-cv-row-changed",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: a cv figure of the write-up is read from its results file by its cv row",
+      "bug": "The hand-written adjoint's cv on the write-up and its row of the figures table say 0.15%; the results file gives 0.14%.",
+      "edits": [
+        {
+          "file": "WRITEUP.md",
+          "find": "| hand-written adjoint | 1.04 | 0.14% |",
+          "replace": "| hand-written adjoint | 1.04 | 0.15% |"
+        },
+        {
+          "file": "results/writeup-figures.csv",
+          "find": "WRITEUP.md,34,0.14,cv,",
+          "replace": "WRITEUP.md,34,0.15,cv,"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/writeup-figures\\.csv: line 71: 0\\.15 is written, and results/linux-zen1/aad4-asian12-20261117T074943Z\\.txt gives 0\\.14",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
     }
   ]
 }

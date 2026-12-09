@@ -34,9 +34,6 @@ WRITEUP.md,24,1.0517,computed,,"number('results/linux-zen1/aad8-barrier-20261117
 WRITEUP.md,24,0.122,computed,,"difference(number('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'estimate price value {} {*}'), number('results/linux-zen1/aad8-barrier-20261117T133751Z.txt', 'estimate price value {} {*}'))"
 WRITEUP.md,24,0.0065,computed,,"hypot(number('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'estimate price value {*} {}'), number('results/linux-zen1/aad8-barrier-20261117T133751Z.txt', 'estimate price value {*} {}'))"
 WRITEUP.md,24,12,computed,,"share(difference(number('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'estimate price value {} {*}'), number('results/linux-zen1/aad8-barrier-20261117T133751Z.txt', 'estimate price value {} {*}')), number('results/linux-zen1/aad8-barrier-20261117T133751Z.txt', 'estimate price value {} {*}'))"
-WRITEUP.md,34,0.14,computed,,"cv('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.hand')"
-WRITEUP.md,35,0.80,computed,,"cv('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.tape-record')"
-WRITEUP.md,36,0.09,computed,,"cv('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.tape')"
 WRITEUP.md,37,0.30,computed,,"quotient(difference(mean('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.tape'), mean('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.tape-record')), mean('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12.price'))"
 WRITEUP.md,39,0.85,computed,,"difference(quotient(mean('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier.tape-record'), mean('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier.price')), 1)"
 WRITEUP.md,39,0.33,computed,,"quotient(difference(mean('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier.tape'), mean('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier.tape-record')), mean('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier.price'))"
@@ -131,7 +128,6 @@ WRITEUP.md,128,2014,found,,"find('BENCHMARKS.md', 'Source: Hogan, ACM TOMS 40(4)
 WRITEUP.md,133,86,computed,,"complement(field('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;nonzero_payoff_fraction'))"
 WRITEUP.md,133,5.4,computed,,"excess(mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.tape-skip'), mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.tape'))"
 WRITEUP.md,133,0.78,computed,,"excess(mean('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12.tape-skip'), mean('results/mac-m4max/aad4-asian12-20261118T042112Z.txt', 'aad4-asian12.tape'))"
-WRITEUP.md,137,22.8,computed,,"cv('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst.price')"
 WRITEUP.md,137,201,computed,,"sum(product(2, field('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst;inputs')), 1)"
 WRITEUP.md,137,101,computed,,"sum(field('results/linux-zen1/lw-worst-20261117T083521Z.txt', 'lw-worst;inputs'), 1)"
 WRITEUP.md,137,4,found,,"find('docs/REGISTERED-RUNS.md', '## {}. A plain rerun of')"
@@ -139,8 +135,6 @@ WRITEUP.md,137,1,found,,"find('docs/REGISTERED-RUNS.md', 'over its 3 repetitions
 WRITEUP.md,137,2,found,,"find('docs/REGISTERED-RUNS.md', 'mean time is within {}% of 201 times')"
 WRITEUP.md,137,201,found,,"find('docs/REGISTERED-RUNS.md', 'mean time is within 2% of {} times')"
 WRITEUP.md,137,101,found,,"find('docs/REGISTERED-RUNS.md', 'the forward bumps'' within 2% of {} times.')"
-WRITEUP.md,137,0.36,computed,,"cv('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.price')"
-WRITEUP.md,137,0.32,computed,,"cv('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.tape')"
 WRITEUP.md,137,2.51,computed,,"excess(mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.bump-central'), product(sum(product(2, field('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst;inputs')), 1), mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.price')))"
 WRITEUP.md,137,2.74,computed,,"excess(mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.bump-forward'), product(sum(field('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst;inputs'), 1), mean('results/linux-zen1/lw-worst-20261201T222458Z.txt', 'lw-worst.price')))"
 WRITEUP.md,139,4,found,,"find('docs/REGISTERED-RUNS.md', '## {}. A plain rerun of')"
@@ -229,15 +223,14 @@ WRITEUP.md,259,11.30,computed,,"csvcell('references/measured_results_run2.csv', 
 WRITEUP.md,259,11.32,computed,,"csvcell('references/measured_results_run2.csv', 'P3.CB.d12.rho', 'se')"
 WRITEUP.md,259,8.16,computed,,"csvcell('references/comparison_plan.csv', 'P3.DB.d12.rho', 'se_ceiling')"
 WRITEUP.md,259,7.23,computed,,"csvcell('references/comparison_plan.csv', 'P3.CB.d12.rho', 'se_ceiling')"
-WRITEUP.md,261,223,computed,,tablecount('computed')
-WRITEUP.md,261,280,computed,,tablecount('literal')
-WRITEUP.md,261,165,computed,,recipecount('computed')
+WRITEUP.md,261,230,computed,,tablecount('computed')
+WRITEUP.md,261,273,computed,,tablecount('literal')
+WRITEUP.md,261,158,computed,,recipecount('computed')
 WRITEUP.md,261,105,computed,,recipecount('found')
 WRITEUP.md,261,10,computed,,recipecount('unheld')
 results/missed-why.csv,3,"1,000",found,,"find('BENCHMARKS.md', 'Multiple derived: {} / 350 = 2.86')"
 results/missed-why.csv,3,575,found,,"find('BENCHMARKS.md', 'with Chapter 15, {} / 350 = 1.64')"
 results/missed-why.csv,3,0.90,computed,,"difference(quotient(mean('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt.tape'), mean('results/mac-m4max/aad3-barrier-mt-20261118T041439Z.txt', 'aad3-barrier-mt.price')), number('BENCHMARKS.md', '### AAD-3: barrier, multi-threaded: multiple 2.86, stretch {}'))"
-results/missed-why.csv,3,5.8,computed,,"cv('results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt', 'aad3-barrier-mt.tape')"
 results/missed-why.csv,6,3.83,computed,,"quotient(min(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6)"
 results/missed-why.csv,6,3.88,computed,,"quotient(max(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6)"
 results/missed-why.csv,6,1.93,computed,,"difference(quotient(min(rss('results/linux-zen1/aad1-barrier-20261117T070836Z.txt', 'aad1-barrier;tape'), rss('results/linux-zen1/aad4-asian12-20261117T074943Z.txt', 'aad4-asian12;tape'), rss('results/linux-zen1/mc-asian252-20261117T075630Z.txt', 'mc-asian252;tape')), 1e6), number('BENCHMARKS.md', '### MEM-3: peak memory at most {} MB with a per-path tape'))"
@@ -274,8 +267,8 @@ results/missed-why.csv,18,0.228,computed,,"difference(cell('results/mac-m4max/sv
 results/missed-why.csv,18,0.667,computed,,"difference(cell('results/mac-m4max/svi-fit-report-20261118T053339Z.txt', 'svi_fit_error;202412;svi11'), number('BENCHMARKS.md', '### SVI-11: raw SVI implied-vol RMSE: at most {} vol points per slice'))"
 README.md,3,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
 README.md,5,1,found,,"find('src/results/docs.cpp', 'return ""Zen {}"";')"
-README.md,25,223,computed,,tablecount('computed')
-README.md,25,280,computed,,tablecount('literal')
-README.md,25,165,computed,,recipecount('computed')
+README.md,25,230,computed,,tablecount('computed')
+README.md,25,273,computed,,tablecount('literal')
+README.md,25,158,computed,,recipecount('computed')
 README.md,25,105,computed,,recipecount('found')
 README.md,25,10,computed,,recipecount('unheld')
