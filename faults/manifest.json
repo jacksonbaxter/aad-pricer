@@ -23872,6 +23872,26 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowReadingAReplacedFileIsRefused(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "iv-bench-row-unsteady-mark",
+      "kind": "check",
+      "covers": "tests/bench/run_bench_implied_vol_test.sh takes a row with the table tool's unsteady mark as that row",
+      "bug": "The implied-vol script test drops its handling of the unsteady mark, so a row the table tool marks unsteady after two short repetitions on a busy machine no longer counts as the row, and the test's outcome depends on the machine's load.",
+      "edits": [
+        {
+          "file": "tests/bench/run_bench_implied_vol_test.sh",
+          "find": "      if (match(tail, /^ \\(unsteady, cv [0-9]+\\.[0-9]%\\)/)) tail = substr(tail, RLENGTH + 1)\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_implied_vol", "aadp_results_stamp", "aadp_results_table"],
+      "command": ["bash", "tests/bench/run_bench_implied_vol_test.sh", "{build}/bin/aadp_bench_implied_vol", "{build}/bench-test-scratch/implied-vol-fault"],
+      "detect": "test",
+      "reason": "^FAILED: a row with the table tool's unsteady mark is that row$",
+      "timeout_s": 300,
+      "mutated_exit": 1
     }
   ]
 }

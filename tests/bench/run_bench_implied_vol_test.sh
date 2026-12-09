@@ -30,9 +30,36 @@ check() {
   fi
 }
 
+# has_row <name> <rest> <table>: the table has a row whose name cell is <name>, or <name> with
+# the mark the table tool gives an unsteady row, " (unsteady, cv X.X%)" (unsteady_mark in
+# src/results/table.cpp), and whose cells after it begin with <rest>. Two short repetitions on
+# a busy machine can be unsteady; the row is the same row either way.
+has_row() {
+  awk -v name="$1" -v rest="$2" 'index($0, "| " name) == 1 {
+      tail = substr($0, length(name) + 3)
+      if (match(tail, /^ \(unsteady, cv [0-9]+\.[0-9]%\)/)) tail = substr(tail, RLENGTH + 1)
+      if (index(tail, rest) == 1) found = 1
+    }
+    END { exit !found }' "$3"
+}
+lacks_row() { ! has_row "$@"; }
+
 mkdir -p "$scratch/source" "$scratch/results"
 find "$scratch/results" -type f -delete
 find "$scratch/source" -mindepth 1 -delete
+
+# has_row on canned rows, which no timing can change.
+printf '%s\n' '| bm_a (unsteady, cv 15.9%) | `b`, NEON | 2 | 100 | 7 |' \
+  '| bm_b | `b`, NEON | 2 | 100 | 7 |' '| bm_c (unsteady) | `b`, NEON | 2 | 100 | 7 |' \
+  >"$scratch/canned.md"
+row='| `b`, NEON | 2 | 100 | '
+check "a row with the table tool's unsteady mark is that row" has_row bm_a " $row" \
+  "$scratch/canned.md"
+check "a row without it is that row" has_row bm_b " $row" "$scratch/canned.md"
+check "a row of another name is not" lacks_row bm_ " $row" "$scratch/canned.md"
+check "nor a mark of another form" lacks_row bm_c " $row" "$scratch/canned.md"
+check "nor a row of other counts" lacks_row bm_a ' | `b`, NEON | 3 | 100 | ' \
+  "$scratch/canned.md"
 export AADP_RESULTS_DIR=$scratch/results
 export AADP_SOURCE_ROOT=$scratch/source
 printf '0123456789abcdef0123456789abcdef01234567\n' >"$scratch/source/COMMIT"
@@ -81,7 +108,7 @@ check "under the iteration banner" grep -q '^\*\*ITERATION ONLY: not results.\*\
 build="\`$(awk '$1 == "simd_cmake_target:" { print $2; exit }' "$file")\`, $(awk 'sub(/^simd_target: /, "") { print; exit }' "$file")"
 for name in bm_impliedvolatility bm_black76price; do
   # 2 repetitions of 50 batches each.
-  check "with a row for $name" grep -qF "| $name | $build | 2 | 100 | " "$scratch/table.md"
+  check "with a row for $name" has_row "$name" " | $build | 2 | 100 | " "$scratch/table.md"
 done
 "$table" "$file" >/dev/null 2>"$scratch/table-plain.err"
 check "the table tool without --iteration refuses it" test $? -ne 0
