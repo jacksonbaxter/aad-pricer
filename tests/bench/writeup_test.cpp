@@ -343,10 +343,11 @@ constexpr std::string_view kUnmarked =
     "and line 5 of WRITEUP.md does not give it ";
 
 // A ratio or time_ms figure that reads the times of a row whose cv is 5% or more carries that
-// row's mark after it, with no other number between, at each place its line gives it as a number
-// of its own; a ratio of two such rows carries both marks.
+// row's mark after it in its cell, with no other number between, at each place its line gives it as
+// a number of its own; a ratio of two such rows carries both marks.
 TEST(Writeup, AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace) {
-  const std::string mark = "the mark (unsteady, cv 22.8%) after it, with no other number between";
+  const std::string mark =
+      "the mark (unsteady, cv 22.8%) after it in its cell, with no other number between";
   constexpr std::string_view kCv = "WRITEUP.md,5,22.8,cv,results/linux-zen1/a.txt,w.price\n";
   EXPECT_EQ(refusal(marked_inputs("2.00 pricings, in 2026.", "")), std::string(kUnmarked) + mark);
   EXPECT_EQ(refusal(marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026.", kCv)),
@@ -380,7 +381,7 @@ TEST(Writeup, AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace) {
   both.files["results/linux-zen1/a.txt"] = file_text_cv("0.228", "0.07");
   EXPECT_EQ(refusal(both),
             std::string(kUnmarked) +
-                "the mark (unsteady, cv 7.0%) after it, with no other number between");
+                "the mark (unsteady, cv 7.0%) after it in its cell, with no other number between");
   both.page.replace(both.page.find("22.8%)"), 6, "22.8%) (unsteady, cv 7.0%)");
   EXPECT_EQ(refusal(both), "accepted");
   // The first row's mark alone does not stand for the second's.
@@ -388,6 +389,49 @@ TEST(Writeup, AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace) {
                                       "WRITEUP.md,5,7.0,cv,results/linux-zen1/a.txt,w.tape\n");
   first.files["results/linux-zen1/a.txt"] = file_text_cv("0.228", "0.07");
   EXPECT_EQ(refusal(first), std::string(kUnmarked) + mark);
+}
+
+constexpr std::string_view kCvRow = "WRITEUP.md,5,22.8,cv,results/linux-zen1/a.txt,w.price\n";
+
+std::string unasked(std::string_view mark) {
+  return "WRITEUP.md: line 5: the mark " + std::string(mark) +
+         " stands where no row of results/writeup-figures.csv asks for it: after a figure that a "
+         "ratio or time_ms row reads from an unsteady row with that cv";
+}
+
+// A mark on the write-up that no row asks for at its place is refused with its line: here after
+// the year, a figure no row reads from an unsteady row.
+TEST(Writeup, AMarkNoRowAsksForIsRefused) {
+  EXPECT_EQ(refusal(marked_inputs(
+                "2.00 (unsteady, cv 22.8%) pricings, in 2026 (unsteady, cv 22.8%).", kCvRow)),
+            unasked("(unsteady, cv 22.8%)"));
+}
+
+// A mark beside the figure whose cv is not the one the row needs is refused, though the needed
+// mark stands there too.
+TEST(Writeup, AWrongMarkBesideTheRightOneIsRefused) {
+  EXPECT_EQ(
+      refusal(marked_inputs("2.00 (unsteady, cv 22.8%) (unsteady, cv 7.0%) pricings, in 2026.",
+                            std::string(kCvRow) + "WRITEUP.md,5,7.0,literal,,a cv\n")),
+      unasked("(unsteady, cv 7.0%)"));
+}
+
+// The mark stands in the figure's own table cell: a cell boundary between them breaks "after it".
+TEST(Writeup, AMarkInAnotherTableCellIsNotAfterTheFigure) {
+  EXPECT_EQ(refusal(marked_inputs("2.00 | pricings | (unsteady, cv 22.8%), in 2026.", kCvRow)),
+            std::string(kUnmarked) +
+                "the mark (unsteady, cv 22.8%) after it in its cell, with no other number between");
+}
+
+// A figure row naming a file under a replaced/ folder is refused, though the file is in the tree.
+TEST(Writeup, AFigureRowReadingAReplacedFileIsRefused) {
+  WriteupInputs in =
+      marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026.",
+                    "WRITEUP.md,5,22.8,cv,results/linux-zen1/replaced/a.txt,w.price\n");
+  in.files["results/linux-zen1/replaced/a.txt"] = in.files["results/linux-zen1/a.txt"];
+  EXPECT_EQ(refusal(in),
+            "results/writeup-figures.csv: line 4: results/linux-zen1/replaced/a.txt lies under a "
+            "replaced/ folder, and no figure is read from a file there");
 }
 
 // A cv row reads its row's cv aggregate from its file, in percent, as written; a row with no cv

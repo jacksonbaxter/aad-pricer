@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <expected>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -783,12 +784,29 @@ std::vector<std::string_view> marks_from(std::string_view line, std::size_t at) 
   return out;
 }
 
-// What the figure `text` lacks on `line` to carry `marks`: at each place the line gives it as a
-// number of its own, it is followed by words that hold no other number, then by marks that
-// follow one another with spaces between, `marks` among them. Empty if every place carries every
-// mark, or if `marks` is empty.
-std::string missing_mark(std::string_view line, std::string_view text,
-                         const std::vector<std::string>& marks) {
+// Where the first mark "(unsteady, cv " after `after` of `line` opens, if it stands in the same
+// table cell: npos if there is none, or if a '|' (a table's cell boundary) stands between.
+std::size_t mark_in_cell(std::string_view line, std::size_t after) {
+  const std::size_t open = line.find(kMarkOpen, after);
+  return open == std::string_view::npos || line.substr(after, open - after).contains('|')
+             ? std::string_view::npos
+             : open;
+}
+
+// What the figure `text` lacks on `line` to carry `marks` (empty if nothing), and where on the
+// line each of `marks` stands after it (`asked`).
+struct MarkPlaces {
+  std::string missing;
+  std::vector<std::size_t> asked;
+};
+
+// At each place the line gives the figure `text` as a number of its own, it is followed, in its
+// own table cell, by words that hold no other number, then by marks that follow one another with
+// spaces between, `marks` among them. Nothing is missing if every place carries every mark, or if
+// `marks` is empty.
+MarkPlaces missing_mark(std::string_view line, std::string_view text,
+                        const std::vector<std::string>& marks) {
+  MarkPlaces out;
   bool placed = false;
   for (std::size_t at = line.find(text); !marks.empty() && at != std::string_view::npos;
        at = line.find(text, at + 1)) {
@@ -797,18 +815,24 @@ std::string missing_mark(std::string_view line, std::string_view text,
     }
     placed = true;
     const std::size_t after = at + text.size();
-    const std::size_t open = line.find(kMarkOpen, after);
+    const std::size_t open = mark_in_cell(line, after);
     const std::vector<std::string_view> given =
         open == std::string_view::npos || !numbers_of(line.substr(after, open - after)).empty()
             ? std::vector<std::string_view>{}
             : marks_from(line, open);
     for (const std::string& mark : marks) {
-      if (std::ranges::find(given, std::string_view(mark)) == given.end()) {
-        return "the mark " + mark + " after it, with no other number between";
+      const auto found = std::ranges::find(given, std::string_view(mark));
+      if (found == given.end()) {
+        out.missing = "the mark " + mark + " after it in its cell, with no other number between";
+        return out;
       }
+      out.asked.push_back(static_cast<std::size_t>(found->data() - line.data()));
     }
   }
-  return placed || marks.empty() ? std::string() : std::string("as a number of its own");
+  if (!placed && !marks.empty()) {
+    out.missing = "as a number of its own";
+  }
+  return out;
 }
 
 std::expected<std::vector<Figure>, std::string> read_figures(
@@ -854,6 +878,11 @@ std::expected<void, std::string> check_figure_value(
     }
     return {};
   }
+  if (("/" + f.file).contains("/replaced/")) {
+    return std::unexpected(where + f.file +
+                           " lies under a replaced/ folder, and no figure is read from a file "
+                           "there");
+  }
   const auto text = files.find(f.file);
   if (text == files.end()) {
     return std::unexpected(where + f.file + " is not a results file of the tree");
@@ -873,8 +902,9 @@ std::expected<void, std::string> check_figure_value(
 }
 
 // A ratio or time_ms figure (check_figure_value has read it) that reads the times of an unsteady
-// row carries the row's mark on `line`, its line as a reader reads it (missing_mark).
-std::expected<void, std::string> check_marked(
+// row carries the row's mark on `line`, its line as a reader reads it (missing_mark). Gives where
+// on the line the marks it asks for stand.
+std::expected<std::vector<std::size_t>, std::string> check_marked(
     const Figure& f, const std::map<std::string, std::string, std::less<>>& files,
     const std::string& where, std::string_view line) {
   const auto text = files.find(f.file);
@@ -887,10 +917,35 @@ std::expected<void, std::string> check_marked(
   if (!marks) {
     return std::unexpected(where + f.file + ": " + marks.error());
   }
-  if (const std::string missing = missing_mark(line, f.text, *marks); !missing.empty()) {
+  MarkPlaces places = missing_mark(line, f.text, *marks);
+  if (!places.missing.empty()) {
     return std::unexpected(where + f.text + " reads an unsteady row of " + f.file + ", and line " +
                            std::to_string(f.line) + " of " + f.page + " does not give it " +
-                           missing);
+                           places.missing);
+  }
+  return std::move(places.asked);
+}
+
+// Every mark "(unsteady, cv " on the lines `lines` (as a reader reads them) stands where a row
+// asks for it (`asked`, by page and line: check_marked); refused otherwise, with its line.
+std::expected<void, std::string> check_unasked(
+    const PageLines& lines,
+    const std::map<std::pair<std::string, std::size_t>, std::vector<std::size_t>>& asked) {
+  for (const auto& [page, by_line] : lines) {
+    for (const auto& [number, text] : by_line) {
+      const std::string line = readable(text);
+      const auto marks = asked.find({page, number});
+      for (std::size_t at = line.find(kMarkOpen); at != std::string::npos;
+           at = line.find(kMarkOpen, at + 1)) {
+        if (marks == asked.end() || std::ranges::find(marks->second, at) == marks->second.end()) {
+          return std::unexpected(
+              page + ": line " + std::to_string(number) + ": the mark " +
+              line.substr(at, line.find(')', at) + 1 - at) +
+              " stands where no row of results/writeup-figures.csv asks for it: after a "
+              "figure that a ratio or time_ms row reads from an unsteady row with that cv");
+        }
+      }
+    }
   }
   return {};
 }
@@ -934,6 +989,7 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
   if (auto covered = check_lines_covered(*figures, lines); !covered) {
     return covered;
   }
+  std::map<std::pair<std::string, std::size_t>, std::vector<std::size_t>> asked;
   for (const Figure& f : *figures) {
     const std::string where = "results/writeup-figures.csv: line " + std::to_string(f.row) + ": ";
     const auto page = lines.find(f.page);
@@ -950,11 +1006,14 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
     if (auto value = check_figure_value(f, inputs.benchmarks, inputs.files, where); !value) {
       return value;
     }
-    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); !marked) {
-      return marked;
+    const auto marked = check_marked(f, inputs.files, where, readable(line->second));
+    if (!marked) {
+      return std::unexpected(marked.error());
     }
+    std::ranges::copy(marked.value_or(std::vector<std::size_t>{}),
+                      std::back_inserter(asked[{f.page, f.line}]));
   }
-  return {};
+  return check_unasked(lines, asked);
 }
 
 }  // namespace
@@ -1035,10 +1094,29 @@ std::expected<FigureCounts, std::string> check_page_figures(
   return counts;
 }
 
-std::multimap<std::size_t, std::string> cv_marks(
+namespace {
+
+// The texts of the figures of cv row `cv` (CvHold): the rows of `figures` on its page and line, of
+// a kind other than cv, literal and heading, that read its file and name its row among their cells.
+std::vector<std::string> cv_row_figures(const Figure& cv, const std::vector<Figure>& figures) {
+  std::vector<std::string> out;
+  for (const Figure& f : figures) {
+    const bool read = f.kind != "cv" && f.kind != "literal" && f.kind != "heading";
+    const std::vector<std::string> parts = parts_of(f.cells);
+    if (read && f.page == cv.page && f.line == cv.line && f.file == cv.file &&
+        std::ranges::find(parts, cv.cells) != parts.end()) {
+      out.push_back(f.text);
+    }
+  }
+  return out;
+}
+
+}  // namespace
+
+std::multimap<std::size_t, CvHold> cv_marks(
     std::string_view csv, std::string_view page,
     const std::map<std::string, std::string, std::less<>>& files) {
-  std::multimap<std::size_t, std::string> out;
+  std::multimap<std::size_t, CvHold> out;
   const auto figures = read_figures(csv);
   for (const Figure& f : figures ? *figures : std::vector<Figure>{}) {
     const auto text = files.find(f.file);
@@ -1051,7 +1129,8 @@ std::multimap<std::size_t, std::string> cv_marks(
             .and_then([&f](const JsonValue& json) { return benchmark_cv(json, f.cells); });
     const std::string words = cv ? unsteady_words(*cv) : std::string();
     if (!words.empty() && words == std::string(kMarkOpen.substr(1)) + f.text + "%") {
-      out.emplace(f.line, "(" + words + ")");
+      out.emplace(f.line,
+                  CvHold{.mark = "(" + words + ")", .figures = cv_row_figures(f, *figures)});
     }
   }
   return out;

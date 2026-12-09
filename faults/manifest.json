@@ -23150,8 +23150,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); !marked) {",
-          "replace": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); false && !marked) {"
+          "find": "    const auto marked = check_marked(f, inputs.files, where, readable(line->second));\n    if (!marked) {",
+          "replace": "    const auto marked = check_marked(f, inputs.files, where, readable(line->second));\n    if (false && !marked) {"
         }
       ],
       "preset": "release",
@@ -23321,8 +23321,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "                  [&](const auto& held) { return line.substr(at).starts_with(held.second); })) {",
-          "replace": "                  [&](const auto& held) { return false && line.substr(at).starts_with(held.second); })) {"
+          "find": "                  [&](const auto& held) { return cv_row_holds(line, at, held.second); })) {",
+          "replace": "                  [&](const auto& held) { return false && cv_row_holds(line, at, held.second); })) {"
         }
       ],
       "preset": "release",
@@ -23473,8 +23473,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    return written_number(word) ? std::optional<std::string>(word) : std::nullopt;",
-          "replace": "    return written_number(word) || true ? std::optional<std::string>(word) : std::nullopt;"
+          "find": "    if (written_number(word)) {\n      return std::string(word);",
+          "replace": "    if (written_number(word) || true) {\n      return std::string(word);"
         }
       ],
       "preset": "release",
@@ -23511,8 +23511,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : marked->second);",
-          "replace": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : \"\");"
+          "find": "        none_row_note(label, row, text_of(unsteady.parts, row), text_of(unsteady.notes, row));",
+          "replace": "        none_row_note(label, row, text_of(unsteady.parts, row).substr(0, 0), \"\");"
         }
       ],
       "preset": "release",
@@ -23568,6 +23568,177 @@
       "mutated_exit": 1,
       "configure": ["release"],
       "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "unsteady-mark-cv-row-off-its-figure",
+      "kind": "check",
+      "covers": "a cv row holds only the mark that follows a figure of its own row",
+      "bug": "A cv row holds every mark of its cv on its line, a stray one after a steady figure too.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto figure = figure_before(line, run_start(line, at));\n  return figure && std::ranges::any_of(held.figures,",
+          "replace": "  const auto figure = figure_before(line, run_start(line, at));\n  return true || std::ranges::any_of(held.figures,"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-figure-in-a-code-span",
+      "kind": "check",
+      "covers": "a figure in a code span before a mark is refused, not passed over",
+      "bug": "A backticked figure is skipped as a name, so the mark names an earlier number.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (code && written_number(code_span_text(word))) {",
+          "replace": "    if (false && code && written_number(code_span_text(word))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-mark-unasked-accepted",
+      "kind": "check",
+      "covers": "a mark on the write-up that no row asks for at its place is refused",
+      "bug": "A stray mark on a steady figure of the write-up passes.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (marks == asked.end() || std::ranges::find(marks->second, at) == marks->second.end()) {",
+          "replace": "        if (false && (marks == asked.end() || std::ranges::find(marks->second, at) == marks->second.end())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AMarkNoRowAsksForIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-mark-wrong-beside-right-accepted",
+      "kind": "check",
+      "covers": "only the marks a row needs count as asked for, so a wrong mark beside the right one is refused",
+      "bug": "Every mark of the run after the figure counts as asked for, a wrong cv's too.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      out.asked.push_back(static_cast<std::size_t>(found->data() - line.data()));",
+          "replace": "      for (const std::string_view g : given) {\n        out.asked.push_back(static_cast<std::size_t>(g.data() - line.data()));\n      }"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AWrongMarkBesideTheRightOneIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-mark-other-cell-accepted",
+      "kind": "check",
+      "covers": "the mark stands in the figure's own table cell",
+      "bug": "A mark several table cells after the figure, no number between, passes.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  return open == std::string_view::npos || line.substr(after, open - after).contains('|')",
+          "replace": "  return open == std::string_view::npos || (false && line.substr(after, open - after).contains('|'))"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AMarkInAnotherTableCellIsNotAfterTheFigure(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-copied-note-mark-after-note",
+      "kind": "check",
+      "covers": "in a copied note the mark stands directly after the figure it marks",
+      "bug": "The mark is put after the whole note, other numbers between it and its figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out.insert(at, mark);",
+          "replace": "    out.insert(std::max(at, out.size()), mark);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACopiedNoteOfARowWithNoVerdictCarriesTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-note-time-not-once-accepted",
+      "kind": "check",
+      "covers": "a copied note that gives an unsteady row's time other than once is refused, naming the row",
+      "bug": "A note giving the time twice is marked at its first place and passes.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (places.size() != 1) {",
+          "replace": "      if (places.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ANoteGivingAnUnsteadyRowsTimeOtherThanOnceIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figure-replaced-file-read",
+      "kind": "check",
+      "covers": "a row of the write-up's figures table naming a file under a replaced/ folder is refused",
+      "bug": "A write-up figure row re-pointed to a moved file is read and passes.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if ((\"/\" + f.file).contains(\"/replaced/\")) {",
+          "replace": "  if (false && (\"/\" + f.file).contains(\"/replaced/\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureRowReadingAReplacedFileIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figure-replaced-file-read",
+      "kind": "check",
+      "covers": "a row of BENCHMARKS.md's figures table naming a file under a replaced/ folder is refused",
+      "bug": "A BENCHMARKS.md figure row re-pointed to a moved file is read.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if ((\"/\" + f.file).contains(\"/replaced/\")) {",
+          "replace": "  if (false && (\"/\" + f.file).contains(\"/replaced/\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.ARowReadingAReplacedFileIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

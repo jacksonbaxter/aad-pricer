@@ -116,10 +116,19 @@ std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
     std::string_view benchmarks);
 
+// A mark a `cv` row holds (cv_marks), and the texts of the figures it holds it after: those of the
+// rows of the table on the cv row's page and line, of a kind read from a file's times or cells
+// (not cv, literal or heading), that read the cv row's file and name its row among their cells.
+struct CvHold {
+  std::string mark;
+  std::vector<std::string> figures;
+};
+
 // The marks "(unsteady, cv X.X%)" that the `cv` rows of a figures table (`csv`) hold on `page`,
 // by line: for each such row whose text is the cv its file gives its row, at or above
-// kUnsteadyCv, as the mark writes it, that mark. A row that does not read so holds none.
-std::multimap<std::size_t, std::string> cv_marks(
+// kUnsteadyCv, as the mark writes it, that mark, with the figures of its row on that line. A row
+// that does not read so holds none.
+std::multimap<std::size_t, CvHold> cv_marks(
     std::string_view csv, std::string_view page,
     const std::map<std::string, std::string, std::less<>>& files);
 

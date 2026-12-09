@@ -1986,6 +1986,17 @@ TEST(Verdicts, RefusesACitedFileThatIsNotInItsHostsResults) {
   ASSERT_FALSE(other_host.has_value());
   EXPECT_TRUE(has(other_host.error(), "results/mac-m4max/m.txt is not results/linux-zen1/"))
       << other_host.error();
+
+  // A file of the host's replaced/ folder: no verdict reads it.
+  in = judged_inputs();
+  in.replaced.push_back(
+      {.host_dir = "linux-zen1", .name = "r.txt", .text = results_text("linux-zen1", section())});
+  in.verdicts.replace(in.verdicts.find("AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt"), 53,
+                      "AAD-8,linux-zen1,,none,files,results/linux-zen1/replaced/r.txt");
+  const auto replaced = render_docs(in);
+  ASSERT_FALSE(replaced.has_value());
+  EXPECT_TRUE(has(replaced.error(), "results/linux-zen1/replaced/r.txt is not results/linux-zen1/"))
+      << replaced.error();
 }
 
 TEST(Verdicts, RefusesWhatIsNotAVerdictsFile) {
@@ -4243,6 +4254,18 @@ TEST(BenchmarksFigures, EveryFigureOfTheRunOnItsLinesIsReadOrALiteral) {
                  "cites a file of registered run 5");
 }
 
+// A row of results/benchmarks-figures.csv that names a file under a replaced/ folder is refused,
+// though the file is among those a figure may read: no figure is read from a file there.
+TEST(BenchmarksFigures, ARowReadingAReplacedFileIsRefused) {
+  const std::string moved = "results/linux-zen1/replaced/simd-rerun-summary.txt";
+  DocsInputs in = figure_inputs(std::string(kBarRow) + "BENCHMARKS.md,<line>,52.1,cell," + moved +
+                                ",rerun_verdicts;RNG-4;novec\n");
+  in.figure_files[moved] = in.figure_files[std::string(kSummary)];
+  expect_refused(in, moved +
+                         " lies under a replaced/ folder, and no figure is read from a file "
+                         "there");
+}
+
 // On a host with its summary the sections of RNG-4 and RNG-1 are covered whether or not a row
 // cites a file of the run: every bullet there that names the host, whatever its first word, is
 // one line and has every number in a row of the table. A bullet naming no host is not covered.
@@ -5095,7 +5118,7 @@ TEST(Unsteady, TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold) {
   const auto held = render_docs(in);
   ASSERT_TRUE(held.has_value()) << held.error();
   EXPECT_TRUE(has(held->results_md,
-                  "whose cv it reads; each of BENCHMARKS.md's 1 mark \"(unsteady, cv "
+                  "from that row; each of BENCHMARKS.md's 1 mark \"(unsteady, cv "
                   "X.X%)\" is read so; nor the reason"))
       << held->results_md;
 
@@ -5106,7 +5129,7 @@ TEST(Unsteady, TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold) {
   const auto named = render_docs(in);
   ASSERT_TRUE(named.has_value()) << named.error();
   EXPECT_TRUE(has(named->results_md,
-                  "whose cv it reads; of BENCHMARKS.md's 3 marks \"(unsteady, cv "
+                  "from that row; of BENCHMARKS.md's 3 marks \"(unsteady, cv "
                   "X.X%)\", no check reads 2: the 7.5 under AAD-1, the 9.75 in the section "
                   "\"Notes\"; nor the reason"))
       << named->results_md;
@@ -5135,7 +5158,7 @@ std::string clause_of(const DocsInputs& in) {
   if (!docs) {
     return docs.error();
   }
-  constexpr std::string_view kBefore = "a `cv` row of the line holds a mark whose cv it reads; ";
+  constexpr std::string_view kBefore = "another row of the table reads from that row; ";
   const std::size_t from = docs->results_md.find(kBefore);
   const std::size_t to = docs->results_md.find(" nor the reason", from);
   return from == std::string::npos || to == std::string::npos
@@ -5230,6 +5253,19 @@ TEST(Unsteady, TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused) {
                                 ": the mark \"(unsteady, cv 22.8%)\" stands after no figure "
                                 "written whole");
   }
+  // A figure in a code span is refused, not passed over to the number before it; a name in
+  // backticks with no number written whole in it is passed over.
+  DocsInputs code = marked_price(kPrice);
+  code.benchmarks += "\n## Notes\n\nThe 7.5 and `2.53` (unsteady, cv 22.8%).\n";
+  expect_refused(code, "BENCHMARKS.md: line " +
+                           std::to_string(line_number(code.benchmarks, "`2.53`")) +
+                           ": the mark \"(unsteady, cv 22.8%)\" stands after the figure `2.53` in "
+                           "a code span, and the page writes its figures plain");
+  DocsInputs name = marked_price(kPrice);
+  name.benchmarks += "\n## Notes\n\nThe 7.5 of `w2x` (unsteady, cv 22.8%).\n";
+  EXPECT_EQ(clause_of(name),
+            "of BENCHMARKS.md's 2 marks \"(unsteady, cv X.X%)\", no check reads 1: the 7.5 in the "
+            "section \"Notes\";");
 }
 
 // A quote of results/stated.csv that is a piece of a marked row's words carries their mark.
@@ -5246,33 +5282,58 @@ TEST(Unsteady, AQuoteOfMarkedWordsKeepsTheirMark) {
   expect_rendered(in);
 }
 
-// The note of a row that states no verdict, copied under a workload's heading, carries the marks
-// of the unsteady rows of the files it cites, as in the verdicts table; its numbers are still
-// counted with the notes.
-TEST(Unsteady, ACopiedNoteOfARowWithNoVerdictCarriesTheMark) {
-  const std::string note = "read beside 2.5 with care, 7 of 8 checks";
+// The note of a row that states no verdict, in the verdicts table and copied under a workload's
+// heading, carries the mark of each unsteady row of the files it cites directly after that row's
+// time, and names the rows after it, as in the verdicts table; its numbers are still counted with
+// the notes.
+DocsInputs none_row_noted(std::string_view note) {
   const std::string row = "AAD-8,linux-zen1,,none,files,results/linux-zen1/a.txt,,,,";
   DocsInputs in = marked_price(kPrice);
   const auto a = std::ranges::find(in.files, std::string("a.txt"), &DocsFile::name);
   a->text = results_text("linux-zen1", section("AAD-1, AAD-5, MC-1, AAD-8"), "2026-01-02T03:04:06Z",
                          "2e6", {"baseline", "SSE2"}, "0.228");
-  in.verdicts = swapped(in.verdicts, row + "\n", row + note + "\n");
-  const auto docs = render_docs(in);
+  in.verdicts = swapped(in.verdicts, row + "\n", row + std::string(note) + "\n");
+  return in;
+}
+
+TEST(Unsteady, ACopiedNoteOfARowWithNoVerdictCarriesTheMark) {
+  const std::string note = "price took 2 ms, read beside 2.5 with care, 7 of 8 checks";
+  const auto docs = render_docs(none_row_noted(note));
   ASSERT_TRUE(docs.has_value()) << docs.error();
+  constexpr std::string_view kMarked =
+      "price took 2 (unsteady, cv 22.8%) ms, read beside 2.5 with care, 7 of 8 checks; a file it "
+      "cites has an unsteady row: `w.price` of a.txt (unsteady, cv 22.8%)";
   EXPECT_TRUE(has(docs->results_md,
-                  "The note of AAD-8's verdict row on `linux-zen1` ([Verdicts](#verdicts)): read "
-                  "beside 2.5 with care, 7 of 8 checks; a file it cites has an unsteady row: "
-                  "`w.price` of a.txt (unsteady, cv 22.8%).\n\n"))
+                  "The note of AAD-8's verdict row on `linux-zen1` "
+                  "([Verdicts](#verdicts)): " +
+                      std::string(kMarked) + ".\n\n"))
       << docs->results_md;
+  EXPECT_TRUE(has(docs->results_md, std::string(kMarked) + " |\n")) << docs->results_md;
   const auto notes =
       std::ranges::find(docs->inventory, std::string("verdict rows' notes"), &InventoryRow::kind);
   ASSERT_NE(notes, docs->inventory.end());
   EXPECT_EQ(notes->numbers, 2 * count_numbers(note));
 }
 
+// A note of a row that states no verdict that does not give an unsteady row's time exactly once
+// as a number of its own is refused, naming the row: the mark has no one place to stand.
+TEST(Unsteady, ANoteGivingAnUnsteadyRowsTimeOtherThanOnceIsRefused) {
+  for (const auto& [note, times] : std::vector<std::pair<std::string, std::string>>{
+           {"read beside 2.5 with care, 7 of 8 checks", "0"},
+           {"price took 2 ms, then 2 ms again", "2"}}) {
+    expect_refused(
+        none_row_noted(note),
+        "results/verdicts.csv: the note of AAD-8 on linux-zen1 gives the time of w.price "
+        "of results/linux-zen1/a.txt (2 ms) " +
+            times +
+            " times as a number of its own, and its mark (unsteady, cv 22.8%) stands "
+            "directly after it once");
+  }
+}
+
 // On a line results/benchmarks-figures.csv covers, a `cv` row whose text is a mark's cv, read from
-// the file of the mark's row, holds the mark; a ratio row reading an unsteady row's times holds
-// its figure to carry the mark.
+// the file of the mark's row, holds the mark that follows a figure of that row, and no other; a
+// ratio row reading an unsteady row's times holds its figure to carry the mark.
 TEST(Unsteady, ACvRowOfACoveredLineHoldsItsMark) {
   const std::string novec = "results/linux-zen1/" + std::string(kNovec);
   const std::string cell =
@@ -5300,25 +5361,37 @@ TEST(Unsteady, ACvRowOfACoveredLineHoldsItsMark) {
   };
   const std::string cv =
       "BENCHMARKS.md,<line>,14.6,cv," + novec + ",simd-math.inverse-normal-novec\n";
-  EXPECT_EQ(clause_of(with(" (unsteady, cv 14.6%)", cv)),
+  const std::string ratio = "BENCHMARKS.md,<line>,1.00,ratio," + novec +
+                            ",simd-math.inverse-normal-novec;simd-math.inverse-normal-novec\n";
+  // The mark after a figure of the cv row's own row (the ratio 1.00 of it) is held.
+  EXPECT_EQ(clause_of(with(", 1.00 (unsteady, cv 14.6%) of itself", ratio + cv)),
             "each of BENCHMARKS.md's 1 mark \"(unsteady, cv X.X%)\" is read so;");
+  // A stray mark of the same cv after a steady figure (the summary's 52.1) is not held by the cv
+  // row, which holds the one after its own row's figure.
+  EXPECT_EQ(
+      clause_of(with(" (unsteady, cv 14.6%), 1.00 (unsteady, cv 14.6%) of itself", ratio + cv)),
+      "of BENCHMARKS.md's 2 marks \"(unsteady, cv X.X%)\", no check reads 1: the 52.1 under "
+      "RNG-4;");
+  EXPECT_EQ(clause_of(with(" (unsteady, cv 14.6%)", cv)),
+            "of BENCHMARKS.md's 1 mark \"(unsteady, cv X.X%)\", no check reads 1: the 52.1 under "
+            "RNG-4;");
   EXPECT_EQ(clause_of(with(" (unsteady, cv 14.6%)", "BENCHMARKS.md,<line>,14.6,literal,,a cv\n")),
             "of BENCHMARKS.md's 1 mark \"(unsteady, cv X.X%)\", no check reads 1: the 52.1 under "
             "RNG-4;");
-  // A cv row that reads the cv at another precision holds no mark.
-  EXPECT_EQ(clause_of(with(" (unsteady, cv 14.6%), cv 15%",
-                           "BENCHMARKS.md,<line>,14.6,literal,,a cv\nBENCHMARKS.md,<line>,15,cv," +
-                               novec + ",simd-math.inverse-normal-novec\n")),
-            "of BENCHMARKS.md's 1 mark \"(unsteady, cv X.X%)\", no check reads 1: the 52.1 under "
+  // A cv row that reads the cv at another precision holds no mark, not even the one after its own
+  // row's figure.
+  EXPECT_EQ(clause_of(with(
+                ", 1.00 (unsteady, cv 14.6%) of itself, cv 15%",
+                ratio + "BENCHMARKS.md,<line>,14.6,literal,,a cv\nBENCHMARKS.md,<line>,15,cv," +
+                    novec + ",simd-math.inverse-normal-novec\n")),
+            "of BENCHMARKS.md's 1 mark \"(unsteady, cv X.X%)\", no check reads 1: the 1.00 under "
             "RNG-4;");
   // A ratio of the unsteady row's times (the row over itself, 1.00) carries its mark.
-  const std::string ratio = "BENCHMARKS.md,<line>,1.00,ratio," + novec +
-                            ",simd-math.inverse-normal-novec;simd-math.inverse-normal-novec\n";
   const DocsInputs unmarked = with(", 1.00 of itself", ratio);
   expect_refused(unmarked, "1.00 reads an unsteady row of " + novec + ", and line " +
                                std::to_string(line_number(unmarked.benchmarks, "at 52.1")) +
                                " of BENCHMARKS.md does not give it the mark (unsteady, cv 14.6%) "
-                               "after it, with no other number between");
+                               "after it in its cell, with no other number between");
   expect_rendered(with(", 1.00 (unsteady, cv 14.6%) of itself", ratio + cv));
 }
 
