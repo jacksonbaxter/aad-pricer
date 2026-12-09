@@ -1389,3 +1389,115 @@ of that export is compared with the tree of `6791f36`: computed from the files, 
 export's own record of its commit. If one differs, nothing runs. That script is not in the
 repository, so a reader cannot rerun the comparison; the map's row (the commit and its tree) can be
 checked in any clone. No step, prediction, threshold or estimate of this entry changes.
+
+Added before the window for the two withdrawn linux-zen1 steps: (2026-12-09) how those two steps are
+run, with one control step after them. In the linux-zen1 window of 2026-12-02, 30 of the 32 steps
+ran and two were withdrawn under "What voids a step", each because cpu5 was more than 2% busy during
+it: `simd-math-philox-plain` and `simd-math-xoshiro256pp-scalar`, both of the first build. No file
+of that window is in the repository yet. Each of the two steps waits for a window asked for
+separately, as "What voids a step" says; this is written before that window and names no day for it.
+- What runs. Those two steps and no other of the 32, each once, `philox-plain` first, each with the
+  command "The run" gives for it, from the export of `8425f76` that the window of 2026-12-02 ran
+  from, and with that window's first-build bench binary, which is not built again. The export has
+  been kept on the host: on 2026-12-09 each bench binary had the sha256 the step record of
+  2026-12-02 gives for it, and each build's `aadp_results_stamp`, `scripts/run_bench.sh` and
+  measure.sh had the sha256 that window's runner recorded at its start, in a file of that run that
+  is not in the repository. Before the first step the same comparison is made again; if one differs,
+  nothing runs, the control included, and both steps stay owed.
+- The control. After the two, and last so that it cannot touch them, one step that ran on 2026-12-02
+  is run once more: `simd-math-philox-novec`. It is taken for its place and for no figure: it is the
+  step that ran just before `philox-plain` that day, and it times the same block loop as
+  `philox-plain`, with the three pragmas. Its row of record stays the one of 2026-12-02, and no
+  prediction or verdict is judged with its new figure. Its two figures are given side by side, each
+  from its own file, as what the two windows measured for one step, and nothing is computed from the
+  pair; "The judging script and the pages", below, says where. The control is held to every rule by
+  which a step is withdrawn or stops the window, and it is never owed: if it is withdrawn or not
+  reached, it is not run again in the window, and the pages say that the difference between the two
+  windows is not measured.
+- The rules. "The run", "What voids a step", "Why a step is withdrawn" and "Window" apply to each of
+  the three steps: measure.sh pinned to cpu4, the per-CPU record before and after the step, cpu5 at
+  most 2% busy, the checks before and after each step, no other step in the window, no launch from
+  08:42:00Z to 11:46:59Z. Where those sections speak of the run and of what its runner checks, the
+  run is this window: its start is this window's start, and a bench binary whose sha256 differs
+  between this window's start and its end withdraws this window's three steps and no step of
+  2026-12-02. The launch ban stands as written, though it was set for the 32 steps' 64 to 74 minutes
+  and this window runs three per-kernel steps. One of the two that is withdrawn again is withdrawn
+  with its reason, is not run again within the window, and waits as before; a further window runs
+  only the step or steps still owed, in this same way, with the same control after them. The window
+  writes a step record of its own, of a kind of its own (its `record` line reads
+  `simd-rerun-steps-named 1`): the columns of the first with one added that marks the control, its
+  rows the three steps in the order run, its header giving both bench binaries' sha256 at this
+  window's start and end and, at both, the host's kernel, the version of its libc6 package and its
+  microcode revision. The record of 2026-12-02 and every other file of that window stay as they are.
+- What differs from 2026-12-02. The date, and the host, which is known to have changed. It has
+  restarted since, on 2026-12-08 and on 2026-12-09, and its own unattended upgrades replaced two
+  things the bench binary runs on. The kernel went from 6.12.118+deb13-amd64, which each results
+  file that ran on 2026-12-02 records in the `kernel` line of its header, to 6.12.121+deb13-amd64,
+  installed on 2026-12-08. The C library, the system's package libc6, went from 2.41-12+deb13u5 to
+  2.41-12+deb13u6 on 2026-12-09; no file of 2026-12-02 records it, and both versions are from the
+  host's package log, which is not in the repository. The binary is dynamically linked. Besides
+  libc6's libraries it names as needed libgcc_s, of the package libgcc-s1 14.2.0-19, which that log
+  shows not upgraded since, and libc++, libc++abi and libunwind, which it takes from the LLVM
+  toolchain the project's builds use on that host, whose files are dated 2026-10-20; none of these
+  was recorded on 2026-12-02. The CPU's microcode revision was not recorded on 2026-12-02 either; it
+  is 0x810100b now, and the log shows no change of the microcode package since. The compiler is the
+  same, since the binary is. This is the host on 2026-12-09, and it may be upgraded again before the
+  window: the window's step record gives the kernel, the libc6 version and the microcode revision at
+  its start and at its end, and each of its results files the kernel; the sha256 of each library the
+  binary names as needed is taken at both and kept with the window's own files, outside the step
+  record and outside the repository. So the two rows are measured on a host that differs from the
+  one that measured the other 30, and the control shows what the two windows measured for one step
+  and for no other. Each of the two rows is published with its own file's stamp, so the pages show
+  that it is of a later window than the other 30. Wherever the summary or a page gives a comparison,
+  a ratio or a verdict that reads one of the two rows beside a row of 2026-12-02 (on linux-zen1 the
+  prediction of `philox-novec` against `philox-plain` and RNG-1's sentence among them), it is judged
+  as written, and the summary and the page say that the rows are of different windows, with both
+  dates.
+- What has been read. Of the window of 2026-12-02: its log and its step record, for each step's
+  state and reason, its start and end times and the runner's lines for its checks, and with them
+  cpu5's busy share of the two withdrawn steps and of at least one that ran; every file's name and
+  sha256; and, for this addition, header lines of the files that ran: those that name the kernel,
+  the system and the compiler from all 30, and the CPU's from one, by a command that scanned the
+  headers and printed those lines alone. No results file of that window has been opened but by the
+  runner, which read the header lines it checks and hashed each file, and by that command; no figure
+  that a results file holds, of any step, ran or withdrawn, has been printed by either or read. The
+  two withdrawn steps' files of that day are kept, hashed and unread, and no one reads them before
+  this window's steps have ended and its files are hashed; as "What voids a step" says, their rows
+  are absent from the pages. What this entry says of the two rows, under "The rows whose code does
+  not change" and wherever else it reads them, stands as written before any step ran. No prediction,
+  threshold or estimate of this entry changes, and no step of the 32 but these two is run for a row.
+- The judging script and the pages. `scripts/simd_rerun_verdict.py` takes one step record of the
+  run's commit a host, holding the 32 steps, and refuses a second; the program that writes the pages
+  refuses two such records where it reads the second build's rows, and refuses a file of a step that
+  any record names withdrawn. Both are changed, with tests that use made-up files, in a commit made
+  before a file of this window is committed. The rules of the change, which alter no band,
+  prediction, threshold or rule of a verdict: (1) A later window's step record says in its `record`
+  line that it is one and gives its own count of steps. It may name only steps that the host's first
+  record (on linux-zen1, that of 2026-12-02) gives as withdrawn and no later record gives as ran,
+  and one control, marked as such, that the first record gives as ran. A record that names anything
+  else is refused by both, and so is a second record of the first kind. (2) A step takes its state,
+  reason and file from the record with the latest start that names it other than as a control: on
+  linux-zen1, every step but these two from the record of 2026-12-02. A results file of a step is
+  refused only when that record gives the step as withdrawn, and the page's sentence on a record
+  says, for each step the record gives as withdrawn, whether a later record gives it as ran. (3) All
+  records must give the same sha256 for each bench binary, and each file's stamp must fall within
+  its step in the record it is taken from. No compiler record is made in a later window: the
+  compiler records made on 2026-12-02 from those builds, after that window's steps, name each
+  binary's sha256 and serve every window of that binary. (4) A control's results file is committed
+  in `results/linux-zen1/records/`, beside the step records and never among the run's files, and the
+  line of `results/folders.csv` that describes that folder is changed to say so. It is read for one
+  new table of the summary and for nothing else. That table, of the windows, names each step taken
+  from a later record with the dates of both windows, and gives for each control its figures of both
+  windows (manual time a call with its cv, and cycles a byte), each from its own file with its date,
+  and no figure computed from the two; for a control withdrawn or not reached it says that the
+  difference between the two windows is not measured. The pages give each of its lines, copied from
+  the summary as written, beside the rows it names. (5) Each line of the summary and each sentence
+  or cell of a page that gives a comparison, a ratio or a verdict reading a step taken from a later
+  record beside a step of 2026-12-02 says that the rows are of different windows, with both dates,
+  and names that table.
+- The runner. The scripts that ran the window of 2026-12-02 run all 32 steps and refuse a second run
+  of its commit. For this window a copy of them is given the two steps' names and the control's and
+  runs those alone, after the checks above. Being a new file, the runner cannot be held to the first
+  runner's sha256: it is held to its own from this window's start, as the first was to its own. Like
+  the night's script these are not in the repository, so a reader cannot rerun them; the step
+  records, when they are committed, give what each window ran and each binary's sha256.
