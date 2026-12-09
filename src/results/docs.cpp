@@ -489,13 +489,36 @@ bool is_alnum(char c) { return is_letter(c) || is_digit(c); }
 
 char ascii_lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
-// Sets met or missed for each verdict word in the text, and negated for a verdict word just
-// after "not" or "never", with no letter between them.
-void read_verdict_words(std::string_view text, bool& met, bool& missed, bool& negated) {
+// A clause of a "Measured" line ends at any of , ; : . ! ? ( ) and at an em dash.
+bool ends_clause(std::string_view text, std::size_t at) {
+  return std::string_view(",;:.!?()").contains(text[at]) ||
+         text.substr(at).starts_with("\xE2\x80\x94");
+}
+
+// Words for a target's outcome that are no verdict word, the last word read being `word`:
+// "unmet", "short of", or fail, fails, failed or failing just before "the target", "its
+// target" or "a target", with no letter between the words.
+bool other_outcome_words(const std::string& before_previous, const std::string& previous,
+                         const std::string& word) {
+  const bool fail_form = before_previous == "fail" || before_previous == "fails" ||
+                         before_previous == "failed" || before_previous == "failing";
+  const bool article = previous == "the" || previous == "its" || previous == "a";
+  return word == "unmet" || (word == "of" && previous == "short") ||
+         (word == "target" && article && fail_form);
+}
+
+// Sets met or missed for each verdict word in the text; negated for a verdict word just after
+// "not" or "never", with no letter between them, or after one earlier in its clause; and
+// other_words for words of a target's outcome that are no verdict word (other_outcome_words).
+void read_verdict_words(std::string_view text, bool& met, bool& missed, bool& negated,
+                        bool& other_words) {
   std::size_t at = 0;
   std::string previous;
+  std::string before_previous;
+  bool clause_negated = false;  // a "not" or "never" earlier in this clause
   while (at < text.size()) {
     if (!is_letter(text[at])) {
+      clause_negated = clause_negated && !ends_clause(text, at);
       ++at;
       continue;
     }
@@ -509,6 +532,10 @@ void read_verdict_words(std::string_view text, bool& met, bool& missed, bool& ne
     const bool verdict_word = word == "met" || word == "meets" || word == "meeting" ||
                               word == "missed" || word == "misses" || word == "missing";
     negated = negated || (verdict_word && (previous == "not" || previous == "never"));
+    negated = negated || (verdict_word && clause_negated);
+    other_words = other_words || other_outcome_words(before_previous, previous, word);
+    clause_negated = clause_negated || word == "not" || word == "never";
+    before_previous = std::move(previous);
     previous = std::move(word);
     at = end;
   }
@@ -557,6 +584,7 @@ MeasuredLine read_measured_line(std::string_view body, std::size_t number,
                         .not_counted = false,
                         .waiting = body.starts_with("Waiting"),
                         .negated = false,
+                        .other_words = false,
                         .text = std::string(body)};
   for (const std::string_view host : kHostLabels) {
     if (body.contains("`" + std::string(host) + "`")) {
@@ -571,7 +599,7 @@ MeasuredLine read_measured_line(std::string_view body, std::size_t number,
   // A verdict not counted: its verdict words are the outcomes of its runs.
   measured.not_counted = lower.contains("not counted");
   if (!measured.not_counted) {
-    read_verdict_words(body, measured.met, measured.missed, measured.negated);
+    read_verdict_words(body, measured.met, measured.missed, measured.negated, measured.other_words);
   }
   return measured;
 }
@@ -5804,8 +5832,15 @@ std::expected<void, std::string> check_against_benchmarks(const std::vector<Verd
   for (const MeasuredLine& m : lines) {
     if (m.negated) {
       return std::unexpected("BENCHMARKS.md line " + std::to_string(m.line) +
-                             ": a verdict word just after \"not\" or \"never\", which the reader "
-                             "would take as that verdict; say met or missed");
+                             ": a verdict word just after \"not\" or \"never\", or after one "
+                             "earlier in its clause, which the reader would take as that "
+                             "verdict; say met or missed");
+    }
+    if (m.other_words) {
+      return std::unexpected("BENCHMARKS.md line " + std::to_string(m.line) +
+                             ": words for a target's outcome that are no verdict word "
+                             "(\"unmet\", \"short of\" or a fail form before the target), "
+                             "which the reader would take as no verdict; say met or missed");
     }
   }
   const std::map<TargetHost, Stated> stated = stated_by_lines(lines);
@@ -7936,6 +7971,14 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "test and curated file a row names exists; that each run of `results/run_conditions.csv` "
       "spans the files it counts, those moved to a host's `replaced/` folder among them; and "
       "each results file's stamp, re-read as the stamp wrote it. "
+      "A \"Measured\" line of `BENCHMARKS.md` states a verdict by the words met, meets or "
+      "meeting and missed, misses or missing. The check refuses a line that carries \"unmet\" "
+      "or \"short of\"; a line where fail, fails, failed or failing has \"the target\", \"its "
+      "target\" or \"a target\" as its next words; and a line where a verdict word has "
+      "\"not\" or \"never\" as the word before it or earlier in its clause (a clause ends at "
+      "any of , ; : . ! ? ( ) and at an em dash). A line that says \"not counted\" is read for "
+      "none of these words. Any other wording of a target's outcome is not recognised, so a "
+      "\"Measured\" line states its verdict with met or missed. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "
       "a mark on every printed row of that binary's results files at the commit that "
       "`scripts/measured_sources.csv` gives its source and on every verdict row that cites one, "

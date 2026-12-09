@@ -2908,6 +2908,7 @@ An independent check of the two commits, by a reviewer who wrote neither, compar
 - The defect. The reader of `BENCHMARKS.md`'s "Measured" lines (`read_verdict_words` in `src/results/docs.cpp`) took any whole word met, meets or meeting as met, with no reading of negation, so "1.05, not met" beside a met row in `results/verdicts.csv` passed `aadp_results_table --docs`, and a line saying a target was not met could be counted met. No line of `BENCHMARKS.md` had one.
 - The fix. A verdict word just after "not" or "never", with no letter between them, is refused, and the line must say met or missed. `Verdicts.RefusesANegatedVerdictWord` failed before the fix, on "not met" beside a met row, and passes after it; fault `docs-measured-negation-read` undoes the refusal and is caught by that test.
 - Still not read: a negation further off ("not yet met"), and "missing" in another sense, which still reads as missed.
+- 2026-12-09: a "Measured" line is now also refused when it carries "unmet", "short of", or fail, fails, failed or failing with "the target", "its target" or "a target" as its next words, or a verdict word with "not" or "never" earlier in its clause (so "not yet met" is refused), while "missing" in another sense still reads as missed and any other wording of a target's outcome is still not read, so it reads as no verdict.
 
 #### The verdict readers and the fault runner's tests in ctest (2026-11-27)
 

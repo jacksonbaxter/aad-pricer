@@ -23892,6 +23892,101 @@
       "reason": "^FAILED: a row with the table tool's unsteady mark is that row$",
       "timeout_s": 300,
       "mutated_exit": 1
+    },
+    {
+      "id": "docs-measured-other-words-refusal",
+      "kind": "check",
+      "covers": "a \"Measured\" line with other words for a target's outcome (\"unmet\", \"short of\", a fail form before the target) is refused",
+      "bug": "The refusal is gone, so a line that says \"unmet\" or \"fails the target\" reads as stating no verdict and passes beside a none row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (m.other_words) {\n",
+          "replace": "    if (m.other_words && m.negated) {\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-unmet-read",
+      "kind": "check",
+      "covers": "\"unmet\" in a \"Measured\" line is read as other words for a target's outcome",
+      "bug": "\"unmet\" is no longer read, so a line that says a target is unmet states no verdict.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return word == \"unmet\" || (word == \"of\" && previous == \"short\") ||\n",
+          "replace": "  return word == \"un-met\" || (word == \"of\" && previous == \"short\") ||\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-negation-read",
+      "kind": "check",
+      "covers": "a verdict word after \"not\" or \"never\" earlier in its clause is refused",
+      "bug": "Only a negation just before the verdict word is read, so \"not yet met\" reads as met again.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    negated = negated || (verdict_word && clause_negated);\n",
+          "replace": "    negated = negated || (verdict_word && clause_negated && previous == \"not\");\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-short-of-read",
+      "kind": "check",
+      "covers": "\"short of\" in a \"Measured\" line is read as other words for a target's outcome",
+      "bug": "\"short of\" is no longer read, so a line that says a figure is short of the target states no verdict.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(word == \"of\" && previous == \"short\")",
+          "replace": "(word == \"of\" && previous == \"shorts\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-fail-target-read",
+      "kind": "check",
+      "covers": "a fail form before \"the target\", \"its target\" or \"a target\" in a \"Measured\" line is read as other words for a target's outcome",
+      "bug": "The fail forms' test is inverted, so \"fails the target\" states no verdict and any other word before \"the target\" is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(word == \"target\" && article && fail_form)",
+          "replace": "(word == \"target\" && article && !fail_form)"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
+      "timeout_s": 300
     }
   ]
 }

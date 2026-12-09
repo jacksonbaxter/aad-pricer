@@ -207,6 +207,9 @@ std::expected<std::vector<VerdictRow>, std::string> parse_verdicts(std::string_v
 // `### <id>:` target's section or under a top-level `- B<n>.` bar item. The hosts are the host
 // labels it names in backticks; a line that names none is a host-free verdict by a test, if it
 // states one. A verdict is a word: met, meets or meeting; missed, misses or missing. A line that
+// carries other words for a target's outcome ("unmet", "short of", fail, fails, failed or
+// failing just before "the target", "its target" or "a target") or a verdict word after "not"
+// or "never" is refused by render_docs. A line that
 // says "not counted" states a verdict not counted, and its verdict words are the outcomes of its
 // runs, not verdicts. A "Waiting" line, a bullet whose text begins "Waiting", in the same places,
 // says that the target waits on the hosts it names for a run that has no standing file yet; it
@@ -220,8 +223,10 @@ struct MeasuredLine {
   bool missed = false;
   bool not_counted = false;
   bool waiting = false;
-  bool negated = false;  // a verdict word just after "not" or "never", which render_docs refuses
-  std::string text;      // the line from "Measured" or "Waiting" on
+  bool negated = false;      // a verdict word just after "not" or "never", or after one earlier in
+                             // its clause, which render_docs refuses
+  bool other_words = false;  // other words for a target's outcome, which render_docs refuses
+  std::string text;          // the line from "Measured" or "Waiting" on
 };
 
 std::vector<MeasuredLine> measured_lines(std::string_view benchmarks);

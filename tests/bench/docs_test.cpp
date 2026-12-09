@@ -2512,6 +2512,60 @@ TEST(Verdicts, RefusesANegatedVerdictWord) {
   }
 }
 
+// A line that speaks of a target's outcome in other words than its verdict words, "unmet", "short
+// of" or a fail form before the target, or that negates a verdict word earlier in its clause, is
+// refused: the reader would take it as no verdict, or as the verdict it negates. A fail form
+// that speaks of a check, a line with no verdict word, and a met or a missed line read as before.
+TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
+  for (const std::string_view words :
+       {"unmet", "Unmet", "met; the stretch unmet", "short of the bar", "met, SHORT OF the stretch",
+        "fails the target", "failed its target", "failing a target", "FAIL the target",
+        "fail, the target"}) {
+    DocsInputs in = judged_inputs();
+    state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << words;
+    EXPECT_TRUE(has(docs.error(), "words for a target's outcome that are no verdict word"))
+        << words << ": " << docs.error();
+  }
+  for (const std::string_view words :
+       {"not yet met", "never once met", "Not by much met", "met; not quite missing",
+        "met, not by much and never met"}) {
+    DocsInputs in = judged_inputs();
+    state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << words;
+    EXPECT_TRUE(has(docs.error(), "or after one earlier in its clause"))
+        << words << ": " << docs.error();
+  }
+  // A negation in an earlier clause, or a fail form of a check, is left.
+  for (const std::string_view words :
+       {"not by much, but met", "never twice; met", "not at once (met)",
+        "met. The first run failed; the slice fails the wing check",
+        "met. That file fails the rule on the bump term alone", "met; some pass, two FAIL",
+        "met, a short run", "met; it fails the targets' own check"}) {
+    DocsInputs in = judged_inputs();
+    state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
+    const auto docs = render_docs(in);
+    EXPECT_TRUE(docs.has_value()) << words << ": " << docs.error();
+  }
+  const auto read = [](std::string_view words) {
+    const std::vector<MeasuredLine> lines =
+        measured_lines("### T-1: x\n- Measured on `linux-zen1`: " + std::string(words) + "\n");
+    EXPECT_EQ(lines.size(), 1U) << words;
+    return lines.empty()
+               ? std::array{true, true, true, true}
+               : std::array{lines[0].met, lines[0].missed, lines[0].negated, lines[0].other_words};
+  };
+  EXPECT_EQ(read("1.4, below the bar."), (std::array{false, false, false, false}));
+  EXPECT_EQ(read("FAIL, so the registered check is missed."),
+            (std::array{false, true, false, false}));
+  EXPECT_EQ(read("2.18, met."), (std::array{true, false, false, false}));
+  EXPECT_EQ(read("3.0, missed."), (std::array{false, true, false, false}));
+  EXPECT_EQ(read("1.4, unmet."), (std::array{false, false, false, true}));
+  EXPECT_EQ(read("1.4, not yet met."), (std::array{true, false, true, false}));
+}
+
 // The pages check catches a weakened word reader only through the words the pages use today; this
 // holds both readers in ctest, the layer a developer runs first (docs/NOTES.md, "The verdict
 // readers and the fault runner's tests in ctest").
