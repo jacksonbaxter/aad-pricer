@@ -23987,6 +23987,177 @@
       "detect": "test",
       "reason": "\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome \\(",
       "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-colon",
+      "kind": "check",
+      "covers": "a \":\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\":\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;.!?()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-full-stop",
+      "kind": "check",
+      "covers": "a \".\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\".\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;:!?()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-exclamation",
+      "kind": "check",
+      "covers": "a \"!\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\"!\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;:.?()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-question",
+      "kind": "check",
+      "covers": "a \"?\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\"?\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;:.!()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-open-paren",
+      "kind": "check",
+      "covers": "a \"(\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\"(\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;:.!?)\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-close-paren",
+      "kind": "check",
+      "covers": "a \")\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "\")\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",;:.!?(\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-em-dash",
+      "kind": "check",
+      "covers": "an em dash ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "bug": "An en dash ends a clause in place of the em dash, so a line that negates a verdict word before an em dash and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "text.substr(at).starts_with(\"\\xE2\\x80\\x94\")",
+          "replace": "text.substr(at).starts_with(\"\\xE2\\x80\\x93\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-vectorised-no-registration",
+      "kind": "check",
+      "covers": "the note on a row whose loop the compiler's record shows says that record was made under no registration",
+      "bug": "The note cites the record and no longer says it was made under no registration.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "\"), made under no registration)\";",
+          "replace": "\"))\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-line-hand-cited",
+      "kind": "check",
+      "covers": "a folder's line says that no table the generator writes and no figure or verdict row it checks reads its other files, though a line written by hand may cite them",
+      "bug": "The line no longer says that a line written by hand may cite the files nothing the generator writes or checks reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         \", though a line written by hand may cite \" + it + \", and no time in \" + it +\n",
+          "replace": "         \", and no time in \" + it +\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

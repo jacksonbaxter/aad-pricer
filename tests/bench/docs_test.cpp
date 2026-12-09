@@ -2495,7 +2495,7 @@ TEST(Verdicts, MeasuredLinesFollowTheSectionsAndSkipFencedLines) {
 // so a verdict word just after "not" or "never" is refused, and the line must say met or missed.
 TEST(Verdicts, RefusesANegatedVerdictWord) {
   for (const std::string_view words : {"not met", "Not met", "never met", "not missed",
-                                       "never missing", "not, met", "NOT MEETING"}) {
+                                       "never missing", "not, met", "NOT MEETING", "not. Met"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2514,13 +2514,16 @@ TEST(Verdicts, RefusesANegatedVerdictWord) {
 
 // A line that speaks of a target's outcome in other words than its verdict words, "unmet", "short
 // of" or a fail form before the target, or that negates a verdict word earlier in its clause, is
-// refused: the reader would take it as no verdict, or as the verdict it negates. A fail form
-// that speaks of a check, a line with no verdict word, and a met or a missed line read as before.
+// refused: the reader would take it as no verdict, or as the verdict it negates. The end of a
+// clause or a sentence between the other words does not part them; each clause end parts a
+// verdict word from a negation in the clause before. A fail form that speaks of a check, a line
+// with no verdict word, and a met or a missed line read as before.
 TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
   for (const std::string_view words :
        {"unmet", "Unmet", "met; the stretch unmet", "short of the bar", "met, SHORT OF the stretch",
         "fails the target", "failed its target", "failing a target", "FAIL the target",
-        "fail, the target"}) {
+        "fail, the target", "met. The first run failed. The target is met",
+        "met; short. Of the stretch"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2530,7 +2533,9 @@ TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
   }
   for (const std::string_view words :
        {"not yet met", "never once met", "Not by much met", "met; not quite missing",
-        "met, not by much and never met"}) {
+        "met, not by much and never met", "done: not yet met", "done. Not yet met",
+        "done! Not yet met", "done? Not yet met", "done (not yet met)", "(done) not yet met",
+        "done \xE2\x80\x94 not yet met"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2543,7 +2548,9 @@ TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
        {"not by much, but met", "never twice; met", "not at once (met)",
         "met. The first run failed; the slice fails the wing check",
         "met. That file fails the rule on the bump term alone", "met; some pass, two FAIL",
-        "met, a short run", "met; it fails the targets' own check"}) {
+        "met, a short run", "met; it fails the targets' own check", "not by much: met",
+        "not by much. It is met", "not by much! It is met", "not by much? It is met",
+        "(not by much) met", "not by much \xE2\x80\x94 met"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2735,6 +2742,10 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
                   "\n(R5c): The row named `simd-math.philox-scalar` timed a loop that the "
                   "compiler vectorised 4 values wide"))
       << page;
+  EXPECT_TRUE(has(page,
+                  "([its record](results/r.txt), made under no registration), so it is not a "
+                  "scalar row."))
+      << page;
   EXPECT_TRUE(has(page, "\n(R5b): not timed through a per-value call")) << page;
   EXPECT_TRUE(has(page, "registered run [5. Again](docs/REGISTERED-RUNS.md#5-again)")) << page;
   EXPECT_TRUE(has(page, "| (R5a, R5b, R5c) |")) << page;
@@ -2769,6 +2780,10 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
   EXPECT_TRUE(has(scalar->results_md,
                   "timed a loop that the compiler did not vectorise in this "
                   "host's build"))
+      << scalar->results_md;
+  EXPECT_TRUE(has(scalar->results_md,
+                  "([its record](results/r.txt), made under no registration). It is measured "
+                  "again"))
       << scalar->results_md;
 }
 
@@ -3163,7 +3178,8 @@ TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
 }
 
 // A host folder's sentence names each file of it that the pages read, with what reads it, and
-// says that nothing reads the others; a file the tool has but takes nothing from is not named.
+// says that nothing the generator writes or checks reads the others, though a line written by
+// hand may cite them; a file the tool has but takes nothing from is not named.
 TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
   const auto with = [](std::size_t files) {
     DocsInputs in = remeasured_inputs();
@@ -3181,8 +3197,9 @@ TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
       has(docs->results_md,
           "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. The pages "
           "read 1 of them: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
-          "No table, figure or verdict reads the other 1, and no time in it is a published "
-          "timing; [docs/R.md](docs/R.md) explains them.\n"))
+          "No table the generator writes and no figure or verdict row it checks reads the "
+          "other 1, though a line written by hand may cite it, and no time in it is a "
+          "published timing; [docs/R.md](docs/R.md) explains them.\n"))
       << docs->results_md;
   const auto one = render_docs(with(1));
   ASSERT_TRUE(one.has_value()) << one.error();
@@ -3234,28 +3251,28 @@ TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
   };
   const auto docs = render_docs(with("t.txt"));
   ASSERT_TRUE(docs.has_value()) << docs.error();
-  EXPECT_TRUE(
-      has(docs->results_md,
-          "\n`" + at +
-              "` holds 3 files: the counter runs. The pages read 2 of them: "
-              "[s.txt](" +
-              at +
-              "s.txt), for 3 figures of [WRITEUP.md](WRITEUP.md); "
-              "[t.txt](" +
-              at +
-              "t.txt), for 1 figure of [README.md](README.md). No table, "
-              "figure or verdict reads the other 1, and no time in it is a published timing; "
-              "[docs/R.md](docs/R.md) explains them.\n"))
+  EXPECT_TRUE(has(docs->results_md,
+                  "\n`" + at +
+                      "` holds 3 files: the counter runs. The pages read 2 of them: "
+                      "[s.txt](" +
+                      at +
+                      "s.txt), for 3 figures of [WRITEUP.md](WRITEUP.md); "
+                      "[t.txt](" +
+                      at +
+                      "t.txt), for 1 figure of [README.md](README.md). No table the generator "
+                      "writes and no figure or verdict row it checks reads the other 1, though a "
+                      "line written by hand may cite it, and no time in it is a published timing; "
+                      "[docs/R.md](docs/R.md) explains them.\n"))
       << docs->results_md;
   const auto repointed = render_docs(with("s.txt"));
   ASSERT_TRUE(repointed.has_value()) << repointed.error();
-  EXPECT_TRUE(
-      has(repointed->results_md,
-          "The pages read 1 of them: [s.txt](" + at +
-              "s.txt), for 1 figure of "
-              "[README.md](README.md), and 3 figures of [WRITEUP.md](WRITEUP.md). No table, "
-              "figure or verdict reads the other 2, and no time in them is a published "
-              "timing;"))
+  EXPECT_TRUE(has(repointed->results_md,
+                  "The pages read 1 of them: [s.txt](" + at +
+                      "s.txt), for 1 figure of "
+                      "[README.md](README.md), and 3 figures of [WRITEUP.md](WRITEUP.md). No table "
+                      "the generator writes and no figure or verdict row it checks reads the other "
+                      "2, though a line written by hand may cite them, and no time in them is a "
+                      "published timing;"))
       << repointed->results_md;
 
   DocsInputs none = with("t.txt");
@@ -3263,7 +3280,9 @@ TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
   const auto unread = render_docs(none);
   ASSERT_TRUE(unread.has_value()) << unread.error();
   EXPECT_TRUE(has(unread->results_md,
-                  "the counter runs. No table, figure or verdict on these pages reads them"))
+                  "the counter runs. No table the generator writes and no figure or verdict "
+                  "row it checks reads them, though a line written by hand may cite them, "
+                  "and no time in them is a published timing;"))
       << unread->results_md;
   none.writeup_figures = "page,line,text\n";
   const auto refused = render_docs(none);

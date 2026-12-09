@@ -726,8 +726,9 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
                       "RNG-1 to, and the figures beside the rows that cite the run's files; "
                       "[unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
                       "unit-vectorisation-pricer-1.txt), for the paragraph on the second build, "
-                      "and the line on each of its rows. No table, figure or verdict reads the "
-                      "other 1, and no time in it is a published timing; "
+                      "and the line on each of its rows. No table the generator writes and no "
+                      "figure or verdict row it checks reads the other 1, though a line "
+                      "written by hand may cite it, and no time in it is a published timing; "
                       "[docs/RUNS.md](docs/RUNS.md) explains them.\n"),
             std::string::npos)
       << page;
@@ -850,8 +851,9 @@ TEST(Table, DocsReadsTheWriteupFiguresTable) {
   EXPECT_TRUE(
       page.contains("The pages read 1 of them: "
                     "[summary.txt](results/linux-zen1/counters/summary.txt), for 1 figure "
-                    "of [WRITEUP.md](WRITEUP.md). No table, figure or verdict reads the "
-                    "other 1,"))
+                    "of [WRITEUP.md](WRITEUP.md). No table the generator writes and no "
+                    "figure or verdict row it checks reads the other 1, though a line "
+                    "written by hand may cite it,"))
       << page;
   std::ofstream(repo / "results" / "writeup-figures.csv") << "page,line\n";
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
@@ -911,8 +913,9 @@ TEST(Table, DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds) {
   const std::string after = slurp(repo / "RESULTS.md");
   const std::string line =
       "\n`results/linux-zen1/counters/` holds 3 files: wrapped runs and their 2 plain twins. No "
-      "table, figure or verdict on these pages reads them, and no time in them is a published "
-      "timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n";
+      "table the generator writes and no figure or verdict row it checks reads them, though a "
+      "line written by hand may cite them, and no time in them is a published timing; "
+      "[docs/RUNS.md](docs/RUNS.md) explains them.\n";
   const std::size_t at = after.find(line);
   ASSERT_NE(at, std::string::npos) << after;
   // Above the inventory, which counts the line's numbers too, nothing else changes.

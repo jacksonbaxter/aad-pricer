@@ -2747,12 +2747,20 @@ std::map<std::string, std::string, std::less<>> host_workload_notes(
   return notes;
 }
 
+// That no table the generator writes and no figure or verdict row it checks reads `what`, though
+// a line written by hand may cite it, and that no time in it is a published timing.
+std::string unread_words(const std::string& what, bool one) {
+  const std::string it = one ? "it" : "them";
+  return " No table the generator writes and no figure or verdict row it checks reads " + what +
+         ", though a line written by hand may cite " + it + ", and no time in " + it +
+         " is a published timing; ";
+}
+
 // What a folder's line says of the files the pages read: each with its link and what reads it
-// (`read`), and of the `others` that nothing reads, that no time in them is a published timing.
+// (`read`), and of the `others`, that nothing the generator writes or checks reads them.
 std::string read_clause(const std::vector<std::string>& read, std::size_t others) {
   if (read.empty()) {
-    return " No table, figure or verdict on these pages reads them, and no time in them is a "
-           "published timing; ";
+    return unread_words("them", false);
   }
   std::string out = " The pages read " +
                     (others == 0 ? std::string(read.size() == 1 ? "it" : "every one of them")
@@ -2765,14 +2773,12 @@ std::string read_clause(const std::vector<std::string>& read, std::size_t others
   if (others == 0) {
     return out + " ";
   }
-  return out + " No table, figure or verdict reads the other " + std::to_string(others) +
-         (others == 1 ? ", and no time in it is a published timing; "
-                      : ", and no time in them is a published timing; ");
+  return out + unread_words("the other " + std::to_string(others), others == 1);
 }
 
 // One line per folder of a host: what it holds; each of its files the pages read, with what reads
-// it (`reads`: every file the pages take words or figures from, by path); that nothing here
-// reads the others; and where it is explained.
+// it (`reads`: every file the pages take words or figures from, by path); that nothing the
+// generator writes or checks reads the others; and where it is explained.
 std::string folders_note(std::string_view label, const HostFiles& host, const FileReads& reads) {
   std::string out;
   for (const FolderNote& folder : host.folders) {
@@ -3403,7 +3409,7 @@ std::expected<std::string, std::string> vectorised_words(const DocsInputs& input
     out += "The row named `" + name + "` timed a loop that the compiler ";
     out += *vectorised == "yes" ? "vectorised " + *width + " values wide" : "did not vectorise";
     out += " in this host's build at `" + short_commit(commit) + "` ([its record](" + rule.reads +
-           "))";
+           "), made under no registration)";
     out += *vectorised == "yes" ? ", so it is not a scalar row." : ".";
   }
   return out + " It is measured again under " + std::string(registration) +
@@ -7976,7 +7982,12 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "or \"short of\"; a line where fail, fails, failed or failing has \"the target\", \"its "
       "target\" or \"a target\" as its next words; and a line where a verdict word has "
       "\"not\" or \"never\" as the word before it or earlier in its clause (a clause ends at "
-      "any of , ; : . ! ? ( ) and at an em dash). A line that says \"not counted\" is read for "
+      "any of , ; : . ! ? ( ) and at an em dash). These are whole words (\"unmetered\" is not "
+      "\"unmet\"), read in any letter case: a word is a run of the letters a to z, and anything "
+      "else, such as a space, punctuation, a digit or a hyphen, may stand between two of them. "
+      "The end of a clause or of a sentence between them does not part them either; it parts a "
+      "verdict word only from a \"not\" or \"never\" further back, not from one that is the "
+      "word before it. A line that says \"not counted\" is read for "
       "none of these words. Any other wording of a target's outcome is not recognised, so a "
       "\"Measured\" line states its verdict with met or missed. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "

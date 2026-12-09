@@ -417,6 +417,11 @@ sentence stood in
 `RESULTS.md` in every commit of `main` from the commits the three lines above name (2026-12-02)
 up to this correction, committed 2026-12-09 (both dates UTC).
 
+*Narrowed on 2026-12-09:* the line now says that of the tables the generator writes and of the
+figure and verdict rows it checks, and that a line written by hand may cite the others, as
+B17's Status line in `BENCHMARKS.md` cites the two unit records of `results/linux-zen1/records/`
+and a sentence of `WRITEUP.md` cites that of the AAD workloads' unit.
+
 ## A test that failed once in the hosted CI
 
 ### The fault runner's own test found no row in the macOS sanitizer job at 7ad6845
