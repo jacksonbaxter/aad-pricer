@@ -8,8 +8,12 @@
 # cites the file; the form's words stand once under each table with marked rows. The forms: call,
 # rows timed through a function pointer, one call a value, with registered run 1's figures read
 # from the summary named in reads where the host has one; other, the rest of the binary's rows;
-# vectorised, a row whose loop the compiler's record, named in reads, says of. registration is
-# the heading in docs/REGISTERED-RUNS.md that measures the rows again, the rest of the line.
+# vectorised, a row whose loop the compiler's record, named in reads, says of; replaced, the one
+# row of a host whose new files are placed, in place of its rows of the other forms: names "*",
+# reads "-", and the host's files of the binary at the measured commit are all in
+# results/<host>/replaced/, which holds nothing else, while the host's page says so once.
+# registration is the heading in docs/REGISTERED-RUNS.md that measures the rows again, the rest
+# of the line.
 host,form,source,names,reads,registration
 linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar simd-math.log-scalar simd-math.inverse-normal-scalar simd-math.normal-cdf-scalar,results/linux-zen1/iteration/simd-call-summary.txt,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
 linux-zen1,vectorised,bench/simd_bench.cpp,simd-math.philox-scalar,results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)

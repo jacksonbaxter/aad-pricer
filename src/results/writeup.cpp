@@ -461,9 +461,11 @@ std::vector<std::pair<std::size_t, std::string_view>> hand_lines(std::string_vie
 }
 
 // A text with its <!-- --> comments and {{slot:...}} / {{check:...}} markers made spaces and
-// each [text](target) left as its text: what a reader reads.
+// each [text](target) that is a link as a reader sees one (shown_link) left as its text: what a
+// reader reads. In a code span, or after an escaped "\[", the text is read as it stands.
 std::string readable(std::string_view text) {
   std::string out;
+  bool code = false;
   std::size_t at = 0;
   while (at < text.size()) {
     const std::string_view rest = text.substr(at);
@@ -481,17 +483,16 @@ std::string readable(std::string_view text) {
       continue;
     }
     if (text[at] == '[') {
-      const std::size_t close = text.find(']', at + 1);
-      const std::size_t target_end =
-          close == std::string_view::npos || close + 1 >= text.size() || text[close + 1] != '('
-              ? std::string_view::npos
-              : text.find(')', close + 2);
+      const InlineLink link = shown_link(text, at, code, true);
+      const std::size_t close = link.close;
+      const std::size_t target_end = link.end;
       if (target_end != std::string_view::npos) {
         out += text.substr(at + 1, close - at - 1);
         at = target_end + 1;
         continue;
       }
     }
+    code = code != (text[at] == '`');
     out += text[at];
     ++at;
   }
@@ -604,14 +605,22 @@ std::string as_written(double value, std::string_view text) {
   return out;
 }
 
-std::expected<double, std::string> mean_ns(const ResultsFile& file, std::string_view name) {
+std::expected<JsonValue, std::string> benchmark_json(const ResultsFile& file) {
   const ResultsSection* section = file.section(kBenchmarkSection);
   if (section == nullptr) {
     return std::unexpected(std::string("the file has no benchmark JSON"));
   }
-  const auto json = parse_json(section->body);
+  auto json = parse_json(section->body);
   if (!json) {
     return std::unexpected("benchmark JSON: " + json.error());
+  }
+  return json;
+}
+
+std::expected<double, std::string> mean_ns(const ResultsFile& file, std::string_view name) {
+  const auto json = benchmark_json(file);
+  if (!json) {
+    return std::unexpected(json.error());
   }
   const auto mean = benchmark_mean_time(*json, name);
   if (!mean) {
@@ -667,6 +676,27 @@ std::expected<std::string, std::string> workload_field(const ResultsFile& file,
   return std::string();
 }
 
+// What a cell or field figure's file says, as text: a number rounded as `text` is written, or a
+// value to match as it is.
+std::expected<std::string, std::string> recorded_figure(const Figure& f, const ResultsFile& file,
+                                                        const std::vector<std::string>& parts) {
+  std::expected<std::string, std::string> value;
+  if (f.kind == "cell" && parts.size() == 3) {
+    value = report_cell(file, parts);
+  } else if (f.kind == "field" && parts.size() == 1) {
+    value = std::string(file.value(parts[0]).value_or(""));
+  } else if (f.kind == "field" && parts.size() == 2) {
+    value = workload_field(file, parts);
+  } else {
+    return std::unexpected("cells " + f.cells + " do not fit the kind " + f.kind);
+  }
+  if (!value || value->empty()) {
+    return std::unexpected(value ? "no value for " + f.cells : value.error());
+  }
+  const auto n = number(*value);
+  return n ? as_written(*n, f.text) : *value;
+}
+
 // What a figure's file says, as text: a number rounded as `text` is written, or a value to
 // match as it is.
 std::expected<std::string, std::string> read_figure(const Figure& f, const ResultsFile& file) {
@@ -686,25 +716,104 @@ std::expected<std::string, std::string> read_figure(const Figure& f, const Resul
     }
     return as_written(*a / 1e6, f.text);
   }
-  std::expected<std::string, std::string> value;
-  if (f.kind == "cell" && parts.size() == 3) {
-    value = report_cell(file, parts);
-  } else if (f.kind == "field" && parts.size() == 1) {
-    value = std::string(file.value(parts[0]).value_or(""));
-  } else if (f.kind == "field" && parts.size() == 2) {
-    value = workload_field(file, parts);
-  } else {
-    return std::unexpected("cells " + f.cells + " do not fit the kind " + f.kind);
+  if (f.kind == "cv" && parts.size() == 1) {
+    const auto json = benchmark_json(file);
+    const auto cv =
+        json.and_then([&parts](const JsonValue& j) { return benchmark_cv(j, parts[0]); });
+    if (!cv) {
+      return std::unexpected(cv.error());
+    }
+    if (!cv->has_value()) {
+      return std::unexpected(parts[0] + " has no cv aggregate");
+    }
+    return as_written(**cv * 100.0, f.text);
   }
-  if (!value || value->empty()) {
-    return std::unexpected(value ? "no value for " + f.cells : value.error());
-  }
-  const auto n = number(*value);
-  return n ? as_written(*n, f.text) : *value;
+  return recorded_figure(f, file, parts);
 }
 
-std::expected<std::vector<Figure>, std::string> read_figures(std::string_view text) {
-  auto table = read_table(text, kFiguresHeader, "results/writeup-figures.csv");
+// The mark "(unsteady, cv X.X%)" of each row a ratio or time_ms figure reads whose cv in the file
+// is at or above kUnsteadyCv, each mark once; none for another kind.
+std::expected<std::vector<std::string>, std::string> unsteady_marks(const Figure& f,
+                                                                    const ResultsFile& file) {
+  std::vector<std::string> out;
+  if (f.kind != "ratio" && f.kind != "time_ms") {
+    return out;
+  }
+  const auto json = benchmark_json(file);
+  if (!json) {
+    return std::unexpected(json.error());
+  }
+  for (const std::string& name : parts_of(f.cells)) {
+    const auto cv = benchmark_cv(*json, name);
+    if (!cv) {
+      return std::unexpected(cv.error());
+    }
+    const std::string words = unsteady_words(*cv);
+    if (!words.empty() && std::ranges::find(out, "(" + words + ")") == out.end()) {
+      out.push_back("(" + words + ")");
+    }
+  }
+  return out;
+}
+
+constexpr std::string_view kMarkOpen = "(unsteady, cv ";
+
+// Whether `text` at `at` of `line` is a number of its own: no letter, digit or '.' before it, and
+// after it no letter or digit, nor a '.' or ',' followed by a digit.
+bool whole_number_at(std::string_view line, std::size_t at, std::size_t size) {
+  const std::size_t end = at + size;
+  const bool before = at > 0 && (is_word_char(line[at - 1]) || line[at - 1] == '.');
+  const bool digit_after = end + 1 < line.size() && line[end + 1] >= '0' && line[end + 1] <= '9';
+  const bool after = end < line.size() && (is_word_char(line[end]) ||
+                                           ((line[end] == '.' || line[end] == ',') && digit_after));
+  return !before && !after;
+}
+
+// The marks "(unsteady, cv ...)" that follow one another from `at` of `line`, spaces between.
+std::vector<std::string_view> marks_from(std::string_view line, std::size_t at) {
+  std::vector<std::string_view> out;
+  while (at < line.size() && line.substr(at).starts_with(kMarkOpen)) {
+    const std::size_t close = line.find(')', at);
+    if (close == std::string_view::npos) {
+      break;
+    }
+    out.push_back(line.substr(at, close + 1 - at));
+    at = line.find_first_not_of(' ', close + 1);
+  }
+  return out;
+}
+
+// What the figure `text` lacks on `line` to carry `marks`: at each place the line gives it as a
+// number of its own, it is followed by words that hold no other number, then by marks that
+// follow one another with spaces between, `marks` among them. Empty if every place carries every
+// mark, or if `marks` is empty.
+std::string missing_mark(std::string_view line, std::string_view text,
+                         const std::vector<std::string>& marks) {
+  bool placed = false;
+  for (std::size_t at = line.find(text); !marks.empty() && at != std::string_view::npos;
+       at = line.find(text, at + 1)) {
+    if (!whole_number_at(line, at, text.size())) {
+      continue;
+    }
+    placed = true;
+    const std::size_t after = at + text.size();
+    const std::size_t open = line.find(kMarkOpen, after);
+    const std::vector<std::string_view> given =
+        open == std::string_view::npos || !numbers_of(line.substr(after, open - after)).empty()
+            ? std::vector<std::string_view>{}
+            : marks_from(line, open);
+    for (const std::string& mark : marks) {
+      if (std::ranges::find(given, std::string_view(mark)) == given.end()) {
+        return "the mark " + mark + " after it, with no other number between";
+      }
+    }
+  }
+  return placed || marks.empty() ? std::string() : std::string("as a number of its own");
+}
+
+std::expected<std::vector<Figure>, std::string> read_figures(
+    std::string_view text, std::string_view path = "results/writeup-figures.csv") {
+  auto table = read_table(text, kFiguresHeader, path);
   if (!table) {
     return std::unexpected(table.error());
   }
@@ -712,8 +821,8 @@ std::expected<std::vector<Figure>, std::string> read_figures(std::string_view te
   for (const auto& [row, f] : table->rows) {
     const auto line = number(f[1]);
     if (!line || *line < 1 || *line != std::floor(*line)) {
-      return std::unexpected("results/writeup-figures.csv: line " + std::to_string(row) +
-                             ": the line " + f[1] + " is not a line number");
+      return std::unexpected(std::string(path) + ": line " + std::to_string(row) + ": the line " +
+                             f[1] + " is not a line number");
     }
     out.push_back({.row = row,
                    .page = f[0],
@@ -727,8 +836,9 @@ std::expected<std::vector<Figure>, std::string> read_figures(std::string_view te
 }
 
 // Each figure's value against the file it names, or its reason if it is a literal.
-std::expected<void, std::string> check_figure_value(const Figure& f, const WriteupInputs& inputs,
-                                                    const std::string& where) {
+std::expected<void, std::string> check_figure_value(
+    const Figure& f, std::string_view benchmarks,
+    const std::map<std::string, std::string, std::less<>>& files, const std::string& where) {
   if (f.kind == "literal") {
     if (!f.file.empty() || f.cells.empty()) {
       return std::unexpected(where + "a literal names no file and says why in its cells");
@@ -736,7 +846,7 @@ std::expected<void, std::string> check_figure_value(const Figure& f, const Write
     return {};
   }
   if (f.kind == "heading") {
-    const auto heading = target_heading(inputs.benchmarks, f.cells);
+    const auto heading = target_heading(benchmarks, f.cells);
     const auto said = heading ? numbers_of(*heading) : std::vector<std::string>{};
     if (f.file != "BENCHMARKS.md" || std::ranges::find(said, f.text) == said.end()) {
       return std::unexpected(where + f.text + " is not a number of the heading of " + f.cells +
@@ -744,8 +854,8 @@ std::expected<void, std::string> check_figure_value(const Figure& f, const Write
     }
     return {};
   }
-  const auto text = inputs.files.find(f.file);
-  if (text == inputs.files.end()) {
+  const auto text = files.find(f.file);
+  if (text == files.end()) {
     return std::unexpected(where + f.file + " is not a results file of the tree");
   }
   const auto file = parse_results_file(text->second);
@@ -762,21 +872,39 @@ std::expected<void, std::string> check_figure_value(const Figure& f, const Write
   return {};
 }
 
-// Every number of a checked line is in the text of a row for that line, every row's text is on
-// its line, and each row reads as written from what it names.
-std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
-  const auto figures = read_figures(inputs.figures);
-  if (!figures) {
-    return std::unexpected(figures.error());
+// A ratio or time_ms figure (check_figure_value has read it) that reads the times of an unsteady
+// row carries the row's mark on `line`, its line as a reader reads it (missing_mark).
+std::expected<void, std::string> check_marked(
+    const Figure& f, const std::map<std::string, std::string, std::less<>>& files,
+    const std::string& where, std::string_view line) {
+  const auto text = files.find(f.file);
+  if ((f.kind != "ratio" && f.kind != "time_ms") || text == files.end()) {
+    return {};
   }
-  const PageLines lines = page_lines(inputs);
+  const auto marks = parse_results_file(text->second).and_then([&f](const ResultsFile& file) {
+    return unsteady_marks(f, file);
+  });
+  if (!marks) {
+    return std::unexpected(where + f.file + ": " + marks.error());
+  }
+  if (const std::string missing = missing_mark(line, f.text, *marks); !missing.empty()) {
+    return std::unexpected(where + f.text + " reads an unsteady row of " + f.file + ", and line " +
+                           std::to_string(f.line) + " of " + f.page + " does not give it " +
+                           missing);
+  }
+  return {};
+}
+
+// Every number of a checked line (README.md's aside) is in the text of a row for that line.
+std::expected<void, std::string> check_lines_covered(const std::vector<Figure>& figures,
+                                                     const PageLines& lines) {
   for (const auto& [page, by_line] : lines) {
     if (page == "README.md") {
       continue;  // its figures are checked where a row names them; its other numbers are not
     }
     for (const auto& [number, text] : by_line) {
       for (const std::string& n : numbers_of(readable(text))) {
-        const bool covered = std::ranges::any_of(*figures, [&](const Figure& f) {
+        const bool covered = std::ranges::any_of(figures, [&](const Figure& f) {
           const auto said = numbers_of(f.text);
           return f.page == page && f.line == number && std::ranges::find(said, n) != said.end();
         });
@@ -792,6 +920,20 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
       }
     }
   }
+  return {};
+}
+
+// Every number of a checked line is in the text of a row for that line, every row's text is on
+// its line, and each row reads as written from what it names.
+std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
+  const auto figures = read_figures(inputs.figures);
+  if (!figures) {
+    return std::unexpected(figures.error());
+  }
+  const PageLines lines = page_lines(inputs);
+  if (auto covered = check_lines_covered(*figures, lines); !covered) {
+    return covered;
+  }
   for (const Figure& f : *figures) {
     const std::string where = "results/writeup-figures.csv: line " + std::to_string(f.row) + ": ";
     const auto page = lines.find(f.page);
@@ -805,14 +947,115 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
       return std::unexpected(where + "\"" + f.text + "\" is not on line " + std::to_string(f.line) +
                              " of " + f.page);
     }
-    if (auto value = check_figure_value(f, inputs, where); !value) {
+    if (auto value = check_figure_value(f, inputs.benchmarks, inputs.files, where); !value) {
       return value;
+    }
+    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); !marked) {
+      return marked;
     }
   }
   return {};
 }
 
 }  // namespace
+
+InlineLink inline_link(std::string_view text, std::size_t at, bool spaces) {
+  const std::size_t close = text.find(']', at + 1);
+  if (close == std::string_view::npos || !text.substr(close).starts_with("](")) {
+    return {};
+  }
+  const std::size_t end = text.find(')', close + 2);
+  if (end == std::string_view::npos ||
+      (!spaces && text.substr(close + 2, end - close - 2).contains(' '))) {
+    return {};
+  }
+  return {.close = close, .end = end};
+}
+
+namespace {
+
+// Whether a link (inline_link) opened at `at` is outside every code span of `text`: its "]" closes
+// no span it opened, and from that "]" to the end of its destination there is no backtick.
+bool link_outside_code(std::string_view text, std::size_t at, const InlineLink& link) {
+  return std::ranges::count(text.substr(at, link.close - at), '`') % 2 == 0 &&
+         !text.substr(link.close, link.end - link.close).contains('`');
+}
+
+}  // namespace
+
+InlineLink shown_link(std::string_view text, std::size_t at, bool code, bool spaces) {
+  const bool escaped = at > 0 && text[at - 1] == '\\';
+  const bool opens = !code && !escaped && text[at] == '[';
+  const InlineLink link = opens ? inline_link(text, at, spaces) : InlineLink{};
+  if (link.end == std::string_view::npos || !link_outside_code(text, at, link)) {
+    return {};
+  }
+  return link;
+}
+
+std::expected<FigureCounts, std::string> check_page_figures(
+    const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
+    std::string_view benchmarks) {
+  const auto figures = read_figures(in.csv, in.csv_path);
+  if (!figures) {
+    return std::unexpected(figures.error());
+  }
+  for (const auto& [number, text] : in.lines) {
+    for (const std::string& n : numbers_of(readable(text))) {
+      const bool in_a_row = std::ranges::any_of(*figures, [&](const Figure& f) {
+        const auto said = numbers_of(f.text);
+        return f.line == number && std::ranges::find(said, n) != said.end();
+      });
+      if (!in_a_row) {
+        return std::unexpected(in.page + ": line " + std::to_string(number) + ": " + n +
+                               " is in no row of " + in.csv_path + " for that line");
+      }
+    }
+  }
+  FigureCounts counts;
+  for (const Figure& f : *figures) {
+    const std::string where = in.csv_path + ": line " + std::to_string(f.row) + ": ";
+    const auto line = in.lines.find(f.line);
+    if (f.page != in.page || line == in.lines.end()) {
+      return std::unexpected(where + f.page + " line " + std::to_string(f.line) +
+                             " is not a line this table covers");
+    }
+    if (f.text.empty() || !readable(line->second).contains(f.text)) {
+      return std::unexpected(where + "\"" + f.text + "\" is not on line " + std::to_string(f.line) +
+                             " of " + f.page);
+    }
+    if (auto value = check_figure_value(f, benchmarks, files, where); !value) {
+      return std::unexpected(value.error());
+    }
+    if (auto marked = check_marked(f, files, where, readable(line->second)); !marked) {
+      return std::unexpected(marked.error());
+    }
+    (f.kind == "literal" ? counts.literal : counts.read) += count_numbers(f.text);
+  }
+  return counts;
+}
+
+std::multimap<std::size_t, std::string> cv_marks(
+    std::string_view csv, std::string_view page,
+    const std::map<std::string, std::string, std::less<>>& files) {
+  std::multimap<std::size_t, std::string> out;
+  const auto figures = read_figures(csv);
+  for (const Figure& f : figures ? *figures : std::vector<Figure>{}) {
+    const auto text = files.find(f.file);
+    if (f.kind != "cv" || f.page != page || text == files.end()) {
+      continue;
+    }
+    const auto cv =
+        parse_results_file(text->second)
+            .and_then(benchmark_json)
+            .and_then([&f](const JsonValue& json) { return benchmark_cv(json, f.cells); });
+    const std::string words = cv ? unsteady_words(*cv) : std::string();
+    if (!words.empty() && words == std::string(kMarkOpen.substr(1)) + f.text + "%") {
+      out.emplace(f.line, "(" + words + ")");
+    }
+  }
+  return out;
+}
 
 std::size_t word_count(std::string_view text) {
   const std::string plain = readable(text);

@@ -35,6 +35,9 @@ struct TableOptions {
   // "(R5a)", and the words of the marks, under the benchmark table and before any AAD table.
   std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>> row_marks;
   std::string benchmark_note;
+  // Words after the benchmark name of each row named here, by file and benchmark name, after a
+  // comma and before any mark: "simd-european.scalar, as built".
+  std::vector<std::pair<ResultsFile, std::map<std::string, std::string, std::less<>>>> row_words;
 };
 
 using RowMarks =
@@ -62,6 +65,19 @@ std::expected<std::string, std::string> render_tables(std::span<const ResultsFil
 // several runs with no mean aggregate.
 std::expected<std::string, std::string> benchmark_mean_time(const JsonValue& root,
                                                             std::string_view name);
+
+// A timing row is unsteady when Google Benchmark's cv of its real time (the "cv" aggregate, a
+// fraction of the mean) is at or above this. The line was set after the published rows were
+// seen. It is a display rule: a mark withdraws no row and changes no verdict.
+inline constexpr double kUnsteadyCv = 0.05;
+
+// The cv aggregate of `name`'s real time, or none if the run wrote none (one repetition).
+// Refuses a cv that is not a number, and two cv aggregates.
+std::expected<std::optional<double>, std::string> benchmark_cv(const JsonValue& root,
+                                                               std::string_view name);
+
+// "unsteady, cv 13.8%" for a cv at or above kUnsteadyCv; empty for a steady row or none.
+std::string unsteady_words(std::optional<double> cv);
 
 }  // namespace aadp::results
 

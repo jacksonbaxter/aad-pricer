@@ -50,10 +50,16 @@ inline constexpr std::size_t kMaxWords = 4000;
 //   cell     "<report table>;<row key>;<column>": the cell as the file holds it
 //   field    "<header key>", or "<aad workload>;<key>": the value as the file holds it
 //   heading  file BENCHMARKS.md, cells a target id: a number of that target's heading
+//   cv       "<benchmark>": its cv aggregate (Google Benchmark's coefficient of variation of
+//            its real time), in percent
 //   literal  no file; `cells` says why the number is not read from one (a year, a count of
 //            the page's own rows, a figure of another author)
 // A computed value is rounded to the decimals `text` has, with its thousands commas if it has
-// them, and must then read as `text`. A file may be under a folder of a host's directory.
+// them, and must then read as `text`. A file may be under a folder of a host's directory. A
+// ratio or time_ms figure that reads a row whose cv is at or above kUnsteadyCv carries that row's
+// mark "(unsteady, cv X.X%)" (results/table.hpp) at each place its line gives it as a number of
+// its own: after it, with no other number between, the marks of the rows it reads following one
+// another.
 struct WriteupInputs {
   std::string page;        // WRITEUP.md
   std::string why;         // results/missed-why.csv
@@ -68,6 +74,54 @@ struct WriteupInputs {
   // including the folders under a host that the pages do not read).
   std::map<std::string, std::string, std::less<>> files;
 };
+
+// One page's figures in a table of results/writeup-figures.csv's schema and kinds: the table's
+// text and path, the page its rows are of, and the lines it covers (number from 1 -> text).
+struct PageFigures {
+  std::string csv;
+  std::string csv_path;
+  std::string page;
+  std::map<std::size_t, std::string> lines;
+};
+
+// Every number of each covered line is in the text of a row for that line; each row is of the
+// page and of a covered line, its text is on that line, and it reads as written from what it
+// names (`files`, by path from the root; `benchmarks` for the kind heading), or is a literal with
+// its reason. Returns how many numbers the rows read and how many the literal rows give.
+struct FigureCounts {
+  std::size_t read = 0;
+  std::size_t literal = 0;
+};
+
+// An inline link whose text opens at `at` ('['): `close`, the first ']' after it, which "("
+// follows, and `end`, the next ')', which ends the link's destination, holding no space unless
+// `spaces`. Both are npos where `at` opens no such link. A destination is read neither for
+// numbers nor for words (spaces or not), nor, in a covered section of BENCHMARKS.md, for a host's
+// label (with no space).
+struct InlineLink {
+  std::size_t close = std::string_view::npos;
+  std::size_t end = std::string_view::npos;
+};
+
+InlineLink inline_link(std::string_view text, std::size_t at, bool spaces);
+
+// The inline link (inline_link) at `at` as a reader sees one, or npos both: none where `code` (`at`
+// is in a code span: an odd number of backticks before it), where the '[' is escaped ("\\["), or
+// where the link's "]" closes a code span opened in its text or its destination holds a backtick.
+// Both the figures' reading (readable) and the host labels' (BENCHMARKS.md's covered sections)
+// skip only such a link's destination.
+InlineLink shown_link(std::string_view text, std::size_t at, bool code, bool spaces);
+
+std::expected<FigureCounts, std::string> check_page_figures(
+    const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
+    std::string_view benchmarks);
+
+// The marks "(unsteady, cv X.X%)" that the `cv` rows of a figures table (`csv`) hold on `page`,
+// by line: for each such row whose text is the cv its file gives its row, at or above
+// kUnsteadyCv, as the mark writes it, that mark. A row that does not read so holds none.
+std::multimap<std::size_t, std::string> cv_marks(
+    std::string_view csv, std::string_view page,
+    const std::map<std::string, std::string, std::less<>>& files);
 
 // The readable words of the page: prose outside tables, markers, comments and slots; headings;
 // the why cells; the group paragraphs. A word is a whitespace token with a letter or a digit,

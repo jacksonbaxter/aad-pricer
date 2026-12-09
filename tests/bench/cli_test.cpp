@@ -501,10 +501,13 @@ TEST(Table, DocsWritesTheFaultCountAndHoldsIt) {
       << readme;
   ASSERT_EQ(run(docs_command(repo, "--check", dir)), 0) << slurp(dir / "err.txt");
 
+  // Only the count differs: the message names the count, not the headline.
   readme.replace(readme.find("There are 2 faults"), 18, "There are 3 faults");
   std::ofstream(repo / "README.md") << readme;
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
-  expect_reason(dir, "README.md headline differs from a fresh generation");
+  expect_reason(dir, "README.md fault count differs from a fresh generation");
+  EXPECT_EQ(slurp(dir / "err.txt").find("README.md headline"), std::string::npos)
+      << slurp(dir / "err.txt");
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
 
   std::ofstream(repo / "faults" / "manifest.json")
@@ -633,6 +636,202 @@ TEST(Table, DocsReadsTheRemeasureNotesAndWhatTheyRead) {
   expect_reason(dir, "scripts/measured_sources.csv is missing");
 }
 
+// A file of the corrected SIMD bench timing simd-european.scalar alone, of the build `flags`.
+std::string corrected_simd_file(std::string_view flags, std::string_view started) {
+  results::ResultsFile file = stamped_file("linux-zen1");
+  set_field(file, "claim", "result");
+  for (const std::string_view key :
+       {"simd_lane_widths_timed", "simd_lane_ceiling", "simd_check", "simd_scalar_forms"}) {
+    set_field(file, key, "1");
+  }
+  set_field(file, "cxx_flags", flags);
+  set_field(file, "run_started_at", started);
+  for (results::ResultsSection& s : file.sections) {
+    if (s.name == "benchmark_json") {
+      s.body =
+          "{\n  \"context\": {\"date\": \"2026-01-03T00:00:00+00:00\"},\n  \"benchmarks\": "
+          "[{\"run_name\": \"simd-european.scalar/manual_time\", \"aggregate_name\": \"mean\", "
+          "\"time_unit\": \"ns\", \"real_time\": 100}]\n}\n";
+    } else if (s.name.starts_with("histogram_")) {
+      s.name = "histogram_simd-european.scalar";
+    }
+  }
+  return text_of(file);
+}
+
+// The step record and the record of the second build's pricer unit are read from the host's
+// records/ folder, whose other files are not.
+TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const fs::path host = repo / "results" / "linux-zen1";
+  std::ofstream(host / "p1.txt") << corrected_simd_file("-O3", "2026-01-02T03:04:07Z");
+  std::ofstream(host / "p2.txt") << corrected_simd_file("-O3 -fno-vectorize -fno-slp-vectorize",
+                                                        "2026-01-02T03:04:08Z");
+  std::ofstream(repo / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,3,the one run,nothing stopped\n";
+  std::ofstream(repo / "results" / "folders.csv")
+      << "folder,what,explained\nrecords,the run's records,docs/RUNS.md\n";
+  fs::create_directories(host / "records");
+  const std::string sha(64, 'b');
+  const std::string commit(kCommit);
+  const std::string table = "\ntype table\ntitle A table\ntargets none\ntiming no\nuses_chain no\n";
+  const std::string first(64, 'a');
+  std::ofstream(host / "records" / "simd-rerun-steps-1.txt")
+      << "aadp-results 1\nrecord: simd-rerun-steps 1\nhost_label: linux-zen1\ncommit: " + commit +
+             "\nbinary_sha256_before: " + first + "\nsecond_binary_sha256_before: " + sha +
+             "\n\n@section report_simd_rerun_steps" + table +
+             "column status text none\nrow s ran\n";
+  // The run's summary, which does not judge RNG-1, beside RNG-1's waiting row.
+  std::ofstream(host / "records" / "simd-rerun-summary.txt")
+      << "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: linux-zen1\nrun_commit: " +
+             commit + "\nbinary_sha256: " + first + "\n\n@section report_rerun_verdicts" + table +
+             "column unit text none\ncolumn novec text none\ncolumn plain text none\n"
+             "column plain_vectorised text none\ncolumn verdict text none\n"
+             "row RNG-1 cycles/byte 3.1 1.2 yes not-judged-withdrawn\n"
+             "@section report_rerun_rows" +
+             table +
+             "column file text none\ncolumn unsteady text none\n"
+             "row simd-math-xoshiro256pp-scalar none none\n";
+  std::ofstream(repo / "results" / "verdicts.csv", std::ios::app)
+      << "RNG-1,linux-zen1,,waiting,pending,,,,,\n";
+  std::ofstream(repo / "BENCHMARKS.md", std::ios::app)
+      << "\n### RNG-1: philox\n\n- Waiting on `linux-zen1` for the verdict.\n";
+  // A host with its summary has BENCHMARKS.md's figures of the run read through this table.
+  std::ofstream(repo / "results" / "benchmarks-figures.csv") << "page,line,text,kind,file,cells\n";
+  std::ofstream(host / "records" / "unit-vectorisation-pricer-1.txt")
+      << "aadp-results 1\nsummary: unit_vectorisation 1\ncommit: " + commit +
+             "\nhost_label: linux-zen1\nbinary_sha256: " + sha +
+             "\n\n@section report_unit_vectorised_loops" + table +
+             "column function text -\ncolumn source_line text -\ncolumn width integer lanes\n"
+             "row none none none 0\n@section report_unit_slp" +
+             table + "column function text -\ncolumn source_line text -\nrow site.0 none none\n";
+  std::ofstream(host / "records" / "other.txt") << "not read\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_NE(page.find("| simd-european.scalar, vectorisers off; [unit-vectorisation-pricer-1.txt]"),
+            std::string::npos)
+      << page;
+  EXPECT_NE(page.find("unit-vectorisation-pricer-1.txt)) shows no vectorised loop"),
+            std::string::npos)
+      << page;
+  // The folder's sentence names the three records the pages read, and not the fourth file.
+  EXPECT_NE(page.find("\n`results/linux-zen1/records/` holds 4 files: the run's records. The "
+                      "pages read 3 of them: [simd-rerun-steps-1.txt](results/linux-zen1/records/"
+                      "simd-rerun-steps-1.txt), for which record is the second build's, and the "
+                      "list of its steps; [simd-rerun-summary.txt](results/linux-zen1/records/"
+                      "simd-rerun-summary.txt), for the verdicts it holds the rows of RNG-4 and "
+                      "RNG-1 to, and the figures beside the rows that cite the run's files; "
+                      "[unit-vectorisation-pricer-1.txt](results/linux-zen1/records/"
+                      "unit-vectorisation-pricer-1.txt), for the paragraph on the second build, "
+                      "and the line on each of its rows. No table, figure or verdict reads the "
+                      "other 1, and no time in it is a published timing; "
+                      "[docs/RUNS.md](docs/RUNS.md) explains them.\n"),
+            std::string::npos)
+      << page;
+  // The run's summary is read from the same folder: one of another host is refused.
+  const std::string summary = slurp(host / "records" / "simd-rerun-summary.txt");
+  std::ofstream(host / "records" / "simd-rerun-summary.txt")
+      << "aadp-results 1\nsummary: simd_rerun_verdict 1\nhost_label: mac-m4max\n\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt is the summary of "
+                "mac-m4max, not of linux-zen1");
+  // With no step record the summary is refused, and with neither, the host's files of the run.
+  std::ofstream(host / "records" / "simd-rerun-summary.txt") << summary;
+  // A summary that judges a target reads the compiler's record it names from the same folder.
+  std::ofstream(host / "records" / "simd-rerun-summary.txt")
+      << summary.substr(0, summary.find("row RNG-1")) +
+             "row RNG-1 cycles/byte 3.1 1.2 yes missed\n@section report_rerun_record_status" +
+             table + "column file text none\nrow record simd-vectorisation-1.txt\n" +
+             "@section report_rerun_record" + table +
+             "column vectorised text none\ncolumn width text none\ncolumn inlined text none\n"
+             "column out_of_line text none\nrow philox-novec no 1 yes none\n"
+             "row philox-plain no 1 yes none\n@section report_rerun_record_slp" +
+             table +
+             "column function text none\ncolumn source_line text none\n"
+             "row philox-novec.0 none none\nrow philox-plain.0 none none\n" +
+             summary.substr(summary.find("@section report_rerun_rows"));
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt: it names the compiler's record "
+                "simd-vectorisation-1.txt, which is not in results/linux-zen1/records/");
+  std::ofstream(host / "records" / "simd-vectorisation-1.txt")
+      << "aadp-results 1\nsummary: simd_vectorisation 1\nhost_label: linux-zen1\ncommit: " +
+             commit + "\nbinary_sha256: " + first + "\n\n@section report_simd_vectorisation" +
+             table + "column vectorised text -\nrow philox-novec no\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/verdicts.csv: RNG-1 on linux-zen1: the row says waiting, and the summary");
+  fs::remove(host / "records" / "simd-vectorisation-1.txt");
+  std::ofstream(host / "records" / "simd-rerun-summary.txt") << summary;
+  fs::remove(host / "records" / "simd-rerun-steps-1.txt");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt: the step record of its run "
+                "(commit 0123456, its binary_sha256) is not in results/linux-zen1/records/");
+  fs::remove(host / "records" / "simd-rerun-summary.txt");
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir,
+                "results/linux-zen1/records/simd-rerun-summary.txt is missing, and linux-zen1 "
+                "has files of the corrected SIMD bench: registered run 5's summary is committed "
+                "with them");
+}
+
+// A host's replaced/ folder is read: its files of the measured commit are the earlier files its
+// replaced row names, and anything in it but a .txt file is refused.
+TEST(Table, DocsReadsAHostsReplacedFolder) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  const fs::path host = repo / "results" / "linux-zen1";
+  const std::string run_commit(40, '5');
+  results::ResultsFile later =
+      results::parse_results_file(corrected_simd_file("-O3", "2026-01-02T03:04:07Z")).value();
+  set_field(later, "commit", run_commit);
+  // Of the bench before its correction: a host with files of the corrected bench has a summary.
+  remove_field(later, "simd_scalar_forms");
+  std::ofstream(host / "n.txt") << text_of(later);
+  fs::create_directories(host / "replaced");
+  std::ofstream(host / "replaced" / "s.txt") << corrected_simd_file("-O3", "2026-01-02T03:04:08Z");
+  std::ofstream(repo / "results" / "run_conditions.csv")
+      << "host,from,to,files,run,conditions\n"
+         "linux-zen1,2026-01-02T00:00:00Z,2026-01-02T23:59:59Z,3,the one run,nothing stopped\n";
+  fs::create_directories(repo / "docs");
+  std::ofstream(repo / "docs" / "REGISTERED-RUNS.md") << "# Registered runs\n\n## 5. Again\n";
+  std::ofstream(repo / "results" / "remeasure-notes.csv")
+      << "host,form,source,names,reads,registration\n"
+         "linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. Again\n";
+  std::ofstream(repo / "scripts" / "measured_sources.csv")
+      << "path,class,measured,pinned,rule,lines,sha256,why\nbench/simd_bench.cpp,remeasure-"
+         "pending," +
+             std::string(kCommit) + "," + run_commit +
+             ",c,1,0,registered run 5; waits for: mac-m4max\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  const std::string page = slurp(repo / "RESULTS.md");
+  EXPECT_NE(page.find("The 1 earlier file is in [`results/linux-zen1/replaced/`]"),
+            std::string::npos)
+      << page;
+  EXPECT_NE(page.find("| the one run | 3 (1 replaced) |"), std::string::npos) << page;
+  std::ofstream(host / "replaced" / "notes.md") << "not a results file\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/linux-zen1/replaced/notes.md is not a results file");
+}
+
+// results/benchmarks-figures.csv is a file of results/, read when it is there.
+TEST(Table, DocsReadsTheBenchmarksFiguresTable) {
+  const fs::path dir = fresh_dir();
+  const fs::path repo = dir / "repo";
+  docs_tree(repo);
+  std::ofstream(repo / "results" / "benchmarks-figures.csv") << "page,line,text,kind,file,cells\n";
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+  std::ofstream(repo / "results" / "benchmarks-figures.csv") << "page,line\n";
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "results/benchmarks-figures.csv");
+}
+
 TEST(Table, DocsReadsTheTestsUnderTests) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");
@@ -753,6 +952,11 @@ TEST(Table, DocsPrintsTheInventoryOfNumbers) {
   EXPECT_TRUE(out.starts_with("numbers\theld\tkind\n")) << out;
   EXPECT_TRUE(out.contains("\tno\tverdict rows' notes\n")) << out;
   EXPECT_TRUE(out.contains("\ntotal\t")) << out;
+  // BENCHMARKS.md's covered lines, a page by hand, after the total of the generated pages.
+  const std::size_t hand =
+      out.find("\nBENCHMARKS.md covered lines\t0\t0 held by a check, 0 by none\n");
+  EXPECT_NE(hand, std::string::npos) << out;
+  EXPECT_GT(hand, out.find("\ntotal\t")) << out;
 }
 
 // With WRITEUP.md in the tree the tool fills its two blocks, prints its word counts and needs its

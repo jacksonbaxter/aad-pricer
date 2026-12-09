@@ -16139,8 +16139,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "    print_inventory(docs->inventory);",
-          "replace": "    print_inventory({});"
+          "find": "    print_inventory(docs->inventory, docs->hand_inventory);",
+          "replace": "    print_inventory({}, {});"
         }
       ],
       "preset": "release",
@@ -16557,8 +16557,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
-          "replace": "    if (f.text.empty()) {"
+          "find": "                             std::to_string(f.line));\n    }\n    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "                             std::to_string(f.line));\n    }\n    if (f.text.empty()) {"
         }
       ],
       "preset": "release",
@@ -17831,8 +17831,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        if (!all) {",
-          "replace": "        if (!all && row.measured.empty()) {"
+          "find": "    if (!all) {",
+          "replace": "    if (!all && row.measured.empty()) {"
         }
       ],
       "preset": "release",
@@ -17850,8 +17850,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (!waits && !host.results.empty() && !has_new) {",
-          "replace": "      if (!waits && host.results.empty() && !has_new) {"
+          "find": "  if (!has_new) {",
+          "replace": "  if (!has_new && host.results.empty()) {"
         }
       ],
       "preset": "release",
@@ -18228,7 +18228,7 @@
       "targets": [],
       "command": ["scripts/check.sh", "--only", "results-docs"],
       "detect": "test",
-      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: README\\.md headline differs from a fresh generation, first at line \\d+",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: README\\.md fault count differs from a fresh generation, first at line \\d+",
       "timeout_s": 900,
       "baseline_exit": 3,
       "mutated_exit": 1,
@@ -19289,6 +19289,4257 @@
       "reason": "^FAIL command: a listed id with no row that is a prefix of two commits fails$",
       "timeout_s": 120,
       "mutated_exit": 1
+    },
+    {
+      "id": "two-builds-later-run-by-target-alone",
+      "kind": "check",
+      "covers": "a later run is of the same simd_cmake_target and cxx_flags: the second build's file never runs again a first-build file, nor the reverse",
+      "bug": "The build is keyed by simd_cmake_target alone, so the second build's later file of a workload replaces the first build's file and a row citing it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      other.file.value(\"cxx_flags\") != entry.file.value(\"cxx_flags\") ||",
+          "replace": "      other.file.value(\"cxx_flags\") == std::nullopt ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ASecondBuildFileIsNeverALaterRunOfAFirstBuildFileNorTheReverse \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-rows-unnamed",
+      "kind": "check",
+      "covers": "each pricing workload's scalar row of the corrected SIMD bench is named by its build, as built or vectorisers off",
+      "bug": "No scalar pricing row carries its build's words, so the two builds' rows stand under one name.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (is_pricing_scalar(name)) {",
+          "replace": "      if (is_pricing_scalar(name) && name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-second-named-as-built",
+      "kind": "check",
+      "covers": "the second build's scalar rows are named vectorisers off, from their file's cxx_flags",
+      "bug": "The second build's rows are named as built, like the first build's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                                                 : std::string(kOffWords) + builds.row_line;",
+          "replace": "                                                 : std::string(\"as built\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-third-first-flags-accepted",
+      "kind": "check",
+      "covers": "a corrected-bench file without the vectorisers-off flags whose cxx_flags is not the first build's is refused",
+      "bug": "A third set of cxx_flags is taken for a build of its own, and its rows are published beside the first build's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (flags == f->second) {",
+          "replace": "    if (flags == f->second || !has_vectoriser_flag(flags)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-partial-flags-accepted",
+      "kind": "check",
+      "covers": "a corrected-bench file with a vectoriser flag whose cxx_flags is not the first build's followed by both flags is refused",
+      "bug": "A file with one of the two flags, or the two after other flags, is let through unnamed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else {\n      return std::unexpected(build_refusal(label, e, f->second));",
+          "replace": "    } else if (flags.empty()) {\n      return std::unexpected(build_refusal(label, e, f->second));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-second-alone-accepted",
+      "kind": "check",
+      "covers": "a second build's file with no first-build file beside it is refused",
+      "bug": "The second build's file is accepted with no first build to compare its flags with.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (f == first.end()) {\n      return std::unexpected(",
+          "replace": "    if (f == first.end()) {\n      continue;\n      return std::unexpected("
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAFileWhoseCxxFlagsIsNeitherBuilds \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-published-on-half-a-record",
+      "kind": "check",
+      "covers": "the second build's rows are published only if its pricer unit's record shows no vectorised loop and no straight-line packing",
+      "bug": "The rows are published when either table of the record is clean, so a vectorised loop or packing alone does not keep them off the pages.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (loops.empty() && sites.empty()) {",
+          "replace": "  if (loops.empty() || sites.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unpublished-rows-shown",
+      "kind": "check",
+      "covers": "the second build's rows not published are absent from the benchmark table",
+      "bug": "The page says the rows are not published and shows them all the same.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (builds.unpublished.contains(e.name)) {",
+          "replace": "    if (builds.unpublished.contains(e.name) && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.TheSecondBuildsRowsAreAbsentWithTheReasonUnlessItsRecordIsClean \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-verdict-cites-second",
+      "kind": "check",
+      "covers": "no verdict row with a verdict cites a file of the second build",
+      "bug": "Only a met row is held, so a missed verdict rests on the second build's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (row.verdict != \"none\") {",
+          "replace": "      if (row.verdict == \"met\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.RefusesAVerdictRowCitingASecondBuildFile \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-records-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads registered run 5's step records and second-build records from a host's records/ folder",
+      "bug": "The tool looks for the records in a folder no host has, so the second build's rows are never published.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory() && entry.path().filename() == \"records\") {",
+          "replace": "    if (entry.is_directory() && entry.path().filename() == \"record\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-none-row-words-unheld",
+      "kind": "check",
+      "covers": "a row stating no verdict cites a file of the second build only when its condition, printed in the counts and the verdicts table, says vectorisers off",
+      "bug": "Any condition but an empty one passes, so the counts name the row's target and condition with no word of the build its file is of.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (!row.condition.contains(kOffWords)) {",
+          "replace": "      if (row.condition.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unpublished-file-cited",
+      "kind": "check",
+      "covers": "no verdict row cites a file of the second build whose rows are not published",
+      "bug": "A row may cite the second build's file while its rows are withheld, so the verdicts table links rows that no page shows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1))) {",
+          "replace": "      if (builds.at(row.host).unpublished.contains(path.substr(path.rfind('/') + 1)) && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-cited-file-unnamed",
+      "kind": "check",
+      "covers": "the verdicts table follows the link of each cited file of the second build with vectorisers off",
+      "bug": "The cited file of the second build stands in the files cell as any other, with no word of its build.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_second_build(builds, row.host, path)) {",
+          "replace": "    if (is_second_build(builds, row.host, path) && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-no-verdict-words-dropped",
+      "kind": "check",
+      "covers": "a verdict row citing a file of the second build carries the generated words that no verdict rests on that build's rows",
+      "bug": "The generated words are dropped from the row's note, so the row reads as any row with no verdict stated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!second.note.empty()) {",
+          "replace": "    if (second.note.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] TwoBuilds\\.ARowStatingNoVerdictCitesTheSecondBuildOnlyWithItsWords \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-left-among-results",
+      "kind": "check",
+      "covers": "a host that does not wait keeps no file of the binary at the measured commit among its results",
+      "bug": "A file of the measured commit left at the top level of a placed host passes, so its old rows stand beside the new.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-row-not-required",
+      "kind": "check",
+      "covers": "a host that does not wait has its replaced row in results/remeasure-notes.csv",
+      "bug": "A placed host with no replaced row passes, so its page never says where its earlier files went.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (replaced_rule(rules, label, row.path) == nullptr) {",
+          "replace": "  if (replaced_rule(rules, label, row.path) == nullptr && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-row-of-waiting-host",
+      "kind": "check",
+      "covers": "a host that waits has no replaced row",
+      "bug": "A replaced row of a host that still waits passes, so its page says rows were replaced before any new file is placed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr) {",
+          "replace": "  if (const NoteRule* rule = replaced_rule(rules, label, row.path); rule != nullptr && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folder-of-waiting-host",
+      "kind": "check",
+      "covers": "a host that waits has no replaced/ folder",
+      "bug": "A replaced/ folder of a host that waits passes unseen, files moved before the host's new files are placed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (host.replaced_folder) {",
+          "replace": "  if (host.replaced_folder && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-empty-accepted",
+      "kind": "check",
+      "covers": "a replaced row stands only with at least one file in its host's replaced/ folder",
+      "bug": "A replaced row with no earlier file passes, so the page names a folder that holds nothing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (host.replaced.empty()) {",
+          "replace": "  if (host.replaced.empty() && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-holds-other-files",
+      "kind": "check",
+      "covers": "replaced/ holds only the binary's files, all of one commit",
+      "bug": "Any results file passes in replaced/, so a file of the new run could be hidden there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_simd_bench(moved.file) || moved.file.required(\"commit\") != commit) {",
+          "replace": "    if (!is_simd_bench(moved.file)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folders-line-accepted",
+      "kind": "check",
+      "covers": "results/folders.csv has no replaced line: the folder's sentence is generated from the host's replaced row",
+      "bug": "A hand line for replaced/ in results/folders.csv passes beside the generated sentence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.folder == kReplacedFolder) {",
+          "replace": "    if (row.folder == kReplacedFolder && row.what.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-sentence-dropped",
+      "kind": "check",
+      "covers": "a placed host's page says once that its rows were measured again, what stands in their place and where the earlier files are",
+      "bug": "The sentence of the replaced row is never put on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        replaced_words(rule.host, host->second, rule, *earlier, row->pinned);",
+          "replace": "        replaced_words(rule.host, host->second, rule, *earlier, row->pinned).substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-shown-among-results",
+      "kind": "check",
+      "covers": "the files of replaced/ are kept apart from the host's results",
+      "bug": "The files of replaced/ join the host's results, so the earlier rows stand in the tables again.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  (replaced ? host.replaced : host.results)",
+          "replace": "  (replaced ? host.results : host.results)"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "placed-refusal-names-no-run-commit",
+      "kind": "check",
+      "covers": "the refusal of a host that does not wait with no file of the pinned commit names the commit its run's files are of",
+      "bug": "The refusal names the pin alone, so the placer is not told which commit the files carry.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return commits.size() == 1 ? \"; the run's files are of \" + short_commit(*commits.begin()) : \"\";",
+          "replace": "  return commits.size() == 7 ? \"; the run's files are of \" + short_commit(*commits.begin()) : \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-replaced-folder-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the files of a host's replaced/ folder",
+      "bug": "The tool looks for a folder no host has, so a placed host's replaced row finds no earlier file.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "    if (entry.is_directory() && entry.path().filename() == \"replaced\" &&",
+          "replace": "    if (entry.is_directory() && entry.path().filename() == \"replace\" &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Table\\.DocsReadsAHostsReplacedFolder \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "measured-sources-history-line-count-only",
+      "kind": "check",
+      "covers": "history refuses a row pinned to a commit where its file's sha256 is not the table's, as a re-pin to a commit with another bench file, scripts/check_measured_sources.py",
+      "bug": "history compares the line count alone, so a re-pin to a commit whose file changed with the same count passes.",
+      "edits": [
+        {
+          "file": "scripts/check_measured_sources.py",
+          "find": "        elif (lines, sha) != (int(row[\"lines\"]), row[\"sha256\"]):",
+          "replace": "        elif lines != int(row[\"lines\"]):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["python3", "-I", "tests/bench/measured_sources_test.py", "build/fault-measured-sources"],
+      "detect": "test",
+      "reason": "^FAIL history: a re-pin to a commit where the file's hash differs is refused$",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "replaced-commit-not-measured",
+      "kind": "check",
+      "covers": "while its source's row is pending, a host's replaced files are of the measured commit",
+      "bug": "replaced/ may hold files of any one commit, so the sentence names a commit the rows measured again were never of.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.kind == kPending && commit != row.measured) {",
+          "replace": "  if (row.kind == kPending && commit.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-commit-left-among-results",
+      "kind": "check",
+      "covers": "with no host waiting, no file of the replaced files' commit stays among the host's results",
+      "bug": "Once the row is timed, a file of the earlier commit left at the top level passes, and its rows stand beside the new.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == commit) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == commit && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-no-file-of-pin",
+      "kind": "check",
+      "covers": "a host with a replaced row has a file of the pinned commit to stand in the replaced rows' place",
+      "bug": "Once the row is timed, a replaced row passes with no file of the pin, so the page says new rows stand where there are none.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {",
+          "replace": "  if (label.empty() && std::ranges::none_of(host.results, [&row](const ResultsEntry& e) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-folder-without-row",
+      "kind": "check",
+      "covers": "a host's replaced/ folder stands only with that host's replaced row, whatever its source's class",
+      "bug": "A replaced/ folder with no replaced row passes, and no page says what it holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (host.replaced_folder && !rowed) {",
+          "replace": "    if (host.replaced_folder && !rowed && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-uncounted-in-run",
+      "kind": "check",
+      "covers": "a run of results/run_conditions.csv counts the files its host moved to replaced/ that started in its span",
+      "bug": "Files moved to replaced/ leave their run's count, so a placing must lower an old run's count by hand and misstates that run.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      count = count_in_span(host->second.results, row) + replaced;",
+          "replace": "      count = count_in_span(host->second.results, row);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-run-count-unmarked",
+      "kind": "check",
+      "covers": "the table of runs says how many of a run's files are in replaced/",
+      "bug": "The runs table gives the count with no word that some of its files are replaced.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      files += \" (\" + std::to_string(replaced) + \" replaced)\";",
+          "replace": "      files += \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced \\(",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-row-line-dropped",
+      "kind": "check",
+      "covers": "each published row of the second build carries its unit record's link and finding on its row, and the check refuses a row without them",
+      "bug": "The second build's rows carry the words vectorisers off alone, with no record's line on the row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                                                 : std::string(kOffWords) + builds.row_line;",
+          "replace": "                                                 : std::string(kOffWords);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-fault-count-named-as-headline",
+      "kind": "check",
+      "covers": "when only the README's count of faults differs from a fresh generation, --check names the count of faults, not the headline",
+      "bug": "Every difference in the README is reported as the headline's, so a stale count of faults sends the reader to the wrong passage.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  const bool count_alone = *headline_only == current_readme;",
+          "replace": "  const bool count_alone = headline_only->empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-note-row-of-placed-host-accepted",
+      "kind": "check",
+      "covers": "a note row (call, other or vectorised) of a host that no longer waits for the run that measures its rows again is refused",
+      "bug": "A placed host keeps its note rows beside its replaced row while another host still waits, and the page goes on marking rows that the run has replaced.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();",
+          "replace": "  const bool waits = !row->waits.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowOfAHostThatDoesNotWaitIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-note-row-of-timed-source-accepted",
+      "kind": "check",
+      "covers": "a note row of a source that is no longer measured again (its row timed, no host waiting) is refused",
+      "bug": "Once the last host is placed and the source's row is timed, a note row left in the list is still read and its rows marked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool waits = std::ranges::find(row->waits, rule.host) != row->waits.end();",
+          "replace": "  const bool waits = row->waits.empty() || std::ranges::find(row->waits, rule.host) != row->waits.end();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.ANoteRowOfAHostThatDoesNotWaitIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-read-file-uncounted",
+      "kind": "check",
+      "covers": "a host folder's sentence names each file of it that the pages read, with what reads it",
+      "bug": "The note's file is read and its figures printed, and the folder's sentence still says that nothing on the pages reads its files.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (rule->reads != \"-\") {",
+          "replace": "      if (rule->reads == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-unread-file-counted",
+      "kind": "check",
+      "covers": "a host folder's sentence names only the files the pages take words or figures from, not every file the tool has",
+      "bug": "Every file a note row names is counted as read by the pages, even when no row is marked and no word of it is printed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (rule->reads != \"-\") {",
+          "replace": "      if (rule->reads == \"?\") {"
+        },
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (auto marked =",
+          "replace": "    for (const NoteRule& r : *rules) {\n      if (r.host == rule.host && r.reads != \"-\") {\n        out.hosts[rule.host].reads[r.reads] = \"the note\";\n      }\n    }\n    if (auto marked ="
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-verdict-word-unheld",
+      "kind": "check",
+      "covers": "the summary's row of RNG-4 or RNG-1 carries the summary's verdict word",
+      "bug": "A row says missed where the summary says met, and the page shows the hand word.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (row.verdict != verdict) {",
+          "replace": "  if (row.verdict != verdict && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-row-missing-accepted",
+      "kind": "check",
+      "covers": "a target the summary judges has a row other than the widest lanes' that carries its word",
+      "bug": "With only the widest lanes' row left, the summary's verdict stands on no row and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (rows->judged.empty()) {",
+          "replace": "  if (rows->judged.empty()) {\n    return {};\n  }\n  if (rows->judged.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-two-rows-accepted",
+      "kind": "check",
+      "covers": "the summary's verdict is one row's, never two",
+      "bug": "Two rows other than the widest lanes' carry a word, and the first stands for the summary.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "          (other.condition == row->condition || other.condition.empty() ||",
+          "replace": "          ((other.condition == row->condition && other.target == \"?\") || other.condition.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-novec-uncited",
+      "kind": "check",
+      "covers": "the summary's row cites the run's novec file, on which the verdict is judged",
+      "bug": "The row cites the plain file alone and is held as the summary's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!cited.contains(novec)) {",
+          "replace": "  if (!cited.contains(novec) && cited.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-plain-uncited",
+      "kind": "check",
+      "covers": "the summary's row cites the run's plain file when that step ran",
+      "bug": "The verdict is given without the plain row the registration puts in the same sentence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (plain_ran && !cited.contains(plain)) {",
+          "replace": "  if (plain_ran && cited.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-lanes-row-held",
+      "kind": "check",
+      "covers": "a row whose run files are the widest lanes' alone is judged as before, not held to the summary",
+      "bug": "The stretch row is held to a table that does not judge it, and a true page is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!stretch) {",
+          "replace": "    if (!stretch || stretches == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-novec-row-exempt",
+      "kind": "check",
+      "covers": "only RNG-4's stretch on the widest lanes' file of the run alone is judged as before",
+      "bug": "A row citing a lanes file and the novec file passes as the widest lanes' row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool stretch = stretch_row && cited.size() == 1 && cited.contains(out.widest);",
+          "replace": "  const bool stretch = stretch_row && !cited.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-unjudged-word-accepted",
+      "kind": "check",
+      "covers": "under a summary that does not judge a target, no row but the widest lanes' carries met or missed",
+      "bug": "A hand row says missed on the plain file while the summary does not judge the target.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (judged_word(row)) {",
+          "replace": "    if (judged_word(row) && verdict.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-unjudged-row-missing",
+      "kind": "check",
+      "covers": "a context row of a target the summary judges (neither word, another condition) is not its judged row",
+      "bug": "The target the summary does not judge vanishes from the verdicts, with no row saying why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.condition == judged_condition(target)) {",
+          "replace": "    if (row.condition == judged_condition(target) || !judged_word(row)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-why-dropped",
+      "kind": "check",
+      "covers": "a row the summary does not judge says why, from the summary",
+      "bug": "The row stands with neither word and no reason beside it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out.why[&row] = \"not judged by registered run 5's summary (\" + link + \"): \" + why;",
+          "replace": "    out.why[&row] = why.substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-steps-sentence-dropped",
+      "kind": "check",
+      "covers": "each step record's steps and withdrawn steps with their reasons are printed under the host's files",
+      "bug": "A withdrawn step leaves no word on the pages.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    runs.steps += *sentence;",
+          "replace": "    runs.steps += sentence->substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-steps-withdrawn-file-accepted",
+      "kind": "check",
+      "covers": "a results file of a step the step record says was withdrawn is refused",
+      "bug": "A withdrawn step's file is published as a result.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (step_of(e.name) == row.key && e.file.required(\"commit\") == commit) {",
+          "replace": "      if (step_of(e.name) == row.key && e.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATargetTheSummaryDoesNotJudgeHasNoVerdictWordAndSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-host-unchecked",
+      "kind": "check",
+      "covers": "a summary of another host in a host's records/ is refused",
+      "bug": "A host's verdicts are held to another host's summary.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (file->value(\"host_label\") != label) {",
+          "replace": "  if (file->value(\"host_label\") != label && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-commit-unchecked",
+      "kind": "check",
+      "covers": "a summary whose run commit is not the commit of the host's corrected-bench files is refused",
+      "bug": "A summary of another run judges the host's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const auto run = run_commit_of(host); !run || *run != commit) {",
+          "replace": "  if (const auto run = run_commit_of(host); !run) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-step-record-unchecked",
+      "kind": "check",
+      "covers": "a summary whose step record is not in the host's records/ is refused",
+      "bug": "A summary stands with no step record of its run beside it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!stepped) {",
+          "replace": "  if (!stepped && commit.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RefusesASummaryNotOfTheHostsRun(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-run-summary-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the run's summary from a host's records/ folder",
+      "bug": "The tool never reads the summary, so no verdict is held to it.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.txt\")) {",
+          "replace": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.text\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-note-figure-accepted",
+      "kind": "check",
+      "covers": "a verdict row citing a file of registered run 5 holds no number in its note",
+      "bug": "A hand figure in the note of a row citing the run's files stands beside the generated ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (count_numbers(row.note) == 0) {\n    return {};",
+          "replace": "  if (count_numbers(row.note) != 99) {\n    return {};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ANoteOnARowCitingTheRunHoldsNoFigure(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-note-other-file-refused",
+      "kind": "check",
+      "covers": "only a row citing a file of registered run 5 is held to a note in words",
+      "bug": "A figure in the note of any row citing a results file is refused, the earlier runs' rows among them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (e != host.results.end() && is_corrected_simd(e->file)) {",
+          "replace": "    if (e != host.results.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ANoteOnARowCitingTheRunHoldsNoFigure(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-figures-dropped",
+      "kind": "check",
+      "covers": "the summary's figures of a target it judges stand beside the row it judges",
+      "bug": "The judged row carries its word and no figure of the run.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  out.figures[&row] = figures;",
+          "replace": "  out.figures[&row] = figures.substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-figures-dropped",
+      "kind": "check",
+      "covers": "SIMD-1's row citing the run's files carries the summary's ratios",
+      "bug": "SIMD-1's row cites the run's files and shows none of its ratios.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      runs.figures[&row] = *figures;",
+          "replace": "      runs.figures[&row] = figures->substr(0, 0);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-reason-dropped",
+      "kind": "check",
+      "covers": "a ratio the summary does not judge is given with its mark and reason",
+      "bug": "A ratio not judged shows its mark without the summary's reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  } else if (!reason.empty() && reason != \"none\") {",
+          "replace": "  } else if (reason == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-unvectorised-printed-as-figure",
+      "kind": "check",
+      "covers": "over plain is not given where the plain loop is not vectorised",
+      "bug": "The summary's word not-vectorised is printed in the place of a ratio.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (value == \"not-vectorised\") {",
+          "replace": "  if (value == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-simd1-tables-optional",
+      "kind": "check",
+      "covers": "a summary without SIMD-1's tables is refused when SIMD-1's row cites the run",
+      "bug": "SIMD-1's row cites the run's files and the summary has no SIMD-1 table: the row shows an empty list.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"no table rerun_simd1 and rerun_simd1_pricing\");",
+          "replace": "    return out;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-split-marked-accepted",
+      "kind": "check",
+      "covers": "a split or marked row of a target registered run 5's summary judges is refused",
+      "bug": "A marked row prints met in its runs beside the summary's verdict, or beside its not judged.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (row.verdict == \"split\" || row.verdict == \"marked\") {",
+          "replace": "    if (row.verdict == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ASplitOrMarkedRowOfATargetTheSummaryJudgesIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-philox-unknown",
+      "kind": "check",
+      "covers": "RNG-1 is held to the summary on the philox kernel's files",
+      "bug": "RNG-1's row is held to files of another kernel, so its own novec file is never asked for.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return \"philox\";",
+          "replace": "    return \"philox-?\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOneIsHeldToTheSummaryAsRngFourIs(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-stretch-word-unchecked",
+      "kind": "check",
+      "covers": "the exempt row's condition begins \"stretch\"",
+      "bug": "Any row on the widest lanes' file alone is judged as before, whatever its condition.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool stretch_row = target == \"RNG-4\" && row.condition.starts_with(\"stretch\");",
+          "replace": "  const bool stretch_row = target == \"RNG-4\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-two-stretches-accepted",
+      "kind": "check",
+      "covers": "at most one stretch row on the widest lanes' file per target and host",
+      "bug": "Two rows on the widest lanes' file stand beside the summary's row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (*stretch && ++stretches > 1) {",
+          "replace": "    if (*stretch && ++stretches > 2) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-widest-not-largest",
+      "kind": "check",
+      "covers": "the widest lanes' step is the one of the run files' lane ceiling",
+      "bug": "The one-lane file is taken for the widest, so a one-lane row passes as the stretch.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      ceilings.emplace(value.substr(0, static_cast<std::size_t>(digits)));",
+          "replace": "      ceilings.emplace(digits >= 0 ? \"1\" : \"1\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-other-row-accepted",
+      "kind": "check",
+      "covers": "a met or missed row of a summary target other than the judged row and the stretch is refused",
+      "bug": "A met row at one lane stands beside the summary's missed row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!stretch) {\n    return std::unexpected(says.append(",
+          "replace": "  if (!stretch && row.verdict == \"?\") {\n    return std::unexpected(says.append("
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.OnlyTheStretchOnTheWidestLanesFileIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "placed-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "on a host that does not wait, every file of the binary among its results is of the pin",
+      "bug": "A placed host keeps a file of the binary at a third commit among its results.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    }\n    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.pinned) {",
+          "replace": "    }\n    if (is_simd_bench(e.file) && e.file.required(\"commit\") == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "timed-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "once the source is timed again, every file of the binary on a host with its replaced row is of the pin",
+      "bug": "Once the row is timed, a file of the binary at a third commit stands among the results.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return check_timed_binary(sources, rules, hosts);",
+          "replace": "  return sources.empty() ? check_timed_binary(sources, rules, hosts)\n                         : std::expected<void, std::string>{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-host-unchecked",
+      "kind": "check",
+      "covers": "a step record of another host is refused",
+      "bug": "A host's withdrawn steps are read from another host's step record.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (file.value(\"host_label\") != label) {",
+          "replace": "  if (file.value(\"host_label\") != label && label.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-commit-unchecked",
+      "kind": "check",
+      "covers": "a step record whose commit is not that of the host's files of the run is refused",
+      "bug": "A step record of another run names the host's steps.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const auto run = run_commit_of(host); run && *run != commit) {",
+          "replace": "  if (const auto run = run_commit_of(host); run && *run == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-pin-unchecked",
+      "kind": "check",
+      "covers": "a step record whose commit is not the pin of bench/simd_bench.cpp is refused",
+      "bug": "A step record of another run names a placed host's steps.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (pin && *pin != commit) {",
+          "replace": "  if (pin && pin->empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-record-binary-unchecked",
+      "kind": "check",
+      "covers": "a step record with no binary_sha256_before is refused",
+      "bug": "A step record that names no binary stands.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file.value(\"binary_sha256_before\")) {",
+          "replace": "  if (!file.value(\"binary_sha256_before\") && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-binary-unchecked",
+      "kind": "check",
+      "covers": "a summary with no binary_sha256 is refused",
+      "bug": "A summary that names no binary stands.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file->value(\"binary_sha256\")) {",
+          "replace": "  if (!file->value(\"binary_sha256\") && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AStepRecordAndASummaryAreOfTheHostsRunAndNameTheirBinary(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-missing-accepted",
+      "kind": "check",
+      "covers": "a host with files of the corrected bench has its summary",
+      "bug": "A host's files of the run stand with no summary beside them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (corrected) {",
+          "replace": "    if (corrected && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-summary-missing-wait-ignored",
+      "kind": "check",
+      "covers": "a host that waits has no file of the binary at the pin",
+      "bug": "A placing adds a host's files of the run, forgets its summary and the change of scripts/measured_sources.csv, and passes while the host still waits.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned && row.run.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "host-waits-any-row",
+      "kind": "check",
+      "covers": "the waiting host's check is of the pin, not of the measured commit",
+      "bug": "A waiting host's files of the run pass, and its files of the measured commit are refused as the run's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.pinned) {",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") == row.measured) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AHostWithFilesOfTheRunHasItsSummaryAndAHostThatWaitsHasNone(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-number-uncovered",
+      "kind": "check",
+      "covers": "every number of a BENCHMARKS.md line stating a row that cites registered run 5 is in a row of results/benchmarks-figures.csv",
+      "bug": "A figure of the run on BENCHMARKS.md with no row of the table stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      if (!in_a_row) {",
+          "replace": "      if (number == 0 && !in_a_row) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-value-unchecked",
+      "kind": "check",
+      "covers": "a row of results/benchmarks-figures.csv reads as written from the file or summary it names",
+      "bug": "A row whose file gives another figure than the line's is taken.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto value = check_figure_value(f, benchmarks, files, where); !value) {",
+          "replace": "    if (auto value = check_figure_value(f, benchmarks, files, where); f.kind == \"?\" && !value) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-table-optional",
+      "kind": "check",
+      "covers": "results/benchmarks-figures.csv may be absent only while no row cites a file of registered run 5",
+      "bug": "Without the table, BENCHMARKS.md's figures of the run are read by nothing and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (run.first.empty()) {",
+          "replace": "    if (run.lines.size() < 1000000) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-text-off-line",
+      "kind": "check",
+      "covers": "a row of results/benchmarks-figures.csv whose text is not on its line is refused",
+      "bug": "A row reads a figure for a line that does not hold it, and the line's own number goes unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "                             \" is not a line this table covers\");\n    }\n    if (f.text.empty() || !readable(line->second).contains(f.text)) {",
+          "replace": "                             \" is not a line this table covers\");\n    }\n    if (f.text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-benchmarks-figures-file-refused",
+      "kind": "check",
+      "covers": "results/benchmarks-figures.csv is a file results/ may hold",
+      "bug": "The tool refuses the table the placing must write, so no placing can pass.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         name == kRemeasureName || name == kBenchmarksFiguresName || name == kUnsteadyName)) {",
+          "replace": "         name == kRemeasureName || name == kUnsteadyName)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheBenchmarksFiguresTable(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "waiting-host-third-commit-accepted",
+      "kind": "check",
+      "covers": "a waiting host's files of the binary are of the measured commit",
+      "bug": "A waiting host keeps a file of the binary at a third commit, unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.measured) {\n      return std::unexpected(",
+          "replace": "    if (is_simd_bench(e.file) && e.file.required(\"commit\") != row.measured && row.run.empty()) {\n      return std::unexpected("
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AWaitingHostsFilesOfTheBinaryAreOfTheMeasuredCommit(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-widest-missing-accepted",
+      "kind": "check",
+      "covers": "the widest lanes' file absent with its step not withdrawn is refused",
+      "bug": "The widest lanes' file is left out of the placing, and the stretch goes unjudged.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (target == \"RNG-4\" && !widest_ran && withdrawn == runs.withdrawn.end()) {",
+          "replace": "  if (target == \"RNG-4\" && !widest_ran && withdrawn == runs.withdrawn.end() && target.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-withdrawn-word-accepted",
+      "kind": "check",
+      "covers": "with the widest step withdrawn, a stretch row saying met or missed is refused",
+      "bug": "The stretch is judged on a narrower file once the widest step is withdrawn.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (stretch_row && judged_word(row) == !widest_ran) {",
+          "replace": "  if (stretch_row && judged_word(row) == !widest_ran && widest_ran) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-present-unjudged-accepted",
+      "kind": "check",
+      "covers": "with the widest file there, a stretch row with neither word is refused",
+      "bug": "The stretch is left unjudged though its file is there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (stretch_row && judged_word(row) == !widest_ran) {",
+          "replace": "  if (stretch_row && judged_word(row) == !widest_ran && !widest_ran) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stretch-withdrawn-why-dropped",
+      "kind": "check",
+      "covers": "the unjudged stretch has the step and the step record's reason beside it",
+      "bug": "The stretch row waits with no why on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (rows->unjudged_stretch != nullptr) {",
+          "replace": "  if (rows->unjudged_stretch != nullptr && rows->widest.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheStretchIsOnTheLaneCeilingsFileOrItsWithdrawnStepSaysWhy(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-cells-figure-accepted",
+      "kind": "check",
+      "covers": "a row citing a file of registered run 5 has empty withdrawn and rerun cells",
+      "bug": "The run's figures reach the page by hand through the runs cells of a row citing it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (name && (!row.withdrawn.empty() || !row.rerun.empty())) {",
+          "replace": "  if (name && row.withdrawn == \"?\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.NoFigureOfTheRunReachesARowByHand(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "judged-note-figure-accepted",
+      "kind": "check",
+      "covers": "on a host with its summary, the judged row's note holds no number, citing a file or not",
+      "bug": "A figure of the run stands in the note of the judged row while it waits.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (summarised && summary_kernel(row.target) && row.condition == judged_condition(row.target)) {",
+          "replace": "  if (summarised && row.note.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.NoFigureOfTheRunReachesARowByHand(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-sites-unprinted",
+      "kind": "check",
+      "covers": "the judged row gives its loops' straight-line sites from the summary's copy of the compiler's record",
+      "bug": "Every loop reads as having no straight-line site, whatever the record lists.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    sites.push_back(\"`\" + site->at(\"function\") + \"` at `\" + site->at(\"source_line\") + \"`\");",
+          "replace": "    sites.clear();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-sites-unlisted-accepted",
+      "kind": "check",
+      "covers": "a summary that judges a target without its loop's rows of rerun_record_slp is refused",
+      "bug": "A loop the summary's straight-line table does not list reads as having no straight-line site.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!listed) {",
+          "replace": "  if (!listed && sites.size() > 99) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-generator-unnamed",
+      "kind": "check",
+      "covers": "RNG-1's judged row says whether the generator was inlined into its loop",
+      "bug": "RNG-1's row speaks of the kernel, not of the generator the registration names.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const std::string what = kernel == \"philox\" ? \"the generator\" : \"the kernel\";",
+          "replace": "  const std::string what = kernel == \"philox\" ? \"the kernel\" : \"the kernel\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOneIsHeldToTheSummaryAsRngFourIs(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-in-part-refused",
+      "kind": "check",
+      "covers": "a loop the record says is vectorised in part is given so, with its widest factor",
+      "bug": "A loop vectorised in part is refused as a word the record does not write.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  } else if (vectorised == \"in_part\") {",
+          "replace": "  } else if (vectorised == \"in-part\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-plain-line-dropped",
+      "kind": "check",
+      "covers": "the verdict is given with plain and its record line",
+      "bug": "Plain's figure stands without its loop's line of the record.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"}) +\n                      \" (\" + *line + \")\";",
+          "replace": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"});"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-novec-line-of-plain",
+      "kind": "check",
+      "covers": "novec's figure carries novec's own loop's line of the record",
+      "bug": "Novec's figure carries plain's loop's line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto novec = loop_words(tables, kernel, \"novec\");",
+          "replace": "  const auto novec = loop_words(tables, kernel, \"plain\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysRowFollowsItsVerdictAndTheWidestLanesRowIsJudgedAsBefore(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-absent-linked",
+      "kind": "check",
+      "covers": "the compiler's record the summary names is in the host's records/ folder, or the tree is refused naming it",
+      "bug": "A record the summary names but the tree does not hold is linked unchecked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {",
+          "replace": "  if (text == inputs.run_records.end()) {\n    return path;\n  }\n  if (!name->starts_with(kVectorisationPrefix)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-other-binary-accepted",
+      "kind": "check",
+      "covers": "the compiler's record the summary names is of the summary's binary",
+      "bug": "A record of another binary is linked beside the run's figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!file || file->value(\"binary_sha256\") != summary.value(\"binary_sha256\") ||",
+          "replace": "  if (!file || file->value(\"binary_sha256\") == std::nullopt || !summary.value(\"summary\") ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-read-uncounted",
+      "kind": "check",
+      "covers": "the records folder's sentence names the compiler's record the judged rows read",
+      "bug": "The folder sentence says no figure reads the record the judged rows link and quote.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  runs.reads[*record] =",
+          "replace": "  runs.reads[*record + \".unread\"] ="
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-record-read-when-not-judged",
+      "kind": "check",
+      "covers": "a summary that does not judge a target needs no record of its loops",
+      "bug": "A summary of a host with no vectorisation record is refused for the record's absence.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const auto figures = verdict->starts_with(kNotJudged)",
+          "replace": "    const auto figures = verdict->starts_with(\"never\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.EachScalarPricingRowIsNamedByItsBuildAndTheSecondStandsOnItsRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-loop-record-not-read",
+      "kind": "check",
+      "covers": "the docs tool reads the compiler's records of the bench's loops from a host's records/ folder",
+      "bug": "The tool never reads the record a summary names, so every judged summary is refused.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "         file.starts_with(\"simd-vectorisation-\") || file == \"simd-rerun-summary.txt\")) {",
+          "replace": "         file == \"simd-rerun-summary.txt\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-summary-target-uncovered",
+      "kind": "check",
+      "covers": "RNG-4's and RNG-1's lines of BENCHMARKS.md are covered on a host with its summary, whether or not a row cites a file of the run",
+      "bug": "A figure of the run on the Waiting line of a target the summary does not judge stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        cover(target, label, \" is judged by registered run 5's summary\");",
+          "replace": "        (void)target;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-first-word-held",
+      "kind": "check",
+      "covers": "every bullet of a covered section that names the host is covered, whatever its first word",
+      "bug": "A figure of the run on a bullet beginning \"On\" stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!target.empty() && text) {",
+          "replace": "    if (!target.empty() && text && (text->starts_with(\"Measured\") || text->starts_with(\"Waiting\"))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-continuation-accepted",
+      "kind": "check",
+      "covers": "a line continuing a covered bullet is refused: a covered bullet is one line",
+      "bug": "A figure of the run on a line under a covered bullet, part of it on the page, stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (b.continued != 0) {",
+          "replace": "    if (b.continued != 0 && b.line.line == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bullet-lazy-line-accepted",
+      "kind": "check",
+      "covers": "a line under a covered bullet continues it whether or not it is indented",
+      "bug": "An unindented line directly under a covered bullet, which the page shows as part of it, stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (after_bullet && in_item && sections.level == 0 && !is_list_item(body)) {",
+          "replace": "    if (after_bullet && in_item && line.starts_with(' ') && sections.level == 0 && !is_list_item(body)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-nested-item-continues",
+      "kind": "check",
+      "covers": "a list item of its own under a covered bullet is not a continuation of it",
+      "bug": "A nested bullet under a covered bullet is refused as a continuation.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (body.starts_with(\"- \") || body.starts_with(\"* \") || body.starts_with(\"+ \")) {",
+          "replace": "  if (body.starts_with(\"* \") || body.starts_with(\"+ \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryBulletOfASummaryTargetNamingTheHostIsCoveredAndOneLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "inventory-summary-figures-uncounted",
+      "kind": "check",
+      "covers": "the figures printed from registered run 5's summary are counted on a row of their own, as copied",
+      "bug": "The summary's figures fall into the generator's own text, counted as written by the code.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                      copied));",
+          "replace": "                      std::vector<std::string>(copied.begin(), copied.begin())));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "inventory-hand-page-uncounted",
+      "kind": "check",
+      "covers": "BENCHMARKS.md's numbers on its covered lines are counted apart, read and literal",
+      "bug": "The hand page's numbers are counted nowhere.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "            .hand_inventory = hand_inventory_of(*figures),",
+          "replace": "            .hand_inventory = hand_inventory_of({}),"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-summary-as-written-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read says that the tool takes the summary's figures and verdicts as written",
+      "bug": "The page lets a reader think the tool recomputes the summary's figures.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"figures and verdicts of a host's summary of registered run 5, which it takes as written \"",
+          "replace": "      \"figures and verdicts of a host's summary of registered run 5 \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-unheld-figures-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read names a figure of the run in words and one in the note of a row citing no file of the run",
+      "bug": "The page says nothing of the run's figures that no rule can see.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"registered run 5 written in words, since the check counts numbers in digits; a figure of \"",
+          "replace": "      \"registered run 5; a figure of \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryFigureOfTheRunOnItsLinesIsReadOrALiteral(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "tool-hand-inventory-unprinted",
+      "kind": "check",
+      "covers": "--inventory prints BENCHMARKS.md's covered lines' numbers apart, after the generated pages' total",
+      "bug": "--inventory leaves out the hand page's numbers.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  print(hand, \"BENCHMARKS.md covered lines\");",
+          "replace": "  (void)hand;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsPrintsTheInventoryOfNumbers(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unpublished-both-ratios",
+      "kind": "check",
+      "covers": "where the page does not publish the second build's rows, SIMD-1's pricing ratio as built stands alone with the page's why",
+      "bug": "The page's why is ignored: the summary's mark and key stand on the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (!unpublished.empty()) {",
+          "replace": "    } else if (unpublished.size() > 4096) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unpublished-figure-accepted",
+      "kind": "check",
+      "covers": "a summary giving the ratio over the second build's rows where the page does not publish them is refused",
+      "bug": "A figure of rows the page says none of is on it is accepted and dropped silently.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\")) {  // whatever `built` says",
+          "replace": "    if (!unpublished.empty() && off.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-unjudged-published-accepted",
+      "kind": "check",
+      "covers": "a summary leaving the ratio over the second build's rows unjudged for its unit record where the page publishes them is refused",
+      "bug": "The summary and the page disagree on the second build and the tree passes.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (off.starts_with(\"not-judged\")) {",
+          "replace": "    } else if (off.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-withdrawn-off-step-refused",
+      "kind": "check",
+      "covers": "where the page publishes the second build's rows and the workload's second-build step was withdrawn, the ratio is said not given",
+      "bug": "A withdrawn second-build step refuses a correct tree.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    } else if (off == \"not-judged\" && reason == \"withdrawn\") {",
+          "replace": "    } else if (off == \"not-judged\" && reason == \"withdrawn-\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "host-builds-why-unkept",
+      "kind": "check",
+      "covers": "the page's why for the second build's rows is kept for SIMD-1's pricing ratio",
+      "bug": "The why stays in the paragraph only; the ratio takes the rows as published.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out.why = std::move(why);",
+          "replace": "    out.why.clear();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-why-unpassed",
+      "kind": "check",
+      "covers": "SIMD-1's ratios are given with the host's second build as the page has it",
+      "bug": "The host's second build does not reach SIMD-1's ratios.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto figures = simd1_figures(tables, link, builds.why, runs.cv);",
+          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0), runs.cv);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRowCitingTheRunCarriesTheSummarysRatios(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-pricing-ratio-hold-unsaid",
+      "kind": "check",
+      "covers": "the page says what the check holds of SIMD-1's pricing ratio where the second build's rows are not published",
+      "bug": "The page leaves out the rule on the ratio over the second build's rows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"build's rows: there the ratio over the first build's scalar stands alone with the \"",
+          "replace": "      \"build's rows: \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-pricing-reason-unread-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what the check does not read names the summary's reason where the page gives its own why",
+      "bug": "The page lets a reader think the summary's reason is held to the page's why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"ctest), and the summary's reason for not judging the ratio over the second build's \"",
+          "replace": "      \"ctest), and the summary's \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-item-marker-unread",
+      "kind": "check",
+      "covers": "a list item of a covered section marked \"* \", \"+ \" or \"N. \" that names the host is covered as a \"- \" item is",
+      "bug": "An item written with another marker carries figures of the run that no row holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!is_list_item(body)) {",
+          "replace": "  if (!body.starts_with(\"- \")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-bare-host-accepted",
+      "kind": "check",
+      "covers": "a list item of a covered section that writes the covered host's label outside backticks is refused",
+      "bug": "A host named without backticks escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (bare_label(shown, host)) {",
+          "replace": "  if (bare_label(shown, host) && host.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-blank-continuation-accepted",
+      "kind": "check",
+      "covers": "an indented line after a covered bullet and blank lines is refused as a continuation",
+      "bug": "A paragraph a renderer keeps in the item escapes the coverage after a blank line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool in_item = !blank_after_bullet || line.starts_with(' ');",
+          "replace": "    const bool in_item = !blank_after_bullet;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-bare-host-unsaid",
+      "kind": "check",
+      "covers": "the page says what the check holds of a covered host's label outside backticks",
+      "bug": "The page leaves out the refusal of a host named without backticks.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"section that writes that host's label outside backticks is refused, a host being \"",
+          "replace": "      \"section \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryListItemOfACoveredSectionNamingTheHostIsReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "two-builds-unstepped-host-not-refused",
+      "kind": "check",
+      "covers": "a host with a file of the second build and no step record of its run is refused as its summary's check refuses it",
+      "bug": "The summary's refusal is not given where the second build's record is sought.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(summary ? no_step_record(label, commit) : summary.error());",
+          "replace": "    return std::string(\"no step record\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=TwoBuilds.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] TwoBuilds\\.AStepRecordOfAnotherCommitOrHostIsRefusedWithTheSecondBuildsWords(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-pricing-withdrawn-figure-over-withheld-rows",
+      "kind": "check",
+      "covers": "where the page withholds the second build's rows, a ratio over them given as a number is refused whatever the first cell says",
+      "bug": "A workload withdrawn in the first build lets a figure of withheld rows onto the page.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\")) {  // whatever `built` says",
+          "replace": "    if (!unpublished.empty() && !off.starts_with(\"not-judged\") && !built.starts_with(\"not-judged\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuild(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-deeper-heading-ends-section",
+      "kind": "check",
+      "covers": "a covered section runs to the next heading of level 3 or higher: a \"####\" heading does not end it",
+      "bug": "A figure of the run under a sub-heading of a covered section stands unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (opens || !in_target_section || level <= 3) {",
+          "replace": "  if (opens || !in_target_section || level > 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-host-beside-slash-unnamed",
+      "kind": "check",
+      "covers": "a host's label beside \"/\" names the host: \"linux-zen1/mac-m4max\" names both",
+      "bug": "A host written beside a slash escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         (end == text.size() || !is_alnum(text[end]));",
+          "replace": "         (end == text.size() || (!is_alnum(text[end]) && text[end] != '/'));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-unknown-marker-exempt",
+      "kind": "check",
+      "covers": "a line of a covered section naming the host with a list marker the tool does not know (\"1) \") is refused",
+      "bug": "An item written \"1) \" is taken for a paragraph line and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(is_letter(line.front()) ||",
+          "replace": "(is_alnum(line.front()) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-line-under-uncovered-item-exempt",
+      "kind": "check",
+      "covers": "a line directly under a list item that names no host, naming the host itself, is refused even in the first column",
+      "bug": "A lazy line under an item that names no host is taken for a paragraph line and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool after_break = may_start;",
+          "replace": "    const bool after_break = may_start || !line.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-stray-backtick-accepted",
+      "kind": "check",
+      "covers": "a list item of a covered section naming the host with an odd number of backticks is refused",
+      "bug": "A stray backtick hides a host's label written outside backticks after it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (std::ranges::count(b.line.text, '`') % 2 != 0) {",
+          "replace": "  if (std::ranges::count(b.line.text, '`') % 2 != 0 && b.line.line == 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-link-text-unread",
+      "kind": "check",
+      "covers": "only a link's destination is skipped when the tool looks for a host's label: the link's text is read",
+      "bug": "A host named outside backticks in a link's text escapes the coverage of its section.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out += text.substr(at, link.close + 2 - at);",
+          "replace": "      out += \"](\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-link-destination-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what it does not read says a link's destination is not read for numbers nor, with no space, for a host's name",
+      "bug": "The page leaves out that a host named in a link's destination is not read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"a link in those sections, from \\\"](\\\" to the next \\\")\\\", which is not read for numbers \"",
+          "replace": "      \"a link in those sections, \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-hash-line-ends-section",
+      "kind": "check",
+      "covers": "a heading is one to six '#' followed by a space, a tab or the line's end: a line such as \"#2 is below.\" ends no covered section",
+      "bug": "A line beginning \"#\" that is no heading ends a covered section, and the figures of the run below it stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool ended = hashes == line.size() || line[hashes] == ' ' || line[hashes] == '\\t';",
+          "replace": "  const bool ended = true;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-escaped-bracket-link",
+      "kind": "check",
+      "covers": "after an escaped \"\\[\" the text is read as it stands, a host's label in what looks like a destination included",
+      "bug": "A host named after an escaped bracket, which shows as text, is skipped as a link's destination and stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const bool escaped = at > 0 && text[at - 1] == '\\\\';",
+          "replace": "  const bool escaped = false;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-code-span-link",
+      "kind": "check",
+      "covers": "inside a code span nothing is a link: the span is judged by the span rules as it stands",
+      "bug": "A host named in link syntax inside a code span, which shows as code, is skipped as a link's destination and stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  const bool opens = !code && !escaped && text[at] == '[';",
+          "replace": "  const bool opens = !(code && at == 0) && !escaped && text[at] == '[';"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-table-row-under-item",
+      "kind": "check",
+      "covers": "a '|' line is a table row only under a blank line, a heading, a paragraph line or a table row: directly under a list item it is refused if it names a covered host",
+      "bug": "A '|' line directly under a list item, which is that item's text, is exempt as a table row and its figures of the run stand unread.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool table_row = !fenced && line.starts_with('|') && (after_break || row_may_follow);",
+          "replace": "    const bool table_row = !fenced && line.starts_with('|') && (after_break || row_may_follow || line.starts_with('|'));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-fence-closed-deeper",
+      "kind": "check",
+      "covers": "a code fence closes only on a run indented at most three spaces: a deeper run is a fenced line",
+      "bug": "A run indented four spaces closes a fence for the tool only, and a line naming the host inside the fence is exempt as a paragraph line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const std::string_view body = indent <= 3 ? line.substr(indent) : std::string_view();",
+          "replace": "    const std::string_view body = line.substr(indent);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-deeper-heading-anchor",
+      "kind": "check",
+      "covers": "a \"Measured\" line under a deeper heading of a target's section is the target's, with the target's anchor",
+      "bug": "A \"Measured\" line under a sub-heading of a target's section is linked to the sub-heading, not to its target.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (sections.level <= 3 || !sections.in_target_section) {",
+          "replace": "      if (sections.level > 0) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesFollowTheSectionsAndSkipFencedLines(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-fenced-line-read",
+      "kind": "check",
+      "covers": "a line in a code fence is no \"Measured\" line",
+      "bug": "A \"Measured\" line inside a code fence, which the page shows as code, is read as a target's verdict line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const bool read = !sections.fenced && !sections.target.empty();",
+          "replace": "    const bool read = !sections.target.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.MeasuredLinesFollowTheSectionsAndSkipFencedLines(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-underlined-heading-unsaid",
+      "kind": "check",
+      "covers": "the page's list of what it does not read says a heading written by underlining is read as a paragraph line and ends no section",
+      "bug": "The page leaves out that an underlined heading is not taken as a heading.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"a heading written by underlining its text with `=` or `-`, whose text is read as a \"",
+          "replace": "      \"\""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-fenced-heading-taken",
+      "kind": "check",
+      "covers": "a fenced line is no heading for any reader of BENCHMARKS.md's sections: a fenced \"### <id>:\" line is not the target's heading",
+      "bug": "A fenced heading above a target's real one is taken for it, and the bar is checked against the fenced text.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    level = fenced ? 0 : heading_level(line);",
+          "replace": "    level = heading_level(line);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Docs\\.TheTargetsHeadingAndSourceLineFollowTheSections(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-fenced-source-line-taken",
+      "kind": "check",
+      "covers": "a fenced \"- Source:\" line is not a target's \"Source:\" line",
+      "bug": "A \"- Source:\" line inside a code fence, shown as code, is taken as the target's bar source.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "          !sections.fenced && sections.in_target_section && sections.target == target;",
+          "replace": "          sections.in_target_section && sections.target == target;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Docs\\.TheTargetsHeadingAndSourceLineFollowTheSections(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-target-heading-own-rule",
+      "kind": "check",
+      "covers": "a target's heading is a level 3 heading of the one section walk: \"###\" and a tab is one",
+      "bug": "target_heading keeps its own \"### \" rule, and a target headed \"###\" and a tab has no heading for the bar.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (sections.level == 3 && sections.in_target_section && sections.target == id) {",
+          "replace": "    if (line.starts_with(\"### \") && sections.in_target_section && sections.target == id) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Docs\\.TheTargetsHeadingAndSourceLineFollowTheSections(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-hash-line-ends-source-block",
+      "kind": "check",
+      "covers": "a line such as \"#2 is below.\" between a target's heading and its \"- Source:\" line ends nothing",
+      "bug": "A '#' line that is no heading, taken for one, ends the target's section before its \"Source:\" line.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const bool ended = hashes == line.size() || line[hashes] == ' ' || line[hashes] == '\\t';",
+          "replace": "  const bool ended = hashes == line.size() || !is_letter(line[hashes]);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Docs\\.TheTargetsHeadingAndSourceLineFollowTheSections(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-sub-heading-ends-source-block",
+      "kind": "check",
+      "covers": "a \"####\" sub-heading between a target's heading and its \"- Source:\" line ends nothing",
+      "bug": "A \"####\" sub-heading ends the target's section, and its \"Source:\" line below it is not found.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (opens || !in_target_section || level <= 3) {",
+          "replace": "  if (opens || !in_target_section || level <= 4) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Docs.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Docs\\.TheTargetsHeadingAndSourceLineFollowTheSections(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-link-closes-code-span",
+      "kind": "check",
+      "covers": "a code span opened in a link's text that holds the link's \"](\" and destination is a span, not a link",
+      "bug": "A host named in a code span that opens inside link-like text is skipped as a destination and stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  return std::ranges::count(text.substr(at, link.close - at), '`') % 2 == 0 &&",
+          "replace": "  return true || (std::ranges::count(text.substr(at, link.close - at), '`') % 2 == 0) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-code-span-link-unread",
+      "kind": "check",
+      "covers": "a number in link-like text inside a code span is read as a figure",
+      "bug": "The figures' reading skips link-like text in a code span as a destination, and a number there stands unread.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      const InlineLink link = shown_link(text, at, code, true);",
+          "replace": "      const InlineLink link = shown_link(text, at, code && at == 0, true);"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=BenchmarksFigures.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] BenchmarksFigures\\.EveryLineOfACoveredSectionNamingTheHostIsReadNotReadOrRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "summary-plain-untimed-unsaid",
+      "kind": "check",
+      "covers": "a judged row whose plain step was withdrawn says no time of that build was measured on the host and that the record's line is of the build, made whether or not the step ran",
+      "bug": "The loop line of a withdrawn plain step reads as if that build had been timed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    \"no time of that build was measured on this host; the compiler's record of the build, \"",
+          "replace": "    \"\""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "summary-plain-unwithdrawn-accepted",
+      "kind": "check",
+      "covers": "a summary giving plain no figure while no step record names the plain step withdrawn is refused",
+      "bug": "A plain step with no figure is printed as withdrawn with no reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (withdrawn.empty()) {",
+          "replace": "    if (withdrawn.empty() && target.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-plain-withdrawn-row-unsaid",
+      "kind": "check",
+      "covers": "the page says what a judged row gives where its plain step was withdrawn",
+      "bug": "The page leaves out what the row of a withdrawn plain step holds.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      \"Where a judged row's plain step was withdrawn, the row gives the step record's reason \"",
+          "replace": "      \"Where a judged row's plain step was withdrawn, \""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-row-unmarked",
+      "kind": "check",
+      "covers": "a timing row whose cv is 5% or more is marked after its name in its host's table",
+      "bug": "An unsteady row's mean stands in the host's table as if its repetitions agreed.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  return unsteady.empty() ? std::string() : \" (\" + unsteady + \")\";",
+          "replace": "  return unsteady.empty() ? std::string() : std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-line-exclusive",
+      "kind": "check",
+      "covers": "a row whose cv is exactly 5% is unsteady: the line is at or above",
+      "bug": "A row at the line itself is shown steady.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "  if (!cv || *cv < kUnsteadyCv) {",
+          "replace": "  if (!cv || *cv <= kUnsteadyCv) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-cv-not-number-accepted",
+      "kind": "check",
+      "covers": "a cv aggregate whose real_time is not a number at or above zero is refused",
+      "bug": "A negative or non-numeric cv is read as a steady row.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "    if (text.empty() || end != text.c_str() + text.size() || !(value >= 0.0)) {",
+          "replace": "    if (text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-two-cvs-accepted",
+      "kind": "check",
+      "covers": "a row given two cv aggregates is refused",
+      "bug": "Of two cv aggregates of one row, the last is taken without a word.",
+      "edits": [
+        {
+          "file": "src/results/table.cpp",
+          "find": "    if (cv) {\n      return std::unexpected(std::string(name) + \" has two cv",
+          "replace": "    if (cv && name.empty()) {\n      return std::unexpected(std::string(name) + \" has two cv"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-count-inverted",
+      "kind": "check",
+      "covers": "the page counts the unsteady rows of the results files once",
+      "bug": "The count of unsteady rows counts the steady ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "          e.cv, [](const auto& row) { return !unsteady_words(row.second).empty(); }));",
+          "replace": "          e.cv, [](const auto& row) { return unsteady_words(row.second).empty(); }));"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-paragraph-dropped",
+      "kind": "check",
+      "covers": "the paragraph on unsteady rows (the count, the line set after the rows were seen) stands in the Verdicts section",
+      "bug": "The page marks rows unsteady without saying what the mark is or when its line was set.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "\"\\n## Verdicts\\n\\n\" + page_counts + \"\\n\" + unsteady_count + \"\\n\" + table +",
+          "replace": "\"\\n## Verdicts\\n\\n\" + page_counts + \"\\n\" + unsteady_count.substr(0, 0) + \"\\n\" + table +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-verdict-part-dropped",
+      "kind": "check",
+      "covers": "a verdict row citing a file with an unsteady row names the row, its cv and what BENCHMARKS.md does with it",
+      "bug": "A verdict resting on an unsteady row reads as resting on steady ones.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      append_part(note, marked->second);",
+          "replace": "      append_part(note, \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ARowAtOrAboveTheLineIsMarkedInItsHostsTableAndCounted(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-variant-unmarked",
+      "kind": "check",
+      "covers": "an unsteady AAD row is marked beside its variant in the cost and accuracy tables",
+      "bug": "The AAD tables show an unsteady variant's figures unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "  return std::string(variant) + (found == unsteady.end() ? \"\" : \" (\" + found->second + \")\");",
+          "replace": "  return std::string(variant) + (found == unsteady.end() ? \"\" : \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-scalar-primal-unmarked",
+      "kind": "check",
+      "covers": "the x scalar primal cell of another variant carries the unsteady primal's mark",
+      "bug": "A multiple over an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "           (valid ? format(\"%.3g\", time->second / primal) + read_marks(unsteady, variant, {\"price\"})",
+          "replace": "           (valid ? format(\"%.3g\", time->second / primal) + read_marks(unsteady, variant, {})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-fastest-primal-unmarked",
+      "kind": "check",
+      "covers": "the x fastest primal cell carries the marks of the unsteady primals it reads",
+      "bug": "A multiple over the fastest primal stands unmarked when the scalar primal is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "                                      read_marks(unsteady, variant, {\"price\", \"price-lanes\"})",
+          "replace": "                                      read_marks(unsteady, variant, {\"price-lanes\"})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-tape-note-unmarked",
+      "kind": "check",
+      "covers": "the tape's note, with tape-record, carries the unsteady primal's mark for its x primal",
+      "bug": "The reverse sweep's multiple of an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return times.contains(\"tape-record\") ? read_marks(unsteady, variant, {\"tape-record\", \"price\"})",
+          "replace": "    return times.contains(\"tape-record\") ? read_marks(unsteady, variant, {\"tape-record\"})"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-lanes-note-unmarked",
+      "kind": "check",
+      "covers": "the price-lanes note carries the unsteady primal's mark for price / price-lanes",
+      "bug": "The lane speedup over an unsteady primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadNoteOrFastestCellReadingTheUnsteadyPrimalCarriesItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "headline-cell-unmarked",
+      "kind": "check",
+      "covers": "the README's headline cell carries the marks of the unsteady rows its figure reads",
+      "bug": "The README's first screen shows a figure of an unsteady row unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out += cell(cells[i].unsteady);",
+          "replace": "    out += std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "measured-figure-unmarked",
+      "kind": "check",
+      "covers": "a headline figure's marks are made from the parts it reads",
+      "bug": "A headline figure reading an unsteady row is given no mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out.unsteady += \" (\" + std::string(parts[i]) + \" \" + unsteady->second + \")\";",
+          "replace": "      out.unsteady += \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AnAadRowsMarkStandsBesideEveryFigureThatReadsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-row-missing-accepted",
+      "kind": "check",
+      "covers": "a met or missed row citing a file with an unsteady row needs its row in results/unsteady-sentences.csv",
+      "bug": "BENCHMARKS.md gives a figure of an unsteady row unmarked and nothing asks why.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (listed == sheet.end() && is_judged(row)) {",
+          "replace": "  if (listed == sheet.end() && !is_judged(row)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-mark-words-unchecked",
+      "kind": "check",
+      "covers": "a marked sheet row's words carry the row's mark with the cv read from the file",
+      "bug": "A sheet row's words carry a cv other than the file's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!s.words.contains(\"(\" + words + \")\")) {",
+          "replace": "  if (s.words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-line-unchecked",
+      "kind": "check",
+      "covers": "a marked sheet row's words stand on a Measured line of its target and host",
+      "bug": "The sheet says a mark stands on BENCHMARKS.md that the page does not hold.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!on_line) {",
+          "replace": "  if (!on_line && s.words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-steady-row-accepted",
+      "kind": "check",
+      "covers": "a sheet row names an unsteady row of its file",
+      "bug": "The sheet lists a steady row as unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (words.empty()) {\n    return std::unexpected(at + \": not an unsteady",
+          "replace": "  if (words.empty() && s.kind == \"marked\") {\n    return std::unexpected(at + \": not an unsteady"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-uncited-file-accepted",
+      "kind": "check",
+      "covers": "a sheet row's file is cited by a verdict row of its target and host",
+      "bug": "The sheet speaks for a verdict row that does not cite the file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!cited || entry == nullptr) {",
+          "replace": "  if ((!cited && s.row.empty()) || entry == nullptr) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AVerdictRowCitingAFileWithAnUnsteadyRowHasItsSheetRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-same-marked-words-twice",
+      "kind": "check",
+      "covers": "two sheet rows of one row giving the same marked words are refused",
+      "bug": "A sheet row repeated word for word is taken as two lines that mark the row.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(other.kind == \"not-read\" || row.kind == \"not-read\" || other.words == row.words);",
+          "replace": "(other.kind == \"not-read\" || row.kind == \"not-read\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-header-unchecked",
+      "kind": "check",
+      "covers": "results/unsteady-sentences.csv's first line that is not a comment is its header",
+      "bug": "A sheet with another header is read by position.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (line != kUnsteadyHeader) {",
+          "replace": "      if (line == kUnsteadyHeader.substr(1)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-short-line-accepted",
+      "kind": "check",
+      "covers": "a sheet line with fewer than six fields is refused",
+      "bug": "A short sheet line is read with its last field repeated.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (comma == std::string_view::npos) {\n      return std::nullopt;",
+          "replace": "    if (comma == std::string_view::npos && line.empty()) {\n      return std::nullopt;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-kind-unchecked",
+      "kind": "check",
+      "covers": "a sheet row's kind is marked or not-read",
+      "bug": "A sheet row of another kind is read as not-read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "(row->kind != \"marked\" && row->kind != \"not-read\"))",
+          "replace": "(row->kind != \"marked\" && row->kind != \"not-read\" && row->kind != \"unread\"))"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-headerless-accepted",
+      "kind": "check",
+      "covers": "a sheet of comments alone, with no header, is refused",
+      "bug": "A sheet whose header was lost is read as empty.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!text.empty() && !header_seen) {",
+          "replace": "  if (text.empty() && !header_seen) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMalformedCvOrSheetLineIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-unsteady-mismatch-accepted",
+      "kind": "check",
+      "covers": "the summary's rerun_rows says unsteady of a run file's row exactly when its cv is 5% or more",
+      "bug": "The run's summary calls a row steady that the file shows unsteady, or the reverse.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (said != unsteady) {",
+          "replace": "  if (said != unsteady && unsteady == \"maybe\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-unsteady-unlisted-accepted",
+      "kind": "check",
+      "covers": "every unsteady row of a corrected-bench file of the run is in the summary's rerun_rows",
+      "bug": "An unsteady row of the run that the summary omits goes unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first});",
+          "replace": "      return !unsteady_words(kv.second).empty() && !said.contains({e.name, kv.first}) && e.cv.empty();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-table-optional",
+      "kind": "check",
+      "covers": "a summary with no rerun_rows table is refused",
+      "bug": "A summary that does not say which rows are unsteady is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(\"no table rerun_rows, so its unsteady rows cannot be held\");",
+          "replace": "    return std::map<std::string, double, std::less<>>{};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-foreign-file-skipped",
+      "kind": "check",
+      "covers": "a rerun_rows file that is not among the host's results is refused",
+      "bug": "A summary row naming a file the tree does not hold is skipped.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(at + \"its file \" + file + \" is not among the host's results\");",
+          "replace": "    return std::pair{std::string(), 0.0};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-rows-cvless-skipped",
+      "kind": "check",
+      "covers": "a rerun_rows row whose file gives no cv of it is refused",
+      "bug": "A run row with no cv in its file is taken as steady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return std::unexpected(at + file + \" has no cv of a row \" + name);",
+          "replace": "    return std::pair{name, 0.0};"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-novec-figure-unmarked",
+      "kind": "check",
+      "covers": "a judged run-5 row's novec figure carries the mark of its unsteady row",
+      "bug": "RNG-4's novec cycles stand unmarked though their row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + run_marks(cv, {step + \"-novec\"}) + \" (\" +",
+          "replace": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + \" (\" +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run-plain-figure-unmarked",
+      "kind": "check",
+      "covers": "a judged run-5 row's plain figure carries the mark of its unsteady row",
+      "bug": "RNG-4's plain cycles stand unmarked though their row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "unit + run_marks(cv, {step + \"-plain\"}) +",
+          "replace": "unit + std::string() +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-kernel-ratio-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 kernel ratio carries the mark of the unsteady row it is over",
+      "bug": "SIMD-1's ratio over an unsteady novec row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return number ? words + run_marks(cv, {key, widest}) : words;",
+          "replace": "    return number ? words + run_marks(cv, {widest, key.substr(0, 0)}) : words;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-scalar-ratio-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 pricing ratio over the scalar as built carries the scalar row's mark",
+      "bug": "SIMD-1's speedup over an unsteady scalar row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      part += built + run_marks(cv, {scalar, widest});\n      part += \" alone (the second build's",
+          "replace": "      part += built + run_marks(cv, {widest});\n      part += \" alone (the second build's"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd1-widest-lanes-unmarked",
+      "kind": "check",
+      "covers": "a SIMD-1 pricing ratio carries the mark of the widest lanes' unsteady row",
+      "bug": "SIMD-1's ratios over the widest lanes stand unmarked though that row is unsteady.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    const std::string widest = widest_key(cv, row.key + \".lanes-\");",
+          "replace": "    const std::string widest = widest_key(cv, row.key + \".lanes-0\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "rng1-plain-step-of-rng4",
+      "kind": "check",
+      "covers": "RNG-1's withdrawn plain step is the philox plain step, read under RNG-1's own kernel",
+      "bug": "RNG-1's row looks for the inverse-normal plain step and misses its own.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  const auto plain = runs.withdrawn.find(\"simd-math-\" + std::string(*kernel) + \"-plain\");",
+          "replace": "  const auto plain = runs.withdrawn.find(\"simd-math-inverse-normal-plain\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.RngOnesWithdrawnPlainStepGivesItsLoopLineUntimed(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-two-reasons-accepted",
+      "kind": "check",
+      "covers": "two step records naming one step withdrawn for two reasons are refused, naming both",
+      "bug": "Of two reasons for one withdrawn step, the first read is printed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
+          "replace": "        named != runs.withdrawn.end() && named->second != *reason && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "step-same-reason-refused",
+      "kind": "check",
+      "covers": "two step records naming one step withdrawn for the same reason stand",
+      "bug": "A step record repeated is refused as a second reason.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
+          "replace": "        named != runs.withdrawn.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "check-results-docs-unsteady-hand-mark",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: a marked row of results/unsteady-sentences.csv stands on BENCHMARKS.md",
+      "bug": "SIMD-1's Measured line loses the mark of the unsteady exp-scalar row, so the page gives a figure of that row unmarked.",
+      "edits": [
+        {
+          "file": "BENCHMARKS.md",
+          "find": "`exp` 2.53 (unsteady, cv 13.8%), `log` 2.74",
+          "replace": "`exp` 2.53, `log` 2.74"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.exp-scalar of results/linux-zen1/simd-math-20261117T103815Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "check-results-docs-unsteady-sheet-unread",
+      "kind": "check",
+      "covers": "scripts/check.sh results-docs: the tool reads results/unsteady-sentences.csv",
+      "bug": "The tool does not read the sheet, so no verdict row says what BENCHMARKS.md does with an unsteady row.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "fs::is_regular_file(table)) {",
+          "replace": "fs::is_regular_file(table) && false) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": ["scripts/check.sh", "--only", "results-docs"],
+      "detect": "test",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv has no row for \\S+ of results/linux-zen1/\\S+\\.txt \\(unsteady, cv [0-9.]+%\\), a file the \\S+ row of \\S+ on linux-zen1 cites",
+      "timeout_s": 900,
+      "baseline_exit": 3,
+      "mutated_exit": 1,
+      "configure": ["release"],
+      "output_files": ["build/logs/check/check-results-docs.log"]
+    },
+    {
+      "id": "aad-tape-lanes-note-unmarked",
+      "kind": "check",
+      "covers": "the vector tape's note, tape / tape-lanes, carries an unsteady tape's mark",
+      "bug": "The vector tape's multiple of an unsteady tape stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"tape\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheVectorTapesNoteCarriesAnUnsteadyTapesMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-cond-tape-note-unmarked",
+      "kind": "check",
+      "covers": "cond-tape's note, its multiple of cond-price, carries an unsteady cond-price's mark",
+      "bug": "The conditional tape's multiple of an unsteady conditional primal stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"cond-price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheConditionalTapesNoteCarriesAnUnsteadyConditionalPrimalsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "aad-for-spot-notes-unmarked",
+      "kind": "check",
+      "covers": "for-spot's and for-spot-vol's notes carry the marks of an unsteady cond-tape and cond-price",
+      "bug": "The forward-over-reverse multiples of unsteady bases stand unmarked.",
+      "edits": [
+        {
+          "file": "src/results/aad_table.cpp",
+          "find": "    return read_marks(unsteady, variant, {\"cond-tape\", \"cond-price\"});",
+          "replace": "    return std::string();"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=AadTable.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] AadTable\\.TheForwardOverReverseNotesCarryTheirBasesMarks(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-target-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv whose target is no target id is refused",
+      "bug": "The sheet's target field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_target_id(row->target) || !is_known_host(row->host) ||",
+          "replace": "    if (!is_known_host(row->host) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWhoseTargetIsNoTargetIdIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-host-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv of an unknown host is refused",
+      "bug": "The sheet's host field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_target_id(row->target) || !is_known_host(row->host) ||",
+          "replace": "    if (!is_target_id(row->target) ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowOfAnUnknownHostIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-file-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv whose file is not in its host's folder is refused",
+      "bug": "The sheet's file field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        row->row.empty() || row->words.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWhoseFileIsNotInItsHostsFolderIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-row-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv naming no row is refused",
+      "bug": "The sheet's row field is not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        !is_results_path(row->file, row->host) || row->words.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowNamingNoRowIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "sheet-words-unchecked",
+      "kind": "check",
+      "covers": "a line of results/unsteady-sentences.csv with no words is refused",
+      "bug": "The sheet's words are not checked.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        !is_results_path(row->file, row->host) || row->row.empty() || row->words.empty() ||",
+          "replace": "        !is_results_path(row->file, row->host) || row->row.empty() ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ASheetRowWithNoWordsIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-held-off-its-line",
+      "kind": "check",
+      "covers": "a BENCHMARKS.md mark is held only on a Measured line of its sheet row's target and host",
+      "bug": "A mark in the sheet's words on any line counts as held, so the clause leaves it unnamed.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (s.kind != \"marked\" || !on_its_line) {",
+          "replace": "    if (s.kind != \"marked\" || !(on_its_line || true)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-never-held",
+      "kind": "check",
+      "covers": "a BENCHMARKS.md mark inside a marked sheet row's words is held and not named",
+      "bug": "No mark counts as held, so the clause names marks the check reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size()) {",
+          "replace": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size() && false) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-figure-in-a-name",
+      "kind": "check",
+      "covers": "the figure an unread mark is named by is a number no letter or digit touches",
+      "bug": "A digit inside a name is taken as the mark's figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (word.find_first_of(\"0123456789\") == std::string_view::npos || name) {",
+          "replace": "    if (word.find_first_of(\"0123456789\") == std::string_view::npos || (name && false)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-place-not-target",
+      "kind": "check",
+      "covers": "an unread mark in a target's section or bar item is named under its target",
+      "bug": "Every unread mark is placed by its heading only.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                       (sections.target.empty() ? \" in the section \\\"\" + heading + \"\\\"\"",
+          "replace": "                       (true ? \" in the section \\\"\" + heading + \"\\\"\""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-marks-uncounted",
+      "kind": "check",
+      "covers": "the clause counts BENCHMARKS.md's marks",
+      "bug": "The marks are not counted, so the clause says the page has none.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      ++marks;",
+          "replace": "      marks += 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-unsteady-figure-unmarked",
+      "kind": "check",
+      "covers": "a ratio or time_ms figure reading an unsteady row carries the row's mark on its line",
+      "bug": "No figure of a hand-written page is held to carry its unsteady row's mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if ((f.kind != \"ratio\" && f.kind != \"time_ms\") || text == files.end()) {",
+          "replace": "  if (true || (f.kind != \"ratio\" && f.kind != \"time_ms\") || text == files.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figures-mark-unchecked",
+      "kind": "check",
+      "covers": "the write-up's figures (WRITEUP.md, its missed table, README.md) are held to the mark",
+      "bug": "The write-up's ratio and time_ms figures of an unsteady row stand unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); !marked) {",
+          "replace": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); false && !marked) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-mark-unchecked",
+      "kind": "check",
+      "covers": "BENCHMARKS.md's covered figures read by a ratio or time_ms row are held to the mark",
+      "bug": "A covered BENCHMARKS.md figure of an unsteady row's times stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto marked = check_marked(f, files, where, readable(line->second)); !marked) {",
+          "replace": "    if (auto marked = check_marked(f, files, where, readable(line->second)); false && !marked) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-number-between",
+      "kind": "check",
+      "covers": "no other number stands between a figure and its mark",
+      "bug": "A mark after a later number is taken as the figure's.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        open == std::string_view::npos || !numbers_of(line.substr(after, open - after)).empty()",
+          "replace": "        open == std::string_view::npos || (false && !numbers_of(line.substr(after, open - after)).empty())"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-each-place",
+      "kind": "check",
+      "covers": "every place a line gives the figure as a number of its own carries the mark",
+      "bug": "Only the first place of the figure on its line is held to the mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "       at = line.find(text, at + 1)) {",
+          "replace": "       at = std::string_view::npos) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-each-row",
+      "kind": "check",
+      "covers": "a ratio of two unsteady rows carries both rows' marks",
+      "bug": "A ratio carries the mark of its first unsteady row only.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!words.empty() && std::ranges::find(out, \"(\" + words + \")\") == out.end()) {",
+          "replace": "    if (!words.empty() && out.empty() && std::ranges::find(out, \"(\" + words + \")\") == out.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-time-ms-unread",
+      "kind": "check",
+      "covers": "a time_ms figure of an unsteady row carries the mark",
+      "bug": "A time_ms figure of an unsteady row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (f.kind != \"ratio\" && f.kind != \"time_ms\") {\n    return out;",
+          "replace": "  if (f.kind != \"ratio\") {\n    return out;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-mark-place-whole-number",
+      "kind": "check",
+      "covers": "a place of the figure is where the line gives it as a number of its own",
+      "bug": "A longer number that begins with the figure is taken as a place of it.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!whole_number_at(line, at, text.size())) {",
+          "replace": "    if (false && !whole_number_at(line, at, text.size())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-cv-kind-unread",
+      "kind": "check",
+      "covers": "a cv row's text is read as its row's cv in percent from its file",
+      "bug": "A cv row is taken as written.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    return as_written(**cv * 100.0, f.text);",
+          "replace": "    return f.text;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ACvRowReadsItsRowsCvInPercent(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-cv-absent-accepted",
+      "kind": "check",
+      "covers": "a cv row of a row with no cv aggregate is refused",
+      "bug": "A row with no cv aggregate reads as a cv of 0.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      return std::unexpected(parts[0] + \" has no cv aggregate\");",
+          "replace": "      return std::string(\"0.0\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ACvRowReadsItsRowsCvInPercent(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-cv-row-unread",
+      "kind": "check",
+      "covers": "a mark a cv row of a covered line reads is held",
+      "bug": "A cv row holds no mark, so the clause names marks the check reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                  [&](const auto& held) { return line.substr(at).starts_with(held.second); })) {",
+          "replace": "                  [&](const auto& held) { return false && line.substr(at).starts_with(held.second); })) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-cv-row-other-precision",
+      "kind": "check",
+      "covers": "a cv row holds a mark only where its text is the mark's cv as the mark writes it",
+      "bug": "A cv row read at another precision holds the mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!words.empty() && words == std::string(kMarkOpen.substr(1)) + f.text + \"%\") {",
+          "replace": "    if (!words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-row-held",
+      "kind": "check",
+      "covers": "a mark inside a marked row's words is held only if it is that row's own mark",
+      "bug": "A mark the words end inside is held whatever its cv.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (own.empty() || !line.substr(at).starts_with(own)) {",
+          "replace": "    if (own.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMarkIsHeldOnlyByItsOwnRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-sheet-other-mark-accepted",
+      "kind": "check",
+      "covers": "marked words that hold another row's whole mark are refused, naming the row",
+      "bug": "Words holding another row's mark are taken, and that mark counts as read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const auto other = other_mark(s.words, \"(\" + words + \")\")) {",
+          "replace": "  if (const auto other = other_mark(s.words, \"(\" + words + \")\"); false && other) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMarkIsHeldOnlyByItsOwnRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-past-the-words",
+      "kind": "check",
+      "covers": "a mark after the marked words on their line is not held by them",
+      "bug": "A mark anywhere after the words' start on the line counts as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size()) {",
+          "replace": "      if (q <= at) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-host",
+      "kind": "check",
+      "covers": "a mark is held only on a Measured line of the row's host",
+      "bug": "The words on a Measured line of another host hold the mark there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return l.line == number && l.target == s.target &&\n             std::ranges::find(l.hosts, s.host) != l.hosts.end();",
+          "replace": "      return l.line == number && l.target == s.target &&\n             (true || std::ranges::find(l.hosts, s.host) != l.hosts.end());"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-target",
+      "kind": "check",
+      "covers": "a mark is held only on a Measured line of the row's target",
+      "bug": "The words on a Measured line of another target hold the mark there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return l.line == number && l.target == s.target &&",
+          "replace": "      return l.line == number && (true || l.target == s.target) &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-not-read-row-holds",
+      "kind": "check",
+      "covers": "only a marked row holds a mark, not a not-read row",
+      "bug": "A not-read row whose words stand on its line holds the mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (s.kind != \"marked\" || !on_its_line) {",
+          "replace": "    if (!on_its_line) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-figure-not-whole-named",
+      "kind": "check",
+      "covers": "a mark after no figure written whole is refused with its line",
+      "bug": "A fragment of a number is named as the mark's figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return written_number(word) ? std::optional<std::string>(word) : std::nullopt;",
+          "replace": "    return written_number(word) || true ? std::optional<std::string>(word) : std::nullopt;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-thousands-cut",
+      "kind": "check",
+      "covers": "a figure with thousands commas is named whole",
+      "bug": "A figure with thousands commas is refused as no whole figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  while (at < token.size() && token[at] == ',') {",
+          "replace": "  while (false && at < token.size() && token[at] == ',') {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-copied-note-unmarked",
+      "kind": "check",
+      "covers": "a row's note copied under a workload's heading carries its unsteady rows' marks",
+      "bug": "The copied note gives an unsteady row's figure without the mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : marked->second);",
+          "replace": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACopiedNoteOfARowWithNoVerdictCarriesTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-quote-cuts-mark",
+      "kind": "check",
+      "covers": "a quote of results/stated.csv that is a piece of marked words keeps their mark",
+      "bug": "A quote copies a figure of marked words without its mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (piece && !quote.contains(own_mark(hosts, s))) {",
+          "replace": "        if (false && piece && !quote.contains(own_mark(hosts, s))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AQuoteOfMarkedWordsKeepsTheirMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <expected>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <span>
@@ -314,8 +315,54 @@ std::string variant_note(const Section& section, std::string_view variant,
   return "value only";
 }
 
-std::string cost_table(const Section& section,
+// The variants of the section whose rows are unsteady (results/table.hpp), each with its words.
+using Unsteady = std::map<std::string, std::string, std::less<>>;
+
+// A variant's name in a table row, marked if its row is unsteady: every figure of that row that
+// reads only its own times stands beside the mark.
+std::string variant_cell(std::string_view variant, const Unsteady& unsteady) {
+  const auto found = unsteady.find(variant);
+  return std::string(variant) + (found == unsteady.end() ? "" : " (" + found->second + ")");
+}
+
+// The marks a figure carries in its own cell for the unsteady rows it reads besides its row's.
+std::string read_marks(const Unsteady& unsteady, std::string_view own,
+                       std::initializer_list<std::string_view> reads) {
+  std::string out;
+  for (const std::string_view variant : reads) {
+    const auto found = unsteady.find(variant);
+    if (variant != own && found != unsteady.end()) {
+      out += " (" + std::string(variant) + " " + found->second + ")";
+    }
+  }
+  return out;
+}
+
+// The marks of the rows variant_note's figures read besides the variant's own.
+std::string note_marks(std::string_view variant, const Unsteady& unsteady,
                        const std::map<std::string, double, std::less<>>& times) {
+  if (variant == "tape") {
+    return times.contains("tape-record") ? read_marks(unsteady, variant, {"tape-record", "price"})
+                                         : std::string();
+  }
+  if (variant == "price-lanes") {
+    return read_marks(unsteady, variant, {"price"});
+  }
+  if (variant == "tape-lanes") {
+    return read_marks(unsteady, variant, {"tape"});
+  }
+  if (variant == "cond-tape") {
+    return read_marks(unsteady, variant, {"cond-price"});
+  }
+  if (variant == "for-spot" || variant == "for-spot-vol") {
+    return read_marks(unsteady, variant, {"cond-tape", "cond-price"});
+  }
+  return {};
+}
+
+std::string cost_table(const Section& section,
+                       const std::map<std::string, double, std::less<>>& times,
+                       const Unsteady& unsteady) {
   const bool valid = section_valid(section);
   const double paths = parse_number(section.field("paths")).value_or(0.0);
   const double primal = times.at("price");
@@ -341,14 +388,16 @@ std::string cost_table(const Section& section,
                                        : cell(section.field("tape_bytes_per_path"));
     std::string against_fastest = "INVALID";
     if (valid) {
-      against_fastest =
-          fastest ? format("%.3g", time->second / *fastest) : std::string("no lane primal");
+      against_fastest = fastest ? format("%.3g", time->second / *fastest) +
+                                      read_marks(unsteady, variant, {"price", "price-lanes"})
+                                : std::string("no lane primal");
     }
-    out += "| " + std::string(variant) + " | " +
+    out += "| " + variant_cell(variant, unsteady) + " | " +
            format("%.4g", time->second / kNanosecondsPerMillisecond) + " | " +
            format("%.4g", paths * kNanosecondsPerSecond / time->second) + " | " +
-           (valid ? format("%.3g", time->second / primal) : std::string("INVALID")) + " | " +
-           against_fastest + " | " +
+           (valid ? format("%.3g", time->second / primal) + read_marks(unsteady, variant, {"price"})
+                  : std::string("INVALID")) +
+           " | " + against_fastest + " | " +
            (rss == section.rss.end() ? std::string("absent")
                                      : format("%.1f", rss->second / kBytesPerMebibyte)) +
            " | " +
@@ -356,7 +405,7 @@ std::string cost_table(const Section& section,
                 ? std::string("absent")
                 : format("%.2f", rss->second / primal_rss->second)) +
            " | " + (taped ? tape_bytes : std::string("-")) + " | " +
-           variant_note(section, variant, times) + " |\n";
+           variant_note(section, variant, times) + note_marks(variant, unsteady, times) + " |\n";
   }
   return out;
 }
@@ -373,8 +422,10 @@ std::string accuracy_row(std::string_view quantity, std::string_view variant,
          format("%.3g", rmse_squared * seconds) + " |\n";
 }
 
+// RMSE^2 x time reads the variant's own time, so the variant's cell carries its row's mark.
 std::string accuracy_table(const Section& section,
-                           const std::map<std::string, double, std::less<>>& times) {
+                           const std::map<std::string, double, std::less<>>& times,
+                           const Unsteady& unsteady) {
   std::string out =
       "| quantity | variant | estimate | SE | bias (h study) | bias SE | h | "
       "RMSE^2 x time (s) |\n"
@@ -387,7 +438,7 @@ std::string accuracy_table(const Section& section,
     // Deterministic: no SE, and the bias is the study's at the worst input.
     for (const std::string_view variant : {"tape", "hand", "bump-central", "bump-forward"}) {
       if (times.contains(variant)) {
-        out += accuracy_row("gradient (worst input)", variant, "-", 0.0,
+        out += accuracy_row("gradient (worst input)", variant_cell(variant, unsteady), "-", 0.0,
                             find_step(section, variant, "all"), seconds(variant));
       }
     }
@@ -401,7 +452,7 @@ std::string accuracy_table(const Section& section,
         e.variant == "tape-skip") {
       continue;
     }
-    out += accuracy_row(e.quantity, e.variant, format("%.8g", e.mean), e.se,
+    out += accuracy_row(e.quantity, variant_cell(e.variant, unsteady), format("%.8g", e.mean), e.se,
                         value_row ? nullptr : find_step(section, e.variant, e.quantity),
                         seconds(e.variant));
   }
@@ -424,6 +475,21 @@ std::expected<std::map<std::string, double, std::less<>>, std::string> variant_t
     times[variant] = *ns;
   }
   return times;
+}
+
+std::expected<Unsteady, std::string> variant_unsteady(const Section& section,
+                                                      const JsonValue& json) {
+  Unsteady unsteady;
+  for (const auto& [variant, name] : section.benchmarks) {
+    const auto cv = benchmark_cv(json, name);
+    if (!cv) {
+      return std::unexpected(cv.error());
+    }
+    if (std::string words = unsteady_words(*cv); !words.empty()) {
+      unsteady[variant] = std::move(words);
+    }
+  }
+  return unsteady;
 }
 
 std::string workload_heading(const Section& section, const WorkloadNotes& notes) {
@@ -491,8 +557,12 @@ std::expected<std::string, std::string> file_tables(const ResultsFile& file,
     if (!times) {
       return std::unexpected(times.error());
     }
-    out += workload_heading(*section, notes) + cost_table(*section, *times) + "\n" +
-           accuracy_table(*section, *times);
+    auto unsteady = variant_unsteady(*section, *json);
+    if (!unsteady) {
+      return std::unexpected(unsteady.error());
+    }
+    out += workload_heading(*section, notes) + cost_table(*section, *times, *unsteady) + "\n" +
+           accuracy_table(*section, *times, *unsteady);
   }
   return out;
 }
@@ -525,12 +595,17 @@ std::expected<std::vector<AadWorkload>, std::string> read_aad_workloads(const Re
     if (!paths || !(*paths > 0.0)) {
       return std::unexpected(raw.name + ": paths is not a positive number");
     }
+    auto unsteady = variant_unsteady(*section, *json);
+    if (!unsteady) {
+      return std::unexpected(unsteady.error());
+    }
     const bool valid = section_valid(*section);
     out.push_back({.fields = std::move(section->fields),
                    .valid = valid,
                    .paths = *paths,
                    .times_ns = std::move(*times),
-                   .peak_rss = std::move(section->rss)});
+                   .peak_rss = std::move(section->rss),
+                   .unsteady = std::move(*unsteady)});
   }
   return out;
 }

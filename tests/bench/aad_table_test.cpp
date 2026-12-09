@@ -29,7 +29,9 @@ constexpr std::string_view kSection =
 
 using Times = std::vector<std::pair<std::string_view, std::string_view>>;
 
-std::string benchmark_json(const Times& extra = {}) {
+// The benchmark JSON of the section's variants, the extra means given, and a cv aggregate
+// for each row of `cvs`.
+std::string benchmark_json(const Times& extra = {}, const Times& cvs = {}) {
   std::string entries = R"({"run_name": "harness_selftest/manual_time", "aggregate_name": "mean", )"
                         R"("time_unit": "ns", "real_time": 4100.5})";
   Times times = {
@@ -41,16 +43,22 @@ std::string benchmark_json(const Times& extra = {}) {
                R"("time_unit": "ns", "real_time": )" +
                std::string(ns) + "}";
   }
+  for (const auto& [name, cv] : cvs) {
+    entries += R"(, {"run_name": ")" + std::string(name) +
+               R"(/iterations:1/repeats:3/manual_time", "aggregate_name": "cv", )"
+               R"("time_unit": "ns", "real_time": )" +
+               std::string(cv) + "}";
+  }
   return "{\n  \"context\": {\"date\": \"2026-01-02T03:04:06+00:00\"},\n  \"benchmarks\": [" +
          entries + "]\n}\n";
 }
 
 ResultsFile aad_file(std::string_view section, bool reportable = true, bool through_measure = true,
-                     const Times& extra = {}) {
+                     const Times& extra = {}, const Times& cvs = {}) {
   ResultsFile raw = testing::raw_file();
   testing::set_field(raw, "claim", "result");
   for (ResultsSection& s : raw.sections) {
-    if (s.name == kBenchmarkSection) s.body = benchmark_json(extra);
+    if (s.name == kBenchmarkSection) s.body = benchmark_json(extra, cvs);
   }
   raw.sections.push_back({.name = "aad_w", .body = std::string(section)});
   testing::StampCase test_case;
@@ -101,6 +109,66 @@ TEST(AadTable, RendersTheLaneVariantsAgainstTheFastestPrimal) {
   EXPECT_NE(table->find("tape / tape-lanes 2 x, lane ceiling: 4 double lanes on AVX2; Zen 1: "
                         "128-bit FP datapath; fallbacks to the scalar tape: 0 groups, 0 paths"),
             std::string::npos);
+}
+
+// The section with the second-order variants on the conditional kernels, at 2, 6, 12 and 18 ms.
+std::string second_order_section() {
+  return std::string(kSection) +
+         "variant cond-price w.cond-price\nvariant cond-tape w.cond-tape\n"
+         "variant for-spot w.for-spot\nvariant for-spot-vol w.for-spot-vol\n";
+}
+
+const Times kSecondOrderTimes = {{"w.cond-price", "2e6"},
+                                 {"w.cond-tape", "6e6"},
+                                 {"w.for-spot", "12e6"},
+                                 {"w.for-spot-vol", "18e6"}};
+
+// The vector tape's note gives tape / tape-lanes: an unsteady tape's mark stands in it.
+TEST(AadTable, TheVectorTapesNoteCarriesAnUnsteadyTapesMark) {
+  std::string section(kSection);
+  section +=
+      "lane_count 4\nlane_target AVX2\nlane_ceiling 4 double lanes on AVX2\n"
+      "lane_tape_bytes_per_path 950.5\nlane_fallback_groups 0\nlane_fallback_paths 0\n"
+      "variant price-lanes w.price-lanes\nvariant tape-lanes w.tape-lanes\n";
+  const std::vector<ResultsFile> files = {
+      aad_file(section, true, true, {{"w.price-lanes", "5e5"}, {"w.tape-lanes", "2e6"}},
+               {{"w.tape", "0.2"}})};
+  const auto table = render_host_table(files);
+  ASSERT_TRUE(table.has_value()) << table.error();
+  EXPECT_NE(table->find("tape / tape-lanes 2 x, lane ceiling: 4 double lanes on AVX2; fallbacks "
+                        "to the scalar tape: 0 groups, 0 paths (tape unsteady, cv 20.0%) |"),
+            std::string::npos)
+      << *table;
+}
+
+// cond-tape's note gives its multiple of cond-price: an unsteady cond-price's mark stands in it.
+TEST(AadTable, TheConditionalTapesNoteCarriesAnUnsteadyConditionalPrimalsMark) {
+  const std::vector<ResultsFile> files = {
+      aad_file(second_order_section(), true, true, kSecondOrderTimes, {{"w.cond-price", "0.2"}})};
+  const auto table = render_host_table(files);
+  ASSERT_TRUE(table.has_value()) << table.error();
+  EXPECT_NE(table->find("one reverse sweep per path, 3 x cond-price (cond-price unsteady, cv "
+                        "20.0%) |"),
+            std::string::npos)
+      << *table;
+}
+
+// for-spot's and for-spot-vol's notes give their multiples of cond-tape and cond-price: the mark
+// of each of the two that is unsteady stands in them.
+TEST(AadTable, TheForwardOverReverseNotesCarryTheirBasesMarks) {
+  const std::vector<ResultsFile> files = {
+      aad_file(second_order_section(), true, true, kSecondOrderTimes,
+               {{"w.cond-tape", "0.1"}, {"w.cond-price", "0.2"}})};
+  const auto table = render_host_table(files);
+  ASSERT_TRUE(table.has_value()) << table.error();
+  EXPECT_NE(table->find("1 tangent lane, 2 x cond-tape, 6 x cond-price (cond-tape unsteady, cv "
+                        "10.0%) (cond-price unsteady, cv 20.0%) |"),
+            std::string::npos)
+      << *table;
+  EXPECT_NE(table->find("2 tangent lanes, 3 x cond-tape, 9 x cond-price (cond-tape unsteady, cv "
+                        "10.0%) (cond-price unsteady, cv 20.0%) |"),
+            std::string::npos)
+      << *table;
 }
 
 TEST(AadTable, PutsTheStudyBiasAndRmseTimesTimeBesideEachGreek) {
@@ -157,7 +225,8 @@ TEST(IterationTable, AdmitsAFileThatIsNotReportableUnderABanner) {
                                                .workload_notes = {},
                                                .registrations = {},
                                                .row_marks = {},
-                                               .benchmark_note = {}});
+                                               .benchmark_note = {},
+                                               .row_words = {}});
   ASSERT_TRUE(table.has_value()) << table.error();
   EXPECT_LT(table->find("**ITERATION ONLY: not results.** Not reportable: iteration run."),
             table->find("| benchmark |"))
@@ -174,7 +243,8 @@ TEST(IterationTable, AReportableFileRendersAsWithoutIt) {
                                        .workload_notes = {},
                                        .registrations = {},
                                        .row_marks = {},
-                                       .benchmark_note = {}}),
+                                       .benchmark_note = {},
+                                       .row_words = {}}),
             *render_host_table(files));
 }
 

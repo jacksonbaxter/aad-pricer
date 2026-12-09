@@ -42,6 +42,8 @@ constexpr std::string_view kFoldersName = "folders.csv";
 constexpr std::string_view kWhyName = "missed-why.csv";
 constexpr std::string_view kGroupsName = "missed-groups.csv";
 constexpr std::string_view kFiguresName = "writeup-figures.csv";
+constexpr std::string_view kBenchmarksFiguresName = "benchmarks-figures.csv";
+constexpr std::string_view kUnsteadyName = "unsteady-sentences.csv";
 constexpr std::string_view kRetiredName = "retired-names.csv";
 constexpr std::string_view kRegistrationsName = "registrations.csv";
 constexpr std::string_view kRemeasureName = "remeasure-notes.csv";
@@ -105,14 +107,63 @@ std::string slurp(const fs::path& path) {
   return text.str();
 }
 
+// Registered run 5's records that the pages read from a host's records/ folder: its step records,
+// the records of the second build's pricer unit, the compiler's records of the bench's loops and
+// the run's summary (DocsInputs::run_records).
+void read_run_records(const fs::path& folder, const std::string& host,
+                      aadp::results::DocsInputs& inputs) {
+  for (const auto& entry : fs::directory_iterator(folder)) {
+    const std::string file = entry.path().filename().string();
+    if (entry.is_regular_file() &&
+        (file.starts_with("simd-rerun-steps-") || file.starts_with("unit-vectorisation-pricer-") ||
+         file.starts_with("simd-vectorisation-") || file == "simd-rerun-summary.txt")) {
+      std::string path = "results/";
+      path += host;
+      path += "/records/";
+      path += file;
+      inputs.run_records[path] = slurp(entry.path());
+    }
+  }
+}
+
+// A host's replaced/ folder: its .txt files, each read for the pages to hold what it is
+// (DocsInputs::replaced); anything else in it is refused.
+bool read_replaced(const fs::path& folder, const std::string& host,
+                   aadp::results::DocsInputs& inputs) {
+  std::vector<fs::path> files;
+  for (const auto& entry : fs::directory_iterator(folder)) {
+    files.push_back(entry.path());
+  }
+  std::ranges::sort(files);
+  for (const fs::path& file : files) {
+    if (!fs::is_regular_file(file) || file.extension() != ".txt") {
+      std::cerr << "results_table: results/" << host << "/replaced/" << file.filename().string()
+                << " is not a results file\n";
+      return false;
+    }
+    inputs.replaced.push_back(
+        {.host_dir = host, .name = file.filename().string(), .text = slurp(file)});
+  }
+  return true;
+}
+
 // One host's directory: its .txt files are read, each folder in it is counted and none of the
-// folder's files is read, and anything else is refused.
+// folder's files is read but registered run 5's records and the files of replaced/, and anything
+// else is refused.
 bool read_host_directory(const fs::path& path, const std::string& name,
                          aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> files;
   for (const auto& entry : fs::directory_iterator(path)) {
+    if (entry.is_directory() && entry.path().filename() == "records") {
+      read_run_records(entry.path(), name, inputs);
+    }
+    if (entry.is_directory() && entry.path().filename() == "replaced" &&
+        !read_replaced(entry.path(), name, inputs)) {
+      return false;
+    }
     if (entry.is_directory()) {
-      // A folder of a host is counted and described, and none of its files is read.
+      // A folder of a host is counted and described; of its files only the records above, and
+      // those the note's rows name, are read.
       std::size_t count = 0;
       for (const auto& inner : fs::recursive_directory_iterator(entry.path())) {
         count += inner.is_regular_file() ? 1U : 0U;
@@ -137,8 +188,10 @@ bool read_host_directory(const fs::path& path, const std::string& name,
 }
 
 // results/ holds headline.csv, verdicts.csv, run_conditions.csv, stated.csv, folders.csv,
-// retired-names.csv, registrations.csv, remeasure-notes.csv, the write-up's tables
-// (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per host, each of
+// retired-names.csv, registrations.csv, remeasure-notes.csv, benchmarks-figures.csv,
+// unsteady-sentences.csv, the
+// write-up's tables (missed-why.csv, missed-groups.csv, writeup-figures.csv) and one directory per
+// host, each of
 // .txt files and folders, and nothing else.
 bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& inputs) {
   std::vector<fs::path> entries;
@@ -152,7 +205,7 @@ bool read_results_tree(const fs::path& results, aadp::results::DocsInputs& input
         (name == kSpecName || name == kVerdictsName || name == kConditionsName ||
          name == kStatedName || name == kFoldersName || name == kWhyName || name == kGroupsName ||
          name == kFiguresName || name == kRetiredName || name == kRegistrationsName ||
-         name == kRemeasureName)) {
+         name == kRemeasureName || name == kBenchmarksFiguresName || name == kUnsteadyName)) {
       continue;
     }
     if (!fs::is_directory(path) || !is_host_directory(name)) {
@@ -207,19 +260,26 @@ bool settle(const fs::path& path, std::string_view label, const std::string& wan
   return true;
 }
 
-// Every number of the generated pages by kind, one line each, and the total: what RESULTS.md's
-// "What the check holds" shows.
-void print_inventory(const std::vector<aadp::results::InventoryRow>& rows) {
-  std::size_t all = 0;
-  std::size_t held = 0;
+// Every number of the generated pages by kind, one line each, and their total; then, apart, the
+// numbers of BENCHMARKS.md's covered lines and their total: what RESULTS.md's "What the check
+// holds" shows.
+void print_inventory(const std::vector<aadp::results::InventoryRow>& rows,
+                     const std::vector<aadp::results::InventoryRow>& hand) {
+  const auto print = [](const std::vector<aadp::results::InventoryRow>& kinds,
+                        std::string_view total) {
+    std::size_t all = 0;
+    std::size_t held = 0;
+    for (const aadp::results::InventoryRow& row : kinds) {
+      std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
+      all += row.numbers;
+      held += row.held ? row.numbers : 0;
+    }
+    std::cout << total << "\t" << all << "\t" << held << " held by a check, " << all - held
+              << " by none\n";
+  };
   std::cout << "numbers\theld\tkind\n";
-  for (const aadp::results::InventoryRow& row : rows) {
-    std::cout << row.numbers << "\t" << (row.held ? "yes" : "no") << "\t" << row.kind << "\n";
-    all += row.numbers;
-    held += row.held ? row.numbers : 0;
-  }
-  std::cout << "total\t" << all << "\t" << held << " held by a check, " << all - held
-            << " by none\n";
+  print(rows, "total");
+  print(hand, "BENCHMARKS.md covered lines");
 }
 
 // The first unfilled slot of a Markdown page of the tree, build and dot folders left out, as
@@ -298,8 +358,36 @@ bool read_table(const fs::path& root, std::string_view name, std::string& text) 
   return read_input(root, "results/" + std::string(name), text);
 }
 
+// A file of the tree that the pages read when it is there: its text, else left empty.
+void read_if_there(const fs::path& root, std::string_view relative, std::string& text) {
+  if (const fs::path file = root / relative; fs::is_regular_file(file)) {
+    text = slurp(file);
+  }
+}
+
+// A table of results/ that the pages read when it is there: its text, else left empty.
+void read_table_if_there(const fs::path& root, std::string_view name, std::string& text) {
+  if (const fs::path table = root / "results" / name; fs::is_regular_file(table)) {
+    text = slurp(table);
+  }
+}
+
 // --check compares, --write writes, --inventory prints the inventory of numbers and writes
 // nothing.
+// BENCHMARKS.md's figures of registered run 5, and every results file its rows may read, when
+// results/benchmarks-figures.csv is there.
+void read_benchmarks_figures(const fs::path& root, aadp::results::DocsInputs& inputs) {
+  if (!fs::is_regular_file(root / "results" / kBenchmarksFiguresName)) {
+    return;
+  }
+  inputs.benchmarks_figures = slurp(root / "results" / kBenchmarksFiguresName);
+  for (const auto& entry : fs::recursive_directory_iterator(root / "results")) {
+    if (entry.is_regular_file() && entry.path().extension() == ".txt") {
+      inputs.figure_files[fs::relative(entry.path(), root).generic_string()] = slurp(entry.path());
+    }
+  }
+}
+
 int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
@@ -316,6 +404,7 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   inputs.stated = slurp(stated);
+  read_table_if_there(root, kUnsteadyName, inputs.unsteady_sentences);
   const fs::path folders = root / "results" / kFoldersName;
   if (!fs::is_regular_file(folders)) {
     std::cerr << "results_table: results/" << kFoldersName << " is missing\n";
@@ -338,14 +427,13 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
   }
   // The map of the cited commit ids of the history before the rewrite to this history's; with
   // none, no note's commit is named.
-  if (fs::is_regular_file(root / "scripts" / "commit_ids.csv")) {
-    inputs.commit_ids = slurp(root / "scripts" / "commit_ids.csv");
-  }
+  read_if_there(root, "scripts/commit_ids.csv", inputs.commit_ids);
   // The page whose headings the registrations link; without it, any registration is refused.
   if (fs::is_regular_file(root / "docs" / "REGISTERED-RUNS.md")) {
     inputs.registered_runs = slurp(root / "docs" / "REGISTERED-RUNS.md");
   }
   inputs.benchmarks = slurp(root / "BENCHMARKS.md");
+  read_benchmarks_figures(root, inputs);
   read_names(root, inputs);
   if (!read_results_tree(root / "results", inputs)) {
     return kExitRefused;
@@ -364,14 +452,15 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     return kExitRefused;
   }
   if (inventory) {
-    print_inventory(docs->inventory);
+    print_inventory(docs->inventory, docs->hand_inventory);
     return 0;
   }
   const fs::path readme_path = root / "README.md";
-  const auto readme = aadp::results::splice_headline(slurp(readme_path), docs->headline)
-                          .and_then([&](const std::string& text) {
-                            return aadp::results::splice_fault_count(text, docs->fault_count);
-                          });
+  const std::string current_readme = slurp(readme_path);
+  const auto headline_only = aadp::results::splice_headline(current_readme, docs->headline);
+  const auto readme = headline_only.and_then([&](const std::string& text) {
+    return aadp::results::splice_fault_count(text, docs->fault_count);
+  });
   if (!readme) {
     std::cerr << "results_table: " << readme.error() << "\n";
     return kExitRefused;
@@ -385,7 +474,11 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     std::cerr << "results_table: " << writeup.error() << "\n";
     return kExitRefused;
   }
-  const bool readme_ok = settle(readme_path, "README.md headline", *readme, write);
+  // The passage that differs is named: the count of faults when the fresh headline alone leaves
+  // the README as it is.
+  const bool count_alone = *headline_only == current_readme;
+  const bool readme_ok = settle(
+      readme_path, count_alone ? "README.md fault count" : "README.md headline", *readme, write);
   const bool results_ok = settle(root / "RESULTS.md", "RESULTS.md", docs->results_md, write);
   const bool writeup_ok =
       !*writeup || settle(root / "WRITEUP.md", "WRITEUP.md", (*writeup)->page, write);
