@@ -17,7 +17,7 @@ AAD-3,linux-zen1,scalar primal,Against the scalar primal (`release`, SSE2, scala
 AAD-3,linux-zen1,scalar primal: stretch,Misses the stretch 1.64 ... Against the scalar primal
 AAD-3,linux-zen1,fastest primal: lane tape,the lane tape 2.19, meeting 2.86 ... Against the fastest primal
 AAD-3,linux-zen1,fastest primal: lane tape stretch,and missing 1.64 by 0.55 ... the lane tape 2.19 ... Against the fastest primal ... Misses the stretch
-AAD-3,linux-zen1,fastest primal: scalar tape,the scalar tape 3.56, missing 2.86 ... Against the fastest primal
+AAD-3,linux-zen1,fastest primal: scalar tape,the scalar tape 3.56, missing 2.86 by 0.70 (unsteady, cv 5.8%) ... Against the fastest primal
 AAD-3,mac-m4max,scalar primal,Against the scalar primal: 2.54. Meets 2.86
 AAD-3,mac-m4max,scalar primal: stretch,Misses the stretch 1.64 ... Against the scalar primal
 AAD-3,mac-m4max,fastest primal: lane tape,the lane tape gives 2.31, meeting 2.86 ... The scalar primal is the fastest here

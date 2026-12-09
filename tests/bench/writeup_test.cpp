@@ -315,5 +315,100 @@ TEST(Writeup, EveryNumberIsReadFromItsFileOrNamedALiteral) {
   EXPECT_TRUE(out.has_value() || has(out.error(), "s.txt")) << out.error();
 }
 
+// file_text() with a cv aggregate for w.price and for w.tape, each a fraction as written.
+std::string file_text_cv(std::string_view price, std::string_view tape) {
+  std::string text = file_text();
+  const std::string aggregates =
+      R"({"run_name": "w.price/manual_time", "aggregate_name": "cv", "time_unit": "ns", )"
+      R"("real_time": )" +
+      std::string(price) +
+      R"(}, {"run_name": "w.tape/manual_time", "aggregate_name": "cv", "time_unit": "ns", )"
+      R"("real_time": )" +
+      std::string(tape) + "}, ";
+  text.insert(text.find(R"({"run_name": "w.price/manual_time")"), aggregates);
+  return text;
+}
+
+// The page with line 5's sentence after "The tape takes " as `words`.
+WriteupInputs marked_inputs(std::string_view words, std::string_view rows) {
+  WriteupInputs in = inputs();
+  in.files["results/linux-zen1/a.txt"] = file_text_cv("0.228", "0.01");
+  in.page.replace(in.page.find("2.00 pricings, in 2026."), 23, words);
+  in.figures += rows;
+  return in;
+}
+
+constexpr std::string_view kUnmarked =
+    "results/writeup-figures.csv: line 2: 2.00 reads an unsteady row of results/linux-zen1/a.txt, "
+    "and line 5 of WRITEUP.md does not give it ";
+
+// A ratio or time_ms figure that reads the times of a row whose cv is 5% or more carries that
+// row's mark after it, with no other number between, at each place its line gives it as a number
+// of its own; a ratio of two such rows carries both marks.
+TEST(Writeup, AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace) {
+  const std::string mark = "the mark (unsteady, cv 22.8%) after it, with no other number between";
+  constexpr std::string_view kCv = "WRITEUP.md,5,22.8,cv,results/linux-zen1/a.txt,w.price\n";
+  EXPECT_EQ(refusal(marked_inputs("2.00 pricings, in 2026.", "")), std::string(kUnmarked) + mark);
+  EXPECT_EQ(refusal(marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026.", kCv)),
+            "accepted");
+  EXPECT_EQ(refusal(marked_inputs("2.00 pricings in 2026 (unsteady, cv 22.8%).", kCv)),
+            std::string(kUnmarked) + mark);
+  EXPECT_EQ(
+      refusal(marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026, and 2.00 again.", kCv)),
+      std::string(kUnmarked) + mark);
+  // A longer number that begins with the figure is not a place of it.
+  EXPECT_EQ(refusal(marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026, and 2.005 else.",
+                                  std::string(kCv) + "WRITEUP.md,5,2.005,literal,,a bound\n")),
+            "accepted");
+  const WriteupInputs mis = marked_inputs("2.00 (unsteady, cv 22.9%) pricings, in 2026.",
+                                          "WRITEUP.md,5,22.9,literal,,a cv\n");
+  EXPECT_EQ(refusal(mis), std::string(kUnmarked) + mark);
+
+  // A time_ms figure of the unsteady row: 2e6 ns is 2.00 ms.
+  WriteupInputs time = marked_inputs("2.00 pricings, in 2026.", "");
+  time.figures.replace(time.figures.find("2.00,ratio"), 10, "2.00,time_ms");
+  time.figures.replace(time.figures.find("w.tape;w.price"), 14, "w.price");
+  EXPECT_EQ(refusal(time), std::string(kUnmarked) + mark);
+  time.page.replace(time.page.find("2.00 pricings"), 4, "2.00 (unsteady, cv 22.8%)");
+  time.figures += kCv;
+  EXPECT_EQ(refusal(time), "accepted");
+
+  // Both rows of a ratio unsteady: both marks, following one another.
+  WriteupInputs both =
+      marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026.",
+                    std::string(kCv) + "WRITEUP.md,5,7.0,cv,results/linux-zen1/a.txt,w.tape\n");
+  both.files["results/linux-zen1/a.txt"] = file_text_cv("0.228", "0.07");
+  EXPECT_EQ(refusal(both),
+            std::string(kUnmarked) +
+                "the mark (unsteady, cv 7.0%) after it, with no other number between");
+  both.page.replace(both.page.find("22.8%)"), 6, "22.8%) (unsteady, cv 7.0%)");
+  EXPECT_EQ(refusal(both), "accepted");
+  // The first row's mark alone does not stand for the second's.
+  WriteupInputs first = marked_inputs("2.00 (unsteady, cv 7.0%) pricings, in 2026.",
+                                      "WRITEUP.md,5,7.0,cv,results/linux-zen1/a.txt,w.tape\n");
+  first.files["results/linux-zen1/a.txt"] = file_text_cv("0.228", "0.07");
+  EXPECT_EQ(refusal(first), std::string(kUnmarked) + mark);
+}
+
+// A cv row reads its row's cv aggregate from its file, in percent, as written; a row with no cv
+// aggregate is refused.
+TEST(Writeup, ACvRowReadsItsRowsCvInPercent) {
+  WriteupInputs in = marked_inputs("2.00 (unsteady, cv 22.8%) pricings, in 2026, tape cv 1.0%.",
+                                   "WRITEUP.md,5,22.8,cv,results/linux-zen1/a.txt,w.price\n"
+                                   "WRITEUP.md,5,1.0,cv,results/linux-zen1/a.txt,w.tape\n");
+  EXPECT_EQ(refusal(in), "accepted");
+  in.page.replace(in.page.find("cv 1.0%"), 7, "cv 1.1%");
+  in.figures.replace(in.figures.find(",5,1.0,cv"), 9, ",5,1.1,cv");
+  EXPECT_EQ(refusal(in),
+            "results/writeup-figures.csv: line 5: 1.1 is written, and results/linux-zen1/a.txt "
+            "gives 1.0");
+  WriteupInputs none = inputs();
+  none.page.replace(none.page.find(", in 2026."), 10, ", in 2026, cv 1.0%.");
+  none.figures += "WRITEUP.md,5,1.0,cv,results/linux-zen1/a.txt,w.tape\n";
+  EXPECT_EQ(refusal(none),
+            "results/writeup-figures.csv: line 4: results/linux-zen1/a.txt: w.tape has no cv "
+            "aggregate");
+}
+
 }  // namespace
 }  // namespace aadp::results

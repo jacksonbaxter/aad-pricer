@@ -23024,8 +23024,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (!touched) {",
-          "replace": "    if (!touched || true) {"
+          "find": "    if (word.find_first_of(\"0123456789\") == std::string_view::npos || name) {",
+          "replace": "    if (word.find_first_of(\"0123456789\") == std::string_view::npos || (name && false)) {"
         }
       ],
       "preset": "release",
@@ -23071,6 +23071,424 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Unsteady\\.TheHoldsParagraphNamesEachMarkTheSheetDoesNotHold(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-unsteady-figure-unmarked",
+      "kind": "check",
+      "covers": "a ratio or time_ms figure reading an unsteady row carries the row's mark on its line",
+      "bug": "No figure of a hand-written page is held to carry its unsteady row's mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if ((f.kind != \"ratio\" && f.kind != \"time_ms\") || text == files.end()) {",
+          "replace": "  if (true || (f.kind != \"ratio\" && f.kind != \"time_ms\") || text == files.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-figures-mark-unchecked",
+      "kind": "check",
+      "covers": "the write-up's figures (WRITEUP.md, its missed table, README.md) are held to the mark",
+      "bug": "The write-up's ratio and time_ms figures of an unsteady row stand unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); !marked) {",
+          "replace": "    if (auto marked = check_marked(f, inputs.files, where, readable(line->second)); false && !marked) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "benchmarks-figures-mark-unchecked",
+      "kind": "check",
+      "covers": "BENCHMARKS.md's covered figures read by a ratio or time_ms row are held to the mark",
+      "bug": "A covered BENCHMARKS.md figure of an unsteady row's times stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (auto marked = check_marked(f, files, where, readable(line->second)); !marked) {",
+          "replace": "    if (auto marked = check_marked(f, files, where, readable(line->second)); false && !marked) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-number-between",
+      "kind": "check",
+      "covers": "no other number stands between a figure and its mark",
+      "bug": "A mark after a later number is taken as the figure's.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        open == std::string_view::npos || !numbers_of(line.substr(after, open - after)).empty()",
+          "replace": "        open == std::string_view::npos || (false && !numbers_of(line.substr(after, open - after)).empty())"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-each-place",
+      "kind": "check",
+      "covers": "every place a line gives the figure as a number of its own carries the mark",
+      "bug": "Only the first place of the figure on its line is held to the mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "       at = line.find(text, at + 1)) {",
+          "replace": "       at = std::string_view::npos) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-each-row",
+      "kind": "check",
+      "covers": "a ratio of two unsteady rows carries both rows' marks",
+      "bug": "A ratio carries the mark of its first unsteady row only.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!words.empty() && std::ranges::find(out, \"(\" + words + \")\") == out.end()) {",
+          "replace": "    if (!words.empty() && out.empty() && std::ranges::find(out, \"(\" + words + \")\") == out.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-time-ms-unread",
+      "kind": "check",
+      "covers": "a time_ms figure of an unsteady row carries the mark",
+      "bug": "A time_ms figure of an unsteady row stands unmarked.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (f.kind != \"ratio\" && f.kind != \"time_ms\") {\n    return out;",
+          "replace": "  if (f.kind != \"ratio\") {\n    return out;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-mark-place-whole-number",
+      "kind": "check",
+      "covers": "a place of the figure is where the line gives it as a number of its own",
+      "bug": "A longer number that begins with the figure is taken as a place of it.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!whole_number_at(line, at, text.size())) {",
+          "replace": "    if (false && !whole_number_at(line, at, text.size())) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AFigureReadingAnUnsteadyRowCarriesItsMarkAtEachPlace(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-cv-kind-unread",
+      "kind": "check",
+      "covers": "a cv row's text is read as its row's cv in percent from its file",
+      "bug": "A cv row is taken as written.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    return as_written(**cv * 100.0, f.text);",
+          "replace": "    return f.text;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ACvRowReadsItsRowsCvInPercent(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "writeup-cv-absent-accepted",
+      "kind": "check",
+      "covers": "a cv row of a row with no cv aggregate is refused",
+      "bug": "A row with no cv aggregate reads as a cv of 0.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      return std::unexpected(parts[0] + \" has no cv aggregate\");",
+          "replace": "      return std::string(\"0.0\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Writeup.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ACvRowReadsItsRowsCvInPercent(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-cv-row-unread",
+      "kind": "check",
+      "covers": "a mark a cv row of a covered line reads is held",
+      "bug": "A cv row holds no mark, so the clause names marks the check reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "                  [&](const auto& held) { return line.substr(at).starts_with(held.second); })) {",
+          "replace": "                  [&](const auto& held) { return false && line.substr(at).starts_with(held.second); })) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-cv-row-other-precision",
+      "kind": "check",
+      "covers": "a cv row holds a mark only where its text is the mark's cv as the mark writes it",
+      "bug": "A cv row read at another precision holds the mark.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    if (!words.empty() && words == std::string(kMarkOpen.substr(1)) + f.text + \"%\") {",
+          "replace": "    if (!words.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACvRowOfACoveredLineHoldsItsMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-row-held",
+      "kind": "check",
+      "covers": "a mark inside a marked row's words is held only if it is that row's own mark",
+      "bug": "A mark the words end inside is held whatever its cv.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (own.empty() || !line.substr(at).starts_with(own)) {",
+          "replace": "    if (own.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMarkIsHeldOnlyByItsOwnRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-sheet-other-mark-accepted",
+      "kind": "check",
+      "covers": "marked words that hold another row's whole mark are refused, naming the row",
+      "bug": "Words holding another row's mark are taken, and that mark counts as read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (const auto other = other_mark(s.words, \"(\" + words + \")\")) {",
+          "replace": "  if (const auto other = other_mark(s.words, \"(\" + words + \")\"); false && other) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AMarkIsHeldOnlyByItsOwnRow(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-past-the-words",
+      "kind": "check",
+      "covers": "a mark after the marked words on their line is not held by them",
+      "bug": "A mark anywhere after the words' start on the line counts as held.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (q <= at && at + kMarkOpen.size() <= q + s.words.size()) {",
+          "replace": "      if (q <= at) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-host",
+      "kind": "check",
+      "covers": "a mark is held only on a Measured line of the row's host",
+      "bug": "The words on a Measured line of another host hold the mark there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return l.line == number && l.target == s.target &&\n             std::ranges::find(l.hosts, s.host) != l.hosts.end();",
+          "replace": "      return l.line == number && l.target == s.target &&\n             (true || std::ranges::find(l.hosts, s.host) != l.hosts.end());"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-other-target",
+      "kind": "check",
+      "covers": "a mark is held only on a Measured line of the row's target",
+      "bug": "The words on a Measured line of another target hold the mark there.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      return l.line == number && l.target == s.target &&",
+          "replace": "      return l.line == number && (true || l.target == s.target) &&"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-not-read-row-holds",
+      "kind": "check",
+      "covers": "only a marked row holds a mark, not a not-read row",
+      "bug": "A not-read row whose words stand on its line holds the mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (s.kind != \"marked\" || !on_its_line) {",
+          "replace": "    if (!on_its_line) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.EachConditionOfAHeldMarkDecidesItsCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-figure-not-whole-named",
+      "kind": "check",
+      "covers": "a mark after no figure written whole is refused with its line",
+      "bug": "A fragment of a number is named as the mark's figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    return written_number(word) ? std::optional<std::string>(word) : std::nullopt;",
+          "replace": "    return written_number(word) || true ? std::optional<std::string>(word) : std::nullopt;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-mark-thousands-cut",
+      "kind": "check",
+      "covers": "a figure with thousands commas is named whole",
+      "bug": "A figure with thousands commas is refused as no whole figure.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  while (at < token.size() && token[at] == ',') {",
+          "replace": "  while (false && at < token.size() && token[at] == ',') {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.TheFigureBesideAMarkIsNamedWholeOrTheMarkIsRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-copied-note-unmarked",
+      "kind": "check",
+      "covers": "a row's note copied under a workload's heading carries its unsteady rows' marks",
+      "bug": "The copied note gives an unsteady row's figure without the mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : marked->second);",
+          "replace": "        none_row_note(label, row, marked == unsteady.end() ? \"\" : \"\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.ACopiedNoteOfARowWithNoVerdictCarriesTheMark(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "unsteady-quote-cuts-mark",
+      "kind": "check",
+      "covers": "a quote of results/stated.csv that is a piece of marked words keeps their mark",
+      "bug": "A quote copies a figure of marked words without its mark.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        if (piece && !quote.contains(own_mark(hosts, s))) {",
+          "replace": "        if (false && piece && !quote.contains(own_mark(hosts, s))) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Unsteady.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Unsteady\\.AQuoteOfMarkedWordsKeepsTheirMark(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

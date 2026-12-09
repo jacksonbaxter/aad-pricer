@@ -2631,10 +2631,19 @@ std::map<std::string, std::string, std::less<>> waiting_notes(std::string_view l
 }
 
 // The note of a row that states no verdict, word for word from results/verdicts.csv, as it stands
-// under the heading of an AAD workload.
-std::string none_row_note(std::string_view label, const VerdictRow& row) {
+// under the heading of an AAD workload, and after it `unsteady`, the part of the row's note in the
+// verdicts table that names each unsteady row of a file it cites with its mark (unsteady_notes),
+// if there is one.
+std::string none_row_note(std::string_view label, const VerdictRow& row,
+                          std::string_view unsteady = {}) {
   std::string out = "The note of " + row.target + "'s verdict row on `" + std::string(label) +
                     "` ([Verdicts](#verdicts)): " + cell(row.note);
+  if (!unsteady.empty()) {
+    if (out.ends_with('.')) {
+      out.pop_back();
+    }
+    out += "; " + std::string(unsteady);
+  }
   if (!out.ends_with('.')) {
     out += '.';
   }
@@ -2643,15 +2652,19 @@ std::string none_row_note(std::string_view label, const VerdictRow& row) {
 
 // The notes of the host's AAD workloads: the waiting notes, then, under each workload whose
 // targets name the target of a row of the host that states no verdict and cites a file of the
-// workload, that row's note.
+// workload, that row's note, with the marks of the unsteady rows of the files it cites
+// (`unsteady`, by row) after it as the verdicts table gives them.
 std::map<std::string, std::string, std::less<>> host_workload_notes(
-    std::string_view label, const HostFiles& host, const std::vector<VerdictRow>& rows) {
+    std::string_view label, const HostFiles& host, const std::vector<VerdictRow>& rows,
+    const std::map<const VerdictRow*, std::string>& unsteady) {
   std::map<std::string, std::string, std::less<>> notes = waiting_notes(label, host, rows);
   for (const VerdictRow& row : rows) {
     if (row.host != label || row.verdict != "none" || row.note.empty()) {
       continue;
     }
-    const std::string line = none_row_note(label, row);
+    const auto marked = unsteady.find(&row);
+    const std::string line =
+        none_row_note(label, row, marked == unsteady.end() ? "" : marked->second);
     for (const ResultsEntry& entry : host.results) {
       for (const AadWorkload& w : entry.workloads) {
         const std::string& name = w.fields.at("workload");
@@ -5575,7 +5588,8 @@ std::expected<void, std::string> check_second_rows(std::string_view label, std::
 std::expected<std::string, std::string> host_section(
     std::string_view label, const HostFiles& host, const Conditions& conditions,
     const std::vector<VerdictRow>& verdicts, const FileLinks& registrations, const HostNote& note,
-    const HostBuilds& builds, const FileReads& reads, std::string_view steps) {
+    const HostBuilds& builds, const FileReads& reads, std::string_view steps,
+    const std::map<const VerdictRow*, std::string>& unsteady) {
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
                     files_table(label, host, conditions) + folders_note(label, host, reads) +
@@ -5600,7 +5614,7 @@ std::expected<std::string, std::string> host_section(
   }
   const TableOptions options{.iteration = false,
                              .host_heading = false,
-                             .workload_notes = host_workload_notes(label, host, verdicts),
+                             .workload_notes = host_workload_notes(label, host, verdicts, unsteady),
                              .registrations = registrations,
                              .row_marks = marks,
                              .benchmark_note = note_paragraphs(note) + builds.paragraph,
@@ -7078,6 +7092,37 @@ const ResultsEntry* cited_entry(const Hosts& hosts, std::string_view host, std::
   return entry == found->second.results.end() ? nullptr : &*entry;
 }
 
+// The opening of the mark "(unsteady, cv X.X%)" a figure of an unsteady row carries.
+constexpr std::string_view kMarkOpen = "(unsteady, cv ";
+
+// The mark "(unsteady, cv X.X%)" of a sheet row's own row, from the cv its file gives it; empty if
+// the row is not an unsteady row of a file of its host.
+std::string own_mark(const Hosts& hosts, const UnsteadySentence& s) {
+  const ResultsEntry* entry = cited_entry(hosts, s.host, s.file);
+  if (entry == nullptr) {
+    return {};
+  }
+  const auto cv = entry->cv.find(s.row);
+  const std::string words = cv == entry->cv.end() ? std::string() : unsteady_words(cv->second);
+  return words.empty() ? std::string() : "(" + words + ")";
+}
+
+// The first whole mark "(unsteady, cv ...)" in `words` that is not `own`, or nullopt. A mark the
+// words end inside is not whole: it is the line's, and is held only as mark_held says.
+std::optional<std::string_view> other_mark(std::string_view words, std::string_view own) {
+  for (std::size_t at = words.find(kMarkOpen); at != std::string_view::npos;
+       at = words.find(kMarkOpen, at + 1)) {
+    const std::size_t close = words.find(')', at);
+    if (close == std::string_view::npos) {
+      break;
+    }
+    if (const std::string_view mark = words.substr(at, close + 1 - at); mark != own) {
+      return mark;
+    }
+  }
+  return std::nullopt;
+}
+
 // One row of results/unsteady-sentences.csv held: it is of an unsteady row of a file a verdict
 // row of its target and host cites; if `marked`, its words carry the row's mark and stand on a
 // Measured line of that target and host. Refused otherwise.
@@ -7106,6 +7151,10 @@ std::expected<void, std::string> hold_sheet_row(const UnsteadySentence& s,
   }
   if (!s.words.contains("(" + words + ")")) {
     return std::unexpected(at + ": the words do not carry the row's mark \"(" + words + ")\"");
+  }
+  if (const auto other = other_mark(s.words, "(" + words + ")")) {
+    return std::unexpected(at + ": the words hold the mark \"" + std::string(*other) +
+                           "\", which is not the row's own \"(" + words + ")\"");
   }
   const bool on_line = std::ranges::any_of(lines, [&s](const MeasuredLine& l) {
     return l.target == s.target && std::ranges::find(l.hosts, s.host) != l.hosts.end() &&
@@ -7166,10 +7215,34 @@ std::expected<std::string, std::string> row_unsteady_parts(
   return parts;
 }
 
+// A quote of results/stated.csv that holds a number and is a piece of the words of a marked row of
+// the sheet, of its target and host, carries that row's mark (own_mark): no quote copies a figure
+// of those words without it. Refused otherwise, naming the quote.
+std::expected<void, std::string> quotes_keep_marks(std::string_view stated_text,
+                                                   const std::vector<UnsteadySentence>& sheet,
+                                                   const Hosts& hosts) {
+  const auto stated = parse_stated(stated_text);
+  for (const StatedRow& r : stated ? *stated : std::vector<StatedRow>{}) {
+    for (const std::string& quote : r.quotes) {
+      for (const UnsteadySentence& s : sheet) {
+        const bool piece = s.kind == "marked" && s.target == r.target && s.host == r.host &&
+                           s.words.contains(quote) && !numbers_of(quote).empty();
+        if (piece && !quote.contains(own_mark(hosts, s))) {
+          return std::unexpected("results/stated.csv: the quote \"" + quote + "\" of " + r.target +
+                                 " on " + r.host + " is a piece of the words \"" + s.words +
+                                 "\" of " + std::string(kUnsteadySheet) + " without their mark " +
+                                 own_mark(hosts, s));
+        }
+      }
+    }
+  }
+  return {};
+}
+
 // Each verdict row that cites a file with an unsteady row -> the part of its note that names each
 // such row with its cv, and what BENCHMARKS.md does with it. Every sheet row is held
-// (hold_sheet_row), and a met or missed row's every such unsteady row has its sheet row. Refused
-// otherwise.
+// (hold_sheet_row), and a met or missed row's every such unsteady row has its sheet row; a quote
+// of results/stated.csv keeps a marked row's mark (quotes_keep_marks). Refused otherwise.
 std::expected<std::map<const VerdictRow*, std::string>, std::string> unsteady_notes(
     const DocsInputs& inputs, const std::vector<VerdictRow>& rows, const Hosts& hosts,
     const std::vector<MeasuredLine>& lines) {
@@ -7181,6 +7254,9 @@ std::expected<std::map<const VerdictRow*, std::string>, std::string> unsteady_no
     if (const auto held = hold_sheet_row(s, rows, hosts, lines); !held) {
       return std::unexpected(held.error());
     }
+  }
+  if (const auto kept = quotes_keep_marks(inputs.stated, *sheet, hosts); !kept) {
+    return std::unexpected(kept.error());
   }
   std::map<const VerdictRow*, std::string> out;
   for (const VerdictRow& row : rows) {
@@ -7216,52 +7292,116 @@ std::string unsteady_paragraph(const Hosts& hosts) {
          "verdict.\n";
 }
 
-// The opening of the mark "(unsteady, cv X.X%)" a figure of an unsteady row carries.
-constexpr std::string_view kMarkOpen = "(unsteady, cv ";
-
-bool is_word_char(char c) {
-  return is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
-}
-
-// The figure a mark at `end` of `line` stands beside: the last number before it that no letter,
-// digit, '-' or '_' touches, as the 3.56 of "the 3.56 `aad3-barrier-mt`'s (unsteady"; empty if
-// none.
-std::string figure_before(std::string_view line, std::size_t end) {
-  std::size_t at = end;
-  while (at > 0) {
-    const std::size_t last = line.find_last_of("0123456789", at - 1);
-    if (last == std::string_view::npos) {
-      return {};
-    }
-    std::size_t first = last;
-    while (first > 0 && (is_digit(line[first - 1]) || line[first - 1] == '.')) {
-      --first;
-    }
-    while (line[first] == '.') {
-      ++first;
-    }
-    const bool touched = (first > 0 && is_word_char(line[first - 1])) ||
-                         (last + 1 < line.size() && is_word_char(line[last + 1]));
-    if (!touched) {
-      return std::string(line.substr(first, last + 1 - first));
-    }
-    at = first;
+// The digits from `at` of `token`, `at` moved past them; how many there were.
+std::size_t take_digits(std::string_view token, std::size_t& at) {
+  const std::size_t from = at;
+  while (at < token.size() && is_digit(token[at])) {
+    ++at;
   }
-  return {};
+  return at - from;
 }
 
-// Whether the mark at `at` of line `number` of BENCHMARKS.md is held: it stands inside the words
-// of a marked row of results/unsteady-sentences.csv, on a Measured line of that row's target and
-// host (hold_sheet_row holds the words' mark and cv).
+// The size of the sign `token` begins with ("-", "+" or "−"); 0 if none.
+std::size_t sign_size(std::string_view token) {
+  constexpr std::string_view kMinus = "−";
+  if (token.starts_with(kMinus)) {
+    return kMinus.size();
+  }
+  return token.starts_with('-') || token.starts_with('+') ? 1 : 0;
+}
+
+// Whether the rest of `token` from `at` is an exponent ("e+05") or none, then a unit of letters or
+// '%' or none.
+bool exponent_and_unit(std::string_view token, std::size_t at) {
+  if (at + 1 < token.size() && (token[at] == 'e' || token[at] == 'E')) {
+    std::size_t exponent = at + 1;
+    exponent += token[exponent] == '+' || token[exponent] == '-' ? 1 : 0;
+    if (take_digits(token, exponent) > 0) {
+      at = exponent;
+    }
+  }
+  while (at < token.size() && (is_letter(token[at]) || token[at] == '%')) {
+    ++at;
+  }
+  return at == token.size();
+}
+
+// Whether `token` is a number as a page writes it, whole: a sign or none ("-", "+" or "−"),
+// digits (alone, or a first group of one to three and groups of three, ',' between), a decimal
+// part or none, an exponent ("e+05") or none, then a unit of letters or '%' or none ("2.5x",
+// "22.8%").
+bool written_number(std::string_view token) {
+  std::size_t at = sign_size(token);
+  const std::size_t first = take_digits(token, at);
+  if (first == 0 || (at < token.size() && token[at] == ',' && first > 3)) {
+    return false;
+  }
+  while (at < token.size() && token[at] == ',') {
+    ++at;
+    if (take_digits(token, at) != 3) {
+      return false;
+    }
+  }
+  if (at < token.size() && token[at] == '.') {
+    ++at;
+    if (take_digits(token, at) == 0) {
+      return false;
+    }
+  }
+  return exponent_and_unit(token, at);
+}
+
+// The figure a mark at `end` of `line` stands beside, whole as the page writes it: the nearest
+// word before it, between spaces and without the brackets, quotes and stops around it, that holds
+// a digit and is no name (a name begins with a letter, a backtick or '_', as `aad3-barrier-mt`'s
+// does); nullopt if that word is not a number written whole (written_number), or if there is none.
+std::optional<std::string> figure_before(std::string_view line, std::size_t end) {
+  constexpr std::string_view kBefore = "([\"'*";
+  constexpr std::string_view kAfter = ",;:)]\"'*.";
+  std::size_t stop = end;
+  while (stop > 0) {
+    const std::size_t space = line.find_last_of(' ', stop - 1);
+    const std::size_t begin = space == std::string_view::npos ? 0 : space + 1;
+    std::string_view word = line.substr(begin, stop - begin);
+    stop = space == std::string_view::npos ? 0 : space;
+    word.remove_prefix(std::min(word.find_first_not_of(kBefore), word.size()));
+    while (!word.empty() && kAfter.contains(word.back())) {
+      word.remove_suffix(1);
+    }
+    const bool name =
+        !word.empty() && (is_letter(word.front()) || word.front() == '`' || word.front() == '_');
+    if (word.find_first_of("0123456789") == std::string_view::npos || name) {
+      continue;
+    }
+    return written_number(word) ? std::optional<std::string>(word) : std::nullopt;
+  }
+  return std::nullopt;
+}
+
+// Whether the mark at `at` of line `number` of BENCHMARKS.md is held: it is a mark a `cv` row of
+// results/benchmarks-figures.csv holds on that line (cv_marks: `cv_held`), or it stands inside
+// the words of a marked row of results/unsteady-sentences.csv, on a Measured line of that row's
+// target and host (hold_sheet_row holds the words' mark and cv), and it is that row's own mark,
+// the cv its file gives the row (own_mark).
 bool mark_held(std::string_view line, std::size_t number, std::size_t at,
                const std::vector<UnsteadySentence>& sheet,
-               const std::vector<MeasuredLine>& measured) {
+               const std::vector<MeasuredLine>& measured,
+               const std::multimap<std::size_t, std::string>& cv_held, const Hosts& hosts) {
+  const auto [first, last] = cv_held.equal_range(number);
+  if (std::any_of(first, last,
+                  [&](const auto& held) { return line.substr(at).starts_with(held.second); })) {
+    return true;
+  }
   return std::ranges::any_of(sheet, [&](const UnsteadySentence& s) {
     const bool on_its_line = std::ranges::any_of(measured, [&](const MeasuredLine& l) {
       return l.line == number && l.target == s.target &&
              std::ranges::find(l.hosts, s.host) != l.hosts.end();
     });
     if (s.kind != "marked" || !on_its_line) {
+      return false;
+    }
+    const std::string own = own_mark(hosts, s);
+    if (own.empty() || !line.substr(at).starts_with(own)) {
       return false;
     }
     for (std::size_t q = line.find(s.words); q != std::string_view::npos;
@@ -7277,9 +7417,12 @@ bool mark_held(std::string_view line, std::size_t number, std::size_t at,
 // The holds paragraph's words on BENCHMARKS.md's marks "(unsteady, cv X.X%)": how many the page
 // has, and each that no marked row of results/unsteady-sentences.csv holds (mark_held), by the
 // figure it stands beside and where: under the target whose section or bar item holds its line,
-// else in the section of the heading above it.
-std::string unread_marks(std::string_view benchmarks, std::string_view sheet_text,
-                         const std::vector<MeasuredLine>& measured) {
+// else in the section of the heading above it. A mark with no figure before it that
+// figure_before can name whole is refused with its line.
+std::expected<std::string, std::string> unread_marks(
+    std::string_view benchmarks, std::string_view sheet_text,
+    const std::vector<MeasuredLine>& measured,
+    const std::multimap<std::size_t, std::string>& cv_held, const Hosts& hosts) {
   const auto sheet = parse_unsteady_sentences(sheet_text);
   const std::vector<UnsteadySentence> rows = sheet ? *sheet : std::vector<UnsteadySentence>{};
   BenchmarksSections sections;
@@ -7296,11 +7439,17 @@ std::string unread_marks(std::string_view benchmarks, std::string_view sheet_tex
     for (std::size_t at = line.find(kMarkOpen); at != std::string_view::npos;
          at = line.find(kMarkOpen, at + 1)) {
       ++marks;
-      if (mark_held(line, number, at, rows, measured)) {
+      const auto figure = figure_before(line, at);
+      if (!figure) {
+        return std::unexpected("BENCHMARKS.md: line " + std::to_string(number) + ": the mark \"" +
+                               std::string(line.substr(at, line.find(')', at) + 1 - at)) +
+                               "\" stands after no figure written whole, as \"4,194,304\", "
+                               "\"1.13e+05\", \"-0.3\" or \"2.5x\" are");
+      }
+      if (mark_held(line, number, at, rows, measured, cv_held, hosts)) {
         continue;
       }
-      const std::string figure = figure_before(line, at);
-      unread.push_back((figure.empty() ? "a mark with no figure before it" : "the " + figure) +
+      unread.push_back("the " + *figure +
                        (sections.target.empty() ? " in the section \"" + heading + "\""
                                                 : " under " + sections.target));
     }
@@ -7310,8 +7459,7 @@ std::string unread_marks(std::string_view benchmarks, std::string_view sheet_tex
     return "BENCHMARKS.md has no mark " + form + ";";
   }
   if (unread.empty()) {
-    return "each of BENCHMARKS.md's " + count_of(marks, "mark") + " " + form +
-           " stands in such words;";
+    return "each of BENCHMARKS.md's " + count_of(marks, "mark") + " " + form + " is read so;";
   }
   std::string out = "of BENCHMARKS.md's " + count_of(marks, "mark") + " " + form +
                     ", no check reads " + std::to_string(unread.size()) + ": ";
@@ -7447,7 +7595,9 @@ std::size_t none_note_numbers(std::string_view text, const std::vector<VerdictRo
     if (row.verdict != "none" || row.note.empty()) {
       continue;
     }
-    const std::string line = none_row_note(row.host, row);
+    // The note's own words, before the end that none_row_note gives it with or without marks.
+    std::string line = none_row_note(row.host, row);
+    line.pop_back();
     if (seen.insert(line).second) {
       n += count_numbers(cell(row.note)) * occurrences(text, line);
     }
@@ -7652,12 +7802,19 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "loop is refused. "
       "It holds each unsteady row's mark, its cv read from its file: after the row's name in "
       "its host's tables, beside every figure the pages derive from its times, and on every "
-      "verdict row citing its file; and a host's summary of registered run 5 says unsteady of "
+      "verdict row citing its file, and after that row's note where a row that states no "
+      "verdict has its note copied under a workload's heading; and a host's summary of "
+      "registered run 5 says unsteady of "
       "exactly the rows of the run's files that the tool reads as unsteady. Each unsteady row "
       "of a file a met or missed row cites has its row in `results/unsteady-sentences.csv`: "
       "the words of a \"Measured\" line of that target and host in BENCHMARKS.md that carry "
-      "its mark with that cv, or why no such line gives a figure of it, printed beside the "
-      "verdict row. "
+      "its mark with that cv and no other whole mark, or why no such line gives a figure of it, "
+      "printed beside the verdict row; a quote of `results/stated.csv` that holds a number and "
+      "is a piece of such marked words carries their mark. Each mark \"(unsteady, cv X.X%)\" of "
+      "BENCHMARKS.md "
+      "stands after a figure written whole (its sign, thousands commas, decimals, exponent and "
+      "unit letters as the page writes them), skipping words that begin with a letter, a "
+      "backtick or \"_\". "
       "In BENCHMARKS.md, in the section of a target whose figures on a host are registered run "
       "5's (a row of the target there cites a file of the run, or the target is RNG-4 or RNG-1 "
       "and the host has its summary), from the target's `###` heading to the next `#`, `##` "
@@ -7667,7 +7824,12 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "\"N. \", at any depth) of one line naming the host in backticks of its own is read: it "
       "has every number in a row of "
       "`results/benchmarks-figures.csv`, read as written from the file or summary it names, or "
-      "a literal with its reason, counted below as held by none. A paragraph line (in the first "
+      "a literal with its reason, counted below as held by none. A `cv` row reads a row's cv, in "
+      "percent, from its file. A figure that a `ratio` or `time_ms` row of that table or of "
+      "`results/writeup-figures.csv` (WRITEUP.md, its missed table and README.md's lines by "
+      "hand) reads from the times of an unsteady row carries the row's mark after it, with no "
+      "other number between, at each place its line gives it as a number of its own. "
+      "A paragraph line (in the first "
       "column, beginning with a letter, a backtick or \"[\", under a blank line, a heading or "
       "another paragraph line) or a table row (\"|\" in the first column, under a blank line, a "
       "heading, a paragraph line or another table row) is not read. Every other line naming the "
@@ -7685,7 +7847,11 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "a fault is run and on the full runs and what they caught; "
       "a figure of an unsteady row in BENCHMARKS.md anywhere but in the words "
       "`results/unsteady-sentences.csv` lists as marked, which it reads on a Measured line of "
-      "their target and host with the row's mark and cv; " +
+      "their target and host with the row's mark and cv, a mark there read only if it is the "
+      "row's own, and on a line "
+      "`results/benchmarks-figures.csv` covers, where a `ratio` or `time_ms` row reading the "
+      "row's times holds the figure's mark and a `cv` row of the line holds a mark whose cv it "
+      "reads; " +
       std::string(unread) +
       " nor the reason that table gives where no line reads the row, which it prints and does "
       "not judge; "
@@ -7920,7 +8086,7 @@ FileReads files_read(const Remeasure& notes, const Builds& builds, const HostRun
 std::expected<std::vector<std::string>, std::string> host_sections(
     const Hosts& hosts, const Conditions& conditions, const std::vector<VerdictRow>& verdicts,
     const RegisteredFiles& registered, const Remeasure& notes, const Builds& builds,
-    const HostRuns& runs) {
+    const HostRuns& runs, const std::map<const VerdictRow*, std::string>& unsteady) {
   std::vector<std::string> out;
   const FileReads reads = files_read(notes, builds, runs);
   for (const auto& [label, host] : hosts) {
@@ -7928,11 +8094,11 @@ std::expected<std::vector<std::string>, std::string> host_sections(
     const auto marks = notes.hosts.find(label);
     const auto built = builds.find(label);
     const auto run = runs.find(label);
-    auto section = host_section(label, host, conditions, verdicts,
-                                files == registered.end() ? FileLinks{} : files->second,
-                                marks == notes.hosts.end() ? HostNote{} : marks->second,
-                                built == builds.end() ? HostBuilds{} : built->second, reads,
-                                run == runs.end() ? std::string_view{} : run->second.steps);
+    auto section = host_section(
+        label, host, conditions, verdicts, files == registered.end() ? FileLinks{} : files->second,
+        marks == notes.hosts.end() ? HostNote{} : marks->second,
+        built == builds.end() ? HostBuilds{} : built->second, reads,
+        run == runs.end() ? std::string_view{} : run->second.steps, unsteady);
     if (!section) {
       return std::unexpected(section.error());
     }
@@ -8074,7 +8240,15 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
       [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
   const auto unsteady = figures.and_then(
       [&](const auto&) { return unsteady_notes(inputs, *verdicts, hosts, lines); });
-  const auto table_notes = unsteady.and_then(
+  // A mark no check reads is named in the check section; a mark beside no figure written whole is
+  // refused.
+  const auto unread = unsteady.and_then([&](const auto&) {
+    return unread_marks(
+        inputs.benchmarks, inputs.unsteady_sentences, lines,
+        cv_marks(inputs.benchmarks_figures.value_or(""), "BENCHMARKS.md", inputs.figure_files),
+        hosts);
+  });
+  const auto table_notes = unread.and_then(
       [&](const auto&) { return notes_and_commits(*remeasured, inputs.commit_ids); });
   if (!table_notes) {
     return std::unexpected(table_notes.error());
@@ -8086,7 +8260,6 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   const std::string page_table = headline_table(cells, true);
   const std::string oracle_runs = measured_runs_section(*spec, runs, hosts);
   const std::string unsteady_count = unsteady_paragraph(hosts);
-  const std::string unread = unread_marks(inputs.benchmarks, inputs.unsteady_sentences, lines);
   const std::string table = verdicts_table(*verdicts, *links, hosts, *conditions, *remeasured,
                                            *builds, *recorded, *unsteady);
   if (auto marked = check_marks("the verdicts table", table, remeasured->rows.size(), {});
@@ -8111,8 +8284,8 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   std::ranges::transform(*unsteady, std::back_inserter(computed),
                          [](const auto& row) { return row.second; });
   const std::vector<std::string> copied = run_figures(*recorded);
-  const auto sections =
-      host_sections(hosts, *conditions, *verdicts, *registered, *remeasured, *builds, *recorded);
+  const auto sections = host_sections(hosts, *conditions, *verdicts, *registered, *remeasured,
+                                      *builds, *recorded, *unsteady);
   if (!sections) {
     return std::unexpected(sections.error());
   }
@@ -8126,11 +8299,11 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   Docs whole = docs;
   for (int pass = 0; pass < 2; ++pass) {
     whole.results_md = docs.results_md + "\n" +
-                       check_section(hosts, whole.inventory, whole.hand_inventory, unread);
+                       check_section(hosts, whole.inventory, whole.hand_inventory, *unread);
     whole.inventory = inventory_of(whole, computed, copied, counts, *verdicts, *conditions);
   }
   whole.results_md =
-      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory, unread);
+      docs.results_md + "\n" + check_section(hosts, whole.inventory, whole.hand_inventory, *unread);
   if (auto screen = check_first_screen(whole.headline); !screen) {
     return std::unexpected(screen.error());
   }
