@@ -13,10 +13,11 @@ one is of the measured-sources check, which failed in the hosted CI after I rewr
 repository's history, and one is of a call between the scripts that the hosted Linux jobs'
 Python refused.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
-figures were measured at. It does not hold comments, except where a rule keeps them (every
-byte under rule `exact`; under rules `hash` and `lookup` a comment after code on its line and a
-CMake bracket comment), or the files it does not list that are cited here: the build files, the
-fuzz target and the tests.
+figures were measured at. Only under its rule `exact` does it hold every byte, comments included.
+Under its other rules it does not hold what a comment says, apart from the few cases its header
+gives (such as a `#!` first line, or a comment after code on its line in a shell or CMake file),
+though rules `c` and `hash` hold the lines a comment takes. It does not hold the files it does
+not list that are cited here: the build files, the fuzz target and the tests.
 
 ## A figure's description says more than the code does
 
