@@ -7444,7 +7444,7 @@ std::size_t sign_size(std::string_view token) {
 bool exponent_and_unit(std::string_view token, std::size_t at) {
   if (at + 1 < token.size() && (token[at] == 'e' || token[at] == 'E')) {
     std::size_t exponent = at + 1;
-    exponent += token[exponent] == '+' || token[exponent] == '-' ? 1 : 0;
+    exponent += token[exponent] == '+' || token[exponent] == '-' ? 1U : 0U;
     if (take_digits(token, exponent) > 0) {
       at = exponent;
     }

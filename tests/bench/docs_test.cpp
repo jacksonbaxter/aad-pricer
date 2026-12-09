@@ -2943,9 +2943,9 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
   EXPECT_FALSE(has(page, "(R5")) << page;
 
   const auto refused = [](const DocsInputs& in, std::string_view why) {
-    const auto docs = render_docs(in);
-    ASSERT_FALSE(docs.has_value()) << why;
-    EXPECT_TRUE(has(docs.error(), why)) << docs.error();
+    const auto rendered = render_docs(in);
+    ASSERT_FALSE(rendered.has_value()) << why;
+    EXPECT_TRUE(has(rendered.error(), why)) << rendered.error();
   };
   DocsInputs left = placed_inputs();
   left.files.push_back(left.replaced.front());
@@ -5054,8 +5054,8 @@ TEST(RunSummary, TheSummarysUnsteadyRowsAreTheRunFilesAndTheirFiguresCarryTheMar
       kPlain, kOld, {"simd-math.inverse-normal-plain"}, kFirstFlags, {}, [](ResultsFile& raw) {
         constexpr std::string_view kCv = R"("aggregate_name": "cv")";
         for (ResultsSection& section : raw.sections) {
-          if (const std::size_t at = section.body.find(kCv); at != std::string::npos) {
-            section.body.replace(at, kCv.size(), R"("aggregate_name": "stddev")");
+          if (const std::size_t cv_at = section.body.find(kCv); cv_at != std::string::npos) {
+            section.body.replace(cv_at, kCv.size(), R"("aggregate_name": "stddev")");
           }
         }
       });
