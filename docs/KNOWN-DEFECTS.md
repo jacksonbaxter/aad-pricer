@@ -13,8 +13,10 @@ one is of the measured-sources check, which failed in the hosted CI after I rewr
 repository's history, and one is of a call between the scripts that the hosted Linux jobs'
 Python refused.
 `scripts/check_measured_sources.py` holds the code of every measured file to the commit its
-figures were measured at. It does not hold comments, or the files it does not list that are
-cited here: the build files, the fuzz target and the tests.
+figures were measured at. It does not hold comments, except where a rule keeps them (every
+byte under rule `exact`; under rules `hash` and `lookup` a comment after code on its line and a
+CMake bracket comment), or the files it does not list that are cited here: the build files, the
+fuzz target and the tests.
 
 ## A figure's description says more than the code does
 
@@ -135,6 +137,16 @@ compares against El Babsiri and Noel's published down-and-in values, and the mes
 if that check fails. *Unaffected:* text. The published files are records and are not edited.
 *Fix (next measured run):* the facts in place of both labels.
 
+### A comment in measured code cites a file no reader can open
+
+The comment at `src/f32/float_kernels.hpp:228-229`, which says that fast math may reassociate
+`(t - sum) - y` to zero, cites a notes file by name and two of its entries by id; none of them
+is in the repository. *Unaffected:* a comment; no figure rests on it. It stays because
+`cmake/area_metal.cmake` embeds the file's text, comments included, in the Metal library
+string compiled into the binary, so any change to it changes what the measured GPU rows were
+built from (`scripts/measured_sources.csv`, rule `exact`). *Fix (next measured run):* the
+facts in place of the citation.
+
 ### Two float32 headers cannot share a translation unit under GCC
 
 The enumerator `SetupError::kSpan` (`src/f32/cpu_pricer.hpp:34`) shadows the
@@ -179,8 +191,12 @@ the mask with the thread count in the measured code too.
 `tools/svi_fit/main.cpp:293`: `FitChain` returns one entry per slice, fitted or not.
 Also `Phi/(n-5)` (`:140`,
 `:412`) divides by zero at 5 settlements, which the fit accepts.
+The eSSVI report divides the same way: `tools/essvi_report/main.cpp:392` and `:798` give the raw
+fit's Phi/(n-5) for each slice, and its surface line divides by n-9 and n-15 (`:432`,
+`:810`), zero or negative at 9 or fewer and at 15 or fewer settlements.
 *Unaffected:* `:286` checks the same fits; the published slices have 65, 51
-and 64 settlements (the `quotes` column of the `svi-fit-report` files). *Fix (next measured run):* test each slice's fit; n/a at 5.
+and 64 settlements (the `quotes` column of the `svi-fit-report` files, and of the
+`essvi-fit` files, whose surface row has 180). *Fix (next measured run):* test each slice's fit; n/a where a divisor is not positive.
 
 ### The quote-sensitivity check does not require its alternative fits to converge
 
@@ -191,7 +207,11 @@ gives `{inf}`: one entry inf, four 0. *Unaffected:* all 15 refit errors in both 
 are finite and nonzero. `RealAlternativeFits`
 (`tests/svi/alternative_fit_realdata_test.cpp:100`, `:131`) repeats those fits on the captured chain and
 requires each to converge and keep the active bounds; it prints the refit errors, does not
-compare them with the published files, and skips without the captured data. *Fix (next measured
+compare them with the published files, and skips without the captured data. Two other tests
+build a refit error of their own: `tests/svi/calibration_adjoint_test.cpp:656-667` refits a
+generated slice on the same two grids under its own slope bound (`:647-648`) and requires
+convergence, and `tests/svi/quote_sensitivity_realdata_test.cpp:141-153` refits as the tool
+does and requires only that each fit returns (`:149`). *Fix (next measured
 run):* one shared refit error requiring both.
 
 ### The report tools' tests take the tools' text as their oracle
@@ -271,7 +291,11 @@ empty list or field.
 
 `bench/harness.cpp:90-94`. `aadp_harness_selftest --gb-warmup-s=0 --batches=0`
 prints `bad option --gb-warmup-s=0`; with `inf` or `1e999`, `bad option --batches=0`. By
-reading, such a run would not end, so none was run. *Unaffected:* every recorded warm-up is
+reading, such a run would not end, so none was run. No fuzz target reaches the option parser,
+`parse_harness_options` (`bench/harness.cpp:121`); its refusals are held by
+`HarnessOptions.RefusesBadValues` and `HarnessOptions.RefusesValuesOutOfRange`
+(`tests/bench/options_test.cpp:47`, `:58`), which try neither `inf` nor `1e999`.
+*Unaffected:* every recorded warm-up is
 0.05 s, none, or one call of each estimator. *Fix (next measured run):* a finite value under a
 ceiling.
 

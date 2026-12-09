@@ -49,8 +49,9 @@ foreach(_aadp_sized IN ITEMS aadp_simd_math_agreement_test aadp_simd_path_agreem
   endif()
 endforeach()
 
-# Stage 5b: the vector tape, gradients on lanes. It records onto the pricer's kernels on lanes and
-# keeps the set-up on the scalar tape, so it needs the ad library too.
+# The vector tape, gradients on lanes (docs/NOTES.md, "Vector tape: design and oracle"). It
+# records onto the pricer's kernels on lanes and keeps the set-up on the scalar tape, so it needs
+# the ad library too.
 if(TARGET aadp_ad)
   aadp_library(aadp_simd_ad
     SOURCES src/simd/lane_gradient.cpp

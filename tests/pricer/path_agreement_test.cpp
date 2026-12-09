@@ -84,7 +84,8 @@ aadp::Contract RefContract(aadp::Product product, aadp::OptionType type, double 
 }
 
 // Parameters of the GBM rows in references/comparison_plan.csv, plus puts and a K < H bridge.
-// The 57 rows of stage 8 are compared by aadp_knock_in_rows_test and aadp_svi_rows_test.
+// The 57 rows of stage 8 (docs/NOTES.md, "Stage 8") are compared by aadp_knock_in_rows_test and
+// aadp_svi_rows_test.
 std::vector<Case> Cases() {
   using aadp::OptionType;
   using aadp::Product;
@@ -239,7 +240,7 @@ TEST(PathAgreement, PricerMatchesTheReferenceWithinTheBound) {
 
 // The premises the bound takes from outside this test, measured on the exact table of
 // tests/math/reference_values.inc.
-TEST(PathAgreement, LibmPremisesHoldOnTheStage1aTable) {
+TEST(PathAgreement, LibmPremisesHoldOnTheReferenceTable) {
   double exp_libm = 0.0;
   double exp_own = 0.0;
   for (const auto& p : math::testing::kExpReference) {

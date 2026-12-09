@@ -1,7 +1,7 @@
 // Check 7: the run rows of references/comparison_plan.csv with the tape as the estimator in place
 // of the forward-mode Dual, on the production pricer, at a development seed. Run 2 of the oracle
-// plan (stage 8) uses the tape; this shows that on every run row the tape's estimate is the
-// Dual's to within round-off, so the estimator swap changes no verdict by more than that.
+// plan (docs/NOTES.md, "Stage 8") uses the tape; this shows that on every run row its estimate
+// is the Dual's to within round-off, so the estimator swap changes no verdict by more than that.
 // references/ is read, never written.
 //
 // Bound, stated before measuring, per batch and per Greek. Both batch means are sums over the
@@ -124,8 +124,8 @@ TEST(OracleEquivalence, TapeEstimatesEqualTheDualOnEveryRunRow) {
   using Key = std::tuple<std::string, std::uint64_t, std::uint32_t>;
   std::map<Key, std::vector<const PlanRow*>> groups;
   for (const PlanRow& row : plan->rows) {
-    // Scoped to the GBM rows by instrument kind: the knock-in and surface rows of stage 8 are
-    // not priced by the frozen kernels' contracts, and have their own tests.
+    // Scoped to the GBM rows by instrument kind: the knock-in and surface rows (docs/NOTES.md,
+    // "Stage 8") are not priced by the frozen kernels' contracts, and have their own tests.
     const auto kind = ResolveInstrument(row.instrument);
     if (row.status != RowStatus::kRun || !kind || kind->kind != InstrumentKind::kGbm) continue;
     ASSERT_NE(row.seed, kSeed);

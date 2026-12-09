@@ -1,5 +1,5 @@
 // RESULTS.md and the README's headline table, generated from committed files and from nothing
-// else. Stage 11 reruns the benchmarks and regenerates both, so no number lives in this code:
+// else; no number lives in this code. What it reads:
 //
 //   results/headline.csv   which result answers which target, the target's threshold, and the
 //                          oracle runs RESULTS.md shows side by side

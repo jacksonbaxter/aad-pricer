@@ -18,8 +18,8 @@ the faster of scalar and lanes, which give the same bits and so one accuracy row
 
 Refused: a speed file that is not a stamped report file with the ql_speed table, a column missing
 or given twice, files from two hosts or two commits, an accuracy file from another host or
-commit, and, without --iteration, a file that is not reportable, breaks a rule of the stamp its
-header can be checked against (stamp_problem below), or ran at a reduced size. With --iteration
+commit, and, without --iteration, a file that is not reportable, breaks one of the stamp's rules
+that stamp_problem below applies, or ran at a reduced size. With --iteration
 everything is printed under an ITERATION ONLY banner.
 Exit codes: 0 printed, 1 refused, 2 unusable arguments or files.
 """
@@ -158,8 +158,10 @@ def stamp_problem(header):
 
     The rules a committed file can be checked against, from its own header: validate_stamped
     (src/results/results_file.cpp) for any reportable file, and the build rules of the stamp
-    (src/results/stamp.cpp, check_build). The rules that need the stamping machine, such as the
-    host name match, are not here."""
+    (src/results/stamp.cpp, check_build). Not applied here: the stamp's pinning rules
+    (src/results/stamp.cpp, check_pinning: linux-zen1 pinned, at most two CPUs and no more than
+    the threads it ran, the CPUs meant to be idle not pinned, every pinned CPU in measure.sh's
+    list), and the rules that need the stamping machine, such as the host name match."""
     if header.get("claim") not in ("none", "result"):
         return "claim must be none or result"
     if header["host_label"] not in ("mac-m4max", "linux-zen1"):

@@ -1,7 +1,8 @@
-# Targets for the svi area (stage 6a): Black-76 implied volatility through Let's Be Rational, raw
-# SVI templated on Real, and the static-arbitrage checks. See cmake/AadpTargets.cmake for the
-# helpers. aadp_lets_be_rational comes from cmake/AadpDependencies.cmake. The tape test needs the
-# pricer area's tape, and the price oracle the oracle area's closed form.
+# Targets for the svi area (docs/NOTES.md, "Stage 6a"): Black-76 implied volatility through Let's
+# Be Rational, raw SVI templated on Real, and the static-arbitrage checks. See
+# cmake/AadpTargets.cmake for the helpers. aadp_lets_be_rational comes from
+# cmake/AadpDependencies.cmake. The tape test needs the pricer area's tape, and the price oracle
+# the oracle area's closed form.
 
 # A report tool's --report mode writes a report file through the bench area's run header
 # (src/results/report_run.hpp), when that area is on: AADP_REPORT_MODE is 1 then, for the tool and
@@ -75,7 +76,8 @@ if(TARGET aadp_math AND TARGET aadp_lets_be_rational)
     LABELS svi
     CORPUS fuzz/fuzz_svi_fit_seeds)
 
-  # Stage 6b: the TAIFEX chain into the fit, and the fit report tool. Needs the data area.
+  # The TAIFEX chain into the fit, and the fit report tool (docs/NOTES.md, "Stage 6b"). Needs the
+  # data area.
   if(TARGET aadp_data)
     aadp_library(aadp_svi_chain
       SOURCES src/svi/chain_fit.cpp
@@ -298,8 +300,9 @@ if(TARGET aadp_math AND TARGET aadp_lets_be_rational)
       CORPUS fuzz/fuzz_calibration_adjoint_seeds)
   endif()
 
-  # Stage 7b on the fitted chain: the parity regression differentiated, both chains, the bump
-  # check's pieces, and the report tool, which prices off the surface. Needs the data area.
+  # Market-quote sensitivities on the fitted chain (docs/NOTES.md, "Stage 7b"): the parity
+  # regression differentiated, both chains, the bump check's pieces, and the report tool, which
+  # prices off the surface. Needs the data area.
   if(TARGET aadp_svi_adjoint AND TARGET aadp_svi_chain AND TARGET aadp_local_vol_ad)
     aadp_library(aadp_svi_chain_adjoint
       SOURCES src/svi/chain_adjoint.cpp
@@ -357,7 +360,8 @@ if(TARGET aadp_math AND TARGET aadp_lets_be_rational)
       LABELS svi
       CORPUS fuzz/fuzz_essvi_fit_seeds)
   endif()
-  # Stage 7c on the fitted chain, and its report tool, which prices off both surfaces.
+  # The eSSVI surface on the fitted chain (docs/NOTES.md, "Stage 7c"), and its report tool,
+  # which prices off both surfaces.
   if(TARGET aadp_svi_essvi AND TARGET aadp_svi_chain AND TARGET aadp_local_vol_ad)
     aadp_library(aadp_svi_chain_essvi
       SOURCES src/svi/chain_essvi.cpp

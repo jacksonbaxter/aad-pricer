@@ -93,9 +93,9 @@ aadp_tool(aadp_metal_info
   SOURCES tools/metal_report/info.cpp
   LINK aadp_metal)
 
-# The stage 9 report: properties, batch size, the table and the GPU-1 timing. The table and the
-# timing also write report files (results/report.hpp) through the run header, so the tool links
-# aadp_run_header.
+# The Metal report (docs/NOTES.md, "Stage 9"): properties, batch size, the table and the GPU-1
+# timing. The table and the timing also write report files (results/report.hpp) through the run
+# header, so the tool links aadp_run_header.
 if(TARGET aadp_simd AND TARGET aadp_run_header)
   aadp_tool(aadp_metal_report
     SOURCES tools/metal_report/main.cpp

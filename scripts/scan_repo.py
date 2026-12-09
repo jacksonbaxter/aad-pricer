@@ -32,7 +32,8 @@ Exceptions, each counted in the output so that none is silent:
     file, or the address in any other file, is still a finding.
   - Private note: the two .gitignore lines that keep the local settings file and the root notes
     file out, exact to the file. A notes file that git tracks is always a finding, at any path.
-  - A mention of the research folder is not a note: docs and scripts name it on purpose.
+  - A folder that NOTE_FILES names, mentioned in a file's text, is not a note unless NOTE_MARKERS
+    matches it. It is not counted, since nothing is left out: NOTE_FILES reads paths only.
   - TAIFEX: the first line of each file, the column header, is not a data row. A row with a
     changed field is not caught, only a whole one. With no data/ this check cannot run: the
     output says so, and the exit is 2 unless another finding gives 1.

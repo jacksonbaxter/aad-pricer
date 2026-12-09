@@ -856,7 +856,7 @@ std::vector<ReferenceRow> GenerateReferences(std::vector<std::string>& failures)
                   .method = "identity: half a vanilla put at K=84",
                   .source = "corrects QuantLib 5d6defcc test-suite/asianoptions.cpp Levy value"});
 
-  // Stage 8's knock-in rows, appended so every earlier row keeps its bytes.
+  // The knock-in rows (docs/NOTES.md, "Stage 8"), appended so every earlier row keeps its bytes.
   AddDiscreteKnockIn(rows, failures);
   AddContinuousKnockIn(rows, failures);
   return rows;

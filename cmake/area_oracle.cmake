@@ -70,8 +70,8 @@ aadp_library(aadp_run_oracles_lib
   SOURCES tools/run_oracles/runner.cpp
   LINK aadp_oracle_lib aadp_test_support)
 target_include_directories(aadp_run_oracles_lib PUBLIC "${PROJECT_SOURCE_DIR}/tools/run_oracles")
-# The aadp_run_oracles tool and its plan tests are in area_svi.cmake: stage 8's production
-# estimator needs the pricer, the tape and the fitted chain.
+# The aadp_run_oracles tool and its plan tests are in area_svi.cmake: its production estimator
+# (docs/NOTES.md, "Stage 8") needs the pricer, the tape and the fitted chain.
 
 aadp_fuzz(aadp_fuzz_plan
   SOURCES fuzz/fuzz_plan.cpp
