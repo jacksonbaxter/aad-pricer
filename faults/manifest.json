@@ -19926,8 +19926,8 @@
       "edits": [
         {
           "file": "tools/results_table/main.cpp",
-          "find": "  const bool count_alone = *headline_only == current_readme;",
-          "replace": "  const bool count_alone = headline_only->empty();"
+          "find": "  const bool headline_differs = headline_only != current;",
+          "replace": "  const bool headline_differs = !headline_only.empty();"
         }
       ],
       "preset": "release",
@@ -23991,7 +23991,7 @@
     {
       "id": "docs-measured-clause-end-colon",
       "kind": "check",
-      "covers": "a \":\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \":\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\":\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24010,7 +24010,7 @@
     {
       "id": "docs-measured-clause-end-full-stop",
       "kind": "check",
-      "covers": "a \".\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \".\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\".\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24029,7 +24029,7 @@
     {
       "id": "docs-measured-clause-end-exclamation",
       "kind": "check",
-      "covers": "a \"!\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \"!\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\"!\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24048,7 +24048,7 @@
     {
       "id": "docs-measured-clause-end-question",
       "kind": "check",
-      "covers": "a \"?\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \"?\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\"?\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24067,7 +24067,7 @@
     {
       "id": "docs-measured-clause-end-open-paren",
       "kind": "check",
-      "covers": "a \"(\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \"(\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\"(\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24086,7 +24086,7 @@
     {
       "id": "docs-measured-clause-end-close-paren",
       "kind": "check",
-      "covers": "a \")\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "a \")\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "\")\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
       "edits": [
         {
@@ -24105,7 +24105,7 @@
     {
       "id": "docs-measured-clause-end-em-dash",
       "kind": "check",
-      "covers": "an em dash ends a clause of a \"Measured\" line: a \"not\" or \"never\" in the clause before it negates no verdict word further on than the word after it",
+      "covers": "an em dash ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
       "bug": "An en dash ends a clause in place of the em dash, so a line that negates a verdict word before an em dash and states the verdict after it is refused.",
       "edits": [
         {
@@ -24129,8 +24129,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "\"), made under no registration)\";",
-          "replace": "\"))\";"
+          "find": "           \"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"\n           \"explains its header line)\";",
+          "replace": "           \"))\";"
         }
       ],
       "preset": "release",
@@ -24143,13 +24143,13 @@
     {
       "id": "docs-folder-line-hand-cited",
       "kind": "check",
-      "covers": "a folder's line says that no table the generator writes and no figure or verdict row it checks reads its other files, though a line written by hand may cite them",
-      "bug": "The line no longer says that a line written by hand may cite the files nothing the generator writes or checks reads.",
+      "covers": "a folder's line says that no table the generator writes and no figure or verdict row it checks reads its other files, though a line written by hand may cite them or quote a figure from them",
+      "bug": "The line no longer says that a line written by hand may cite or quote a figure from the files nothing the generator writes or checks reads.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "         \", though a line written by hand may cite \" + it + \", and no time in \" + it +\n",
-          "replace": "         \", and no time in \" + it +\n"
+          "find": "         \", though a line written by hand may cite \" + it + \" or quote a figure from \" + it +\n         \", and no time in \"",
+          "replace": "         \", and no time in \""
         }
       ],
       "preset": "release",
@@ -24157,6 +24157,320 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-unmet-inside-word",
+      "kind": "check",
+      "covers": "\"unmet\" is refused in a \"Measured\" line as a whole word only: \"unmetered\" is not \"unmet\"",
+      "bug": "Any word that holds \"unmet\", such as \"unmetered\", is refused as \"unmet\".",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return word == \"unmet\" ||",
+          "replace": "  return word.contains(\"unmet\") ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-words-case",
+      "kind": "check",
+      "covers": "the words of a \"Measured\" line are read in any letter case",
+      "bug": "The reader no longer lowers a word's letters, so \"Unmet\" or \"SHORT OF\" is not refused and \"Met\" reads as no verdict.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      word += ascii_lower(text[end]);\n    }\n    met = met ||",
+          "replace": "      word += text[end];\n    }\n    met = met ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-digit-in-word",
+      "kind": "check",
+      "covers": "a digit between two words of a \"Measured\" line parts no refused pair: a word is a run of the letters a to z",
+      "bug": "A digit is read as part of a word, so \"short 2 of\" is no longer read as \"short of\".",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_letter(text[at])) {\n      clause_negated = clause_negated && !ends_clause(text, at);",
+          "replace": "    if (!is_letter(text[at]) && (text[at] < '0' || text[at] > '9')) {\n      clause_negated = clause_negated && !ends_clause(text, at);"
+        },
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    for (; end < text.size() && is_letter(text[end]); ++end) {\n      word += ascii_lower(text[end]);\n    }\n    met = met ||",
+          "replace": "    for (; end < text.size() && (is_letter(text[end]) || (text[end] >= '0' && text[end] <= '9')); ++end) {\n      word += ascii_lower(text[end]);\n    }\n    met = met ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-hyphen-in-word",
+      "kind": "check",
+      "covers": "a hyphen between two words of a \"Measured\" line parts no refused pair: a word is a run of the letters a to z",
+      "bug": "A hyphen is read as part of a word, so \"short-of\" is no longer read as \"short of\".",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!is_letter(text[at])) {\n      clause_negated = clause_negated && !ends_clause(text, at);",
+          "replace": "    if (!is_letter(text[at]) && text[at] != '-') {\n      clause_negated = clause_negated && !ends_clause(text, at);"
+        },
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    for (; end < text.size() && is_letter(text[end]); ++end) {\n      word += ascii_lower(text[end]);\n    }\n    met = met ||",
+          "replace": "    for (; end < text.size() && (is_letter(text[end]) || text[end] == '-'); ++end) {\n      word += ascii_lower(text[end]);\n    }\n    met = met ||"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-parts-pair",
+      "kind": "check",
+      "covers": "the end of a clause or of a sentence does not part the words of a refused pair in a \"Measured\" line",
+      "bug": "A clause end clears the words read before it, so \"short. Of\" is no longer read as \"short of\".",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      clause_negated = clause_negated && !ends_clause(text, at);\n      ++at;",
+          "replace": "      clause_negated = clause_negated && !ends_clause(text, at);\n      if (ends_clause(text, at) && previous != \"not\" && previous != \"never\") {\n        previous.clear();\n        before_previous.clear();\n      }\n      ++at;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-parts-negation",
+      "kind": "check",
+      "covers": "the end of a clause or of a sentence does not part a verdict word from a \"not\" or \"never\" that is the word before it",
+      "bug": "A clause end clears a \"not\" or \"never\" read just before it, so \"not. Met\" reads as met.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      clause_negated = clause_negated && !ends_clause(text, at);\n      ++at;",
+          "replace": "      clause_negated = clause_negated && !ends_clause(text, at);\n      if (ends_clause(text, at) && (previous == \"not\" || previous == \"never\")) {\n        previous.clear();\n      }\n      ++at;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesANegatedVerdictWord(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-comma",
+      "kind": "check",
+      "covers": "a \",\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
+      "bug": "\",\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\";:.!?()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-clause-end-semicolon",
+      "kind": "check",
+      "covers": "a \";\" ends a clause of a \"Measured\" line: a \"not\" or \"never\" before it negates a verdict word after it only when the verdict word is the next word",
+      "bug": "\";\" no longer ends a clause, so a line that negates a verdict word in the clause before it and states the verdict after it is refused.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "std::string_view(\",;:.!?()\")",
+          "replace": "std::string_view(\",:.!?()\")"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-line-unread-tables",
+      "kind": "check",
+      "covers": "a folder's line says that no table the generator writes and no figure or verdict row it checks reads its other files",
+      "bug": "The line says only that nothing reads the other files, and no longer names the tables the generator writes and the figure and verdict rows it checks.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  return \" No table the generator writes and no figure or verdict row it checks reads \" + what +",
+          "replace": "  return \" Nothing reads \" + what +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "remeasure-vectorised-registration-explained",
+      "kind": "check",
+      "covers": "the note on a row whose loop the compiler's record shows points to docs/NOTES.md, \"Stage 5c\", for the record's header line",
+      "bug": "The note says the record was made under no registration and no longer points to where its header line is explained.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "           \"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"\n           \"explains its header line)\";",
+          "replace": "           \"), made under no registration)\";"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-run-starts",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files says that the table of runs takes each run's first and last start from them",
+      "bug": "The sentence no longer says that the table of runs takes its runs' starts from the replaced files.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
+          "replace": "             ? \"). The table of runs counts it in its run as replaced, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-commit",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files says that the commit it names is theirs",
+      "bug": "The sentence no longer says that the earlier commit it names is the replaced files' own.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
+          "replace": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files.\"\n               \" No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-hand-cited",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files says that a line written by hand may cite them or quote a figure from them",
+      "bug": "The sentence no longer says that a line written by hand may cite the replaced files or quote a figure from them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
+          "replace": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it.\\n\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-outside-runs-read",
+      "kind": "check",
+      "covers": "a file of a host's replaced/ folder that started in no run of results/run_conditions.csv is refused",
+      "bug": "A replaced file outside every run passes, neither counted in a run nor named.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (run_of(moved, label, conditions) == nullptr) {",
+          "replace": "      if (run_of(moved, label, conditions) == nullptr && moved.name.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AReplacedFileIsCountedInItsRunAsReplaced(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "folders-note-clamped",
+      "kind": "check",
+      "covers": "a host folder counted with fewer files than the pages read of it is refused",
+      "bug": "The count of the folder's other files is clamped at 0, so a folder counted with fewer files than the pages read of it passes and its line says the pages read every one of them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (read.size() > folder.files) {\n      return std::unexpected(at + \": the pages read \" + count_of(read.size(), \"file\") +\n                             \" of it, and it holds \" + std::to_string(folder.files));\n    }\n    const std::size_t others = folder.files - read.size();",
+          "replace": "    const std::size_t others = folder.files > read.size() ? folder.files - read.size() : 0;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.AFoldersSentenceNamesTheFilesThePagesReadFromIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-readme-label-both",
+      "kind": "check",
+      "covers": "when both the README's headline and its fault count differ from a fresh generation, --check names each",
+      "bug": "A fault count that differs is seen only when the headline does not, so the message names the headline alone.",
+      "edits": [
+        {
+          "file": "tools/results_table/main.cpp",
+          "find": "  const bool count_differs = !count_only || *count_only != current;",
+          "replace": "  const bool count_differs = !count_only;"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_bench_cli", "aadp_results_table", "aadp_harness_selftest", "aadp_results_stamp"],
+      "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

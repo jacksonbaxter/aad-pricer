@@ -425,7 +425,8 @@ said that no figure reads the others, while this page and `docs/REGISTERED-RUNS.
 129.420 cycles a value of one indirect run from
 `results/linux-zen1/iteration/simd-call-normal-cdf-indirect-20261201T201807Z.txt`, one of the
 others; the check section of `RESULTS.md` said then, as it does now, that a figure quoted by hand is
-not counted.
+not counted. Since 2026-12-10 the line also says that a line written by hand may quote a figure
+from the others.
 
 ## A test that failed once in the hosted CI
 

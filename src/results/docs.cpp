@@ -1867,6 +1867,23 @@ std::expected<void, std::string> check_run_conditions(const Conditions& conditio
   return {};
 }
 
+// Each file of a host's replaced/ folder started in the span of one of its host's runs, where the
+// table of runs counts it: one outside every run is refused.
+std::expected<void, std::string> check_replaced_in_runs(const Conditions& conditions,
+                                                        const Hosts& hosts) {
+  for (const auto& [label, host] : hosts) {
+    for (const ResultsEntry& moved : host.replaced) {
+      if (run_of(moved, label, conditions) == nullptr) {
+        return std::unexpected("results/" + label + "/replaced/" + moved.name + " started at " +
+                               std::string(moved.file.required("run_started_at")) +
+                               ", in no run of results/run_conditions.csv: a file moved to "
+                               "replaced/ is counted in the run it started in");
+      }
+    }
+  }
+  return {};
+}
+
 // The first word of the first results file's `os`: macOS or Linux.
 std::string os_name(const HostFiles& host) {
   if (host.results.empty()) {
@@ -2748,12 +2765,13 @@ std::map<std::string, std::string, std::less<>> host_workload_notes(
 }
 
 // That no table the generator writes and no figure or verdict row it checks reads `what`, though
-// a line written by hand may cite it, and that no time in it is a published timing.
+// a line written by hand may cite it or quote a figure from it, and that no time in it is a
+// published timing.
 std::string unread_words(const std::string& what, bool one) {
   const std::string it = one ? "it" : "them";
   return " No table the generator writes and no figure or verdict row it checks reads " + what +
-         ", though a line written by hand may cite " + it + ", and no time in " + it +
-         " is a published timing; ";
+         ", though a line written by hand may cite " + it + " or quote a figure from " + it +
+         ", and no time in " + it + " is a published timing; ";
 }
 
 // What a folder's line says of the files the pages read: each with its link and what reads it
@@ -2778,8 +2796,10 @@ std::string read_clause(const std::vector<std::string>& read, std::size_t others
 
 // One line per folder of a host: what it holds; each of its files the pages read, with what reads
 // it (`reads`: every file the pages take words or figures from, by path); that nothing the
-// generator writes or checks reads the others; and where it is explained.
-std::string folders_note(std::string_view label, const HostFiles& host, const FileReads& reads) {
+// generator writes or checks reads the others; and where it is explained. A folder counted with
+// fewer files than the pages read of it is refused.
+std::expected<std::string, std::string> folders_note(std::string_view label, const HostFiles& host,
+                                                     const FileReads& reads) {
   std::string out;
   for (const FolderNote& folder : host.folders) {
     const std::string at = "results/" + std::string(label) + "/" + folder.name + "/";
@@ -2787,7 +2807,11 @@ std::string folders_note(std::string_view label, const HostFiles& host, const Fi
     for (auto r = reads.lower_bound(at); r != reads.end() && r->first.starts_with(at); ++r) {
       read.push_back("[" + r->first.substr(at.size()) + "](" + r->first + "), for " + r->second);
     }
-    const std::size_t others = folder.files > read.size() ? folder.files - read.size() : 0;
+    if (read.size() > folder.files) {
+      return std::unexpected(at + ": the pages read " + count_of(read.size(), "file") +
+                             " of it, and it holds " + std::to_string(folder.files));
+    }
+    const std::size_t others = folder.files - read.size();
     out += "\n`" + at + "` holds " + std::to_string(folder.files) +
            (folder.files == 1 ? " file: " : " files: ") + folder.what + "." +
            read_clause(read, others) + link(folder.explained) + " explains them.\n";
@@ -3387,7 +3411,9 @@ std::expected<std::string, std::string> call_words(const DocsInputs& inputs, con
   return out;
 }
 
-// Form vectorised: what the compiler's record of the host's build says of the row's loop.
+// Form vectorised: what the compiler's record of the host's build says of the row's loop. The words
+// on the record's registration are fixed text: its header cannot tell under which registration it
+// was made, and docs/NOTES.md explains the header line it carries.
 std::expected<std::string, std::string> vectorised_words(const DocsInputs& inputs,
                                                          const NoteRule& rule,
                                                          std::string_view commit,
@@ -3409,7 +3435,8 @@ std::expected<std::string, std::string> vectorised_words(const DocsInputs& input
     out += "The row named `" + name + "` timed a loop that the compiler ";
     out += *vectorised == "yes" ? "vectorised " + *width + " values wide" : "did not vectorise";
     out += " in this host's build at `" + short_commit(commit) + "` ([its record](" + rule.reads +
-           "), made under no registration)";
+           "), made under no registration: [docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", "
+           "explains its header line)";
     out += *vectorised == "yes" ? ", so it is not a scalar row." : ".";
   }
   return out + " It is measured again under " + std::string(registration) +
@@ -3733,8 +3760,9 @@ std::expected<std::string, std::string> replaced_commit(std::string_view label,
 }
 
 // Once on the host's page, under its files: that the binary's rows of the earlier commit were
-// measured again, under which registration, what stands in their place, and where the earlier
-// files are.
+// measured again, under which registration, what stands in their place, where the earlier files
+// are, and what reads them: the table of runs counts them and takes its runs' first and last
+// starts from them (span_starts), and their commit is the earlier one named (replaced_commit).
 std::string replaced_words(std::string_view label, const HostFiles& host, const NoteRule& rule,
                            std::string_view earlier, std::string_view pinned) {
   const std::string folder = "results/" + std::string(label) + "/replaced/";
@@ -3754,10 +3782,17 @@ std::string replaced_words(std::string_view label, const HostFiles& host, const 
   out += folder;
   out += "`](";
   out += folder;
-  out += host.replaced.size() == 1 ? "); no figure or verdict on these pages reads it, and the "
-                                     "table of runs counts it in its run as replaced.\n"
-                                   : "); no figure or verdict on these pages reads them, and the "
-                                     "table of runs counts them in their runs as replaced.\n";
+  out += host.replaced.size() == 1
+             ? "). The table of runs counts it in its run as replaced and takes that run's first "
+               "and last start from it with this host's other files, and the commit named above "
+               "is its own. No other table the generator writes and no figure or verdict row it "
+               "checks reads it, though a line written by hand may cite it or quote a figure "
+               "from it.\n"
+             : "). The table of runs counts them in their runs as replaced and takes each run's "
+               "first and last start from them with this host's other files, and the commit "
+               "named above is theirs. No other table the generator writes and no figure or "
+               "verdict row it checks reads them, though a line written by hand may cite them or "
+               "quote a figure from them.\n";
   return out;
 }
 
@@ -5665,10 +5700,14 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
                                                      const HostNote& note, const HostBuilds& builds,
                                                      const FileReads& reads, std::string_view steps,
                                                      const UnsteadyNotes& unsteady) {
+  const auto folders = folders_note(label, host, reads);
+  if (!folders) {
+    return std::unexpected(folders.error());
+  }
   std::string out = "\n## " + std::string(label) + "\n\n" +
                     (host.results.empty() ? std::string() : runs_table(label, host, conditions)) +
-                    files_table(label, host, conditions) + folders_note(label, host, reads) +
-                    note.replaced + std::string(steps);
+                    files_table(label, host, conditions) + *folders + note.replaced +
+                    std::string(steps);
   if (host.results.empty()) {
     return out;
   }
@@ -7975,21 +8014,24 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "verdict row against BENCHMARKS.md's \"Measured\" lines, by target, host and the words it "
       "quotes in `results/stated.csv`, and against the headline row it names; that each file, "
       "test and curated file a row names exists; that each run of `results/run_conditions.csv` "
-      "spans the files it counts, those moved to a host's `replaced/` folder among them; and "
+      "spans the files it counts, those moved to a host's `replaced/` folder among them, and "
+      "that each file of a `replaced/` folder lies in such a run; and "
       "each results file's stamp, re-read as the stamp wrote it. "
       "A \"Measured\" line of `BENCHMARKS.md` states a verdict by the words met, meets or "
-      "meeting and missed, misses or missing. The check refuses a line that carries \"unmet\" "
+      "meeting and missed, misses or missing. Only the line that begins the item is read; a "
+      "line that continues it is not. The check refuses a line that carries \"unmet\" "
       "or \"short of\"; a line where fail, fails, failed or failing has \"the target\", \"its "
       "target\" or \"a target\" as its next words; and a line where a verdict word has "
       "\"not\" or \"never\" as the word before it or earlier in its clause (a clause ends at "
-      "any of , ; : . ! ? ( ) and at an em dash). These are whole words (\"unmetered\" is not "
-      "\"unmet\"), read in any letter case: a word is a run of the letters a to z, and anything "
+      "any of , ; : . ! ? ( ) and at an em dash, so a decimal point ends one too). These are "
+      "whole words (\"unmetered\" is not \"unmet\", and \"un-met\" reads as \"un\" and then "
+      "met), read in any letter case: a word is a run of the letters a to z, and anything "
       "else, such as a space, punctuation, a digit or a hyphen, may stand between two of them. "
       "The end of a clause or of a sentence between them does not part them either; it parts a "
       "verdict word only from a \"not\" or \"never\" further back, not from one that is the "
-      "word before it. A line that says \"not counted\" is read for "
-      "none of these words. Any other wording of a target's outcome is not recognised, so a "
-      "\"Measured\" line states its verdict with met or missed. "
+      "word before it. A line that holds the letters \"not counted\", in any letter case, is "
+      "read for none of these words. Any other wording of a target's outcome is not recognised, "
+      "so a \"Measured\" line states its verdict with met or missed. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "
       "a mark on every printed row of that binary's results files at the commit that "
       "`scripts/measured_sources.csv` gives its source and on every verdict row that cites one, "
@@ -8006,7 +8048,8 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "three keys "
       "`simd_lane_widths_timed`, `simd_lane_ceiling` and `simd_check`, which "
       "`bench/simd_bench.cpp` writes; no check holds that no other program writes them. "
-      "Each folder of a host is counted, and its sentence names each file of it that the pages "
+      "Each folder of a host is counted, and a count smaller than the number of its files that "
+      "the pages read is refused; its sentence names each file of it that the pages "
       "read, with what reads it, generated from what the tool reads to make them and from the "
       "rows of `results/writeup-figures.csv` and `results/benchmarks-figures.csv` that name a "
       "file, counted by the page each row is seen on. The sentence counts what the tool reads: a "
@@ -8454,6 +8497,22 @@ std::expected<std::string, std::string> notes_and_commits(const Remeasure& notes
   return table_notes;
 }
 
+// The notes on rows of a binary measured again (remeasure_notes), and then each replaced file in
+// a run (check_replaced_in_runs): a replaced folder's own refusals come first.
+std::expected<Remeasure, std::string> remeasure_covered(const DocsInputs& inputs,
+                                                        const Hosts& hosts,
+                                                        const std::vector<VerdictRow>& verdicts,
+                                                        const Conditions& conditions) {
+  auto remeasured = remeasure_notes(inputs, hosts, verdicts);
+  if (!remeasured) {
+    return remeasured;
+  }
+  if (auto covered = check_replaced_in_runs(conditions, hosts); !covered) {
+    return std::unexpected(covered.error());
+  }
+  return remeasured;
+}
+
 }  // namespace
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
@@ -8516,7 +8575,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
       return std::unexpected(checked.error());
     }
   }
-  const auto remeasured = remeasure_notes(inputs, hosts, *verdicts);
+  const auto remeasured = remeasure_covered(inputs, hosts, *verdicts, *conditions);
   if (!remeasured) {
     return std::unexpected(remeasured.error());
   }

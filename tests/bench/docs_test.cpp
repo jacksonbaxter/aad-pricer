@@ -2494,8 +2494,9 @@ TEST(Verdicts, MeasuredLinesFollowTheSectionsAndSkipFencedLines) {
 // "not met" states the other outcome, or none, and the word reader takes the word after "not";
 // so a verdict word just after "not" or "never" is refused, and the line must say met or missed.
 TEST(Verdicts, RefusesANegatedVerdictWord) {
-  for (const std::string_view words : {"not met", "Not met", "never met", "not missed",
-                                       "never missing", "not, met", "NOT MEETING", "not. Met"}) {
+  for (const std::string_view words :
+       {"not met", "Not met", "never met", "not missed", "never missing", "not, met", "NOT MEETING",
+        "not. Met", "not. 2 met", "not; - met"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2516,14 +2517,15 @@ TEST(Verdicts, RefusesANegatedVerdictWord) {
 // of" or a fail form before the target, or that negates a verdict word earlier in its clause, is
 // refused: the reader would take it as no verdict, or as the verdict it negates. The end of a
 // clause or a sentence between the other words does not part them; each clause end parts a
-// verdict word from a negation in the clause before. A fail form that speaks of a check, a line
-// with no verdict word, and a met or a missed line read as before.
+// verdict word from a negation further back in the clause before. A fail form that speaks of a
+// check, a line with no verdict word, and a met or a missed line read as before.
 TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
   for (const std::string_view words :
        {"unmet", "Unmet", "met; the stretch unmet", "short of the bar", "met, SHORT OF the stretch",
         "fails the target", "failed its target", "failing a target", "FAIL the target",
         "fail, the target", "met. The first run failed. The target is met",
-        "met; short. Of the stretch"}) {
+        "met; short. Of the stretch", "met; short-of the stretch", "met; short 2 of the stretch",
+        "fails-the-target", "fails 2 the target", "failed its-target", "failing a 2 target"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2550,7 +2552,8 @@ TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
         "met. That file fails the rule on the bump term alone", "met; some pass, two FAIL",
         "met, a short run", "met; it fails the targets' own check", "not by much: met",
         "not by much. It is met", "not by much! It is met", "not by much? It is met",
-        "(not by much) met", "not by much \xE2\x80\x94 met"}) {
+        "(not by much) met", "not by much \xE2\x80\x94 met", "met, the stretch unmetered",
+        "met, shortly offered", "met; it failed the targeted run", "met; unfailing a target"}) {
     DocsInputs in = judged_inputs();
     state(in.benchmarks, "MEM-4", "on `linux-zen1`: 1.05, " + std::string(words) + ".");
     const auto docs = render_docs(in);
@@ -2571,6 +2574,11 @@ TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
   EXPECT_EQ(read("3.0, missed."), (std::array{false, true, false, false}));
   EXPECT_EQ(read("1.4, unmet."), (std::array{false, false, false, true}));
   EXPECT_EQ(read("1.4, not yet met."), (std::array{true, false, true, false}));
+  // A decimal point ends a clause, "un-met" is "un" and then met, and only the line that begins
+  // the item is read.
+  EXPECT_EQ(read("not by 1.05 met."), (std::array{true, false, false, false}));
+  EXPECT_EQ(read("1.4, un-met."), (std::array{true, false, false, false}));
+  EXPECT_EQ(read("1.05, not\n  met."), (std::array{false, false, false, false}));
 }
 
 // The pages check catches a weakened word reader only through the words the pages use today; this
@@ -2743,8 +2751,9 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
                   "compiler vectorised 4 values wide"))
       << page;
   EXPECT_TRUE(has(page,
-                  "([its record](results/r.txt), made under no registration), so it is not a "
-                  "scalar row."))
+                  "([its record](results/r.txt), made under no registration: "
+                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains its header line), "
+                  "so it is not a scalar row."))
       << page;
   EXPECT_TRUE(has(page, "\n(R5b): not timed through a per-value call")) << page;
   EXPECT_TRUE(has(page, "registered run [5. Again](docs/REGISTERED-RUNS.md#5-again)")) << page;
@@ -2782,8 +2791,9 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
                   "host's build"))
       << scalar->results_md;
   EXPECT_TRUE(has(scalar->results_md,
-                  "([its record](results/r.txt), made under no registration). It is measured "
-                  "again"))
+                  "([its record](results/r.txt), made under no registration: "
+                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains its header line). "
+                  "It is measured again"))
       << scalar->results_md;
 }
 
@@ -2973,15 +2983,29 @@ std::string placed_sources(std::string_view pinned, std::string_view waits) {
          ",c,1,0,registered run 5; waits for: " + std::string(waits) + "\n";
 }
 
+constexpr std::string_view kReplacedStart = "2026-01-02T03:04:05Z";
+
+// placed_inputs()' run of its replaced file alone, giving `files` files; no run for 0.
+std::string placed_run(std::size_t files) {
+  return "host,from,to,files,run,conditions\n" +
+         (files == 0 ? std::string()
+                     : "linux-zen1,2026-01-02T03:00:00Z,2026-01-02T03:04:05Z," +
+                           std::to_string(files) + ",the earlier run,nothing stopped\n");
+}
+
 // remeasured_inputs() with linux-zen1 placed: its file of the measured commit, s.txt, in
-// replaced/, a file of the run's commit, n.txt, cited in its place, and its one replaced row; the
-// source waits for mac-m4max alone.
+// replaced/, started at a time of its own in a run of its own, a file of the run's commit, n.txt,
+// cited in its place, and its one replaced row; the source waits for mac-m4max alone.
 DocsInputs placed_inputs() {
   DocsInputs in = remeasured_inputs();
   in.measured_sources = placed_sources(kRunCommit, "mac-m4max");
   const auto s = std::ranges::find(in.files, std::string("s.txt"), &DocsFile::name);
-  in.replaced.push_back(*s);
   in.files.erase(s);
+  in.replaced.push_back(simd_file(
+      "s.txt", {"simd-math.exp-scalar", "simd-math.exp-lanes-1", "simd-math.philox-scalar"}, 3,
+      "linux-zen1",
+      [](ResultsFile& raw) { testing::set_field(raw, "run_started_at", kReplacedStart); }));
+  in.run_conditions = placed_run(1);
   in.files.push_back(
       simd_file("n.txt", {"simd-math.exp-novec"}, 3, "linux-zen1",
                 [](ResultsFile& raw) { testing::set_field(raw, "commit", kRunCommit); }));
@@ -3005,8 +3029,11 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
                   "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), and "
                   "this host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
                   "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
-                  "replaced/); no figure or verdict on these pages reads it, and the table of runs "
-                  "counts it in its run as replaced.\n"))
+                  "replaced/). The table of runs counts it in its run as replaced and takes that "
+                  "run's first and last start from it with this host's other files, and the "
+                  "commit named above is its own. No other table the generator writes and no "
+                  "figure or verdict row it checks reads it, though a line written by hand may "
+                  "cite it or quote a figure from it.\n"))
       << page;
   EXPECT_FALSE(has(page, "s.txt")) << page;
   EXPECT_FALSE(has(page, "(R5")) << page;
@@ -3018,6 +3045,7 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
   };
   DocsInputs left = placed_inputs();
   left.files.push_back(left.replaced.front());
+  left.run_conditions = placed_run(2);
   refused(left,
           "results/linux-zen1/s.txt is a file of bench/simd_bench.cpp at 0123456, whose rows "
           "registered run 5 measured again on linux-zen1, which does not wait: it belongs in "
@@ -3030,6 +3058,7 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
           "linux-zen1 does not wait, and results/remeasure-notes.csv has no replaced row of it");
   DocsInputs empty = placed_inputs();
   empty.replaced.clear();
+  empty.run_conditions = placed_run(0);
   refused(empty,
           "results/remeasure-notes.csv: line 2: linux-zen1's replaced row: "
           "results/linux-zen1/replaced/ holds no file");
@@ -3044,6 +3073,7 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
           "replaced/ holds only the binary's files of one commit");
   DocsInputs stale = placed_inputs();
   stale.replaced = {at("x.txt", std::string(40, 'a'))};
+  stale.run_conditions = placed_run(0);
   refused(stale,
           "results/linux-zen1/replaced/ holds files of aaaaaaa, and bench/simd_bench.cpp was "
           "measured at 0123456");
@@ -3062,6 +3092,7 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
       << all_placed->results_md;
   DocsInputs done_left = done;
   done_left.files.push_back(done_left.replaced.front());
+  done_left.run_conditions = placed_run(2);
   refused(done_left,
           "linux-zen1's replaced row: results/linux-zen1/s.txt is a file of 0123456 among the "
           "results: it belongs in results/linux-zen1/replaced/");
@@ -3142,7 +3173,9 @@ TEST(Remeasure, EveryFileOfTheBinaryOnAHostThatDoesNotWaitIsOfThePin) {
 // A host that does not wait with no file of the pinned commit is refused with the commit its run's
 // files carry, when they all carry one.
 // A file moved to replaced/ is counted in the run whose span it started in, and the table of runs
-// shows how many of a run's files are replaced; a count that leaves them out is refused.
+// shows how many of a run's files are replaced and takes the run's first and last start from them
+// with the host's other files; a count that leaves them out is refused, and so is a replaced file
+// that started in no run.
 TEST(Remeasure, AReplacedFileIsCountedInItsRunAsReplaced) {
   const auto with = [](std::string_view count) {
     DocsInputs in = placed_inputs();
@@ -3155,9 +3188,24 @@ TEST(Remeasure, AReplacedFileIsCountedInItsRunAsReplaced) {
   const auto docs = render_docs(with("3"));
   ASSERT_TRUE(docs.has_value()) << docs.error();
   EXPECT_TRUE(has(docs->results_md,
-                  "| the quiet run | 3 (1 replaced) | 2026-01-02T03:04:06Z | "
+                  "| the quiet run | 3 (1 replaced) | 2026-01-02T03:04:05Z | "
                   "2026-01-02T03:04:07Z | nothing stopped |"))
       << docs->results_md;
+  const auto alone = render_docs(placed_inputs());
+  ASSERT_TRUE(alone.has_value()) << alone.error();
+  EXPECT_TRUE(has(alone->results_md,
+                  "| the earlier run | 1 (1 replaced) | 2026-01-02T03:04:05Z | "
+                  "2026-01-02T03:04:05Z | nothing stopped |"))
+      << alone->results_md;
+  DocsInputs unrun = placed_inputs();
+  unrun.run_conditions = placed_run(0);
+  const auto outside = render_docs(unrun);
+  ASSERT_FALSE(outside.has_value());
+  EXPECT_TRUE(has(outside.error(),
+                  "results/linux-zen1/replaced/s.txt started at 2026-01-02T03:04:05Z, in no run "
+                  "of results/run_conditions.csv: a file moved to replaced/ is counted in the "
+                  "run it started in"))
+      << outside.error();
   const auto short_count = render_docs(with("2"));
   ASSERT_FALSE(short_count.has_value());
   EXPECT_TRUE(has(short_count.error(),
@@ -3179,7 +3227,8 @@ TEST(Remeasure, APlacedHostWithNoFileOfThePinNamesTheCommitItsFilesAreOf) {
 
 // A host folder's sentence names each file of it that the pages read, with what reads it, and
 // says that nothing the generator writes or checks reads the others, though a line written by
-// hand may cite them; a file the tool has but takes nothing from is not named.
+// hand may cite them or quote a figure from them; a file the tool has but takes nothing from is not
+// named, and a folder counted with fewer files than the pages read of it is refused.
 TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
   const auto with = [](std::size_t files) {
     DocsInputs in = remeasured_inputs();
@@ -3198,8 +3247,8 @@ TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
           "\n`results/linux-zen1/records/` holds 2 files: the compiler's records. The pages "
           "read 1 of them: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
           "No table the generator writes and no figure or verdict row it checks reads the "
-          "other 1, though a line written by hand may cite it, and no time in it is a "
-          "published timing; [docs/R.md](docs/R.md) explains them.\n"))
+          "other 1, though a line written by hand may cite it or quote a figure from it, and "
+          "no time in it is a published timing; [docs/R.md](docs/R.md) explains them.\n"))
       << docs->results_md;
   const auto one = render_docs(with(1));
   ASSERT_TRUE(one.has_value()) << one.error();
@@ -3208,6 +3257,13 @@ TEST(Remeasure, AFoldersSentenceNamesTheFilesThePagesReadFromIt) {
                   "read it: [r.txt](results/linux-zen1/records/r.txt), for the note (R5c). "
                   "[docs/R.md](docs/R.md) explains them.\n"))
       << one->results_md;
+
+  // A folder counted with fewer files than the pages read of it is refused.
+  const auto fewer = render_docs(with(0));
+  ASSERT_FALSE(fewer.has_value());
+  EXPECT_TRUE(has(fewer.error(),
+                  "results/linux-zen1/records/: the pages read 1 file of it, and it holds 0"))
+      << fewer.error();
 
   // The source's published rows of another commit on a waiting host are refused.
   DocsInputs unread = with(2);
@@ -3261,8 +3317,8 @@ TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
                       at +
                       "t.txt), for 1 figure of [README.md](README.md). No table the generator "
                       "writes and no figure or verdict row it checks reads the other 1, though a "
-                      "line written by hand may cite it, and no time in it is a published timing; "
-                      "[docs/R.md](docs/R.md) explains them.\n"))
+                      "line written by hand may cite it or quote a figure from it, and no time in "
+                      "it is a published timing; [docs/R.md](docs/R.md) explains them.\n"))
       << docs->results_md;
   const auto repointed = render_docs(with("s.txt"));
   ASSERT_TRUE(repointed.has_value()) << repointed.error();
@@ -3271,8 +3327,8 @@ TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
                       "s.txt), for 1 figure of "
                       "[README.md](README.md), and 3 figures of [WRITEUP.md](WRITEUP.md). No table "
                       "the generator writes and no figure or verdict row it checks reads the other "
-                      "2, though a line written by hand may cite them, and no time in them is a "
-                      "published timing;"))
+                      "2, though a line written by hand may cite them or quote a figure from "
+                      "them, and no time in them is a published timing;"))
       << repointed->results_md;
 
   DocsInputs none = with("t.txt");
@@ -3281,8 +3337,8 @@ TEST(FolderLines, AFoldersLineNamesTheFilesTheWriteupsFiguresRead) {
   ASSERT_TRUE(unread.has_value()) << unread.error();
   EXPECT_TRUE(has(unread->results_md,
                   "the counter runs. No table the generator writes and no figure or verdict "
-                  "row it checks reads them, though a line written by hand may cite them, "
-                  "and no time in them is a published timing;"))
+                  "row it checks reads them, though a line written by hand may cite them or "
+                  "quote a figure from them, and no time in them is a published timing;"))
       << unread->results_md;
   none.writeup_figures = "page,line,text\n";
   const auto refused = render_docs(none);
