@@ -24124,13 +24124,13 @@
     {
       "id": "remeasure-vectorised-no-registration",
       "kind": "check",
-      "covers": "the note on a row whose loop the compiler's record shows says that record was made under no registration",
+      "covers": "the note on a row whose loop the compiler's record shows says that record was made under no registration, beside its pointer to docs/NOTES.md",
       "bug": "The note cites the record and no longer says it was made under no registration.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "           \"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"\n           \"explains its header line)\";",
-          "replace": "           \"))\";"
+          "find": "\"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"",
+          "replace": "\"): [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \""
         }
       ],
       "preset": "release",
@@ -24348,7 +24348,7 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "           \"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"\n           \"explains its header line)\";",
+          "find": "           \"), made under no registration: [docs/NOTES.md](docs/NOTES.md), \\\"Stage 5c\\\", \"\n           \"explains the registration line of its header)\";",
           "replace": "           \"), made under no registration)\";"
         }
       ],
@@ -24367,8 +24367,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
-          "replace": "             ? \"). The table of runs counts it in its run as replaced, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n"
+          "find": "             ? \"). The table of runs counts it in its run as replaced\"\n               \" and takes that run's first and last start from it with this host's other files\"\n",
+          "replace": "             ? \"). The table of runs counts it in its run as replaced\"\n"
         }
       ],
       "preset": "release",
@@ -24381,13 +24381,13 @@
     {
       "id": "replaced-words-commit",
       "kind": "check",
-      "covers": "the sentence on a host's replaced files says that the commit it names is theirs",
+      "covers": "the sentence on a host's replaced files says that the earlier commit it names is theirs",
       "bug": "The sentence no longer says that the earlier commit it names is the replaced files' own.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
-          "replace": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files.\"\n               \" No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n"
+          "find": "               \", and the earlier commit named above is its own.\"\n",
+          "replace": "               \".\"\n"
         }
       ],
       "preset": "release",
@@ -24405,8 +24405,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it, though a line written by hand may cite it or quote a figure \"\n               \"from it.\\n\"\n",
-          "replace": "             ? \"). The table of runs counts it in its run as replaced and takes that run's first \"\n               \"and last start from it with this host's other files, and the commit named above \"\n               \"is its own. No other table the generator writes and no figure or verdict row it \"\n               \"checks reads it.\\n\"\n"
+          "find": "               \", though a line written by hand may cite it\"\n               \" or quote a figure from it\"\n",
+          "replace": ""
         }
       ],
       "preset": "release",
@@ -24471,6 +24471,215 @@
       "command": ["{build}/bin/aadp_bench_cli", "--gtest_filter=Table.Docs*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Table\\.DocsWritesTheFaultCountAndHoldsIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-unread-tables",
+      "kind": "check",
+      "covers": "the sentence on a host's one replaced file says that no other table the generator writes and no figure or verdict row it checks reads it",
+      "bug": "The sentence says only that nothing reads the file, and no longer names the tables and rows it means.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \" No other table the generator writes and no figure or verdict row it checks\"\n               \" reads it\"\n",
+          "replace": "               \" Nothing on these pages reads it\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-quote",
+      "kind": "check",
+      "covers": "the sentence on a host's one replaced file says that a line written by hand may quote a figure from it",
+      "bug": "The sentence says that a line written by hand may cite the file, and no longer that it may quote a figure from it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \" or quote a figure from it\"\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-plural-run-starts",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files, more than one, says that the table of runs takes each run's first and last start from them",
+      "bug": "The plural sentence no longer says that the table of runs takes its runs' starts from the replaced files.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \" and takes each run's first and last start from them with this host's other files\"\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-plural-commit",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files, more than one, says that the earlier commit it names is theirs",
+      "bug": "The plural sentence no longer says that the earlier commit it names is the replaced files' own.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \", and the earlier commit named above is theirs.\"\n",
+          "replace": "               \".\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-plural-unread-tables",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files, more than one, says that no other table the generator writes and no figure or verdict row it checks reads them",
+      "bug": "The plural sentence says only that nothing reads the files, and no longer names the tables and rows it means.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \" No other table the generator writes and no figure or verdict row it checks\"\n               \" reads them\"\n",
+          "replace": "               \" Nothing on these pages reads them\"\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-plural-hand-cited",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files, more than one, says that a line written by hand may cite them",
+      "bug": "The plural sentence no longer says that a line written by hand may cite the replaced files or quote a figure from them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \", though a line written by hand may cite them\"\n               \" or quote a figure from them\"\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "replaced-words-plural-quote",
+      "kind": "check",
+      "covers": "the sentence on a host's replaced files, more than one, says that a line written by hand may quote a figure from them",
+      "bug": "The plural sentence says that a line written by hand may cite the files, and no longer that it may quote a figure from them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "               \" or quote a figure from them\"\n",
+          "replace": ""
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Remeasure.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-folder-line-quote",
+      "kind": "check",
+      "covers": "a folder's line says that a line written by hand may quote a figure from its other files",
+      "bug": "The line says that a line written by hand may cite the other files, and no longer that it may quote a figure from them.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "may cite \" + it + \" or quote a figure from \" + it +",
+          "replace": "may cite \" + it +"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=FolderLines.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] FolderLines\\.AFoldersLineNamesTheFilesTheWriteupsFiguresRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-continuation-read",
+      "kind": "check",
+      "covers": "only the line that begins a \"Measured\" item is read: a line that continues it is not",
+      "bug": "A line that continues a \"Measured\" item is read with it, so a verdict word or a negation on the next line changes the item's verdict.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      out.push_back(read_measured_line(body, number, sections.target, anchor));\n    }\n",
+          "replace": "      out.push_back(read_measured_line(body, number, sections.target, anchor));\n    } else if (read && !out.empty() && line.starts_with(' ') && !body.empty() &&\n               !body.starts_with(\"- \")) {\n      out.back() = read_measured_line(out.back().text + \" \" + std::string(body),\n                                      out.back().line, out.back().target,\n                                      out.back().anchor);\n    }\n"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesOtherWordsForATargetsOutcome(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-not-counted-case",
+      "kind": "check",
+      "covers": "a \"Measured\" line that holds \"not counted\" in any letter case is read for no verdict words",
+      "bug": "\"not counted\" is found only in lower case, so \"NOT COUNTED\" is read for verdict words.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  measured.not_counted = lower.contains(\"not counted\");",
+          "replace": "  measured.not_counted = body.contains(\"not counted\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.NotCountedIsTheTextWithOneSpaceInAnyCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "docs-measured-not-counted-hyphen",
+      "kind": "check",
+      "covers": "\"not-counted\" is not the text \"not counted\": a line that holds it is read for verdict words",
+      "bug": "\"not-counted\" is taken for \"not counted\", so a line that holds it is read for no verdict words.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  measured.not_counted = lower.contains(\"not counted\");",
+          "replace": "  measured.not_counted = lower.contains(\"not counted\") || lower.contains(\"not-counted\");"
+        }
+      ],
+      "preset": "release",
+      "targets": ["aadp_results_unit"],
+      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.NotCountedIsTheTextWithOneSpaceInAnyCase(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

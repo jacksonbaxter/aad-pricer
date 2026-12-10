@@ -3436,7 +3436,7 @@ std::expected<std::string, std::string> vectorised_words(const DocsInputs& input
     out += *vectorised == "yes" ? "vectorised " + *width + " values wide" : "did not vectorise";
     out += " in this host's build at `" + short_commit(commit) + "` ([its record](" + rule.reads +
            "), made under no registration: [docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", "
-           "explains its header line)";
+           "explains the registration line of its header)";
     out += *vectorised == "yes" ? ", so it is not a scalar row." : ".";
   }
   return out + " It is measured again under " + std::string(registration) +
@@ -3783,16 +3783,22 @@ std::string replaced_words(std::string_view label, const HostFiles& host, const 
   out += "`](";
   out += folder;
   out += host.replaced.size() == 1
-             ? "). The table of runs counts it in its run as replaced and takes that run's first "
-               "and last start from it with this host's other files, and the commit named above "
-               "is its own. No other table the generator writes and no figure or verdict row it "
-               "checks reads it, though a line written by hand may cite it or quote a figure "
-               "from it.\n"
-             : "). The table of runs counts them in their runs as replaced and takes each run's "
-               "first and last start from them with this host's other files, and the commit "
-               "named above is theirs. No other table the generator writes and no figure or "
-               "verdict row it checks reads them, though a line written by hand may cite them or "
-               "quote a figure from them.\n";
+             ? "). The table of runs counts it in its run as replaced"
+               " and takes that run's first and last start from it with this host's other files"
+               ", and the earlier commit named above is its own."
+               " No other table the generator writes and no figure or verdict row it checks"
+               " reads it"
+               ", though a line written by hand may cite it"
+               " or quote a figure from it"
+               ".\n"
+             : "). The table of runs counts them in their runs as replaced"
+               " and takes each run's first and last start from them with this host's other files"
+               ", and the earlier commit named above is theirs."
+               " No other table the generator writes and no figure or verdict row it checks"
+               " reads them"
+               ", though a line written by hand may cite them"
+               " or quote a figure from them"
+               ".\n";
   return out;
 }
 
@@ -8029,8 +8035,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "else, such as a space, punctuation, a digit or a hyphen, may stand between two of them. "
       "The end of a clause or of a sentence between them does not part them either; it parts a "
       "verdict word only from a \"not\" or \"never\" further back, not from one that is the "
-      "word before it. A line that holds the letters \"not counted\", in any letter case, is "
-      "read for none of these words. Any other wording of a target's outcome is not recognised, "
+      "word before it. A line that holds the text \"not counted\", with one space between the "
+      "two words, in any letter case and inside a longer word too (\"knot counted\" holds it), "
+      "is read for none of these words; \"not-counted\", or two spaces between, is not that "
+      "text. Any other wording of a target's outcome is not recognised, "
       "so a \"Measured\" line states its verdict with met or missed. "
       "It holds the note on the rows of a binary measured again (`results/remeasure-notes.csv`): "
       "a mark on every printed row of that binary's results files at the commit that "

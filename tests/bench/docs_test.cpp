@@ -2581,6 +2581,26 @@ TEST(Verdicts, RefusesOtherWordsForATargetsOutcome) {
   EXPECT_EQ(read("1.05, not\n  met."), (std::array{false, false, false, false}));
 }
 
+// A line that holds the text "not counted", one space between the words, in any letter case and
+// inside a longer word too, is read for no verdict words; "not-counted", two spaces or a tab
+// between are not that text, and such a line is read.
+TEST(Verdicts, NotCountedIsTheTextWithOneSpaceInAnyCase) {
+  const auto read = [](std::string_view words) {
+    const std::vector<MeasuredLine> lines = measured_lines(
+        "### T-1: x\n- Measured on `linux-zen1`: 1.4, unmet, " + std::string(words) + ".\n");
+    EXPECT_EQ(lines.size(), 1U) << words;
+    return lines.empty() ? std::pair{false, false}
+                         : std::pair{lines[0].not_counted, lines[0].other_words};
+  };
+  for (const std::string_view words :
+       {"not counted", "NoT CoUnTeD", "NOT COUNTED", "knot counted", "not countedly"}) {
+    EXPECT_EQ(read(words), std::pair(true, false)) << words;
+  }
+  for (const std::string_view words : {"not-counted", "not  counted", "not\tcounted"}) {
+    EXPECT_EQ(read(words), std::pair(false, true)) << words;
+  }
+}
+
 // The pages check catches a weakened word reader only through the words the pages use today; this
 // holds both readers in ctest, the layer a developer runs first (docs/NOTES.md, "The verdict
 // readers and the fault runner's tests in ctest").
@@ -2752,7 +2772,8 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
       << page;
   EXPECT_TRUE(has(page,
                   "([its record](results/r.txt), made under no registration: "
-                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains its header line), "
+                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains the registration line of "
+                  "its header), "
                   "so it is not a scalar row."))
       << page;
   EXPECT_TRUE(has(page, "\n(R5b): not timed through a per-value call")) << page;
@@ -2792,7 +2813,8 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
       << scalar->results_md;
   EXPECT_TRUE(has(scalar->results_md,
                   "([its record](results/r.txt), made under no registration: "
-                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains its header line). "
+                  "[docs/NOTES.md](docs/NOTES.md), \"Stage 5c\", explains the registration line of "
+                  "its header). "
                   "It is measured again"))
       << scalar->results_md;
 }
@@ -3031,11 +3053,27 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
                   "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
                   "replaced/). The table of runs counts it in its run as replaced and takes that "
                   "run's first and last start from it with this host's other files, and the "
-                  "commit named above is its own. No other table the generator writes and no "
-                  "figure or verdict row it checks reads it, though a line written by hand may "
-                  "cite it or quote a figure from it.\n"))
+                  "earlier commit named above is its own. No other table the generator writes "
+                  "and no figure or verdict row it checks reads it, though a line written by hand "
+                  "may cite it or quote a figure from it.\n"))
       << page;
   EXPECT_FALSE(has(page, "s.txt")) << page;
+  DocsInputs two = placed_inputs();
+  two.replaced.push_back(simd_file(
+      "t.txt", {"simd-math.log-scalar"}, 3, "linux-zen1",
+      [](ResultsFile& raw) { testing::set_field(raw, "run_started_at", kReplacedStart); }));
+  two.folders.back().files = 2;
+  two.run_conditions = placed_run(2);
+  const auto both = render_docs(two);
+  ASSERT_TRUE(both.has_value()) << both.error();
+  EXPECT_TRUE(has(both->results_md,
+                  "The 2 earlier files are in [`results/linux-zen1/replaced/`](results/linux-zen1/"
+                  "replaced/). The table of runs counts them in their runs as replaced and takes "
+                  "each run's first and last start from them with this host's other files, and "
+                  "the earlier commit named above is theirs. No other table the generator writes "
+                  "and no figure or verdict row it checks reads them, though a line written by "
+                  "hand may cite them or quote a figure from them.\n"))
+      << both->results_md;
   EXPECT_FALSE(has(page, "(R5")) << page;
 
   const auto refused = [](const DocsInputs& in, std::string_view why) {
