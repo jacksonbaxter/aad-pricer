@@ -1,10 +1,9 @@
-# Runs most of scripts/check.sh's steps, not all. The two share run_tests.py, so a skipped test
-# fails here as it does there. Only a local check.sh runs: nice (here each test step sets its own
-# level), measured-plan (the byte-for-byte rerun of oracle run 1), the full fault-injection
-# run (here only its --static check, in repo-scan), and fault-count (README.md's sentence of
-# fault counts, which the docs tool writes from faults/manifest.json with aadp_results_table
-# --docs . --write, checked against the manifest); data-verify runs as the setup action's
-# fetch and checksum. clang-tidy runs on Linux only, so the Apple-only code is tidied only by
+# Runs most of scripts/check.sh's steps, not all, and its --fast mode whole, in the fast-check job.
+# The two share run_tests.py, so a skipped test fails here as it does there. Only a local full
+# check.sh runs measured-plan (the byte-for-byte rerun of oracle run 1) and the full
+# fault-injection run (here only its --static check, in repo-scan and fast-check); data-verify runs
+# as the setup action's fetch and checksum, and nice as each test step setting its own level.
+# clang-tidy runs on Linux only, so the Apple-only code is tidied only by
 # check.sh on a Mac: src/metal/metal_backend.mm, and the __APPLE__ branches of src/platform
 # (affinity, cpu_info, memory_info, perf_counters, timer), src/results/provenance.cpp,
 # tests/bench/cli_test.cpp and tests/bench/platform_test.cpp.
@@ -437,6 +436,30 @@ jobs:
           printf '### %s\n\n%s, in %s s\n' "$LANE_JOB" "$summary" "$((SECONDS - start))" \
             >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+
+  # The everyday check, whole: scripts/check.sh --fast, as anyone runs it from a clone, with no
+  # market data. It runs on every push and pull request, with no condition and no secret, so that
+  # it can be a required check.
+  fast-check:
+    name: fast-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          data: "false"
+      - run: scripts/check.sh --fast
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fast-check-logs
+          path: build/logs/check/
+          if-no-files-found: warn
+          retention-days: 14
 
   format:
     runs-on: ubuntu-24.04
