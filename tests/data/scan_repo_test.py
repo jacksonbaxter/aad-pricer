@@ -147,9 +147,9 @@ def git(scratch, *arguments):
     )  # fmt: skip
 
 
-def scan(scratch):
+def scan(scratch, *flags):
     done = subprocess.run(
-        [sys.executable, "-I", SCAN, "--root", scratch], capture_output=True, text=True
+        [sys.executable, "-I", SCAN, "--root", scratch, *flags], capture_output=True, text=True
     )
     return done.returncode, done.stdout
 
@@ -171,6 +171,17 @@ def repo_cases(scratch):
     yield "with no data/ the row check cannot run, so the scan cannot pass", code, 2, output
     said = "scan_repo: could not run the TAIFEX row check: there is no data/ directory"
     yield "the scan says why it could not run", int(said in output.splitlines()), 1, output
+    # The flag for a clone without the data: it passes and says what did not run, and it excuses
+    # nothing else.
+    allow = "--allow-missing-data"
+    code, output = scan(scratch, allow)
+    yield "with no data/, --allow-missing-data passes the scan", code, 0, output
+    said = "scan_repo: TAIFEX row check did NOT run: there is no data/ directory"
+    yield "and the scan still says the row check did not run", int(said in output), 1, output
+    git(scratch, "add", "-f", "--", NOTES)
+    code, output = scan(scratch, allow)
+    yield "--allow-missing-data still fails a tracked notes file", code, 1, output
+    git(scratch, "rm", "-q", "--cached", "--", NOTES)
     # A made-up data file, untracked, so that the row check runs; no line of it is real data.
     os.makedirs(os.path.join(scratch, "data"))
     with open(os.path.join(scratch, "data", "Synthetic.csv"), "wb") as file:
