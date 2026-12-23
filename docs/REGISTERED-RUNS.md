@@ -1551,3 +1551,34 @@ each host since the additions above, and how the two windows are taken. Neither 
   withdrawing a step changes. The changes to `scripts/simd_rerun_verdict.py` and to the program that
   writes the pages, registered on 2026-12-09, are still to be made, before a file of the linux-zen1
   window is committed.
+
+Added before a second later window on linux-zen1: (2026-12-23) the window of this date ran none of
+its three steps to a results file, and the same three are run in a further window, which has not
+started.
+- What went wrong. I started the window's script as a background job of the host's login shell, zsh,
+  which runs such jobs at nice 5. The runner and the bench binary inherited that.
+  `aadp_results_stamp` refuses a run at any nice value but 0, so each of `simd-math-philox-plain`,
+  `simd-math-xoshiro256pp-scalar` and the control `simd-math-philox-novec` exited 1 with "ran at
+  nice 5" and is withdrawn for its exit status, between 22:49:01Z and 22:49:13Z. It was a mistake in
+  how the window was started, not in the host, the kit or the code.
+- That it was the only cause found. The refusal is the only error each step gives. The stamp stops
+  at its first refusal, so the header lines its later checks of the pinning read were looked at in
+  the three raw outputs: each says pinned to cpu4, with cpu5 meant idle. In each step cpu5 was
+  within the 2% rule, and no tracked file changed.
+- What exists and has not been read. The bench binary did run in each step, for a few seconds, and
+  its raw output, which holds figures, is on the host. Of those three files only header lines were
+  printed (host, build type, tree state, pinning, idle CPU and nice value); no figure was printed or
+  read. They are kept and hashed, are not results files, are never published or stamped, and are not
+  read before the further window's steps have ended and its files are hashed.
+- What runs. "What voids a step" and the addition of 2026-12-09 already allow this: a step withdrawn
+  again waits for a further window, which runs only the steps still owed, in the same way and with
+  the same control after them. So the two steps run once each, then the control, from the same
+  export and binaries, with the services paused and the check before the launch as in the addition
+  above.
+- What is added. The window's script refuses to start, before it pauses anything, unless its own
+  nice value is 0, and it is started in a way that a stand-in run on the host showed to give the
+  bench binary nice 0.
+- The record. The step record of this date's window is kept as written and is committed with the
+  further window's. The summary's table of the windows gives a line for the control of each: for
+  this date's, that it was withdrawn and measures nothing. No prediction, threshold, estimate or
+  rule for withdrawing a step changes.
