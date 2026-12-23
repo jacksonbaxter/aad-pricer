@@ -396,6 +396,19 @@ void read_writeup_figures(const fs::path& root, aadp::results::DocsInputs& input
   }
 }
 
+// The README passage that differs from a fresh generation, named by what each fresh passage alone
+// changes (`headline_only`: the README with the fresh headline; `count_only`: with the fresh count
+// of faults): the headline, the count of faults, or each of them.
+std::string_view readme_passage(const std::string& current, const std::string& headline_only,
+                                const std::expected<std::string, std::string>& count_only) {
+  const bool headline_differs = headline_only != current;
+  const bool count_differs = !count_only || *count_only != current;
+  if (!headline_differs) {
+    return "README.md fault count";
+  }
+  return count_differs ? "README.md headline and its fault count each" : "README.md headline";
+}
+
 int run_docs(const fs::path& root, bool write, bool inventory) {
   aadp::results::DocsInputs inputs;
   inputs.spec = slurp(root / "results" / kSpecName);
@@ -483,11 +496,11 @@ int run_docs(const fs::path& root, bool write, bool inventory) {
     std::cerr << "results_table: " << writeup.error() << "\n";
     return kExitRefused;
   }
-  // The passage that differs is named: the count of faults when the fresh headline alone leaves
-  // the README as it is.
-  const bool count_alone = *headline_only == current_readme;
-  const bool readme_ok = settle(
-      readme_path, count_alone ? "README.md fault count" : "README.md headline", *readme, write);
+  const bool readme_ok =
+      settle(readme_path,
+             readme_passage(current_readme, *headline_only,
+                            aadp::results::splice_fault_count(current_readme, docs->fault_count)),
+             *readme, write);
   const bool results_ok = settle(root / "RESULTS.md", "RESULTS.md", docs->results_md, write);
   const bool writeup_ok =
       !*writeup || settle(root / "WRITEUP.md", "WRITEUP.md", (*writeup)->page, write);

@@ -449,7 +449,9 @@ TEST(Table, DocsWritesBothFilesAndThenFindsThemCurrent) {
   const fs::path dir = fresh_dir();
   docs_tree(dir / "repo");
   ASSERT_EQ(run(docs_command(dir / "repo", "--check", dir)), 1);
-  expect_reason(dir, "README.md headline differs from a fresh generation, first at line 4");
+  expect_reason(dir,
+                "README.md headline and its fault count each differs from a fresh generation, "
+                "first at line 4");
   expect_reason(dir, "RESULTS.md differs from a fresh generation, first at line 1");
   ASSERT_EQ(run(docs_command(dir / "repo", "--write", dir)), 0) << slurp(dir / "err.txt");
   EXPECT_EQ(run(docs_command(dir / "repo", "--check", dir)), 0) << slurp(dir / "err.txt");
@@ -508,6 +510,15 @@ TEST(Table, DocsWritesTheFaultCountAndHoldsIt) {
   expect_reason(dir, "README.md fault count differs from a fresh generation");
   EXPECT_EQ(slurp(dir / "err.txt").find("README.md headline"), std::string::npos)
       << slurp(dir / "err.txt");
+  ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
+
+  // The headline and the count both differ: the message names each.
+  readme = slurp(repo / "README.md");
+  readme.replace(readme.find("There are 2 faults"), 18, "There are 3 faults");
+  readme.replace(readme.find("1 of 2 pass"), 11, "2 of 2 pass");
+  std::ofstream(repo / "README.md") << readme;
+  EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
+  expect_reason(dir, "README.md headline and its fault count each differs from a fresh generation");
   ASSERT_EQ(run(docs_command(repo, "--write", dir)), 0) << slurp(dir / "err.txt");
 
   std::ofstream(repo / "faults" / "manifest.json")
@@ -728,8 +739,8 @@ TEST(Table, DocsReadsTheSecondBuildsRecordsFromTheRecordsFolder) {
                       "unit-vectorisation-pricer-1.txt), for the paragraph on the second build, "
                       "and the line on each of its rows. No table the generator writes and no "
                       "figure or verdict row it checks reads the other 1, though a line "
-                      "written by hand may cite it, and no time in it is a published timing; "
-                      "[docs/RUNS.md](docs/RUNS.md) explains them.\n"),
+                      "written by hand may cite it or quote a figure from it, and no time in it "
+                      "is a published timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n"),
             std::string::npos)
       << page;
   // The run's summary is read from the same folder: one of another host is refused.
@@ -853,7 +864,7 @@ TEST(Table, DocsReadsTheWriteupFiguresTable) {
                     "[summary.txt](results/linux-zen1/counters/summary.txt), for 1 figure "
                     "of [WRITEUP.md](WRITEUP.md). No table the generator writes and no "
                     "figure or verdict row it checks reads the other 1, though a line "
-                    "written by hand may cite it,"))
+                    "written by hand may cite it or quote a figure from it,"))
       << page;
   std::ofstream(repo / "results" / "writeup-figures.csv") << "page,line\n";
   EXPECT_EQ(run(docs_command(repo, "--check", dir)), 1);
@@ -914,8 +925,8 @@ TEST(Table, DocsLeavesOutAFolderOfAHostAndSaysWhatItHolds) {
   const std::string line =
       "\n`results/linux-zen1/counters/` holds 3 files: wrapped runs and their 2 plain twins. No "
       "table the generator writes and no figure or verdict row it checks reads them, though a "
-      "line written by hand may cite them, and no time in them is a published timing; "
-      "[docs/RUNS.md](docs/RUNS.md) explains them.\n";
+      "line written by hand may cite them or quote a figure from them, and no time in them is "
+      "a published timing; [docs/RUNS.md](docs/RUNS.md) explains them.\n";
   const std::size_t at = after.find(line);
   ASSERT_NE(at, std::string::npos) << after;
   // Above the inventory, which counts the line's numbers too, nothing else changes.
