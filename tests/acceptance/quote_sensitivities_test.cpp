@@ -5,7 +5,10 @@
 // contracts off the fitted surface, and gives d price / d quote by the chain rule: the tape's
 // d price / d parameter times the calibration adjoint's d parameter / d quote. The check does what
 // a trader would do instead: move one quote, calibrate again, price again on the same paths.
-// Forwards and discounts are held, as in the library's "market fixed" reading.
+// Forwards and discounts are held on purpose, as in the library's "market fixed" reading: a quote's
+// second route, through the parity regression that gives them, is not seen here. It is checked on
+// the fitted parameters by ChainAdjoint.BumpAndRefitAgreesThroughParityToo in
+// tests/svi/calibration_adjoint_test.cpp.
 //
 // The tolerance is the one of the registered check (docs/NOTES.md, "Stage 7b"), fixed before the
 // first run and not changed since. The difference quotient at bump h is off by three things:
@@ -17,13 +20,24 @@
 //               entry.
 // JudgeByHalving passes a quote at 4 (truncation + refit / h) + floor. Two more conditions keep it
 // honest: that tolerance is at most 1% of the contract's largest sensitivity, since a wide one
-// would hide an error, and no path meets the local-volatility floor. The floor is a kink in the
-// price, and the reason the registered check on the captured chain fails on 20 barrier prices.
+// would hide an error, and no path meets the local-volatility floor, which is a kink in the price.
+// Such kinks are the expected cause of the 20 barrier prices on which the registered check on the
+// captured chain fails; no published run establishes it (WRITEUP.md, "Open").
 //
 // Both sides are taken at the exact optimum of the fit, one Newton step from where its search
 // stops. The first version differentiated at the stopping point, as the library does unasked, and
 // 9 of its 144 comparisons failed, at up to 3.6 times the tolerance: the sensitivities there are
 // off by up to 7 parts in 100,000.
+//
+// What this does not cover: a fit that ends on a bound. The test needs every fit free of its
+// bounds, while every slice of the captured chain has the slope bound active (BENCHMARKS.md,
+// SVI-10). On that bound the parameters' sensitivities are checked on hand-made slices only, by
+// ChainAdjoint.BumpAndRefitAgreesWithTheExactHessianOnly, and the prices' on the captured chain
+// only, by the registered check, which fails as above.
+//
+// The seed is the first one written down and was never changed. Seeds 1 to 40 were run too: 30
+// pass, 8 have no answer because the 5-day fit ends on a bound, and 2 fail because the tolerance
+// is wider than 1% of the largest sensitivity. None fails on a sensitivity.
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -49,7 +63,6 @@
 #include "svi/chain_fit.hpp"
 #include "svi/chain_surface.hpp"
 #include "svi/fit.hpp"
-#include "svi/raw_svi.hpp"
 
 namespace aadp::acceptance {
 namespace {
@@ -90,9 +103,7 @@ struct Calibration {
 };
 
 // Fits the slice, then takes one Newton step from where the fit stopped, about 1e-9 short, to the
-// exact optimum, and differentiates there.
-// Nothing for a fit that ends on a bound, where the calibration adjoint may refuse: this seed's
-// smiles do not, but about 1 in 4 other seeds' do, on the 5-day expiry, whose quotes are few.
+// exact optimum, and differentiates there. Nothing for a fit that ends on a bound.
 std::optional<Calibration> Calibrate(const svi::FitSlice& slice,
                                      const svi::FitOptions& options = {}) {
   const auto fit = svi::FitRawSvi(slice, options);
