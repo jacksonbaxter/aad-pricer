@@ -1582,3 +1582,34 @@ started.
   further window's. The summary's table of the windows gives a line for the control of each: for
   this date's, that it was withdrawn and measures nothing. No prediction, threshold, estimate or
   rule for withdrawing a step changes.
+
+Added before the mac-m4max night: (2026-12-23) what runs in it, how its start is chosen, and two
+corrections to the first addition of this date. It has not started, and no day is named for it.
+- What runs. The 32 steps of this entry, each once, with the two builds before them, and no other
+  step. The four steps that addition put in the same window, `lw-worst`, `ql-speed-default`,
+  `ql-speed-tuned-nolto` and `metal-timing`, are left out of this night. Correction: it said that a
+  step withdrawn that night stays owed, which holds for this entry's 32 steps and not for those
+  four. Each of them has been withdrawn twice, and under that host's rule in `BENCHMARKS.md`,
+  "Reruns", it has one more run, in a later quiet hour, after which its figure is published with its
+  mark and no verdict resting on it is counted. A night in which other programs stay open is not the
+  hour to spend that run in, so the four stay owed, each with its one run left.
+- What differs from "The run" on that host. The media-analysis daemons are held stopped for the
+  steps, as it says, and are resumed after. It also says that the project sessions are frozen. In
+  this night none is: no session and no other program is frozen, closed or slowed, and what is open
+  stays open and running. The night's script checked before that one named browser was not running;
+  it no longer does, since the rule judges a process by its share of a core and not by its name.
+  Every rule that withdraws a step stands as written.
+- How the start is chosen. The night's script looks for a quiet stretch before it takes the machine:
+  20 snapshots in a row, 15 s apart, each with no process at 10% of a core or more among the five
+  busiest and the 1-minute load under 2, with no keyboard or pointer input in the last 10 minutes,
+  on mains power and with the lid open. The hold is then set 13 minutes later. If someone returns
+  before it, or a check of the script says no, nothing has been built or run, and the script looks
+  again, until a last start that leaves the night time to end. Once the first build has started
+  there is no other try in that night. The choice is made from load and process records, before any
+  step, and reads no result.
+- What that choice does. It makes it likelier that the steps meet the rule. It does not change the
+  rule, and a step that fails it is withdrawn, is not run again in the night, and waits for a night
+  asked for separately, as "What voids a step" says. If later steps are run in another night, they
+  run from this night's two builds, which are kept.
+- What has been read. No figure of any step. No prediction, threshold, estimate or rule for
+  withdrawing a step changes.
