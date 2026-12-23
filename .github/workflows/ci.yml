@@ -11,8 +11,10 @@
 # Actions are pinned to the commit of the tag in the comment, resolved with git ls-remote.
 name: CI
 
+# A push is checked on main only: every other branch is checked by its pull request.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -438,8 +440,8 @@ jobs:
           exit "$status"
 
   # The everyday check, whole: scripts/check.sh --fast, as anyone runs it from a clone, with no
-  # market data. It runs on every push and pull request, with no condition and no secret, so that
-  # it can be a required check.
+  # market data. It runs on every pull request and every push to main, with no condition and no
+  # secret, so that it can be a required check.
   fast-check:
     name: fast-check
     runs-on: ubuntu-24.04
