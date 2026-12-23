@@ -3,6 +3,7 @@
 #
 #   scripts/check.sh [--only <step,...>] [--allow-skip-step <step,...>]
 #                    [--allow-skipped-tests <regex>]
+#   scripts/check.sh --fast
 #   scripts/check.sh --list
 #
 # Every step runs, whatever happened to the ones before it. Each prints one PASS, FAIL or SKIP
@@ -33,10 +34,20 @@
 # --only is for development. It runs the named steps and always exits non-zero, so a partial
 # run can never read as a pass.
 #
+# --fast is the everyday check, about two minutes from a clean build, and what CI's fast-check job
+# runs. Its steps are FAST_STEPS below: the static checks, the whole release build, the generated
+# docs, and every release test but the slow ones and those that need the market data, a Metal
+# device or a known host (FAST_LEAVE_OUT_*, printed on every run). It needs neither data/ nor,
+# once the tools and dependencies are fetched, the network. Without data/ it still scans the
+# tree, but for raw rows of the data. No test may skip, every step runs, the last lines name what
+# failed, and it exits 0 only if every step passed. It takes no other flag, and it does not
+# replace the full run. Where the environment names no compiler or has no Ninja, it uses those
+# that scripts/fetch_tools.sh --llvm --ninja put in build/tools.
+#
 # Environment:
 #   AADP_JOBS          build, test and tidy jobs, default 6. More than 6 is refused.
 #   AADP_FUZZ_SECONDS  seconds per fuzz target, default 60.
-#   CC, CXX, SDKROOT, PATH  the toolchain. This script sets none of them.
+#   CC, CXX, SDKROOT, PATH  the toolchain. This script sets none of them, but for --fast above.
 #
 # Exit codes: 0 every step passed, 1 a step failed, 2 usage error, 3 partial run with no failure.
 #
@@ -48,9 +59,21 @@ readonly COULD_NOT_RUN=77
 readonly ALL_STEPS='nice fault-edits fault-count format tidy repo-scan commit-ids release debug
   asan-ubsan tsan fuzz measured-plan results-docs data-verify actionlint fault-injection'
 
+# --fast. fast-build and fast-tests are its own; the others are the full run's.
+readonly FAST_STEPS='nice fault-edits fault-count format repo-scan actionlint fast-build
+  results-docs fast-tests'
+# The tests it leaves out, all of which the full run has. By label, those on the captured data. By
+# name: one more that reads the data; those that need a Metal device, a known host or its
+# counters; and those that take 10 s or more.
+readonly FAST_LEAVE_OUT_LABEL='^realdata$'
+readonly FAST_LEAVE_OUT_DATA='^Run2Fingerprint\.'
+readonly FAST_LEAVE_OUT_HOST='^Gpu\.|^PerfCounters\.EachRegion|^aadp_count_branches_script$|^aadp_run_bench_(report_)?script$'
+readonly FAST_LEAVE_OUT_SLOW='^aadp_oracle_plan_measured$|^data_run_tests_script$|^data_fault_injection_script$|^SecondOrderOracle\.Gamma|^QuoteSensitivity(Failed)?CheckReport\.|^QuoteSensitivityReportTool\.ShortCheck|^SviRows\.Surface'
+readonly FAST_LEAVE_OUT="$FAST_LEAVE_OUT_DATA|$FAST_LEAVE_OUT_HOST|$FAST_LEAVE_OUT_SLOW"
+
 usage() {
   printf 'usage: check.sh [--only <step,...>] [--allow-skip-step <step,...>]\n' >&2
-  printf '                [--allow-skipped-tests <regex>] | --list\n' >&2
+  printf '                [--allow-skipped-tests <regex>] | --fast | --list\n' >&2
   exit 2
 }
 
@@ -82,6 +105,11 @@ only=
 allow_steps=
 allow_tests=
 partial=0
+fast=0
+if (($# == 1)) && [[ $1 == --fast ]]; then
+  fast=1
+  shift
+fi
 while (($# > 0)); do
   case $1 in
     --only)
@@ -129,6 +157,44 @@ tool() {
   local code=$?
   if ((code == 2)); then
     return "$COULD_NOT_RUN"
+  fi
+  return "$code"
+}
+
+# --fast's fallbacks for a machine with no toolchain in its environment.
+use_fetched_tools() {
+  local llvm=$repo_root/build/tools/llvm/bin
+  if [[ -z ${CC:-} && -z ${CXX:-} && -x $llvm/clang++ ]]; then
+    export CC=$llvm/clang CXX=$llvm/clang++
+  fi
+  if [[ -z ${CLANG_FORMAT:-} && -x $llvm/clang-format ]]; then
+    export CLANG_FORMAT=$llvm/clang-format
+  fi
+  if ! command -v ninja >/dev/null 2>&1; then
+    export PATH=$PATH:$repo_root/build/tools
+  fi
+  if ! command -v ninja >/dev/null 2>&1 || ! command -v "${CLANG_FORMAT:-clang-format}" >/dev/null 2>&1; then
+    printf 'check: Ninja or clang-format is missing: run scripts/fetch_tools.sh --llvm --ninja\n'
+  fi
+}
+
+step_fast_build() {
+  command -v cmake >/dev/null 2>&1 || return "$COULD_NOT_RUN"
+  cmake --preset release || return 1
+  cmake --build --preset release --parallel "$jobs"
+}
+
+# The verdict is run_tests.py's, as for every other test step, so a skipped test fails.
+step_fast_tests() {
+  local junit=$repo_root/$log_dir/check-fast-tests-junit.xml code=0
+  rm -f -- "$junit"
+  ctest --test-dir build/release --label-exclude "$FAST_LEAVE_OUT_LABEL" \
+    --exclude-regex "$FAST_LEAVE_OUT" --no-tests=error --output-on-failure --parallel "$jobs" \
+    --output-junit "$junit" --test-output-size-passed 10000000 || code=1
+  python3 -I scripts/run_tests.py verdict "$junit" || code=1
+  if ! grep -q 'name="Acceptance' -- "$junit"; then
+    printf 'no test of tests/acceptance/ ran\n'
+    code=1
   fi
   return "$code"
 }
@@ -238,6 +304,18 @@ step_fault_injection() {
 }
 
 run_body() {
+  if ((fast != 0)); then
+    case $1 in
+      fault-edits)
+        tool python3 -I scripts/fault_injection.py --static --allow-missing-data
+        return
+        ;;
+      repo-scan)
+        tool python3 -I scripts/scan_repo.py --allow-missing-data
+        return
+        ;;
+    esac
+  fi
   case $1 in
     nice) step_nice ;;
     fault-edits) tool python3 -I scripts/fault_injection.py --static ;;
@@ -253,6 +331,8 @@ run_body() {
     data-verify) step_data_verify ;;
     actionlint) step_actionlint ;;
     fault-injection) step_fault_injection ;;
+    fast-build) step_fast_build ;;
+    fast-tests) step_fast_tests ;;
     *)
       printf 'no body for step %s\n' "$1"
       return 1
@@ -282,12 +362,21 @@ if ((partial != 0)); then
   printf 'check: PARTIAL RUN: --only %s\n' "$(printf '%s ' $only)" | tee -a "$summary"
 fi
 
+steps=$ALL_STEPS
+if ((fast != 0)); then
+  steps=$FAST_STEPS
+  use_fetched_tools
+  printf 'check: FAST: not the full run. Tests left out: label %s, name %s\n' \
+    "$FAST_LEAVE_OUT_LABEL" "$FAST_LEAVE_OUT" | tee -a "$summary"
+fi
+
 passed=0
 failed=0
+failed_steps=
 skipped_steps=0
 skipped_tests=0
 total=0
-for step in $ALL_STEPS; do
+for step in $steps; do
   total=$((total + 1))
   log=$log_dir/check-$step.log
   if ((partial != 0)) && ! listed "$step" "$only"; then
@@ -324,9 +413,11 @@ for step in $ALL_STEPS; do
     report SKIP "$step" "$elapsed" "$note  could not run, allowed by --allow-skip-step"
   elif ((code == COULD_NOT_RUN)); then
     failed=$((failed + 1))
+    failed_steps="$failed_steps $step"
     report FAIL "$step" "$elapsed" "$note  required step could not run"
   else
     failed=$((failed + 1))
+    failed_steps="$failed_steps $step"
     last_line=$(grep -v '^[[:space:]]*$' -- "$log" | tail -n 1)
     report FAIL "$step" "$elapsed" "$log  exit $code: $last_line"
   fi
@@ -335,6 +426,15 @@ done
 printf 'check: %d steps: %d passed, %d failed, %d skipped. Total skipped: %d (%d steps, %d tests)\n' \
   "$total" "$passed" "$failed" "$skipped_steps" "$((skipped_steps + skipped_tests))" \
   "$skipped_steps" "$skipped_tests" | tee -a "$summary"
+
+# What failed, by step, and the tests of a failed test step.
+if ((fast != 0)); then
+  for step in $failed_steps; do
+    printf 'check: failed: %s, see %s\n' "$step" "$log_dir/check-$step.log"
+    grep -E '^run_tests: (failed|skipped, not allowed): ' -- "$log_dir/check-$step.log" |
+      sed 's/^run_tests: /check:   /'
+  done | tee -a "$summary"
+fi
 
 if ((failed != 0)); then
   printf 'check: FAIL\n' | tee -a "$summary"
