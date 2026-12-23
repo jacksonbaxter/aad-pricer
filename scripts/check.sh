@@ -70,6 +70,14 @@ readonly FAST_LEAVE_OUT_DATA='^Run2Fingerprint\.'
 readonly FAST_LEAVE_OUT_HOST='^Gpu\.|^PerfCounters\.EachRegion|^aadp_count_branches_script$|^aadp_run_bench_(report_)?script$'
 readonly FAST_LEAVE_OUT_SLOW='^aadp_oracle_plan_measured$|^data_run_tests_script$|^data_fault_injection_script$|^SecondOrderOracle\.Gamma|^QuoteSensitivity(Failed)?CheckReport\.|^QuoteSensitivityReportTool\.ShortCheck|^SviRows\.Surface'
 readonly FAST_LEAVE_OUT="$FAST_LEAVE_OUT_DATA|$FAST_LEAVE_OUT_HOST|$FAST_LEAVE_OUT_SLOW"
+# The acceptance tests, by name. --fast fails if one of them does not run, or if tests/acceptance/
+# holds others.
+readonly FAST_MUST_RUN='AcceptanceGreeks.TheTapeAgreesWithBumpedPricesOnTheSamePaths
+  AcceptanceGreeks.TheTapeAgreesWithTheClosedForms
+  AcceptancePrices.AgreeWithClosedFormsAndNumericalIntegration
+  AcceptancePrices.LocalVolatilityGivesTheSmileBack
+  AcceptanceQuotes.SensitivitiesAgreeWithBumpingAQuoteAndCalibratingAgain
+  AcceptanceSameBits.ForEveryThreadCountAndSimdWidth'
 
 usage() {
   printf 'usage: check.sh [--only <step,...>] [--allow-skip-step <step,...>]\n' >&2
@@ -178,24 +186,51 @@ use_fetched_tools() {
   fi
 }
 
+# One --fast at a time in a clone, since two would build in the same tree. The verdict is this
+# process's own count of failed steps and its own test results file, so no other run can change it.
+take_fast_lock() {
+  local holder told=0
+  until (set -o noclobber && printf '%s\n' "$$" >"$fast_lock") 2>/dev/null; do
+    holder=$(cat -- "$fast_lock" 2>/dev/null)
+    if [[ -n $holder ]] && ! kill -0 "$holder" 2>/dev/null; then
+      rm -f -- "$fast_lock"
+      continue
+    fi
+    ((told != 0)) || printf 'check: waiting for the --fast run of process %s\n' "$holder"
+    told=1
+    sleep 1
+  done
+  trap 'rm -f -- "$fast_lock"' EXIT
+}
+
 step_fast_build() {
   command -v cmake >/dev/null 2>&1 || return "$COULD_NOT_RUN"
-  cmake --preset release || return 1
+  # CMake remembers options given by hand. An area switched off would take its tests with it.
+  cmake --preset release -U 'AADP_AREA_*' -U 'AADP_BUILD_*' -U AADP_SIMD_TARGET \
+    -U 'AAD_PRICER_*' || return 1
   cmake --build --preset release --parallel "$jobs"
 }
 
 # The verdict is run_tests.py's, as for every other test step, so a skipped test fails.
 step_fast_tests() {
-  local junit=$repo_root/$log_dir/check-fast-tests-junit.xml code=0
-  rm -f -- "$junit"
+  local junit=$repo_root/$log_dir/check-fast-tests-junit-$$.xml code=0 name written
   ctest --test-dir build/release --label-exclude "$FAST_LEAVE_OUT_LABEL" \
     --exclude-regex "$FAST_LEAVE_OUT" --no-tests=error --output-on-failure --parallel "$jobs" \
     --output-junit "$junit" --test-output-size-passed 10000000 || code=1
   python3 -I scripts/run_tests.py verdict "$junit" || code=1
-  if ! grep -q 'name="Acceptance' -- "$junit"; then
-    printf 'no test of tests/acceptance/ ran\n'
+  for name in $FAST_MUST_RUN; do
+    if ! grep -F "<testcase name=\"$name\"" -- "$junit" | grep -qE 'status="(run|fail)"'; then
+      printf 'run_tests: failed: %s did not run\n' "$name"
+      code=1
+    fi
+  done
+  written=$(cat tests/acceptance/*.cpp | tr -d ' \n' | grep -oE 'TEST[_FP]*\([^)]*\)' |
+    sed -E 's/^[^(]*\((.*),(.*)\)$/\1.\2/' | sort)
+  if [[ $written != "$(printf '%s\n' $FAST_MUST_RUN | sort)" ]]; then
+    printf 'tests/acceptance/ and FAST_MUST_RUN in scripts/check.sh name different tests\n'
     code=1
   fi
+  rm -f -- "$junit"
   return "$code"
 }
 
@@ -348,6 +383,8 @@ report() {
   printf '%-4s  %-15s %5ss  %s\n' "$1" "$2" "$3" "$4" | tee -a "$summary"
 }
 
+fast_lock=$log_dir/fast.lock
+((fast == 0)) || take_fast_lock
 summary=$log_dir/check-summary.txt
 : >"$summary" || exit 2
 
