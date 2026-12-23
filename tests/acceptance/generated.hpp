@@ -34,8 +34,8 @@ inline pricer::Market<double> AnyMarket(Generator& g) {
           .maturity = g.Between(0.25, 2.0)};
 }
 
-// One contract of each kind on that market, struck within 10% of the spot, with barriers 20% to
-// 30% away: call or put, 2 to 12 dates.
+// One contract of each kind on that market, struck within 10% of the spot, with barriers 3% to 25%
+// away, so that some paths pass close by: call or put, 2 to 12 dates.
 inline std::vector<pricer::Contract> OneOfEach(Generator& g, const pricer::Market<double>& m) {
   using pricer::Product;
   std::vector<pricer::Contract> contracts;
@@ -49,7 +49,7 @@ inline std::vector<pricer::Contract> OneOfEach(Generator& g, const pricer::Marke
     if (product == Product::kBarrier) {
       const bool down = c.type == pricer::OptionType::kCall;
       c.barrier.direction = down ? pricer::Direction::kDown : pricer::Direction::kUp;
-      c.barrier.level = m.spot * (down ? g.Between(0.7, 0.8) : g.Between(1.2, 1.3));
+      c.barrier.level = m.spot * (down ? g.Between(0.75, 0.97) : g.Between(1.03, 1.25));
     }
     contracts.push_back(c);
   }
