@@ -17604,7 +17604,7 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "        [(g, [str(n) for n in totals[g]] + (window_cells(group_dates[g]) if later else [])) for g in GROUPS])  # fmt: skip",
+          "find": "        [(g, [str(n) for n in totals[g]] + (window_cells(group_starts[g]) if later else [])) for g in GROUPS])  # fmt: skip",
           "replace": "        [(\"total\", [str(sum(totals[g][i] for g in GROUPS)) for i in range(4)])])  # fmt: skip"
         }
       ],
@@ -17729,8 +17729,8 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "        return ONE_WINDOW if len(starts) < 2 else",
-          "replace": "        return ONE_WINDOW if len(starts) < 3 else"
+          "find": "        self.mixed[line] = starts if len(starts) > 1 else set()",
+          "replace": "        self.mixed[line] = starts if len(starts) > 2 else set()"
         }
       ],
       "preset": "release",
@@ -25105,6 +25105,643 @@
       "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=Verdicts.*"],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Verdicts\\.NotCountedIsTheTextWithOneSpaceInAnyCase(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "simd-rerun-verdict-later-cpu5-unread",
+      "kind": "check",
+      "covers": "no step or control of a later window ran with cpu5 more than 2% busy",
+      "bug": "The 2% rule on cpu5 is asked of the first window's steps alone.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if sibling is not None:",
+          "replace": "            if sibling is not None and \"role\" not in row:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a step that ran with cpu5 more than 2% busy",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-control-file-own-commit",
+      "kind": "check",
+      "covers": "a later window's control's file is held to what the run's files are held to",
+      "bug": "The control's file is read at whatever commit it carries.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "stamped(path, host, commit, False) for name, path in here.items()",
+          "replace": "stamped(path, host, header_of(path)[0].get(\"commit\"), False) for name, path in here.items()"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a control's file of another commit",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-control-file-own-build",
+      "kind": "check",
+      "covers": "a later window's control's file is of the run's first build",
+      "bug": "The control's file may be of another compiler or other flags than the run's.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        two_builds({**files, control[\"stem\"]: control})",
+          "replace": "        two_builds(files)"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a control's file of another compiler",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-group-windows-first",
+      "kind": "check",
+      "covers": "a line that counts a group's outcomes gives every window its lines read",
+      "bug": "A group's line gives the windows of its first line that reads two.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        group_starts[group] |= starts",
+          "replace": "        group_starts[group] = group_starts[group] or starts"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: two later windows of two dates: a group's line gives every window its lines read",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-windows-of-one-date",
+      "kind": "check",
+      "covers": "two later windows of one date are both given, in the lines that count others too",
+      "bug": "Two windows of one date are given as one.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "\"+\".join(start[:10] for start in sorted(starts))",
+          "replace": "\"+\".join(sorted({start[:10] for start in starts}))"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a line that reads two later windows of one date reads the same",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-window-other-date",
+      "kind": "check",
+      "covers": "each step of a window lies between the window's start and its end",
+      "bug": "A record's date is printed though its steps ran on another.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if not STEP_TIME.fullmatch(value) or not low <= value <= high:",
+          "replace": "            if not STEP_TIME.fullmatch(value):"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a date that is not its steps'",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-windows-overlap",
+      "kind": "check",
+      "covers": "a window starts after the one before it ended",
+      "bug": "A window may start while the one before it runs.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if window[\"start\"] <= before[\"end\"]:",
+          "replace": "        if window[\"start\"] <= before[\"start\"]:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a later window that starts before the one before it ended",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-other-commit-skipped",
+      "kind": "check",
+      "covers": "a step record of another commit in records/ is refused, not passed over",
+      "bug": "A step record of another commit is passed over in silence.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        raise Refused(f\"{path.name}: a step record of commit {header.get('commit')}, not the run's {commit}\")",
+          "replace": "        return None"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a record of another commit",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-misnamed-skipped",
+      "kind": "check",
+      "covers": "a step record in a file of another name is refused, not passed over",
+      "bug": "A step record in a misnamed file is passed over in silence.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        raise Refused(f\"{path.name}: a step record, and its file is not named simd-rerun-steps-<stamp>.txt\")",
+          "replace": "        return None"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a record in the misnamed file steps-20261205T100000Z.txt",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-control-not-the-registered",
+      "kind": "check",
+      "covers": "linux-zen1's later windows have the control registration 5 names",
+      "bug": "Any step that ran in the first window stands as linux-zen1's control.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    if control and control[\"stem\"] != LATER_CONTROL.get(host, control[\"stem\"]):",
+          "replace": "    if control and control[\"stem\"] not in LOOPS and False:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a control that is not the one registered",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-host-line-once",
+      "kind": "check",
+      "covers": "a later window's record gives the kernel, libc6 and microcode at its start and at its end",
+      "bug": "One line of each is enough, so a change within the window is not seen.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if given < 2:",
+          "replace": "        if given < 1:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: no libc6 at its end",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-cut-row",
+      "kind": "check",
+      "covers": "a step record cut in the middle of a row is refused with exit 2",
+      "bug": "A row with fewer cells than columns ends the script with a traceback.",
+      "edits": [
+        {
+          "file": "scripts/report_summary.py",
+          "find": "            if len(cells) != len(columns):",
+          "replace": "            if not cells:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a record with a row cut",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-record-cut-last-cell",
+      "kind": "check",
+      "covers": "a step record whose last line does not end is refused",
+      "bug": "A record cut in its last cell is read as whole.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    if not text.endswith(\"\\n\"):",
+          "replace": "    if not text:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a record cut in its last cell",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "windows-step-times",
+      "kind": "check",
+      "covers": "each step of a later window lies between the window's start and its end",
+      "bug": "A later window's date is printed though its steps ran on another.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "at->size() == low.size() && *at >= low && *at <= high",
+          "replace": "at->size() == low.size() && low <= high"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAWindowWhoseTimesAreNotItsSteps(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-first-times",
+      "kind": "check",
+      "covers": "the first window's steps lie between its start and its end, once a later one stands beside it",
+      "bug": "The first window's times are not read.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!later.empty()) {\n    if (auto held = check_first_times",
+          "replace": "  if (later.size() > 1) {\n    if (auto held = check_first_times"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAWindowWhoseTimesAreNotItsSteps(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-overlap",
+      "kind": "check",
+      "covers": "a window starts after the one before it ended",
+      "bug": "A window may start while the one before it runs.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (later.start <= before.end) {",
+          "replace": "  if (later.start <= before.start) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAWindowWhoseTimesAreNotItsSteps(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-control-not-registered",
+      "kind": "check",
+      "covers": "linux-zen1's later windows have the control registration 5 names",
+      "bug": "Any step that ran in the first window stands as linux-zen1's control.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (record.control && record.control->first != kLaterControl) {",
+          "replace": "  if (record.control && record.control->first.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-host-line-once",
+      "kind": "check",
+      "covers": "a later window's record gives the kernel, libc6 and microcode at its start and at its end",
+      "bug": "One line of each is enough, so a change within the window is not seen.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (given < 2) {",
+          "replace": "    if (given < 1) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-columns-unnamed",
+      "kind": "check",
+      "covers": "the lines of the summary's table of the windows are printed with its columns' names",
+      "bug": "The lines stand as raw cells, with nothing to say what each is.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    out += \" \" + column.name;",
+          "replace": "    out += column.name.empty() ? \" \" : \"\";"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AStepOfALaterWindowStandsAndSaysWhichWindowsItIsReadWith(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-control-file-unnamed",
+      "kind": "check",
+      "covers": "a folder's line names the control's file with what the page has of it",
+      "bug": "The control's file is counted among those no table reads.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (record.control && record.control->second.ran) {",
+          "replace": "    if (record.control && record.control->second.file.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.TheFoldersLineSaysTheControlsFileIsRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-benchmarks-verdict-unsaid",
+      "kind": "check",
+      "covers": "a line of BENCHMARKS.md whose verdict reads rows of different windows says so",
+      "bug": "BENCHMARKS.md states such a verdict and says nothing of the windows.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (states && !m->text.contains(row.words)) {",
+          "replace": "      if (states && m->text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseVerdictReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-line-unsaid",
+      "kind": "check",
+      "covers": "a line by hand whose figures or files are of different windows says so",
+      "bug": "A line by hand sets two windows' figures side by side and says nothing of it.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (!readable(text).contains(words)) {",
+          "replace": "        if (readable(text).empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-line-comment",
+      "kind": "check",
+      "covers": "the words on the windows are where a reader sees them",
+      "bug": "The words may stand in a comment, which no reader sees.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (!readable(text).contains(words)) {",
+          "replace": "        if (!text.contains(words)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Writeup.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ALineByHandThatReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-named-files-unread",
+      "kind": "check",
+      "covers": "a line by hand that names files of different windows says so",
+      "bug": "Files named on a line are not read, only those of a figure's row.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "        if (text.contains(path.substr(path.rfind('/') + 1))) {",
+          "replace": "        if (text.empty() && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-summary-row-unread",
+      "kind": "check",
+      "covers": "a line by hand that reads a cell of a summary's row of two windows says so",
+      "bug": "The windows a summary's row gives are not read.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "    read.rows.insert(std::move(dates));\n",
+          "replace": "    dates.clear();\n"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-missed-cell-unsaid",
+      "kind": "check",
+      "covers": "a missed row on files of different windows says so in WRITEUP.md's table",
+      "bug": "The missed targets' table gives such a verdict and says nothing of the windows.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  return w == windows.rows.end() ? std::string() : \"; \" + w->words;",
+          "replace": "  return w == windows.rows.end() ? std::string() : w->words.substr(w->words.size());"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Writeup.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AMissedRowOnFilesOfTwoWindowsSaysSoInItsCell(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]
