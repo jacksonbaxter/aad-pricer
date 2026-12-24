@@ -346,9 +346,11 @@ struct DocsInputs {
   // notes' commits that have a row are named with theirs under the notes.
   std::string commit_ids;
   // The records of registered run 5 in results/<host>/records/ that the pages read, by path: each
-  // step record (simd-rerun-steps-<stamp>.txt), each record of the second build's pricer unit
-  // (unit-vectorisation-pricer-<stamp>.txt), each compiler's record of the bench's loops
-  // (simd-vectorisation-<stamp>.txt) and the run's summary (simd-rerun-summary.txt).
+  // step record, of the run or of a later window (simd-rerun-steps-<stamp>.txt), each record of the
+  // second build's pricer unit (unit-vectorisation-pricer-<stamp>.txt), each compiler's record of
+  // the bench's loops (simd-vectorisation-<stamp>.txt) and the run's summary
+  // (simd-rerun-summary.txt). The results file of a later window's control, beside them, is not
+  // read: the summary has its figures.
   std::map<std::string, std::string, std::less<>> run_records;
   // results/benchmarks-figures.csv, when the tree has it: BENCHMARKS.md's figures of registered
   // run 5, in results/writeup-figures.csv's schema and kinds; and every .txt file under results/,

@@ -17622,6 +17622,181 @@
       "mutated_exit": 1
     },
     {
+      "id": "simd-rerun-verdict-later-names-a-ran-step",
+      "kind": "check",
+      "covers": "a later window's record may name only steps the first gives as withdrawn and no other as ran",
+      "bug": "A later window's record replaces the figure of a step that ran.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if steps[stem][\"status\"] == \"ran\":",
+          "replace": "            if stem not in steps:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a step the first record gives as ran",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-later-control-any",
+      "kind": "check",
+      "covers": "a later window's control is a step the first record gives as ran",
+      "bug": "Any step stands as a later window's control, one with no figure of the first window among them.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if control and first[\"steps\"].get(control[\"stem\"], {}).get(\"status\") != \"ran\":",
+          "replace": "        if control and control[\"stem\"] not in steps:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a control the first record gives as withdrawn",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-later-window-ignored",
+      "kind": "check",
+      "covers": "a step takes its state, reason and file from the record with the latest start that names it",
+      "bug": "A step keeps the state of the first record, so a step run in a later window stays withdrawn.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            steps[stem] = {**step, \"window\": window}",
+          "replace": "            steps[stem] = {**steps[stem], \"window\": window}"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a later window that ran the steps: a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-later-other-binary",
+      "kind": "check",
+      "covers": "every step record of the run gives the same sha256 for each binary",
+      "bug": "A later window's steps are taken from another binary than the first window's.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if header[key] != first[\"header\"][key]:",
+          "replace": "        if header[key] != first[\"header\"][key] and not header[key]:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: another first binary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-windows-unsaid",
+      "kind": "check",
+      "covers": "a line of a comparison, a ratio or a verdict that reads steps of different windows says so, with both dates",
+      "bug": "A verdict that reads steps of two windows is given as if they were of one.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        return ONE_WINDOW if len(starts) < 2 else",
+          "replace": "        return ONE_WINDOW if len(starts) < 3 else"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: RNG-1 is judged as written on the first window's novec 4, and says",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-control-withdrawn-unsaid",
+      "kind": "check",
+      "covers": "for a withdrawn control the table of the windows says the difference is not measured",
+      "bug": "A withdrawn control's line reads as that of one that ran.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "window, control[\"reason\"], None, NOT_MEASURED)",
+          "replace": "window, control[\"reason\"], None, \"none\")"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a withdrawn control: no figure, and the difference",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-records-any-step-file",
+      "kind": "check",
+      "covers": "records/ holds a step's file only when it is that of a later window's control that ran",
+      "bug": "The file of a withdrawn step, or of a step of the run, lies in records/ unseen.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "            if path.name not in ran:",
+          "replace": "            if path.name not in ran and not here:"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: another step's file in records/",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "simd-rerun-verdict-unfinished-step-refused",
       "kind": "check",
       "covers": "registration 5's summary reads a step record with steps never run to its end, as the runner writes them",
@@ -20216,8 +20391,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    runs.steps += *sentence;",
-          "replace": "    runs.steps += sentence->substr(0, 0);"
+          "find": "    runs.steps += steps_sentence(runs.windows, i);",
+          "replace": "    runs.steps += steps_sentence(runs.windows, i).substr(0, 0);"
         }
       ],
       "preset": "release",
@@ -20235,8 +20410,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (step_of(e.name) == row.key && e.file.required(\"commit\") == commit) {",
-          "replace": "      if (step_of(e.name) == row.key && e.name.empty()) {"
+          "find": "    if (!step->second.ran && !step->second.reason.empty()) {",
+          "replace": "    if (!step->second.ran && e.name.empty()) {"
         }
       ],
       "preset": "release",
@@ -21299,8 +21474,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "                      copied));",
-          "replace": "                      std::vector<std::string>(copied.begin(), copied.begin())));"
+          "find": "    from_summaries.numbers += count_numbers(figures);",
+          "replace": "    from_summaries.numbers += count_numbers(figures.substr(0, 0));"
         }
       ],
       "preset": "release",
@@ -21489,8 +21664,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  const auto figures = simd1_figures(tables, link, builds.why, runs.cv);",
-          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0), runs.cv);"
+          "find": "  const auto figures = simd1_figures(tables, link, builds.why, runs);",
+          "replace": "  const auto figures = simd1_figures(tables, link, builds.why.substr(0, 0), runs);"
         }
       ],
       "preset": "release",
@@ -22781,8 +22956,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  const auto plain = runs.withdrawn.find(\"simd-math-\" + std::string(*kernel) + \"-plain\");",
-          "replace": "  const auto plain = runs.withdrawn.find(\"simd-math-inverse-normal-plain\");"
+          "find": "  const auto plain_step = runs.withdrawn.find(\"simd-math-\" + std::string(kernel) + \"-plain\");",
+          "replace": "  const auto plain_step = runs.withdrawn.find(\"simd-math-inverse-normal-plain\");"
         }
       ],
       "preset": "release",
@@ -22793,41 +22968,267 @@
       "timeout_s": 300
     },
     {
-      "id": "step-two-reasons-accepted",
+      "id": "windows-second-first-record",
       "kind": "check",
-      "covers": "two step records naming one step withdrawn for two reasons are refused, naming both",
-      "bug": "Of two reasons for one withdrawn step, the first read is printed.",
+      "covers": "a second step record of a host's whole run is refused, naming both",
+      "bug": "Of two records of the whole run the last read is taken.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
-          "replace": "        named != runs.withdrawn.end() && named->second != *reason && path.empty()) {"
+          "find": "    if (!named && !out.records.empty()) {",
+          "replace": "    if (!named && out.records.size() > 1) {"
         }
       ],
       "preset": "release",
-      "targets": ["aadp_results_unit"],
-      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
-      "id": "step-same-reason-refused",
+      "id": "windows-latest-ignored",
       "kind": "check",
-      "covers": "two step records naming one step withdrawn for the same reason stand",
-      "bug": "A step record repeated is refused as a second reason.",
+      "covers": "a step takes its state and reason from the step record with the latest start that names it",
+      "bug": "A step a later window ran stays withdrawn for the first window's reason.",
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "        named != runs.withdrawn.end() && named->second != *reason) {",
-          "replace": "        named != runs.withdrawn.end()) {"
+          "find": "    known->second = state;",
+          "replace": "    known->second.file = state.file;"
         }
       ],
       "preset": "release",
-      "targets": ["aadp_results_unit"],
-      "command": ["{build}/bin/aadp_results_unit", "--gtest_filter=RunSummary.*"],
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunSummary\\.TwoStepRecordsGivingOneStepTwoReasonsAreRefused(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.TheRecordWithTheLatestStartGivesAStepItsState(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-ran-step-renamed",
+      "kind": "check",
+      "covers": "a later window's record that names a step another gives as ran is refused",
+      "bug": "A later window's file stands for a step that already ran.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (known->second.ran) {",
+          "replace": "    if (known->second.ran && later.path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-control-any",
+      "kind": "check",
+      "covers": "a later window's control is a step the first record gives as ran",
+      "bug": "A step the first window withdrew stands as a control, with no figure to set beside it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (ran == first.steps.end() || !ran->second.ran) {",
+          "replace": "  if (ran == first.steps.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-binary-after-unread",
+      "kind": "check",
+      "covers": "a later window's binaries are the first's at its start and at its end",
+      "bug": "A binary that changed during a later window is taken as the run's.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        b->value(binary + \"_after\") != wanted) {",
+          "replace": "        !b->value(binary + \"_after\")) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-control-among-results",
+      "kind": "check",
+      "covers": "a control's file among the run's files is refused",
+      "bug": "A control's file stands among the run's files.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "        std::ranges::contains(host.results, record.control->second.file, &ResultsEntry::name)) {",
+          "replace": "        std::ranges::contains(host.results, record.path, &ResultsEntry::name)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAFileThatIsNotTheStepsOrAControlsAmongTheRuns(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-control-figure-read",
+      "kind": "check",
+      "covers": "no figure of a page is read from a control's file",
+      "bug": "A page's figure is read from a control's file.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (figures.contains(path)) {",
+          "replace": "      if (figures.contains(path) && path.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAFileThatIsNotTheStepsOrAControlsAmongTheRuns(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-cell-unheld",
+      "kind": "check",
+      "covers": "the summary says of a verdict's rows the windows the step records give",
+      "bug": "A verdict that the summary gives as of one window is printed so, though its rows are of two.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!said || *said != wanted) {",
+          "replace": "  if (!said) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.TheSummarysWindowsAreTheStepRecords(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-words-dropped",
+      "kind": "check",
+      "covers": "a verdict that reads rows of different windows says so with both dates",
+      "bug": "The figures of two windows stand side by side as if of one.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "         *novec + \"), \" + plain + (apart->empty() ? \"\" : \", \" + *apart);",
+          "replace": "         *novec + \"), \" + plain;"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AStepOfALaterWindowStandsAndSaysWhichWindowsItIsReadWith(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-line-missing",
+      "kind": "check",
+      "covers": "the summary's table of the windows has a line for each step taken from a later record",
+      "bug": "A step taken from a later window has no line and nothing says so.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (state.window > 0 && !seen.contains(step)) {",
+          "replace": "    if (state.window > 0 && seen.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.TheSummarysWindowsAreTheStepRecords(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-row-unsaid",
+      "kind": "check",
+      "covers": "a verdict row whose files are of different windows says so",
+      "bug": "A row citing files of two windows, with no figures of the summary beside it, says nothing.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (!words.empty() && (figures == runs.figures.end() || !figures->second.contains(words))) {",
+          "replace": "    if (!words.empty() && figures != runs.figures.end() && !figures->second.contains(words)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AVerdictRowOnFilesOfTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
