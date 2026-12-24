@@ -5571,12 +5571,13 @@ TEST(RunWindows, RefusesARecordThatIsNotAFirstOrARegisteredLaterOne) {
   expect_refused(with(kSteps2, "ran none named", "running none named"),
                  at + ": step simd-math-inverse-normal-plain is neither ran nor withdrawn");
   expect_refused(with(kSteps2, "steps: 2", "steps: 32"), at + ": it gives 32 steps and names 2");
-  for (const std::string binary : {"binary_sha256", "second_binary_sha256"}) {
-    const std::string_view sha = binary == "binary_sha256" ? kRunBinary : kSecondBinary;
+  for (const auto& [binary, sha] :
+       {std::pair{"binary_sha256", kRunBinary}, std::pair{"second_binary_sha256", kSecondBinary}}) {
+    std::string refusal = at;
+    refusal.append(": its ").append(binary).append(" is not that of ").append(kSteps1);
     for (const std::string_view when : {"_before: ", "_after: "}) {
-      const std::string key = "\n" + binary + std::string(when);
-      expect_refused(with(kSteps2, key + std::string(sha), key + std::string(64, 'c')),
-                     at + ": its " + binary + " is not that of " + std::string(kSteps1));
+      const std::string key = std::string("\n").append(binary).append(when);
+      expect_refused(with(kSteps2, key + std::string(sha), key + std::string(64, 'c')), refusal);
     }
   }
   for (const std::string_view start : {"2026-01-02T03:00:00Z", "2026-01-01T03:00:00Z", "later"}) {

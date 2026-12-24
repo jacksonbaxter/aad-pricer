@@ -20410,8 +20410,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (!step->second.ran && !step->second.reason.empty()) {",
-          "replace": "    if (!step->second.ran && e.name.empty()) {"
+          "find": "  if (!state.ran && !state.reason.empty()) {",
+          "replace": "  if (!state.ran && name.empty()) {"
         }
       ],
       "preset": "release",
