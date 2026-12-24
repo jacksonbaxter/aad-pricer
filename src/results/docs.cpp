@@ -5890,7 +5890,7 @@ bool is_windows_line(const RunWindows& windows, const ReportRow& row, std::strin
 
 // The file and the row of it that a line of the table of the windows names: the file of the step,
 // or of the control's step in the first window, and its one row, or the row the line's key begins
-// with; or nothing, for a line of no row of the page.
+// with; or nothing, for a line of no such row.
 std::optional<std::pair<std::string, std::string>> named_row(const HostFiles& host,
                                                              const RunWindows& windows,
                                                              std::string_view key) {
@@ -5911,11 +5911,13 @@ std::optional<std::pair<std::string, std::string>> named_row(const HostFiles& ho
 }
 
 // The lines of the summary's table of the windows, copied as written, each beside the row it names
-// or, where the page has no such row, under the host's step records. The table is there once the
-// host has a later window, with a line for each step taken from one and for each one's control.
+// or, where the page has no such row (none, or one of a file whose rows are not published), under
+// the host's step records. The table is there once the host has a later window, with a line for
+// each step taken from one and for each one's control.
 std::expected<void, std::string> windows_lines(const HostFiles& host,
                                                const std::vector<ReportTable>& tables,
-                                               const std::string& link, RunRecords& runs) {
+                                               const std::string& link, const HostBuilds& builds,
+                                               RunRecords& runs) {
   const auto table = std::ranges::find(tables, kWindowsTable, &ReportTable::name);
   const std::vector<ReportRow> rows =
       table == tables.end() ? std::vector<ReportRow>{} : table->rows;
@@ -5935,22 +5937,23 @@ std::expected<void, std::string> windows_lines(const HostFiles& host,
       line += ' ';
       line += cell;
     }
-    bool beside = false;
+    std::vector<std::pair<std::string, std::string>> beside;  // (file, its row)
     if (c->at("role") == "step") {
-      for (const ResultsEntry& e : host.results) {
-        for (const std::string& name : e.name == runs.windows.steps.at(row.key).file
-                                           ? e.benchmarks
-                                           : std::vector<std::string>{}) {
-          runs.lines[e.name][name].push_back(line);
-          beside = true;
-        }
+      const std::string& file = runs.windows.steps.at(row.key).file;
+      const auto entry = std::ranges::find(host.results, file, &ResultsEntry::name);
+      for (const std::string& name :
+           entry == host.results.end() ? std::vector<std::string>{} : entry->benchmarks) {
+        beside.emplace_back(file, name);
       }
-    } else if (const auto at = named_row(host, runs.windows, row.key)) {
-      runs.lines[at->first][at->second].push_back(line);
-      beside = true;
+    } else if (auto at = named_row(host, runs.windows, row.key)) {
+      beside.push_back(std::move(*at));
     }
-    if (!beside) {
+    if (beside.empty() || builds.unpublished.contains(beside.front().first)) {
       runs.other_lines.push_back(std::move(line));
+      continue;
+    }
+    for (const auto& [file, name] : beside) {
+      runs.lines[file][name].push_back(line);
     }
   }
   for (const auto& [step, state] : runs.windows.steps) {
@@ -6089,7 +6092,7 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
   runs.reads[path] =
       "the verdicts it holds the rows of RNG-4 and RNG-1 to, and the figures beside "
       "the rows that cite the run's files";
-  if (auto lines = windows_lines(host, *tables, link, runs); !lines) {
+  if (auto lines = windows_lines(host, *tables, link, builds, runs); !lines) {
     return std::unexpected(path + ": " + lines.error());
   }
   return simd1_rows(label, host, verdicts, *tables, link, builds, runs);

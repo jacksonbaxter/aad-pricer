@@ -5726,6 +5726,16 @@ TEST(RunWindows, SimdOnesRatioOverALaterWindowsSecondBuildSaysSo) {
   expect_refused(in, std::string(kSummary) +
                          ": rerun_simd1_pricing, simd-european: its windows are none, and the "
                          "host's step records give different-windows:2026-01-02+2026-01-05");
+  // Where the second build's rows are not published, the line of its step stands under the records.
+  in.run_records[std::string(kUnitRecord)] =
+      unit_record_text("row loop-1 aadp::pricer::RunBatches draws.hpp:39 4\n");
+  in.run_records[std::string(kSummary)] =
+      say_windows(swapped(summary, "2.39 2.6 1.1 none\n", "2.39 not-judged 1.1 unit-loop\n"),
+                  reason, "row simd-european 2.39 not-judged 1.1 unit-loop", "none");
+  const auto absent = render_docs(in);
+  ASSERT_TRUE(absent.has_value()) << absent.error();
+  EXPECT_TRUE(has(absent->results_md, ") whose rows are not on this page: `" + line + "`; `no-"))
+      << absent->results_md;
 }
 
 // A file's cv that is not a number at or above zero, or a row given two cv aggregates, is refused;
