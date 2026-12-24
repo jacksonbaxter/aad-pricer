@@ -5625,30 +5625,39 @@ TEST(RunWindows, RefusesARecordThatIsNotAFirstOrARegisteredLaterOne) {
                      "the one registered");
 }
 
+// `form` with each '@' of it as `word`.
+std::string of_word(std::string_view form, std::string_view word) {
+  std::string out;
+  for (const char c : form) {
+    out.append(c == '@' ? word : std::string_view(&c, 1));
+  }
+  return out;
+}
+
 // The header gives the kernel, libc6 and microcode at the window's start and at its end, on two
 // lines or on one; a line on something else, or one with no value, is neither.
 TEST(RunWindows, ALaterRecordGivesTheHostsSoftwareAtBothEnds) {
-  for (const std::string line : {"kernel", "libc6", "microcode"}) {
-    const std::string first = line + "_start: made-up-1\n";
-    const std::string last = line + "_end: made-up-1\n";
-    const auto with = [&](std::string_view lines) {
-      DocsInputs in = later_inputs();
-      std::string& text = in.run_records[std::string(kSteps2)];
-      text = swapped(text, first + last, lines);
-      return in;
-    };
-    for (const std::string& lines :
-         {line + "_before: 7.1-a\n" + line + "_after: 7.1-b\n", line + ": 7.1-a 7.1-b\n",
-          line + ": start 7.1-a, end 7.1-b\n", line + ": before=7.1-a; after=7.1-b\n"}) {
-      const auto docs = render_docs(with(lines));
-      EXPECT_TRUE(docs.has_value()) << lines << docs.error();
+  const auto with = [](std::string_view word, std::string_view form) {
+    DocsInputs in = later_inputs();
+    std::string& text = in.run_records[std::string(kSteps2)];
+    text =
+        swapped(text, of_word("@_start: made-up-1\n@_end: made-up-1\n", word), of_word(form, word));
+    return in;
+  };
+  for (const std::string_view word : {"kernel", "libc6", "microcode"}) {
+    for (const std::string_view form :
+         {"@_before: 7.1-a\n@_after: 7.1-b\n", "@: 7.1-a 7.1-b\n", "@: start 7.1-a, end 7.1-b\n",
+          "@: before=7.1-a; after=7.1-b\n"}) {
+      const auto docs = render_docs(with(word, form));
+      EXPECT_TRUE(docs.has_value()) << word << ' ' << form << docs.error();
     }
-    for (const std::string& lines :
-         {first, last, first + line + "_config: made-up-1\n", first + line + "_end: none\n",
-          first + line + "_end: unknown\n", line + ": 7.1-a\n", line + ": 7.1-a none\n",
-          line + ": start 7.1-a, end unknown\n", line + ": end 7.1-a, start 7.1-b\n"}) {
-      expect_refused(with(lines), std::string(kSteps2) + ": its header does not give the " + line +
-                                      " at its start and at its end");
+    const std::string refusal = of_word(
+        "simd-rerun-steps-2.txt: its header does not give the @ at its start and at its end", word);
+    for (const std::string_view form :
+         {"@_start: 7.1-a\n", "@_end: 7.1-a\n", "@_start: 7.1-a\n@_config: 7.1-b\n",
+          "@_start: 7.1-a\n@_end: none\n", "@_start: 7.1-a\n@_end: unknown\n", "@: 7.1-a\n",
+          "@: 7.1-a none\n", "@: start 7.1-a, end unknown\n", "@: end 7.1-a, start 7.1-b\n"}) {
+      expect_refused(with(word, form), refusal);
     }
   }
 }
@@ -5928,7 +5937,7 @@ TEST(RunWindows, ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo) {
     const std::string at = std::to_string(line_number(in.benchmarks, "gives LINE"));
     for (const std::string& row : rows) {
       numbers += (numbers.empty() ? "" : " beside ") + row.substr(0, row.find(','));
-      cells += "BENCHMARKS.md," + at + "," + row + "\n";
+      cells.append("BENCHMARKS.md,").append(at).append(",").append(row).append("\n");
     }
     in.benchmarks = swapped(in.benchmarks, "LINE", numbers);
     in.benchmarks_figures = in.benchmarks_figures.value_or("") + cells;
@@ -5960,8 +5969,9 @@ TEST(RunWindows, ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo) {
        {std::pair{"2.61", "rerun_simd1_pricing;simd-european;over_scalar_vectorisers_off"},
         std::pair{"0.073", "rerun_forms_predicted;plain-and-novec;difference"}}) {
     const DocsInputs in = reading({cell(text, cells)});
-    expect_refused(in, needs_words(in, "gives " + std::string(text), kReads));
-    accepted(in, "gives " + std::string(text));
+    const std::string part = std::string("gives ").append(text);
+    expect_refused(in, needs_words(in, part, kReads));
+    accepted(in, part);
   }
   // One that reads one window's step of such a line, and the compiler's record, which is of the
   // build, ask for nothing; but two such cells, of a step of each window, do.
