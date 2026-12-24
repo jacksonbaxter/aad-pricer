@@ -4597,6 +4597,31 @@ TEST(RunSummary, AFigureOutsideItsBandIsMarkedWhereItIsRead) {
   EXPECT_FALSE(has(inside->results_md, "outside its band: its")) << inside->results_md;
 }
 
+// A per-kernel row's time outside its band stands with its clocks and its cycles, which give it; a
+// summary whose clocks do not give the difference it states is refused.
+TEST(RunSummary, ATimeOutsideItsBandStandsWithTheClockAndTheCyclesThatGiveIt) {
+  const std::string said = std::string(kStretchSaid) + std::string(kBandSaid);
+  const auto with_time = [&said](const std::string& difference) {
+    std::string tables = margin_tables();
+    const std::string cycles = "row simd-math-inverse-normal-lanes-4.cycles ";
+    tables.insert(tables.find(cycles), "row simd-math-inverse-normal-lanes-4.time time " +
+                                           difference + " 0.03 outside\n");
+    tables += record_table("rerun_clocks", "column published text GHz\ncolumn new text GHz\n",
+                           "row simd-math-inverse-normal-lanes-4 1.6 3.583\n");
+    return margin_inputs(said, kStretchSaid, kBandRow, tables);
+  };
+  const auto docs = render_docs(with_time("-0.5763"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "its time a fraction 0.5763 below the one published before, the band 0.03, which "
+                  "its clock (3.583 against 1.6 GHz) and its cycles together give: 0.9488 x 1.6 / "
+                  "3.583 = 0.424 of the time before"))
+      << docs->results_md;
+  expect_refused(with_time("-0.5299"),
+                 "rerun_clocks, simd-math-inverse-normal-lanes-4: its clocks and its cycles do not "
+                 "give its time's difference, -0.5299");
+}
+
 // Each row named by a scalar form stands with its loop's line of the compiler's record, and a
 // pricing row as built with the pricer's; a summary that names a record without such a line is
 // refused.

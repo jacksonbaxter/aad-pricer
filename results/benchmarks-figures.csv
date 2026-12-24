@@ -94,6 +94,9 @@ BENCHMARKS.md,419,5,literal,,the number of a registered run
 BENCHMARKS.md,419,0.1627,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;gap
 BENCHMARKS.md,419,1.493,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;times
 BENCHMARKS.md,419,0.05247,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;difference
+BENCHMARKS.md,419,0.5299,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.time;difference
+BENCHMARKS.md,419,1.05247,literal,,one and the fraction 0.05247 of the cycles
+BENCHMARKS.md,419,0.470,literal,,"1.05247 x 1.6 / 3.583, held to the time's difference by the program that writes RESULTS.md"
 BENCHMARKS.md,419,3.583,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_clocks;simd-math-xoshiro256pp-scalar;new
 BENCHMARKS.md,419,1.6,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_clocks;simd-math-xoshiro256pp-scalar;published
 BENCHMARKS.md,420,64,literal,,bits of an output

@@ -5546,6 +5546,44 @@ std::string run_marks(const RunRecords& runs, std::string_view kind,
   return out;
 }
 
+// `value` in decimal digits, at most `digits` significant ones or, when `fixed`, after the point.
+std::string digits_of(double value, int digits, bool fixed) {
+  std::array<char, 32> buffer{};
+  const auto end =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), value,
+                    fixed ? std::chars_format::fixed : std::chars_format::general, digits);
+  return {buffer.data(), end.ptr};
+}
+
+// How a per-kernel row's new time follows from its cycles and its clock, both runs' of the
+// summary's rerun_clocks: the new time over the old is the cycles' ratio times the old clock over
+// the new. The time's own `difference` must be that to 0.001. A row without a clock says nothing.
+std::expected<std::string, std::string> clock_words(const std::vector<ReportTable>& tables,
+                                                    const std::string& row,
+                                                    const std::string& difference) {
+  const auto table = std::ranges::find(tables, "rerun_clocks", &ReportTable::name);
+  if (table == tables.end() || table->row(row) == nullptr) {
+    return std::string();
+  }
+  const auto clocks = summary_cells(tables, "rerun_clocks", row, {"published", "new"});
+  const auto cycles = summary_cells(tables, kUnchangedTable, row + ".cycles", {"difference"});
+  if (!clocks || !cycles) {
+    return std::unexpected(clocks ? cycles.error() : clocks.error());
+  }
+  const std::string& before = clocks->at("published");
+  const std::string& now = clocks->at("new");
+  const double more = 1 + parse_number(cycles->at("difference")).value_or(NAN);
+  const double time = more * parse_number(before).value_or(NAN) / parse_number(now).value_or(NAN);
+  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 0.001)) {
+    return std::unexpected("rerun_clocks, " + row +
+                           ": its clocks and its cycles do not give its time's difference, " +
+                           difference);
+  }
+  return ", which its clock (" + now + " against " + before +
+         " GHz) and its cycles together give: " + digits_of(more, 6, false) + " x " + before +
+         " / " + now + " = " + digits_of(time, 3, true) + " of the time before";
+}
+
 // The figures of the summary's rerun_unchanged, by name, that fell outside the band registered for
 // a row whose code did not change, each with its words. A summary without the table has none.
 std::expected<std::map<std::string, std::string, std::less<>>, std::string> outside_figures(
@@ -5562,10 +5600,16 @@ std::expected<std::map<std::string, std::string, std::less<>>, std::string> outs
       const std::string& difference = c->at("difference");
       const bool below = difference.starts_with('-');
       const std::string& figure = c->at("figure");
+      const auto clock =
+          figure == "time" ? clock_words(tables, row.key.substr(0, row.key.rfind('.')), difference)
+                           : std::expected<std::string, std::string>();
+      if (!clock) {
+        return std::unexpected(clock.error());
+      }
       out[row.key] = "outside its band: its " + figure + " a fraction " +
                      difference.substr(below ? 1 : 0) + (below ? " below" : " above") +
                      (figure == "cycles" ? " those" : " the one") + " published before, the band " +
-                     c->at("band");
+                     c->at("band") + *clock;
     }
   }
   return out;

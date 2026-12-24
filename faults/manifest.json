@@ -26253,6 +26253,30 @@
       "detect": "test",
       "reason": "^\\[  FAILED  \\] RunSummary\\.AFigureOutsideItsBandIsMarkedWhereItIsRead(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
+    },
+    {
+      "id": "run5-clock-time-unheld",
+      "kind": "check",
+      "covers": "the clock and the cycles beside a time outside its band give that time",
+      "bug": "A summary whose clocks do not give the time's difference is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 0.001)) {",
+          "replace": "  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 1000)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunSummary.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATimeOutsideItsBandStandsWithTheClockAndTheCyclesThatGiveIt(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
     }
   ]
 }

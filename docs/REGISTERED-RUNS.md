@@ -1692,7 +1692,9 @@ Not blind, linux-zen1:
 - The unchanged rows: 33 inside their band, 5 outside, 10 with no band. Outside: the unfiltered
   file's `inverse-normal-lanes-4` (0.03148, unsteady, cv 7.5%) and `philox-plain` (0.2927, unsteady,
   cv 8.9%), the time of `exp-lanes-4` (0.1496, unsteady, cv 16.4%), whose cycles are inside, and the
-  time (-0.5299) and the cycles (0.05247) of `xoshiro256pp-scalar`, whose cv is 0.6%.
+  time (-0.5299) and the cycles (0.05247) of `xoshiro256pp-scalar`, whose cv is 0.6%. Its clock,
+  3.583 GHz against 1.6, and its cycles together give that time: 1.05247 x 1.6 / 3.583 = 0.470 of the
+  one before, which is arithmetic and no cause for the cycles.
 - RNG-4 missed, as expected, and the compiler's record reads as registered on each of the ten loops
   whose reading the entry states.
 - The kernel ratios, for which no range was registered, are among those of `BENCHMARKS.md`, SIMD-1.
