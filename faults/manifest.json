@@ -25258,6 +25258,81 @@
       "mutated_exit": 1
     },
     {
+      "id": "simd-rerun-verdict-cut-off-end",
+      "kind": "check",
+      "covers": "a window with no end ended with the last time its steps give",
+      "bug": "A window with no end is taken to have run for a day.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        last = max([low, *(",
+          "replace": "        last = max([re.sub('[-:]', '', end), *("
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a window that starts before the last step of one with no end",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-cut-off-day",
+      "kind": "check",
+      "covers": "the steps of a record with no end lie within a day of its start",
+      "bug": "A record with no end may give steps of a later day.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "datetime.timedelta(days=1)",
+          "replace": "datetime.timedelta(days=9)"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: no end, and steps of another day",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-cut-off-refused",
+      "kind": "check",
+      "covers": "a record that a cut-off runner left with no end is read",
+      "bug": "A record with no ended_at is refused, and the steps it ran with it.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "    given = end not in NO_VALUE",
+          "replace": "    given = True"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a cut-off window whose record gives no end",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
       "id": "simd-rerun-verdict-windows-overlap",
       "kind": "check",
       "covers": "a window starts after the one before it ended",
@@ -25365,8 +25440,8 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "        if given < 2:",
-          "replace": "        if given < 1:"
+          "find": "if all(HOST_VALUE.fullmatch(header.get(f\"{word}_{end}\", \"\"))",
+          "replace": "if any(HOST_VALUE.fullmatch(header.get(f\"{word}_{end}\", \"\"))"
         }
       ],
       "preset": "release",
@@ -25379,6 +25454,56 @@
       ],
       "detect": "test",
       "reason": "FAILED: refused, later window: no libc6 at its end",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-host-one-line",
+      "kind": "check",
+      "covers": "one line may give both values",
+      "bug": "The host's software on one line is refused.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "        if len(words) == 2 and all(",
+          "replace": "        if len(words) == 1 and all("
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: a record that gives the host's software on one line each, both values: a summary",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-host-value-none",
+      "kind": "check",
+      "covers": "the kernel, libc6 and microcode are given as values",
+      "bug": "A value of none or unknown is taken for a version.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": "HOST_VALUE = re.compile(r\"[A-Za-z0-9._+~:-]*[0-9][A-Za-z0-9._+~:-]*\")",
+          "replace": "HOST_VALUE = re.compile(r\"\\S+\")"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a libc6 of none at its end",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -25440,8 +25565,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "at->size() == low.size() && *at >= low && *at <= high",
-          "replace": "at->size() == low.size() && low <= high"
+          "find": "at->size() != low.size() || *at < low || *at > high",
+          "replace": "at->size() != low.size()"
         }
       ],
       "preset": "release",
@@ -25481,6 +25606,78 @@
       "timeout_s": 300
     },
     {
+      "id": "windows-cut-off-end",
+      "kind": "check",
+      "covers": "a window with no end ended with the last time its steps give",
+      "bug": "A window with no end is taken to have run for a day.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "return gives_end(record) ? high : last;",
+          "replace": "return high;"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AWindowCutOffIsReadToTheLastTimeItsStepsGive(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-cut-off-day",
+      "kind": "check",
+      "covers": "the steps of a record with no end lie within a day of its start",
+      "bug": "A record with no end may give steps of a later day.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": ": day_after(low);",
+          "replace": ": day_after(day_after(low));"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AWindowCutOffIsReadToTheLastTimeItsStepsGive(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-cut-off-refused",
+      "kind": "check",
+      "covers": "a record that a cut-off runner left with no end is read",
+      "bug": "A record with no ended_at is refused, and the steps it ran with it.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "return !record.end.empty() && record.end != \"none\"; }",
+          "replace": "return record.end != \"none\"; }"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.AWindowCutOffIsReadToTheLastTimeItsStepsGive(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
       "id": "windows-overlap",
       "kind": "check",
       "covers": "a window starts after the one before it ended",
@@ -25488,7 +25685,7 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  if (later.start <= before.end) {",
+          "find": "  if (step_time(later.start) <= before.last) {",
           "replace": "  if (later.start <= before.start) {"
         }
       ],
@@ -25536,8 +25733,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    if (given < 2) {",
-          "replace": "    if (given < 1) {"
+          "find": "is_host_value(file.value(word + \"_\" + first).value_or(\"\")) &&",
+          "replace": "is_host_value(file.value(word + \"_\" + first).value_or(\"\")) ||"
         }
       ],
       "preset": "release",
@@ -25549,7 +25746,31 @@
         "--gtest_filter=RunWindows.*"
       ],
       "detect": "test",
-      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesARecordThatIsNotAFirstOrARegisteredLaterOne(?:/\\d+)?(?: \\(|, where |$)",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ALaterRecordGivesTheHostsSoftwareAtBothEnds(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-host-value-none",
+      "kind": "check",
+      "covers": "the kernel, libc6 and microcode are given as values",
+      "bug": "A value of none or unknown is taken for a version.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "return std::ranges::any_of(text, is_digit) &&",
+          "replace": "return !text.empty() &&"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ALaterRecordGivesTheHostsSoftwareAtBothEnds(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     },
     {
@@ -25608,8 +25829,32 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      if (states && !m->text.contains(row.words)) {",
+          "find": "      if (states && !seen_text(m->text).contains(row.words)) {",
           "replace": "      if (states && m->text.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseVerdictReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-benchmarks-verdict-comment",
+      "kind": "check",
+      "covers": "the words on a verdict's windows are where a reader sees them",
+      "bug": "The words of a verdict's line may stand in a comment.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (states && !seen_text(m->text).contains(row.words)) {",
+          "replace": "      if (states && !m->text.contains(row.words)) {"
         }
       ],
       "preset": "release",
@@ -25632,8 +25877,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "        if (!readable(text).contains(words)) {",
-          "replace": "        if (readable(text).empty()) {"
+          "find": "    if (!seen.contains(words)) {",
+          "replace": "    if (seen.empty()) {"
         }
       ],
       "preset": "release",
@@ -25656,8 +25901,128 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "        if (!readable(text).contains(words)) {",
-          "replace": "        if (!text.contains(words)) {"
+          "find": "seen_text(texts.at(number)), here)",
+          "replace": "texts.at(number), here)"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Writeup.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.ALineByHandThatReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-items-joined",
+      "kind": "check",
+      "covers": "two list items are two",
+      "bug": "A list item is read with the one above it.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "!alone(text) && !item;",
+          "replace": "!alone(text) && (!item || digits < text.size());"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Writeup.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AWrappedSentenceThatReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-wrapped-apart",
+      "kind": "check",
+      "covers": "a sentence wrapped over lines is read whole",
+      "bug": "Each line of a wrapped sentence is read alone, so its two windows are not seen.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "const bool on = page.ends_with(\".md\") &&",
+          "replace": "const bool on = page.empty() &&"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Writeup.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Writeup\\.AWrappedSentenceThatReadsTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-one-step-cell",
+      "kind": "check",
+      "covers": "a cell that reads one step is of that step's window",
+      "bug": "A cell read from one step is said to read both windows of its row.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (c != kOneStepColumns.end()) {",
+          "replace": "  if (c != kOneStepColumns.end() && parts.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-record-table-read",
+      "kind": "check",
+      "covers": "a compiler's record is of a build and of no window",
+      "bug": "A cell of the compiler's record is read as one of its step's window.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  if (parts[0].starts_with(\"rerun_record\")) {",
+          "replace": "  if (parts[0].empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-open-comment",
+      "kind": "check",
+      "covers": "a comment that is not closed on its line hides the rest of it",
+      "bug": "The words may stand in a comment that ends on a later line.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "  out.resize(std::min(out.find(\"<!--\"), out.size()));\n",
+          "replace": ""
         }
       ],
       "preset": "release",
