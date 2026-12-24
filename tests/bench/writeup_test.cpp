@@ -326,9 +326,10 @@ TEST(Writeup, ALineByHandThatReadsTwoWindowsSaysSo) {
       "WRITEUP.md,5,2026-01-02,literal,,a date\nWRITEUP.md,5,2026-01-05,literal,,a date\n";
   EXPECT_EQ(refusal(in), "accepted");
   // In a comment, a reader sees none of it.
-  in.page.replace(in.page.find("These are "), 10, "<!-- These are ");
-  in.page.replace(in.page.find(words) + words.size(), 1, ". -->");
-  EXPECT_NE(refusal(in), "accepted");
+  in = two_windows();
+  in.figures += second;
+  in.page.insert(at + line.size(), " <!-- These are " + words + ". -->");
+  EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
 
   in = two_windows();
   in.why.replace(in.why.find("slow tape"), 9, "slow in a.txt and b.txt");

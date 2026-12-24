@@ -25133,15 +25133,15 @@
       "mutated_exit": 1
     },
     {
-      "id": "simd-rerun-verdict-control-file-own-commit",
+      "id": "simd-rerun-verdict-control-file-bits-unread",
       "kind": "check",
       "covers": "a later window's control's file is held to what the run's files are held to",
-      "bug": "The control's file is read at whatever commit it carries.",
+      "bug": "The control's file is read though a check of its kernels' bits failed.",
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
           "find": "stamped(path, host, commit, False) for name, path in here.items()",
-          "replace": "stamped(path, host, header_of(path)[0].get(\"commit\"), False) for name, path in here.items()"
+          "replace": "stamped(path, host, commit, True) for name, path in here.items()"
         }
       ],
       "preset": "release",
@@ -25153,7 +25153,7 @@
         "{build}/simd-rerun-verdict-fault"
       ],
       "detect": "test",
-      "reason": "FAILED: refused, later window: a control's file of another commit",
+      "reason": "FAILED: refused, later window: a control's file whose bits failed",
       "timeout_s": 120,
       "mutated_exit": 1
     },
