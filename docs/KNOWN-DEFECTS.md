@@ -157,6 +157,18 @@ both, and clang does not warn. *Unaffected:* no published figure; the header tes
 in different units and says why (`cmake/area_headers.cmake:24-31`). *Fix
 (next measured run of the float32 and GPU rows):* rename one.
 
+### The quote sensitivities are taken where the fit stops
+
+`src/svi/calibration_adjoint.hpp:1-2` says the sensitivities are those at the constrained optimum
+of the fit. `CalibrationAdjointOf` takes them at the fitted parameters, where the search stopped.
+On one set of made-up quotes, the library's quote sensitivities, taken where the fit's search
+stops rather than at its exact optimum, were off by up to 7 parts in 100,000; one Newton step to
+the optimum brought them within the check's tolerance. *Reach:* the sensitivities in the published
+`qs-report` and `qs-check` files. The `newton_` columns of `RESULTS.md` give the distance to the
+optimum on the captured chain, below 7e-8 in every parameter; what it does to the sensitivities
+there was not measured. `tests/acceptance/quote_sensitivities_test.cpp` takes that step itself
+before it compares. *Fix (next measured run):* the library takes it before it differentiates.
+
 ## A check that cannot fail, or lets something through
 
 ### `aadp_bump_study --verify` trusts each row's limit
