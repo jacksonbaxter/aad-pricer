@@ -34,6 +34,20 @@ second_binary_sha256_after) the same and not the first's; every step in order, a
 exit 0 and its file stamped within it, on linux-zen1 no step that ran with the measured core's
 sibling more than 2% busy. Anything else is refused: exit 2, one line, nothing written.
 
+Later windows (the entry's addition of 2026-12-09, "The judging script and the pages"): beside the
+one record of the 32 steps, the run's first, records/ may hold step records of later windows, whose
+`record` line reads `simd-rerun-steps-named 1`, each with its own count of steps, the first's columns
+and one more, role: `named`, or `control` for at most one step, the last. A named step is one the first
+record gives as withdrawn and no record between them as ran; a control is one the first gives as ran.
+Every record gives the same sha256 for each binary. A step takes its state, reason and file from the
+record with the latest start that names it other than as a control. A control that ran has its file
+in records/, beside the step records and never among the run's files; it is read for table
+rerun_windows and nothing else, and any other step's file in records/ is refused. That table is there
+once a later record is: one line for each step taken from a later record and one for each later
+record's control, with both windows' dates, the control's figures of both windows, each from its own
+file, and no figure computed from the two. A line of a comparison, a ratio or a verdict that reads
+steps of different windows says so in its column windows, with the dates, and names that table.
+
 The second build's record: the one records/unit-vectorisation-pricer-<stamp>.txt of the run's commit
 whose binary sha256 is the step record's second; two refused. Its three rows are published only if it
 is there, of the host, and shows no vectorised loop (unit_vectorised_loops: the one row none) and no
@@ -188,6 +202,16 @@ RECORD_COLUMNS = ("vectorised", "width", "inlined", "out_of_line")
 STAMP = r"(?P<stamp>\d{8}T\d{6}Z)"
 RUN_FILE = re.compile(r"^(?P<stem>simd-[a-z0-9-]+?)-" + STAMP + r"\.txt$")
 STEPS_FILE = re.compile(r"^simd-rerun-steps-" + STAMP + r"\.txt$")
+# The two kinds of step record: the run's first, of the 32 steps, and a later window's, whose rows
+# carry their role: a step the first gives as withdrawn, or the one control.
+FIRST_RECORD = "simd-rerun-steps 1"
+LATER_RECORD = "simd-rerun-steps-named 1"
+ROLES = ("named", "control")
+UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+WINDOWS_TABLE = "rerun_windows"
+WINDOWS_COLUMNS = [("windows", "text", "none"), ("windows_table", "text", "none")]
+ONE_WINDOW = ["none", "none"]
+NOT_MEASURED = "difference-between-the-two-windows-not-measured"
 RECORD_FILE = re.compile(r"^simd-vectorisation-" + STAMP + r"\.txt$")
 UNIT_RECORD_FILE = re.compile(r"^unit-vectorisation-pricer-" + STAMP + r"\.txt$")
 
@@ -354,11 +378,10 @@ def published_files(replaced, top, host):
     return {stem: stamped(path, host, PUBLISHED_COMMIT, True) for stem, path in found.items()}
 
 
-def step_record(path, host, commit, lanes):
+def record_header(path, host, commit):
+    """A step record's header, its host, commit and binaries checked, whichever its kind."""
     header, _ = header_of(path)
     where = path.name
-    if header.get("record") != "simd-rerun-steps 1":
-        raise Refused(f"{where}: not a step record")
     if header.get("host_label") != host or header.get("commit") != commit:
         raise Refused(f"{where}: of {header.get('host_label')} at {header.get('commit')}, not the run's")
     before, after = header.get("binary_sha256_before"), header.get("binary_sha256_after")
@@ -373,11 +396,12 @@ def step_record(path, host, commit, lanes):
         raise Refused(f"{where}: the second build's binary's sha256 changed during its steps")
     if second_before == before:
         raise Refused(f"{where}: the second build's binary is the first build's")
-    if header.get("steps") != str(len(stems(lanes))):
-        raise Refused(f"{where}: steps {header.get('steps')}, not {len(stems(lanes))}")
-    rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
-    if list(rows) != stems(lanes):
-        raise Refused(f"{where}: its steps are not the entry's {len(stems(lanes))}, in order")
+    return header
+
+
+def step_states(where, header, rows, host):
+    """Each row's state, reason and file: a step that ran did so with exit 0 and its file is stamped
+    within it, on linux-zen1 with the measured core's sibling idle; a withdrawn one says why."""
     sibling = header.get("sibling_cpu") if host == "linux-zen1" else None
     if host == "linux-zen1" and sibling != "5":
         raise Refused(f"{where}: sibling_cpu {sibling}, not 5")
@@ -397,7 +421,101 @@ def step_record(path, host, commit, lanes):
         elif status != "withdrawn" or not reason or reason == "none":
             raise Refused(f"{where}: {stem}: status {status}, reason {reason}")
         steps[stem] = {"status": status, "reason": reason, "file": file}
-    return {"sha256": before, "second_sha256": second_before, "steps": steps}
+    return steps
+
+
+def first_record(path, host, commit, lanes):
+    """The record of the run's 32 steps, in the entry's order."""
+    where = path.name
+    if header_of(path)[0].get("record") != FIRST_RECORD:
+        raise Refused(f"{where}: not a step record")
+    header = record_header(path, host, commit)
+    if header.get("steps") != str(len(stems(lanes))):
+        raise Refused(f"{where}: steps {header.get('steps')}, not {len(stems(lanes))}")
+    rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
+    if list(rows) != stems(lanes):
+        raise Refused(f"{where}: its steps are not the entry's {len(stems(lanes))}, in order")
+    return {"path": path, "header": header, "start": header.get("started_at", ""),
+            "columns": set(rows[stems(lanes)[0]]), "steps": step_states(where, header, rows, host),
+            "control": None}  # fmt: skip
+
+
+def later_record(path, host, commit, first):
+    """A later window's record: its own count of steps, the first's columns and role, the first's
+    binaries, and the one control last. Which steps it may name is step_records' to say."""
+    where = path.name
+    header = record_header(path, host, commit)
+    for key in ("binary_sha256_before", "second_binary_sha256_before"):
+        if header[key] != first["header"][key]:
+            raise Refused(f"{where}: {key} {header[key]}, not the {first['header'][key]} of {first['path'].name}")
+    for record in (first["path"].name, first["start"]), (where, header.get("started_at", "")):
+        if not UTC.match(record[1]):
+            raise Refused(f"{record[0]}: started_at {record[1] or 'none'}, not a UTC time")
+    rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
+    if header.get("steps") != str(len(rows)):
+        raise Refused(f"{where}: steps {header.get('steps')}, and it names {len(rows)}")
+    if any(set(row) != first["columns"] | {"role"} for row in rows.values()):
+        raise Refused(f"{where}: its columns are not those of {first['path'].name} and role")
+    roles = [row["role"] for row in rows.values()]
+    if any(role not in ROLES for role in roles) or "control" in roles[:-1]:
+        raise Refused(f"{where}: roles {'+'.join(roles)}: each step is named, or the last is the one control")
+    steps = step_states(where, header, rows, host)
+    control = {"stem": list(rows)[-1], **steps.pop(list(rows)[-1])} if roles[-1:] == ["control"] else None
+    return {"path": path, "header": header, "start": header["started_at"], "steps": steps, "control": control}
+
+
+def step_records(records, given, host, commit, lanes):
+    """The run's first step record, the later windows' by their start, and each step's state, reason,
+    file and window: those of the record with the latest start that names it other than as a control.
+    A later record names only steps the first gives as withdrawn and no other record as ran, and one
+    control that the first gives as ran."""
+    kinds = {FIRST_RECORD: [], LATER_RECORD: []}
+    for path in sorted(records.iterdir()) if records.is_dir() else []:
+        header = header_of(path)[0] if STEPS_FILE.match(path.name) else {}
+        if header and header.get("commit") == commit:
+            if header.get("record") not in kinds:
+                raise Refused(f"{path.name}: not a step record")
+            kinds[header["record"]].append(path)
+    if given is None and len(kinds[FIRST_RECORD]) != 1:
+        raise Refused(f"{len(kinds[FIRST_RECORD])} step records of the run's commit {commit} in {records.name}/, not 1")
+    first = first_record(given or kinds[FIRST_RECORD][0], host, commit, lanes)
+    later = sorted((later_record(path, host, commit, first) for path in kinds[LATER_RECORD]), key=lambda w: w["start"])
+    steps = {stem: {**step, "window": first} for stem, step in first["steps"].items()}
+    for before, window in zip([first, *later], later, strict=False):
+        where = window["path"].name
+        if window["start"] <= before["start"]:
+            raise Refused(f"{where}: started at {window['start']}, not after {before['path'].name}")
+        for stem, step in window["steps"].items():
+            if stem not in steps:
+                raise Refused(f"{where}: {stem} is not a step of the run")
+            if steps[stem]["status"] == "ran":
+                raise Refused(f"{where}: names {stem}, which {steps[stem]['window']['path'].name} gives as ran")
+            steps[stem] = {**step, "window": window}
+        control = window["control"]
+        if control and first["steps"].get(control["stem"], {}).get("status") != "ran":
+            raise Refused(f"{where}: its control {control['stem']} is no step {first['path'].name} gives as ran")
+    return {"sha256": first["header"]["binary_sha256_before"], "path": first["path"], "first": first, "later": later,
+            "second_sha256": first["header"]["second_binary_sha256_before"], "steps": steps}  # fmt: skip
+
+
+def control_files(records, steps, files, host, commit, lanes):
+    """The file of each later window's control that ran, by name, held to what the run's files are held
+    to. It is in records/, and no other file of a step is."""
+    ran = {w["control"]["file"] for w in steps["later"] if w["control"] and w["control"]["status"] == "ran"}
+    here = {}
+    for path in sorted(records.iterdir()) if records.is_dir() else []:
+        match = RUN_FILE.match(path.name)
+        if match and match["stem"] in stems(lanes):
+            if path.name not in ran:
+                raise Refused(f"{records.name}/{path.name}: a file of a step, and no later window's control that ran")
+            here[path.name] = path
+    for name in sorted(ran):
+        if name not in here:
+            raise Refused(f"{name}: the control ran but its file is not in {records.name}/")
+    controls = {name: stamped(path, host, commit, False) for name, path in here.items()}
+    for control in controls.values():
+        two_builds({**files, control["stem"]: control})
+    return controls
 
 
 def two_builds(files):
@@ -428,17 +546,6 @@ def two_builds(files):
             if f["header"].get(key) != reference.get(key):
                 raise Refused(f"{f['file']}: {key} {f['header'].get(key)}, not the first build's {reference.get(key)}")
     return flags
-
-
-def one_step_record(records, commit):
-    found = []
-    if records.is_dir():
-        for path in sorted(records.iterdir()):
-            if STEPS_FILE.match(path.name) and header_of(path)[0].get("commit") == commit:
-                found.append(path)
-    if len(found) != 1:
-        raise Refused(f"{len(found)} step records of the run's commit {commit} in {records.name}/, not 1")
-    return found[0]
 
 
 def slp_sites(table, where):
@@ -532,9 +639,9 @@ def row_key(stem, variant):
 
 
 class Run:
-    def __init__(self, host, lanes, files, published, steps, record, unit, seen):
+    def __init__(self, host, lanes, files, published, steps, controls, record, unit, seen):
         self.host, self.lanes, self.files, self.published = host, lanes, files, published
-        self.steps, self.seen = steps, seen
+        self.steps, self.controls, self.seen = steps, controls, seen
         (self.record_status, self.record_reason, self.record_path, self.loops, self.pricer, self.slp,
          self.pricer_slp) = record  # fmt: skip
         self.unit_status, self.unit_reason, self.unit_path, self.unit_loops, self.unit_sites = unit
@@ -562,6 +669,24 @@ class Run:
 
     def plain_vectorised(self, base):
         return self.has_record and self.loops[f"{base}-plain"]["vectorised"] == "yes"
+
+    def windows(self, *read):
+        """The cells windows and windows_table of a line that reads these steps: the dates of their
+        windows where those that ran are of different ones, and the table that tells them apart."""
+        starts = {self.steps["steps"][stem]["window"]["start"] for stem in read if not self.withdrawn(stem)}
+        return ONE_WINDOW if len(starts) < 2 else different_windows(start[:10] for start in sorted(starts))
+
+    def windowed(self, name, title, columns, rows):
+        """A table of comparisons, ratios or verdicts: rows (key, cells, the steps the line reads).
+        Its lines say which windows they read once the run has more than one."""
+        if not self.steps["later"]:
+            return rs.table(name, title, columns, [(key, cells) for key, cells, _ in rows])
+        return rs.table(name, title, columns + WINDOWS_COLUMNS,
+                        [(key, [*cells, *self.windows(*read)]) for key, cells, read in rows])  # fmt: skip
+
+
+def different_windows(dates):
+    return ["different-windows:" + "+".join(dates), WINDOWS_TABLE]
 
 
 def unchanged_table(r):
@@ -682,13 +807,14 @@ def pair(r, key, a_variant, b_variant, predicted):
     and there is none)."""
     a, b = r.per_kernel(a_variant), r.per_kernel(b_variant)
     head = [a_variant, maybe(a and a[0]), b_variant, maybe(b and b[0]), predicted]
+    read = (f"simd-math-{a_variant}", f"simd-math-{b_variant}")
     if a is None or b is None:
-        return key, [*head, "none", "none", maybe(a and a[1]), maybe(b and b[1]), "not-judged-withdrawn"]
+        return key, [*head, "none", "none", maybe(a and a[1]), maybe(b and b[1]), "not-judged-withdrawn"], read
     larger = max(a[0], b[0])
     band = max(PREDICTED_BAND, 2.0 * max(a[1], b[1]))
     gap = (a[0] - b[0]) / larger
     if predicted == "none":
-        return key, [*head, "none", "none", cell(a[1]), cell(b[1]), "not-predicted"]
+        return key, [*head, "none", "none", cell(a[1]), cell(b[1]), "not-predicted"], read
     if not r.has_record:
         result = "not-judged-no-record"
     elif predicted == "equal":
@@ -697,7 +823,7 @@ def pair(r, key, a_variant, b_variant, predicted):
         result = "met" if gap < -band else "missed"
     else:
         result = "met" if gap > band else "missed"
-    return key, [*head, cell(gap), cell(band), cell(a[1]), cell(b[1]), result]
+    return key, [*head, cell(gap), cell(band), cell(a[1]), cell(b[1]), result], read
 
 
 def predicted_table(r):
@@ -713,12 +839,12 @@ def predicted_table(r):
             old_cv = old["rows"][f"{kernel}-scalar"]["cv"]
             if new is None:
                 rows.append((f"{kernel}-indirect-vs-published", [*head, "none", cell(PREDICTED_BAND), "none",
-                                                                 cell(old_cv), "not-judged-withdrawn"]))  # fmt: skip
+                                                                 cell(old_cv), "not-judged-withdrawn"], ()))  # fmt: skip
                 continue
             difference = new[0] / old["cycles"] - 1.0
             result = "met" if abs(difference) <= PREDICTED_BAND else "missed"
             rows.append((f"{kernel}-indirect-vs-published", [*head, cell(difference), cell(PREDICTED_BAND),
-                                                             cell(new[1]), cell(old_cv), result]))  # fmt: skip
+                                                             cell(new[1]), cell(old_cv), result], ()))  # fmt: skip
         for kernel in ("exp", "log", "inverse-normal"):
             rows.append(pair(r, f"{kernel}-novec-below-indirect", f"{kernel}-novec", f"{kernel}-indirect", "below"))
         rows.append(pair(r, "normal-cdf-novec-and-indirect", "normal-cdf-novec", "normal-cdf-indirect", "none"))
@@ -740,7 +866,7 @@ def predicted_table(r):
     else:
         rows.append(pair(r, "philox-plain-and-novec", "philox-plain", "philox-novec",
                          "none" if r.has_record else "per-record"))  # fmt: skip
-    return rs.table(
+    return r.windowed(
         "rerun_forms_predicted",
         "The entry's predictions: a against b, the difference over the larger (a over b less 1 for within), band, result",
         [("a_row", "text", "none"), ("a", "text", "none"), ("b_row", "text", "none"), ("b", "text", "none"),
@@ -769,8 +895,9 @@ def verdicts_table(r):
         rows.append((target, [cell(bound), unit, maybe(novec and novec[0]), maybe(plain and plain[0]), vectorised,
                               maybe(novec and novec[1]), maybe(plain and plain[1]), unsteady, sides[0] or "none",
                               sides[1] or "none", straddle, verdict, line.get("inlined", "no-record"),
-                              line.get("out_of_line", "no-record"), *sites]))  # fmt: skip
-    return rs.table(
+                              line.get("out_of_line", "no-record"), *sites],
+                     (f"simd-math-{base}-novec", f"simd-math-{base}-plain")))  # fmt: skip
+    return r.windowed(
         "rerun_verdicts", "RNG-4 and RNG-1 on novec's cycles, plain beside; on both sides of the target, novec's",
         [("target", "text", "none"), ("unit", "text", "none"), ("novec", "text", "none"), ("plain", "text", "none"),
          ("plain_vectorised", "text", "none"), ("cv_novec", "text", "none"), ("cv_plain", "text", "none"),
@@ -863,7 +990,7 @@ def second_table(r):
         withdrawn = r.withdrawn(workload) or r.withdrawn(stem)
         if withdrawn:
             rows.append((workload, ["none"] * 8 + [predicted, size_cell, "none", "not-judged-withdrawn", "none",
-                                                   "withdrawn", withdrawn]))  # fmt: skip
+                                                   "withdrawn", withdrawn], ()))  # fmt: skip
             continue
         built, off = r.files[workload]["rows"]["scalar"], r.files[stem]["rows"]["scalar"]
         difference = off["mean"] / built["mean"] - 1.0
@@ -885,8 +1012,8 @@ def second_table(r):
         rows.append((workload, [cell(built["mean"]), cell(built["cv"]), cell(off["mean"]), cell(off["cv"]), cell(difference),
                                 cell(gap), cell(band), r.files[stem]["file"], predicted, size_cell, inside, result,
                                 unsteady, "yes" if r.second_published else "not-published",
-                                "none" if r.second_published else r.unit_reason]))  # fmt: skip
-    return rs.table(
+                                "none" if r.second_published else r.unit_reason], (workload, stem)))  # fmt: skip
+    return r.windowed(
         "rerun_vectorisers_off",
         "The scalar row with the vectorisers off against the scalar row as built: difference off over built less 1, gap over the larger",
         [("as_built", "text", "ns/call"), ("cv_as_built", "text", "none"), ("vectorisers_off", "text", "ns/call"),
@@ -906,7 +1033,7 @@ def simd1_pricing_table(r):
         stem = f"{workload}{SECOND_SUFFIX}"
         reason = r.withdrawn(workload)
         if reason:
-            rows.append((workload, ["not-judged-withdrawn"] * 3 + ["none"] * 7 + [reason]))
+            rows.append((workload, ["not-judged-withdrawn"] * 3 + ["none"] * 7 + [reason], ()))
             continue
         means = r.files[workload]["rows"]
         top = means[wide]["mean"]
@@ -919,8 +1046,9 @@ def simd1_pricing_table(r):
         rows.append((workload, [cell(means["scalar"]["mean"] / top), over_off, cell(means["lanes-1"]["mean"] / top),
                                 cell(means["scalar"]["cv"]), maybe(off and off["cv"]), cell(means["lanes-1"]["cv"]),
                                 cell(means[wide]["cv"]), "+".join(unsteady) or "none", r.files[workload]["file"],
-                                r.files[stem]["file"] if off else "none", off_reason or "none"]))  # fmt: skip
-    return rs.table(
+                                r.files[stem]["file"] if off else "none", off_reason or "none"],
+                     (workload, stem) if off else ()))  # fmt: skip
+    return r.windowed(
         "rerun_simd1_pricing",
         "SIMD-1 pricing: scalar as built over the widest lanes (one file); scalar with the vectorisers off over the same lanes (two binaries)",
         [("over_scalar_as_built", "text", "none"), ("over_scalar_vectorisers_off", "text", "none"),
@@ -931,11 +1059,54 @@ def simd1_pricing_table(r):
         rows)  # fmt: skip
 
 
+def window_cells(dates):
+    """The two cells of a line that counts outcomes, from the dates its own lines give."""
+    return different_windows(sorted(dates)) if dates else ONE_WINDOW
+
+
+def windows_table(r):
+    """The windows of a run that has more than one: each step taken from a later record, and each later
+    record's control with its figures of both windows, nothing computed from the two."""
+    first = r.steps["first"]
+    rows = []
+
+    def line(key, role, window, state, figures, note):
+        dates = [first["start"][:10], window["start"][:10]]
+        rows.append((key, [role, *dates, window["path"].name, state, *(figures or ["none"] * 9), note]))
+
+    for stem, step in r.steps["steps"].items():
+        if step["window"] is not first:
+            line(stem, "step", step["window"], "ran" if step["status"] == "ran" else step["reason"], None, "none")
+    for window in r.steps["later"]:
+        control, stamp = window["control"], re.sub("[-:]", "", window["start"])
+        if control is None:
+            line(f"no-control.{stamp}", "control", window, "none", None, NOT_MEASURED)
+        elif control["status"] != "ran":
+            line(f"{control['stem']}.{stamp}", "control", window, control["reason"], None, NOT_MEASURED)
+        else:
+            pair_of = r.files[control["stem"]], r.controls[control["file"]]
+            for variant in pair_of[0]["rows"]:
+                figures = [x for f in pair_of for x in (f["file"], cell(f["rows"][variant]["mean"]),
+                                                        cell(f["rows"][variant]["cv"]), maybe(f["cycles"]))]  # fmt: skip
+                line(f"{row_key(control['stem'], variant)}.{stamp}", "control", window, "ran",
+                     [*figures, pair_of[0]["unit"] or "none"], "nothing-computed-from-the-two")  # fmt: skip
+    return rs.table(
+        WINDOWS_TABLE,
+        "Each step taken from a later window, and each later window's control with its figures of both windows, each from its own file",
+        [("role", "text", "none"), ("first_window", "text", "none"), ("later_window", "text", "none"),
+         ("later_record", "text", "none"), ("later_state", "text", "none"),
+         *((f"{w}_{c}", "text", u) for w in ("first", "later")
+           for c, u in (("file", "none"), ("mean", "ns/call"), ("cv", "none"), ("cycles", "none"))),
+         ("cycles_unit", "text", "none"), ("note", "text", "none")],
+        rows)  # fmt: skip
+
+
 def group_tables(host, text):
     """The predictions' outcomes in two groups, blind and not blind, from the summary's own tables:
     one row a prediction of this host, then one row a group. No row adds the two groups."""
     mine = [g for g in PREDICTION_GROUPS if host in g[1]]
     tables = {name: rs.read_table(text, name) for name in OUTCOME_COLUMN if f"@section report_{name}\n" in text}
+    later = f"@section report_{WINDOWS_TABLE}\n" in text
     covered = {(table, key) for _, _, _, table, keys in mine if keys != "*" for key in keys}
     for name in ("rerun_forms_seen", "rerun_forms_predicted", "rerun_vectorisers_off", "rerun_verdicts"):
         for key, row in tables.get(name, {}).items():
@@ -944,6 +1115,7 @@ def group_tables(host, text):
             if (name, key) not in covered:
                 raise Refused(f"the prediction {name}:{key} on {host} has no group, blind or not blind")
     rows, totals = [], {g: [0, 0, 0, 0] for g in GROUPS}
+    group_dates = {g: set() for g in GROUPS}  # of the group's lines that read steps of different windows
     for ident, _, group, table, keys in mine:
         if group not in GROUPS:
             raise Refused(f"the prediction {ident}: group {group}, not blind or not-blind")
@@ -955,17 +1127,20 @@ def group_tables(host, text):
         counts.append(len(outcomes) - sum(counts))
         for i, n in enumerate([1, *counts]):
             totals[group][i] += n
-        rows.append((ident, [group, table if table != "-" else "none", str(len(outcomes)), *map(str, counts)]))
+        dates = {d for row in read if row.get("windows", "none") != "none" for d in row["windows"].partition(":")[2].split("+")}
+        group_dates[group] |= dates
+        rows.append((ident, [group, table if table != "-" else "none", str(len(outcomes)), *map(str, counts),
+                             *(window_cells(dates) if later else [])]))  # fmt: skip
     by_prediction = rs.table(
         "rerun_prediction_groups", "Each prediction of the entry on this host, its group and its rows' outcomes",
         [("group", "text", "none"), ("table", "text", "none"), ("rows", "integer", "none"), ("met", "integer", "none"),
-         ("missed", "integer", "none"), ("other", "integer", "none")],
+         ("missed", "integer", "none"), ("other", "integer", "none"), *(WINDOWS_COLUMNS if later else [])],
         rows)  # fmt: skip
     by_group = rs.table(
         "rerun_group_outcomes", "The outcomes of each group apart, blind and not blind: never one total",
         [("predictions", "integer", "none"), ("met", "integer", "none"), ("missed", "integer", "none"),
-         ("other", "integer", "none")],
-        [(g, [str(n) for n in totals[g]]) for g in GROUPS])  # fmt: skip
+         ("other", "integer", "none"), *(WINDOWS_COLUMNS if later else [])],
+        [(g, [str(n) for n in totals[g]] + (window_cells(group_dates[g]) if later else [])) for g in GROUPS])  # fmt: skip
     return [by_prediction, by_group]
 
 
@@ -981,8 +1156,7 @@ def summary(args):
     found, commit = run_files(args.run, lanes)
     if commit is None:
         return None
-    steps_path = args.steps or one_step_record(args.records, commit)
-    steps = step_record(steps_path, host, commit, lanes)
+    steps = step_records(args.records, args.steps, host, commit, lanes)
     for stem, step in steps["steps"].items():
         if step["status"] == "ran" and (stem not in found or found[stem].name != step["file"]):
             raise Refused(f"{stem}: the step ran but its file {step['file']} is not in {args.run.name}/")
@@ -994,6 +1168,7 @@ def summary(args):
         if set(files["simd-math"]["rows"]) != wanted:
             raise Refused(f"{found['simd-math'].name}: its rows are not the 25 of the corrected bench")
     flags = two_builds(files)
+    controls = control_files(args.records, steps, files, host, commit, lanes)
     published = published_files(args.published, args.run, host)
     for stem in PRICING:
         if stem in files and stem in published and set(files[stem]["rows"]) != set(published[stem]["rows"]):
@@ -1001,17 +1176,18 @@ def summary(args):
     record = vectorisation_record(args.records, steps["sha256"], host, commit)
     unit = unit_record(args.records, steps["second_sha256"], host, commit)
     seen = args.seen if host == "linux-zen1" else None
-    r = Run(host, lanes, files, published, steps, record, unit, seen)
+    r = Run(host, lanes, files, published, steps, controls, record, unit, seen)
     tables = [unchanged_table(r), rows_table(r)]
     if seen is not None:
         if not seen.is_file():
             raise Refused(f"{seen}: no summary of the figures seen")
         tables.append(seen_table(r))
     tables += [predicted_table(r), verdicts_table(r), simd1_table(r), second_table(r), simd1_pricing_table(r),
-               *record_tables(r)]  # fmt: skip
+               *record_tables(r), *([windows_table(r)] if steps["later"] else [])]  # fmt: skip
     inputs = [*sorted(found.values(), key=lambda p: p.name),
               *sorted((f["path"] for f in published.values()), key=lambda p: p.name),
-              steps_path, *([r.record_path] if r.record_path else []), *([r.unit_path] if r.unit_path else []),
+              steps["path"], *(w["path"] for w in steps["later"]), *(controls[name]["path"] for name in sorted(controls)),
+              *([r.record_path] if r.record_path else []), *([r.unit_path] if r.unit_path else []),
               *([seen] if seen else [])]  # fmt: skip
     header = [("summary", "simd_rerun_verdict 1"), ("summary_tool", "scripts/simd_rerun_verdict.py"),
               ("registration", "docs/REGISTERED-RUNS.md, 5"), ("host_label", host), ("run_commit", commit),
@@ -1029,7 +1205,7 @@ def main(argv):
     mode.add_argument("--check", action="store_true")
     for name in DEFAULTS:
         parser.add_argument(f"--{name}", type=pathlib.Path)
-    parser.add_argument("--steps", type=pathlib.Path, help="one step record, in place of the one in --records")
+    parser.add_argument("--steps", type=pathlib.Path, help="the first step record, in place of the one in --records")
     args = parser.parse_args(argv)
     for name, default in DEFAULTS.items():
         if getattr(args, name) is None:

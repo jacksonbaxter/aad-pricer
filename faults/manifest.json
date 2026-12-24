@@ -17604,7 +17604,7 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "        [(g, [str(n) for n in totals[g]]) for g in GROUPS])  # fmt: skip",
+          "find": "        [(g, [str(n) for n in totals[g]] + (window_cells(group_dates[g]) if later else [])) for g in GROUPS])  # fmt: skip",
           "replace": "        [(\"total\", [str(sum(totals[g][i] for g in GROUPS)) for i in range(4)])])  # fmt: skip"
         }
       ],
