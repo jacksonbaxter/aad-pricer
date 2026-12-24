@@ -25240,8 +25240,8 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "            if not STEP_TIME.fullmatch(value) or not low <= value <= high:",
-          "replace": "            if not STEP_TIME.fullmatch(value):"
+          "find": "            if not low <= value <= high:",
+          "replace": "            if not low <= value:"
         }
       ],
       "preset": "release",
@@ -25254,6 +25254,31 @@
       ],
       "detect": "test",
       "reason": "FAILED: refused, later window: a date that is not its steps'",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-window-no-date",
+      "kind": "check",
+      "covers": "a window's time that no calendar has is refused with exit 2",
+      "bug": "An impossible date ends the script with a traceback, or passes.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": " or real_time(value, HEADER_FORM) is None:",
+          "replace": ":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a start on no day of the calendar",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -25567,6 +25592,30 @@
           "file": "src/results/docs.cpp",
           "find": "at->size() != low.size() || *at < low || *at > high",
           "replace": "at->size() != low.size()"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAWindowWhoseTimesAreNotItsSteps(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-no-date",
+      "kind": "check",
+      "covers": "a window's time that no calendar has is refused",
+      "bug": "A record may start on a day that does not exist.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "return day.ok() && field(11, 2) < 24",
+          "replace": "return field(11, 2) < 24"
         }
       ],
       "preset": "release",

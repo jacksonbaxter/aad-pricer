@@ -936,6 +936,9 @@ def later_refusals(scratch):
     no("a start before the first window's", rows(plain, header={"started_at": "2026-12-01T10:00:00Z"}), "not after")
     no("no start", rows(plain, header={"started_at": "today"}), "started_at today, not a UTC time")
     no("an end that is no time", rows(plain, header={"ended_at": "later"}), "ended_at later, not a UTC time")
+    for what, header in (("no end", {"ended_at": None}), ("its end", {})):
+        no(f"a start on no day of the calendar, and {what}", rows(plain, header={"started_at": "2026-13-45T10:00:00Z", **header}),
+           "started_at 2026-13-45T10:00:00Z, not a UTC time")  # fmt: skip
     no("no end, and steps of another day", rows(plain, control, header={"started_at": "2026-12-03T10:00:00Z", "ended_at": None}),
        "started 20261205T100000Z, not within its window, 2026-12-03T10:00:00Z to 2026-12-04T10:00:00Z")  # fmt: skip
     no("no end, and steps before its start", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z", "ended_at": None}),

@@ -427,7 +427,17 @@ bool is_utc_time(std::string_view text) {
       return false;
     }
   }
-  return true;
+  const auto field = [text](std::size_t at, std::size_t digits) {
+    unsigned value = 0;
+    for (const char c : text.substr(at, digits)) {
+      value = value * 10 + static_cast<unsigned>(c - '0');
+    }
+    return value;
+  };
+  const std::chrono::year_month_day day{std::chrono::year{static_cast<int>(field(0, 4))},
+                                        std::chrono::month{field(5, 2)},
+                                        std::chrono::day{field(8, 2)}};
+  return day.ok() && field(11, 2) < 24 && field(14, 2) < 60 && field(17, 2) < 60;
 }
 
 constexpr std::size_t kConditionsFieldsBeforeText = 5;

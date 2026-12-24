@@ -5676,6 +5676,12 @@ TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
       ": it does not give the UTC times its window started at and ended at";
   expect_refused(with(kSteps2, "started_at: 2026-01-05T10:00:00Z", "started_at: later"),
                  at + no_times);
+  for (const std::string_view start :
+       {"2026-13-45T10:00:00Z", "2026-02-29T10:00:00Z", "2026-01-05T24:00:00Z",
+        "2026-01-05T10:60:00Z", "2026-01-05T10:00:60Z"}) {
+    expect_refused(with(kSteps2, "2026-01-05T10:00:00Z\nended_at: 2026-01-05T10:30:00Z", start),
+                   at + no_times);
+  }
   expect_refused(with(kSteps2, "ended_at: 2026-01-05T10:30:00Z", "ended_at: later"), at + no_times);
   expect_refused(with(kSteps1, "ended_at: 2026-01-02T04:00:00Z", "ended_at: later"),
                  std::string(kSteps1) + no_times);

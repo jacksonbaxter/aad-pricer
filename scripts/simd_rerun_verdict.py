@@ -227,6 +227,7 @@ HOST_VALUE = re.compile(r"[A-Za-z0-9._+~:-]*[0-9][A-Za-z0-9._+~:-]*")
 NO_VALUE = ("", "none")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 STEP_TIME = re.compile(r"\d{8}T\d{6}Z")
+HEADER_FORM, STEP_FORM = "%Y-%m-%dT%H:%M:%SZ", "%Y%m%dT%H%M%SZ"
 WINDOWS_TABLE = "rerun_windows"
 WINDOWS_COLUMNS = [("windows", "text", "none"), ("windows_table", "text", "none")]
 ONE_WINDOW = ["none", "none"]
@@ -447,6 +448,14 @@ def host_at_both(header, word):
     return False
 
 
+def real_time(text, form):
+    """The time `text` gives in `form`, or None where it is none: no month 13, no 61st second."""
+    try:
+        return datetime.datetime.strptime(text, form)
+    except ValueError:
+        return None
+
+
 def window_times(where, header, rows):
     """A window's start and end, each of its steps between the two. A step withdrawn before it started or
     ended has none for that time. A record with no end (a cut-off runner's) ended with the last time its
@@ -454,22 +463,23 @@ def window_times(where, header, rows):
     start, end = header.get("started_at", ""), header.get("ended_at", "")
     given = end not in NO_VALUE
     for key, value in [("started_at", start), *([("ended_at", end)] if given else [])]:
-        if not UTC.fullmatch(value):
+        if not UTC.fullmatch(value) or real_time(value, HEADER_FORM) is None:
             raise Refused(f"{where}: {key} {value or 'none'}, not a UTC time")
     if not given:
-        day_on = datetime.datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ") + datetime.timedelta(days=1)
-        end = day_on.strftime("%Y-%m-%dT%H:%M:%SZ")
+        end = (real_time(start, HEADER_FORM) + datetime.timedelta(days=1)).strftime(HEADER_FORM)
     low, high = (re.sub("[-:]", "", value) for value in (start, end))
     for stem, row in rows.items():
         for column in ("started", "ended"):
             value = row[column]
             if value == "none" and row["status"] != "ran":
                 continue
-            if not STEP_TIME.fullmatch(value) or not low <= value <= high:
+            if not STEP_TIME.fullmatch(value) or real_time(value, STEP_FORM) is None:
+                raise Refused(f"{where}: {stem}: {column} {value}, not a UTC time")
+            if not low <= value <= high:
                 raise Refused(f"{where}: {stem}: {column} {value}, not within its window, {start} to {end}")
     if not given:
         last = max([low, *(row[c] for row in rows.values() for c in ("started", "ended") if row[c] != "none")])
-        end = datetime.datetime.strptime(last, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
+        end = real_time(last, STEP_FORM).strftime(HEADER_FORM)
     return start, end
 
 
