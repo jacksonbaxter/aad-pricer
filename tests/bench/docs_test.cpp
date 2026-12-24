@@ -5334,31 +5334,41 @@ constexpr std::string_view kSteps1 = "results/linux-zen1/records/simd-rerun-step
 constexpr std::string_view kSteps2 = "results/linux-zen1/records/simd-rerun-steps-2.txt";
 constexpr std::string_view kSteps3 = "results/linux-zen1/records/simd-rerun-steps-3.txt";
 constexpr std::string_view kLaterPlain = "simd-math-inverse-normal-plain-20260105T100001Z.txt";
-constexpr std::string_view kControlFile = "simd-math-inverse-normal-novec-20260105T100101Z.txt";
+constexpr std::string_view kFirstControl = "simd-math-philox-novec-20260102T030413Z.txt";
+constexpr std::string_view kControlFile = "simd-math-philox-novec-20260105T100101Z.txt";
 constexpr std::string_view kWithdrawnPlain =
+    "row simd-math-philox-novec ran none\n"
     "row simd-math-inverse-normal-novec ran none\n"
     "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n"
     "row simd-math-inverse-normal-lanes-4 ran none\n";
 constexpr std::string_view kLaterRan =
     "row simd-math-inverse-normal-plain simd-math-inverse-normal-plain-20260105T100001Z.txt "
     "20260105T100000Z 20260105T100050Z ran none named\n"
-    "row simd-math-inverse-normal-novec simd-math-inverse-normal-novec-20260105T100101Z.txt "
+    "row simd-math-philox-novec simd-math-philox-novec-20260105T100101Z.txt "
     "20260105T100100Z 20260105T100150Z ran none control\n";
 constexpr std::string_view kLaterWithdrawn =
     "row simd-math-inverse-normal-plain none 20260104T100000Z 20260104T100050Z withdrawn exit-1 "
     "named\n"
-    "row simd-math-inverse-normal-novec none none none withdrawn not-run control\n";
+    "row simd-math-philox-novec none none none withdrawn not-run control\n";
 constexpr std::string_view kApart =
     "rows of different windows, of 2026-01-02 and 2026-01-05 (the summary's table of the windows, "
     "`rerun_windows`)";
 
-// The first window's record, with its start.
+// The first window's record, with its start and end and those of each of its steps.
 std::string first_record(std::string_view rows) {
-  return swapped(run_step_record(rows), "\nbinary_sha256_before: ",
-                 "\nstarted_at: 2026-01-02T03:00:00Z\nbinary_sha256_before: ");
+  std::string timed;
+  for (const char c : rows) {
+    timed += c == '\n' ? std::string(" 20260102T030001Z 20260102T030059Z\n") : std::string(1, c);
+  }
+  const std::string reason = "column reason text none\n";
+  return swapped(swapped(run_step_record(timed), "\nbinary_sha256_before: ",
+                         "\nstarted_at: 2026-01-02T03:00:00Z\nended_at: 2026-01-02T04:00:00Z"
+                         "\nbinary_sha256_before: "),
+                 reason, reason + "column started text utc\ncolumn ended text utc\n");
 }
 
-// A later window's record of `steps` rows, each with its file, start, end, state and role.
+// A later window's record of `steps` rows, each with its file, start, end, state and role; the
+// window ends at half past the hour it started at.
 std::string later_record(std::string_view rows, std::string_view started, int steps = 2) {
   std::string out = "aadp-results 1\nrecord: simd-rerun-steps-named 1\nhost_label: linux-zen1\n";
   out += "commit: " + std::string(testing::kCommit) + "\n";
@@ -5366,7 +5376,12 @@ std::string later_record(std::string_view rows, std::string_view started, int st
     out += "binary_sha256_" + std::string(at) + ": " + std::string(kRunBinary) + "\n";
     out += "second_binary_sha256_" + std::string(at) + ": " + std::string(kSecondBinary) + "\n";
   }
-  out += "started_at: " + std::string(started) + "\nsteps: " + std::to_string(steps) + "\n\n";
+  for (const std::string_view line : {"kernel", "libc6", "microcode"}) {
+    out += std::string(line) + "_start: made-up-1\n" + std::string(line) + "_end: made-up-1\n";
+  }
+  out += "started_at: " + std::string(started) +
+         "\nended_at: " + swapped(std::string(started), ":00:00Z", ":30:00Z") +
+         "\nsteps: " + std::to_string(steps) + "\n\n";
   return out + record_table("simd_rerun_steps",
                             "column file text none\ncolumn started text utc\n"
                             "column ended text utc\ncolumn status text none\n"
@@ -5386,7 +5401,7 @@ std::string windows_table(std::string_view rows) {
 constexpr std::string_view kPlainLine =
     "simd-math-inverse-normal-plain step 2026-01-02 2026-01-05 simd-rerun-steps-2.txt ran none";
 constexpr std::string_view kControlLine =
-    "simd-math-inverse-normal-novec.20260105T100000Z control 2026-01-02 2026-01-05 "
+    "simd-math-philox-novec.20260105T100000Z control 2026-01-02 2026-01-05 "
     "simd-rerun-steps-2.txt ran 5210.5";
 
 std::string line_rows(std::initializer_list<std::string_view> lines) {
@@ -5404,10 +5419,25 @@ std::string say_windows(const std::string& summary, std::string_view column, std
                  std::string(row) + "\n", std::string(row) + " " + std::string(said) + "\n");
 }
 
+constexpr std::string_view kColumns =
+    "; columns `row role first_window later_window later_record later_state later_mean(ns/call)`)";
+
+// `in` with `words` on its line that holds `part`, their dates given as literals.
+void say_on_line(DocsInputs& in, std::string_view part, std::string_view words) {
+  const std::string said = std::string(part) + ", " + std::string(words);
+  in.benchmarks = swapped(in.benchmarks, part, said);
+  literal_figures(in, said, {"2026-01-02", "2026-01-05"});
+}
+
 // summary_inputs() whose inverse normal's plain step was withdrawn in the first window and ran in a
-// later one, after which that window ran the novec step again as its control.
-DocsInputs later_inputs() {
+// later one, after which that window ran philox-novec again as its control, and whose line on
+// BENCHMARKS.md says that its verdict reads both windows.
+DocsInputs later_inputs(bool said = true) {
   DocsInputs in = summary_inputs("missed", run_files({kNovec, kLaterPlain}));
+  if (said) {
+    say_on_line(in, "47 scalar, missed", kApart);
+  }
+  in.files.push_back(corrected_file(kFirstControl, kOld, {"simd-math.philox-novec"}));
   std::ranges::find(in.files, std::string(kPlain), &DocsFile::name)->name = kLaterPlain;
   in.run_records[std::string(kSteps1)] = first_record(kWithdrawnPlain);
   in.run_records[std::string(kSteps2)] = later_record(kLaterRan, "2026-01-05T10:00:00Z");
@@ -5427,7 +5457,7 @@ TEST(RunWindows, AStepOfALaterWindowStandsAndSaysWhichWindowsItIsReadWith) {
   ASSERT_TRUE(docs.has_value()) << docs.error();
   const std::string& page = docs->results_md;
   EXPECT_TRUE(has(page,
-                  "names 3 steps, 1 of them withdrawn: `simd-math-inverse-normal-plain` "
+                  "names 4 steps, 1 of them withdrawn: `simd-math-inverse-normal-plain` "
                   "(cpu5-busy; the later record [simd-rerun-steps-2.txt](" +
                       std::string(kSteps2) + "), of 2026-01-05, gives it as ran).\n"))
       << page;
@@ -5436,18 +5466,18 @@ TEST(RunWindows, AStepOfALaterWindowStandsAndSaysWhichWindowsItIsReadWith) {
                   "([simd-rerun-steps-2.txt](" +
                       std::string(kSteps2) +
                       ")) names 1 step, none withdrawn. Its control, "
-                      "`simd-math-inverse-normal-novec`, ran, and that step's row on these pages "
+                      "`simd-math-philox-novec`, ran, and that step's row on these pages "
                       "stays the first window's.\n"))
       << page;
   EXPECT_FALSE(has(page, "its rows are absent from these pages")) << page;
   EXPECT_TRUE(has(page, "`g` at `inverse_normal.hpp:52`), " + std::string(kApart) + " |\n"))
       << page;
-  const std::string beside = ", in the summary's table of the windows (`rerun_windows`): `";
+  const std::string beside =
+      ", in the summary's table of the windows (`rerun_windows`" + std::string(kColumns) + ": `";
   EXPECT_TRUE(
       has(page, "| simd-math.inverse-normal-plain" + beside + std::string(kPlainLine) + "` | "))
       << page;
-  EXPECT_TRUE(
-      has(page, "| simd-math.inverse-normal-novec" + beside + std::string(kControlLine) + "` | "))
+  EXPECT_TRUE(has(page, "| simd-math.philox-novec" + beside + std::string(kControlLine) + "` | "))
       << page;
   EXPECT_FALSE(has(page, "whose rows are not on this page")) << page;
   // The control's figure, 5210.5, is counted with what is copied from the summary.
@@ -5473,9 +5503,9 @@ TEST(RunWindows, TheRecordWithTheLatestStartGivesAStepItsState) {
       "simd-math-inverse-normal-plain step 2026-01-02 2026-01-04 simd-rerun-steps-2.txt exit-1 "
       "none";
   const std::string control_line =
-      "simd-math-inverse-normal-novec.20260104T100000Z control 2026-01-02 2026-01-04 "
+      "simd-math-philox-novec.20260104T100000Z control 2026-01-02 2026-01-04 "
       "simd-rerun-steps-2.txt not-run none";
-  DocsInputs none = later_inputs();
+  DocsInputs none = later_inputs(false);
   none.files.erase(std::ranges::find(none.files, std::string(kLaterPlain), &DocsFile::name));
   none.verdicts = swapped(none.verdicts, " results/linux-zen1/" + std::string(kLaterPlain), "");
   none.run_records[std::string(kSteps2)] = later_record(kLaterWithdrawn, "2026-01-04T10:00:00Z");
@@ -5490,12 +5520,13 @@ TEST(RunWindows, TheRecordWithTheLatestStartGivesAStepItsState) {
       << docs->results_md;
   EXPECT_TRUE(has(docs->results_md, "plain withdrawn (exit-1), not judged")) << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
-                  " Its control, `simd-math-inverse-normal-novec`, was withdrawn (not-run): the "
+                  " Its control, `simd-math-philox-novec`, was withdrawn (not-run): the "
                   "difference between the two windows is not measured.\n"))
       << docs->results_md;
-  EXPECT_TRUE(has(docs->results_md, ") whose rows are not on this page: `" + later_line + "`.\n"))
+  EXPECT_TRUE(has(docs->results_md, std::string(kColumns) + " whose rows are not on this page: `" +
+                                        later_line + "`.\n"))
       << docs->results_md;
-  EXPECT_FALSE(has(docs->results_md, "rows of different windows")) << docs->results_md;
+  EXPECT_FALSE(has(docs->results_md, "rows of different windows, of ")) << docs->results_md;
 
   // The window that ran the step starts after it, and its record comes first by name.
   DocsInputs both = later_inputs();
@@ -5555,19 +5586,25 @@ TEST(RunWindows, RefusesARecordThatIsNotAFirstOrARegisteredLaterOne) {
                  at + " names simd-math-inverse-normal-plain, which " + std::string(kSteps1) +
                      " gives as ran");
   DocsInputs again = later_inputs();
-  again.run_records[std::string(kSteps3)] = later_record(kLaterWithdrawn, "2026-01-06T10:00:00Z");
+  again.run_records[std::string(kSteps3)] =
+      later_record(swapped(std::string(kLaterWithdrawn), "20260104T100000Z 20260104T",
+                           "20260106T100000Z 20260106T"),
+                   "2026-01-06T10:00:00Z");
   expect_refused(again, std::string(kSteps3) + " names simd-math-inverse-normal-plain, which " +
                             at + " gives as ran");
-  expect_refused(with(kSteps1, "row simd-math-inverse-normal-plain withdrawn cpu5-busy\n", ""),
+  expect_refused(with(kSteps1,
+                      "row simd-math-inverse-normal-plain withdrawn cpu5-busy 20260102T030001Z "
+                      "20260102T030059Z\n",
+                      ""),
                  at + " names simd-math-inverse-normal-plain, which is no step of");
-  expect_refused(with(kSteps1, "novec ran none", "novec withdrawn cpu5-busy"),
-                 at + ": its control simd-math-inverse-normal-novec is no step that " +
+  expect_refused(with(kSteps1, "philox-novec ran none", "philox-novec withdrawn cpu5-busy"),
+                 at + ": its control simd-math-philox-novec is no step that " +
                      std::string(kSteps1) + " gives as ran");
   const std::string roles = ": each step of a later window is named, or the last is its control";
   expect_refused(with(kSteps2, "ran none named", "ran none control"),
                  at + ": step simd-math-inverse-normal-plain" + roles);
   expect_refused(with(kSteps2, "ran none control", "ran none again"),
-                 at + ": step simd-math-inverse-normal-novec" + roles);
+                 at + ": step simd-math-philox-novec" + roles);
   expect_refused(with(kSteps2, "ran none named", "running none named"),
                  at + ": step simd-math-inverse-normal-plain is neither ran nor withdrawn");
   expect_refused(with(kSteps2, "steps: 2", "steps: 32"), at + ": it gives 32 steps and names 2");
@@ -5580,10 +5617,57 @@ TEST(RunWindows, RefusesARecordThatIsNotAFirstOrARegisteredLaterOne) {
       expect_refused(with(kSteps2, key + std::string(sha), key + std::string(64, 'c')), refusal);
     }
   }
-  for (const std::string_view start : {"2026-01-02T03:00:00Z", "2026-01-01T03:00:00Z", "later"}) {
-    expect_refused(with(kSteps2, "2026-01-05T10:00:00Z", start),
-                   at + ": it does not say that it started after " + std::string(kSteps1));
+  // The control is the one registered, and the header gives the host's software at both ends.
+  expect_refused(with(kSteps2, "row simd-math-philox-novec simd-math-philox-novec",
+                      "row simd-math-inverse-normal-novec simd-math-inverse-normal-novec"),
+                 at +
+                     ": its control is simd-math-inverse-normal-novec, not simd-math-philox-novec, "
+                     "the one registered");
+  for (const std::string line : {"kernel", "libc6", "microcode"}) {
+    expect_refused(
+        with(kSteps2, line + "_end: made-up-1\n", ""),
+        at + ": 1 header lines of the " + line + ", not one at its start and one at its");
   }
+}
+
+// Each window ends after it started, each of its steps lies between the two, and a window starts
+// after the one before it ended: the date the pages print is its steps'.
+TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
+  const auto with = [](std::string_view record, std::string_view from, std::string_view to) {
+    DocsInputs in = later_inputs();
+    std::string& text = in.run_records[std::string(record)];
+    text = swapped(text, from, to);
+    return in;
+  };
+  const std::string at = std::string(kSteps2);
+  const std::string no_times =
+      ": it does not give the UTC times its window started at and ended at";
+  expect_refused(with(kSteps2, "started_at: 2026-01-05T10:00:00Z", "started_at: later"),
+                 at + no_times);
+  expect_refused(with(kSteps2, "\nended_at: 2026-01-05T10:30:00Z", ""), at + no_times);
+  expect_refused(with(kSteps1, "\nended_at: 2026-01-02T04:00:00Z", ""),
+                 std::string(kSteps1) + no_times);
+  DocsInputs dated = with(kSteps2, "started_at: 2026-01-05", "started_at: 2026-01-20");
+  std::string& text = dated.run_records[at];
+  text = swapped(text, "ended_at: 2026-01-05", "ended_at: 2026-01-20");
+  expect_refused(dated, at + ": step simd-math-inverse-normal-plain started at 20260105T100000Z, "
+                             "not within its window, 2026-01-20T10:00:00Z to 2026-01-20T10:30:00Z");
+  expect_refused(with(kSteps2, "ended_at: 2026-01-05T10:30", "ended_at: 2026-01-05T10:01"),
+                 at + ": step simd-math-philox-novec ended at 20260105T100150Z, not within");
+  expect_refused(with(kSteps2, "20260105T100050Z ran", "none ran"),
+                 at + ": step simd-math-inverse-normal-plain ended at none, not within");
+  expect_refused(with(kSteps1, "ended_at: 2026-01-02T04:00", "ended_at: 2026-01-02T03:00"),
+                 std::string(kSteps1) + ": step simd-math-philox-novec started at");
+  expect_refused(with(kSteps1, "ended_at: 2026-01-02T04", "ended_at: 2026-01-05T11"),
+                 at + ": it started at 2026-01-05T10:00:00Z, not after " + std::string(kSteps1) +
+                     ", which ended at 2026-01-05T11:00:00Z");
+  // A record cut in the middle of a row is no record.
+  DocsInputs cut = later_inputs();
+  std::string& record = cut.run_records[at];
+  record.resize(record.rfind(" ran none control"));
+  expect_refused(cut, at + ": ");
+  record += '\n';
+  expect_refused(cut, at + ": ");
 }
 
 // A step's file is that of the record it is taken from, stamped within the step there; a control's
@@ -5602,13 +5686,13 @@ TEST(RunWindows, RefusesAFileThatIsNotTheStepsOrAControlsAmongTheRuns) {
   expect_refused(other, folder + std::string(kPlain) +
                             " is a file of step simd-math-inverse-normal-plain, for which " + at +
                             " names " + std::string(kLaterPlain));
-  DocsInputs lost = later_inputs();
+  DocsInputs lost = later_inputs(false);
   lost.files.erase(std::ranges::find(lost.files, std::string(kLaterPlain), &DocsFile::name));
   lost.verdicts = swapped(lost.verdicts, " results/linux-zen1/" + std::string(kLaterPlain), "");
   expect_refused(lost, at + " gives step simd-math-inverse-normal-plain as ran, and its file " +
                            folder + std::string(kLaterPlain) + " is not there");
   DocsInputs among = later_inputs();
-  among.files.push_back(corrected_file(kControlFile, kOld, {"simd-math.inverse-normal-novec"}));
+  among.files.push_back(corrected_file(kControlFile, kOld, {"simd-math.philox-novec"}));
   expect_refused(among, folder + std::string(kControlFile) + " is the file of the control of " +
                             at + ": it is kept in records/, never among the run's files");
   DocsInputs read = later_inputs();
@@ -5670,6 +5754,137 @@ TEST(RunWindows, AVerdictRowOnFilesOfTwoWindowsSaysSo) {
   }
 }
 
+// The words a line of BENCHMARKS.md that reads two windows is refused without.
+std::string needs_words(const DocsInputs& in, std::string_view part, std::string_view what) {
+  return "BENCHMARKS.md: line " + std::to_string(line_number(in.benchmarks, part)) +
+         std::string(what) + ": it needs the words \"" + std::string(kApart) + "\"";
+}
+
+constexpr std::string_view kReads =
+    " reads rows of registered run 5 of different windows and does not say so";
+
+// Rule (5) on BENCHMARKS.md: the line that states a verdict on rows of two windows says so, with
+// both dates and the table's name.
+TEST(RunWindows, ABenchmarksLineWhoseVerdictReadsTwoWindowsSaysSo) {
+  const DocsInputs silent = later_inputs(false);
+  expect_refused(silent, needs_words(silent, "47 scalar, missed",
+                                     " states the verdict of RNG-4 on linux-zen1 (47 scalar), "
+                                     "which reads rows of registered run 5 of different windows, "
+                                     "and does not say so"));
+  const std::string words(kApart);
+  for (const std::string& part : {std::string("2026-01-02 and "), std::string("`rerun_windows`"),
+                                  std::string("different windows")}) {
+    DocsInputs in = later_inputs();
+    in.benchmarks = swapped(in.benchmarks, words, swapped(words, part, ""));
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << part;
+  }
+  EXPECT_TRUE(render_docs(later_inputs()).has_value());
+  // The pages by hand that are read elsewhere are given the row's words and the run's files.
+  const auto docs = render_docs(later_inputs());
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  ASSERT_EQ(docs->windows.rows.size(), 1U);
+  EXPECT_EQ(docs->windows.rows.front().target, "RNG-4");
+  EXPECT_EQ(docs->windows.rows.front().words, words);
+  const auto& files = docs->windows.files;
+  EXPECT_EQ(files.at("results/linux-zen1/" + std::string(kLaterPlain)).window, 1U);
+  EXPECT_EQ(files.at("results/linux-zen1/" + std::string(kNovec)).date, "2026-01-02");
+  EXPECT_EQ(files.at("results/linux-zen1/records/" + std::string(kControlFile)).step, "");
+  // With one window there is nothing to say.
+  const auto one = render_docs(summary_inputs("missed", run_files({kNovec, kPlain})));
+  ASSERT_TRUE(one.has_value()) << one.error();
+  EXPECT_TRUE(one->windows.files.empty() && one->windows.rows.empty());
+}
+
+// So does a line that names files of two windows, and one whose rows of
+// results/benchmarks-figures.csv read the two: files, or cells of the summary.
+TEST(RunWindows, ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo) {
+  const auto accepted = [](DocsInputs in, std::string_view part) {
+    say_on_line(in, part, kApart);
+    const auto docs = render_docs(in);
+    EXPECT_TRUE(docs.has_value()) << docs.error();
+  };
+  DocsInputs named = later_inputs();
+  named.benchmarks +=
+      "\nThe two files are " + std::string(kNovec) + " and " + std::string(kLaterPlain) + ".\n";
+  expect_refused(named, needs_words(named, "The two files", kReads));
+  named.benchmarks =
+      swapped(named.benchmarks, "The two files are", "Of " + std::string(kApart) + ", the two are");
+  EXPECT_TRUE(render_docs(named).has_value());
+  DocsInputs one = later_inputs();
+  one.benchmarks += "\nThe file is " + std::string(kNovec) + ".\n";
+  EXPECT_TRUE(render_docs(one).has_value());
+
+  const std::string novec = "results/linux-zen1/" + std::string(kNovec);
+  const std::string plain = "results/linux-zen1/" + std::string(kLaterPlain);
+  const std::string summary(kSummary);
+  const auto reading = [&](std::initializer_list<std::string> rows) {
+    DocsInputs in = later_inputs();
+    in.figure_files[novec] = "aadp-results 1\nsteady: 5210\n\n";
+    in.figure_files[plain] = "aadp-results 1\nsteady: 4830\n\n";
+    in.figure_files[summary] =
+        in.run_records.at(summary) +
+        record_table("rerun_figures", "column cycles text none\n",
+                     "row simd-math-inverse-normal-novec.time 5210\n"
+                     "row inverse-normal-plain 4830\n") +
+        record_table("rerun_filed", "column file text none\ncolumn cycles text none\n",
+                     "row a " + std::string(kLaterPlain) + " 4830\n");
+    std::string numbers;
+    std::string cells;
+    in.benchmarks += "- `linux-zen1` gives LINE.\n";
+    const std::string at = std::to_string(line_number(in.benchmarks, "gives LINE"));
+    for (const std::string& row : rows) {
+      numbers += (numbers.empty() ? "" : " beside ") + row.substr(0, row.find(','));
+      cells += "BENCHMARKS.md," + at + "," + row + "\n";
+    }
+    in.benchmarks = swapped(in.benchmarks, "LINE", numbers);
+    in.benchmarks_figures = in.benchmarks_figures.value_or("") + cells;
+    return in;
+  };
+  const std::string novec_file = "5210,field," + novec + ",steady";
+  const std::string plain_file = "4830,field," + plain + ",steady";
+  const std::string novec_cell =
+      "5210,cell," + summary + ",rerun_figures;simd-math-inverse-normal-novec.time;cycles";
+  const std::string plain_cell =
+      "4830,cell," + summary + ",rerun_figures;inverse-normal-plain;cycles";
+  const std::string filed_cell = "4830,cell," + summary + ",rerun_filed;a;cycles";
+  const std::string both = "5210 beside 4830";
+  for (const auto& rows : {std::pair{novec_file, plain_file}, std::pair{novec_cell, plain_cell},
+                           std::pair{novec_file, plain_cell}, std::pair{novec_cell, filed_cell}}) {
+    const DocsInputs in = reading({rows.first, rows.second});
+    expect_refused(in, needs_words(in, both, kReads));
+    accepted(in, both);
+  }
+  for (const std::string& row : {novec_file, plain_file, novec_cell, plain_cell, filed_cell}) {
+    const auto docs = render_docs(reading({row}));
+    EXPECT_TRUE(docs.has_value()) << row << ": " << docs.error();
+  }
+  // A cell of a line of the summary that gives two windows, alone.
+  const DocsInputs verdict = reading({"52.1,cell," + summary + ",rerun_verdicts;RNG-4;novec"});
+  expect_refused(verdict, needs_words(verdict, "gives 52.1", kReads));
+  accepted(verdict, "gives 52.1");
+  const DocsInputs control =
+      reading({"5210.5,cell," + summary +
+               ",rerun_windows;simd-math-philox-novec.20260105T100000Z;later_mean"});
+  expect_refused(control, needs_words(control, "gives 5210.5", kReads));
+}
+
+// The folder's line names the control's file with what the page has of it, not among the files no
+// table reads.
+TEST(RunWindows, TheFoldersLineSaysTheControlsFileIsRead) {
+  DocsInputs in = later_inputs();
+  in.folders_table = "folder,what,explained\nrecords,the records,docs/NOTES.md\n";
+  in.folders = {{.host_dir = "linux-zen1", .name = "records", .files = 6}};
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md, "[" + std::string(kControlFile) +
+                                        "](results/linux-zen1/records/" +
+                                        std::string(kControlFile) +
+                                        "), for its figures in the summary's table of the windows "
+                                        "(`rerun_windows`), copied from there"))
+      << docs->results_md;
+}
+
 // The second build is read from the run's own record though a later window's stands beside it, and
 // SIMD-1's ratio over its scalar row says when that row is of a later window than the lanes.
 TEST(RunWindows, SimdOnesRatioOverALaterWindowsSecondBuildSaysSo) {
@@ -5717,8 +5932,8 @@ TEST(RunWindows, SimdOnesRatioOverALaterWindowsSecondBuildSaysSo) {
       << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "no straight-line packing in the pricer's unit; in the summary's table of the "
-                  "windows (`rerun_windows`): `" +
-                      line + "` | "))
+                  "windows (`rerun_windows`" +
+                      std::string(kColumns) + ": `" + line + "` | "))
       << docs->results_md;
   EXPECT_FALSE(has(docs->results_md, "`inverse_normal.hpp:52`), rows of different"))
       << docs->results_md;
@@ -5735,7 +5950,8 @@ TEST(RunWindows, SimdOnesRatioOverALaterWindowsSecondBuildSaysSo) {
                   reason, "row simd-european 2.39 not-judged 1.1 unit-loop", "none");
   const auto absent = render_docs(in);
   ASSERT_TRUE(absent.has_value()) << absent.error();
-  EXPECT_TRUE(has(absent->results_md, ") whose rows are not on this page: `" + line + "`; `no-"))
+  EXPECT_TRUE(has(absent->results_md,
+                  std::string(kColumns) + " whose rows are not on this page: `" + line + "`; `no-"))
       << absent->results_md;
 }
 

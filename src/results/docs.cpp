@@ -3961,6 +3961,12 @@ constexpr std::string_view kStepRecordPrefix = "simd-rerun-steps-";
 // The record of the run's 32 steps, one a host, and that of a later window for steps it withdrew.
 constexpr std::string_view kFirstRecord = "simd-rerun-steps 1";
 constexpr std::string_view kLaterRecord = "simd-rerun-steps-named 1";
+// On linux-zen1, as the entry registers them: the control of each later window, and what the
+// header of its record gives at the window's start and at its end. The entry names the three and
+// not their keys, so two lines or more whose key holds the word are asked for.
+constexpr std::string_view kLaterHost = "linux-zen1";
+constexpr std::string_view kLaterControl = "simd-math-philox-novec";
+constexpr std::array<std::string_view, 3> kHostLines = {"kernel", "libc6", "microcode"};
 constexpr std::string_view kVectorisationPrefix = "simd-vectorisation-";
 constexpr std::string_view kUnitRecordPrefix = "unit-vectorisation-pricer-";
 
@@ -4330,6 +4336,7 @@ struct StepRecord {
   std::string path;
   std::string commit;
   std::string start;  // started_at
+  std::string end;    // ended_at
   std::vector<std::pair<std::string, StepState>> steps;
   std::optional<std::pair<std::string, StepState>> control;
 };
@@ -4355,6 +4362,7 @@ struct RunRecords {
   std::map<std::string, std::map<std::string, std::vector<std::string>, std::less<>>, std::less<>>
       lines;
   std::vector<std::string> other_lines;
+  std::string columns;  // the names of that table's columns, in the order of a line's cells
   // Each row of the summary's rerun_rows that names a file -> the cv the tool reads in that file.
   std::map<std::string, double, std::less<>> cv;
 };
@@ -4501,8 +4509,84 @@ std::expected<bool, std::string> is_control(const std::vector<ReportTable>& tabl
   return control;
 }
 
+// A UTC time as a step's cells write it: 20261202T120000Z for 2026-12-02T12:00:00Z.
+std::string step_time(std::string_view utc) {
+  std::string out;
+  std::ranges::copy_if(utc, std::back_inserter(out), [](char c) { return c != '-' && c != ':'; });
+  return out;
+}
+
+// Each step of the window of `record` started and ended between the window's own start and end; a
+// withdrawn one that did not start or end has `none` for that time.
+std::expected<void, std::string> check_step_times(const std::vector<ReportTable>& tables,
+                                                  const StepRecord& record) {
+  const ReportTable& table = *std::ranges::find(tables, "simd_rerun_steps", &ReportTable::name);
+  if (!is_utc_time(record.start) || !is_utc_time(record.end)) {
+    return std::unexpected(record.path +
+                           ": it does not give the UTC times its window started at "
+                           "and ended at (started_at, ended_at)");
+  }
+  const std::string low = step_time(record.start);
+  const std::string high = step_time(record.end);
+  for (const ReportRow& row : table.rows) {
+    const bool ran = cell_of(tables, table.name, row.key, "status") == "ran";
+    for (const std::string_view column : {"started", "ended"}) {
+      const auto at = cell_of(tables, table.name, row.key, column);
+      if (!at) {
+        return std::unexpected(record.path + ": " + at.error());
+      }
+      if ((*at == "none" && !ran) || (at->size() == low.size() && *at >= low && *at <= high)) {
+        continue;
+      }
+      std::string why = record.path;
+      why.append(": step ").append(row.key).append(" ").append(column).append(" at ").append(*at);
+      why.append(", not within its window, ").append(record.start).append(" to ");
+      return std::unexpected(why.append(record.end));
+    }
+  }
+  return {};
+}
+
+// What the entry asks of a later window's record on its host: the control it registers, and the
+// kernel, the libc6 version and the microcode revision at the window's start and at its end.
+std::expected<void, std::string> check_registered_window(std::string_view label,
+                                                         const ResultsFile& file,
+                                                         const StepRecord& record) {
+  if (label != kLaterHost) {
+    return {};
+  }
+  for (const std::string_view word : kHostLines) {
+    const auto given = std::ranges::count_if(file.header, [word](const HeaderField& field) {
+      return field.key.contains(word) && !field.value.empty();
+    });
+    if (given < 2) {
+      std::string why = record.path;
+      why.append(": ").append(std::to_string(given)).append(" header lines of the ").append(word);
+      return std::unexpected(why.append(", not one at its start and one at its end"));
+    }
+  }
+  if (record.control && record.control->first != kLaterControl) {
+    return std::unexpected(record.path + ": its control is " + record.control->first + ", not " +
+                           std::string(kLaterControl) + ", the one registered");
+  }
+  return {};
+}
+
+// Both, of a later window's record; nothing of the first's.
+std::expected<void, std::string> check_later_window(bool later, std::string_view label,
+                                                    const ResultsFile& file,
+                                                    const std::vector<ReportTable>& tables,
+                                                    const StepRecord& record) {
+  if (!later) {
+    return {};
+  }
+  return check_registered_window(label, file, record).and_then([&] {
+    return check_step_times(tables, record);
+  });
+}
+
 // One step record of the host, of either kind. A later window's gives its own count of steps, a
-// start, and in the column role of each row `named`, or `control` in the last alone.
+// start, an end, and in the column role of each row `named`, or `control` in the last alone.
 std::expected<StepRecord, std::string> read_step_record(std::string_view label,
                                                         const HostFiles& host,
                                                         const std::optional<std::string>& pin,
@@ -4528,6 +4612,7 @@ std::expected<StepRecord, std::string> read_step_record(std::string_view label,
   StepRecord out{.path = path,
                  .commit = std::string(file->required("commit")),
                  .start = std::string(file->value("started_at").value_or("")),
+                 .end = std::string(file->value("ended_at").value_or("")),
                  .steps = {},
                  .control = std::nullopt};
   if (later && file->value("steps") != std::to_string(table->rows.size())) {
@@ -4557,7 +4642,20 @@ std::expected<StepRecord, std::string> read_step_record(std::string_view label,
       out.steps.emplace_back(row.key, std::move(*state));
     }
   }
+  if (auto held = check_later_window(later, label, *file, *tables, out); !held) {
+    return std::unexpected(held.error());
+  }
   return out;
+}
+
+// The first record's own times, asked once a later window's stands beside it.
+std::expected<void, std::string> check_first_times(const DocsInputs& inputs,
+                                                   const StepRecord& first) {
+  const auto tables = record_tables(first.path, inputs.run_records.at(first.path));
+  if (!tables) {
+    return std::unexpected(tables.error());
+  }
+  return check_step_times(*tables, first);
 }
 
 // A later window's record is of the first's binaries, at its own start and at its end.
@@ -4583,8 +4681,9 @@ std::expected<void, std::string> take_window(RunWindows& out, std::size_t window
   const StepRecord& later = out.records[window];
   const StepRecord& first = out.records.front();
   const StepRecord& before = out.records[window - 1];
-  if (!is_utc_time(before.start) || !is_utc_time(later.start) || later.start <= before.start) {
-    return std::unexpected(later.path + ": it does not say that it started after " + before.path);
+  if (later.start <= before.end) {
+    return std::unexpected(later.path + ": it started at " + later.start + ", not after " +
+                           before.path + ", which ended at " + before.end);
   }
   for (const auto& [step, state] : later.steps) {
     const auto known = out.steps.find(step);
@@ -4644,6 +4743,11 @@ std::expected<RunWindows, std::string> run_windows(const DocsInputs& inputs,
   }
   for (const auto& [step, state] : out.records.front().steps) {
     out.steps[step] = state;
+  }
+  if (!later.empty()) {
+    if (auto held = check_first_times(inputs, out.records.front()); !held) {
+      return std::unexpected(held.error());
+    }
   }
   std::ranges::sort(later, {}, &StepRecord::start);
   for (StepRecord& record : later) {
@@ -4728,13 +4832,16 @@ std::vector<std::string> window_dates(const RunWindows& windows,
 
 constexpr std::string_view kWindowsTable = "rerun_windows";
 
-// What a sentence or cell that reads steps of different windows says of them, or nothing.
+}  // namespace
+
 std::string windows_words(const std::vector<std::string>& dates) {
   return dates.empty()
              ? std::string()
              : "rows of different windows, of " + joined(dates) +
                    " (the summary's table of the windows, `" + std::string(kWindowsTable) + "`)";
 }
+
+namespace {
 
 // The same for a line of the summary's `table` that reads `steps`, once the host has a later
 // window: the line's own cell must give what the step records do.
@@ -5915,7 +6022,14 @@ std::expected<void, std::string> host_steps(const DocsInputs& inputs, const std:
   }
   for (std::size_t i = 0; i < runs.windows.records.size(); ++i) {
     runs.steps += steps_sentence(runs.windows, i);
-    runs.reads[runs.windows.records[i].path] = "the list of its steps";
+    const StepRecord& record = runs.windows.records[i];
+    runs.reads[record.path] = "the list of its steps";
+    if (record.control && record.control->second.ran) {
+      std::string file = "results/" + label + std::string(kRecordsDir);
+      runs.reads[file.append(record.control->second.file)] =
+          "its figures in the summary's table of the windows (`" + std::string(kWindowsTable) +
+          "`), copied from there";
+    }
   }
   return {};
 }
@@ -6006,6 +6120,19 @@ std::expected<void, std::string> check_lines_seen(const RunWindows& windows,
   return {};
 }
 
+// The names of a table's columns after its row's, in backticks, each with its unit if it has one:
+// "`row role later_mean(ns/call)`".
+std::string column_names(const ReportTable& table) {
+  std::string out = "`row";
+  for (const ReportColumn& column : table.columns) {
+    out += " " + column.name;
+    if (column.unit != "none") {
+      out += "(" + column.unit + ")";
+    }
+  }
+  return out + "`";
+}
+
 // The lines of the summary's table of the windows, copied as written, each beside the row it names
 // or, where the page has no such row (rows_named), under the host's step records. The table is
 // there once the host has a later window, with a line for each step taken from one and for each
@@ -6016,6 +6143,7 @@ std::expected<void, std::string> windows_lines(const HostFiles& host,
                                                RunRecords& runs) {
   const auto table = std::ranges::find(tables, kWindowsTable, &ReportTable::name);
   std::set<std::string, std::less<>> seen;
+  runs.columns = table == tables.end() ? std::string() : column_names(*table);
   for (const ReportRow& row : table == tables.end() ? std::vector<ReportRow>{} : table->rows) {
     const auto c = summary_cells(tables, kWindowsTable, row.key, {"role", "later_record"});
     if (!c) {
@@ -6041,7 +6169,8 @@ std::expected<void, std::string> windows_lines(const HostFiles& host,
   }
   if (!runs.other_lines.empty()) {
     runs.steps += "\nThe lines of the summary's table of the windows (`" +
-                  std::string(kWindowsTable) + "`, " + link + ") whose rows are not on this page:";
+                  std::string(kWindowsTable) + "`, " + link + "; columns " + runs.columns +
+                  ") whose rows are not on this page:";
     std::string_view before = " `";
     for (const std::string& line : runs.other_lines) {
       runs.steps += before;
@@ -6211,7 +6340,8 @@ std::string lines_beside(const RunRecords& runs, const std::string& file, const 
   if (rows == runs.lines.end() || !rows->second.contains(name)) {
     return {};
   }
-  std::string out = "in the summary's table of the windows (`" + std::string(kWindowsTable) + "`):";
+  std::string out = "in the summary's table of the windows (`" + std::string(kWindowsTable) +
+                    "`; columns " + runs.columns + "):";
   std::string_view before = " `";
   for (const std::string& line : rows->second.find(name)->second) {
     out += before;
@@ -7167,6 +7297,108 @@ std::expected<void, std::string> check_stated(const std::vector<VerdictRow>& row
     }
   }
   return {};
+}
+
+// Registered run 5's files and verdict rows on each host with a later window (RunWindowReads).
+RunWindowReads window_reads(const Hosts& hosts, const std::vector<VerdictRow>& verdicts,
+                            const HostRuns& runs) {
+  RunWindowReads out;
+  for (const auto& [label, run] : runs) {
+    const RunWindows& windows = run.windows;
+    if (windows.records.size() < 2) {
+      continue;
+    }
+    const HostFiles& host = hosts.find(label)->second;
+    const std::string folder = "results/" + label;
+    out.summaries[folder + std::string(kSummaryPath)] = label;
+    const auto add = [&](const std::string& path, std::size_t window, const std::string& step) {
+      out.files[path] = {.host = label,
+                         .window = window,
+                         .date = window_date(windows.records[window]),
+                         .step = step};
+    };
+    for (const ResultsEntry& e : host.results) {
+      const auto step = windows.steps.find(step_of(e.name));
+      if (step != windows.steps.end() &&
+          e.file.required("commit") == windows.records.front().commit) {
+        add(folder + "/" + e.name, step->second.window, step->first);
+      }
+    }
+    for (std::size_t i = 1; i < windows.records.size(); ++i) {
+      if (const auto& control = windows.records[i].control; control && control->second.ran) {
+        add(folder + std::string(kRecordsDir) + control->second.file, i, "");
+      }
+    }
+    for (const VerdictRow& row : verdicts) {
+      std::string words =
+          row.host != label
+              ? std::string()
+              : windows_words(window_dates(
+                    windows, run_steps_cited(row, host, windows.records.front().commit)));
+      if (!words.empty()) {
+        out.rows.push_back({.target = row.target,
+                            .host = row.host,
+                            .condition = row.condition,
+                            .words = std::move(words)});
+      }
+    }
+  }
+  return out;
+}
+
+// Each counted "Measured" line that states the verdict of a row on files of different windows, by
+// a quote of its row of results/stated.csv, says so.
+std::expected<void, std::string> check_verdicts_say_windows(
+    const RunWindowReads& windows, const std::vector<StatedRow>& stated,
+    const std::vector<MeasuredLine>& lines) {
+  for (const RunWindowReads::Row& row : windows.rows) {
+    const auto s = std::ranges::find_if(stated, [&row](const StatedRow& x) {
+      return x.target == row.target && x.host == row.host && x.condition == row.condition;
+    });
+    if (s == stated.end()) {
+      continue;  // a row that is neither met nor missed: no line states its verdict
+    }
+    for (const MeasuredLine* m : lines_of(lines, row.target, row.host)) {
+      const bool states = std::ranges::any_of(
+          s->quotes, [m](const std::string& quote) { return m->text.contains(quote); });
+      if (states && !m->text.contains(row.words)) {
+        return std::unexpected(
+            joined({"BENCHMARKS.md: line ", std::to_string(m->line), " states the verdict of ",
+                    row_name(row.target, row.host, row.condition),
+                    ", which reads rows of registered run 5 of different windows, and does not ",
+                    "say so: it needs the words \"", row.words, "\""}));
+      }
+    }
+  }
+  return {};
+}
+
+// BENCHMARKS.md's figures of registered run 5 (check_benchmarks_figures), and each of its lines
+// that reads the run's rows of different windows, by a verdict it states, a figure or a file it
+// names, saying so.
+std::expected<FigureCounts, std::string> check_benchmarks_run(
+    const DocsInputs& inputs, const std::vector<VerdictRow>& verdicts, const Hosts& hosts,
+    const RunWindowReads& windows, const std::vector<StatedRow>& stated,
+    const std::vector<MeasuredLine>& measured) {
+  auto counts = check_benchmarks_figures(inputs, verdicts, hosts);
+  if (!counts) {
+    return counts;
+  }
+  if (auto said = check_verdicts_say_windows(windows, stated, measured); !said) {
+    return std::unexpected(said.error());
+  }
+  HandLines page;
+  std::size_t number = 0;
+  for (const std::string_view line : lines(inputs.benchmarks)) {
+    page["BENCHMARKS.md"][++number] = std::string(line);
+  }
+  if (auto said =
+          check_windows_said(inputs.benchmarks_figures.value_or(std::string(kFiguresHeader) + "\n"),
+                             kBenchmarksFigures, page, windows, inputs.figure_files);
+      !said) {
+    return std::unexpected(said.error());
+  }
+  return counts;
 }
 
 // Every headline row but an oracle run is named by exactly one verdict row, which agrees with
@@ -8686,9 +8918,13 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "step record is of its host, of that commit and of the commit "
       "`scripts/measured_sources.csv` pins `bench/simd_bench.cpp` to, and names its binary's "
       "hash; that a host has one record of the whole run, and that the record of a later "
-      "window, which says it is one, started after it, is of the same two binaries, and names only "
+      "window, which says it is one, started after the window before it ended, is of the same two "
+      "binaries, and names only "
       "steps the first gives as withdrawn and no earlier record as ran, and at most one control, "
-      "which the first gives as ran; each step "
+      "which the first gives as ran, on `linux-zen1` the one the registration names; that each "
+      "step of such a host's windows lies between its window's start and end, and that on "
+      "`linux-zen1` a later window's record gives the kernel, the libc6 version and the microcode "
+      "revision at both; each step "
       "record's withdrawn steps, printed "
       "with the record's reasons and whether a later record gives each as ran; that no step has a "
       "file whose latest record withdrew it, and that a step a later window ran has the file its "
@@ -8698,7 +8934,13 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "each later record's control, printed beside the row it names, or under the step records "
       "where the page has no such row; that a judged row's figures and SIMD-1's ratios that read "
       "steps of different windows say so in the summary as the step records do, printed beside "
-      "them with both dates, as on any verdict row whose files are of different windows; and, for "
+      "them with both dates, as on any verdict row whose files are of different windows, in its "
+      "cell of WRITEUP.md's missed targets, and on each line of BENCHMARKS.md that states its "
+      "verdict; that a line of BENCHMARKS.md, or a line by hand of WRITEUP.md, README.md and the "
+      "missed targets' two tables, says so too when it names files of that run of different "
+      "windows, or when its rows of `results/benchmarks-figures.csv` or "
+      "`results/writeup-figures.csv` read such files or a line of the summary that says it reads "
+      "them; and, for "
       "each target the "
       "summary judges on that host, the one row of the condition it judges (RNG-4's \"47 "
       "scalar\", RNG-1's row with no condition), with the summary's word, citing the run's "
@@ -8795,7 +9037,10 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       " nor the reason that table gives where no line reads the row, which it prints and does "
       "not judge; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
-      "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; the conditions in words of "
+      "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; a sentence of a page by hand that rests on "
+      "rows of different windows of one run and is none of the lines held above, having "
+      "neither a file's name, a row of those tables nor a verdict quoted in `results/stated.csv`; "
+      "the conditions in words of "
       "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
       "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
       "figures and verdicts of a host's summary of registered run 5, which it takes as written "
@@ -9218,8 +9463,10 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
     return std::unexpected(builds.error());
   }
   const auto recorded = run_records(inputs, hosts, *verdicts, *builds);
-  const auto figures = recorded.and_then(
-      [&](const HostRuns&) { return check_benchmarks_figures(inputs, *verdicts, hosts); });
+  const RunWindowReads windows = window_reads(hosts, *verdicts, recorded.value_or(HostRuns{}));
+  const auto figures = recorded.and_then([&](const HostRuns&) {
+    return check_benchmarks_run(inputs, *verdicts, hosts, windows, *stated, lines);
+  });
   const auto unsteady = figures.and_then(
       [&](const auto&) { return unsteady_notes(inputs, *verdicts, hosts, lines); });
   // A mark no check reads is named in the check section; a mark beside no figure written whole is
@@ -9260,7 +9507,8 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
             .inventory = {},
             .hand_inventory = hand_inventory_of(*figures),
             .counts = readme_counts,
-            .figures = headline_figures(spec->rows, cells)};
+            .figures = headline_figures(spec->rows, cells),
+            .windows = windows};
   std::vector<std::string> computed = {readme_table, page_table,   note,
                                        oracle_runs,  *table_notes, unsteady_count};
   std::ranges::transform(unsteady->parts, std::back_inserter(computed),

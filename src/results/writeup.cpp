@@ -11,6 +11,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -296,10 +297,17 @@ std::string shown_cell(const VerdictRow& row, const std::vector<HeadlineFigure>&
   return condition + "\"" + cell_text(words) + "\"";
 }
 
-// A row's cell for machine m: the shown row and how many more of the target's rows miss there, or
-// "-" where none is shown.
-std::string machine_cell(const Why& w, std::size_t m, const Missed& missed,
-                         const std::vector<HeadlineFigure>& figures,
+// What a shown row on files of different windows of registered run 5 says of them, or nothing.
+std::string row_windows(const VerdictRow& row, const RunWindowReads& windows) {
+  const auto w = std::ranges::find_if(windows.rows, [&row](const RunWindowReads::Row& r) {
+    return r.target == row.target && r.host == row.host && r.condition == row.condition;
+  });
+  return w == windows.rows.end() ? std::string() : "; " + w->words;
+}
+
+// A row's cell for machine m: the shown row, what it says of its windows and how many more of the
+// target's rows miss there, or "-" where none is shown.
+std::string machine_cell(const Why& w, std::size_t m, const Missed& missed, const Docs& docs,
                          const std::vector<StatedRow>& stated) {
   const VerdictRow* row =
       w.shown[m].empty() ? nullptr : shown_row(missed, w.target, kMachines[m], w.shown[m]);
@@ -307,7 +315,7 @@ std::string machine_cell(const Why& w, std::size_t m, const Missed& missed,
     return " - |";
   }
   const std::size_t others = missed.at(w.target).at(std::string(kMachines[m])).size() - 1;
-  std::string out = " " + shown_cell(*row, figures, stated);
+  std::string out = " " + shown_cell(*row, docs.figures, stated) + row_windows(*row, docs.windows);
   if (others > 0) {
     out += "; and " + std::to_string(others) + " more";
   }
@@ -318,7 +326,7 @@ std::string machine_cell(const Why& w, std::size_t m, const Missed& missed,
 // (its BENCHMARKS.md heading) and its id, the row shown for each machine with the count of the
 // target's other missed rows there, and why. The page's own lead-in links RESULTS.md.
 std::string missed_block(const std::vector<Group>& groups, const std::vector<Why>& whys,
-                         const Missed& missed, const std::vector<HeadlineFigure>& figures,
+                         const Missed& missed, const Docs& docs,
                          const std::vector<StatedRow>& stated, std::string_view benchmarks) {
   std::string out;
   for (const Group& group : groups) {
@@ -335,7 +343,7 @@ std::string missed_block(const std::vector<Group>& groups, const std::vector<Why
           heading ? heading->substr(std::min(heading->find(": "), heading->size() - 2) + 2) : "";
       out += "| " + cell_text(what) + " (" + w.target + ") |";
       for (std::size_t m = 0; m < kMachines.size(); ++m) {
-        out += machine_cell(w, m, missed, figures, stated);
+        out += machine_cell(w, m, missed, docs, stated);
       }
       out += " " + cell_text(w.why) + " |\n";
     }
@@ -537,7 +545,7 @@ struct Figure {
 // The pages a figure may be on, and the text of each line a figure is checked against: the hand
 // lines of WRITEUP.md and README.md, and the text fields of the two missed tables, by the line of
 // the csv they are on.
-using PageLines = std::map<std::string, std::map<std::size_t, std::string>, std::less<>>;
+using PageLines = HandLines;
 
 PageLines page_lines(const WriteupInputs& inputs) {
   PageLines out;
@@ -1013,7 +1021,115 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
     std::ranges::copy(marked.value_or(std::vector<std::size_t>{}),
                       std::back_inserter(asked[{f.page, f.line}]));
   }
+  if (auto said = check_windows_said(inputs.figures, "results/writeup-figures.csv", lines,
+                                     inputs.docs.windows, inputs.files);
+      !said) {
+    return said;
+  }
   return check_unasked(lines, asked);
+}
+
+// The dates of the windows one line reads, by their start.
+using Dates = std::vector<std::string>;
+
+// What a line reads of registered run 5: the date of each window its files are of, by host and by
+// the window's place; and the dates of each row of a summary it reads that gives its own.
+struct WindowsRead {
+  std::map<std::string, std::map<std::size_t, std::string>, std::less<>> files;
+  std::set<Dates> rows;
+
+  void add(const RunWindowReads::File& file) { files[file.host].emplace(file.window, file.date); }
+};
+
+// Whether a row `key` of a summary's table is of `step`: the step's name, or a kernel's without
+// "simd-math-", alone or before a '.'.
+bool row_of_step(std::string_view key, std::string_view step) {
+  constexpr std::string_view kMath = "simd-math-";
+  const auto named = [key](std::string_view name) {
+    return !name.empty() && key.starts_with(name) &&
+           (key.size() == name.size() || key[name.size()] == '.');
+  };
+  return named(step) || (step.starts_with(kMath) && named(step.substr(kMath.size())));
+}
+
+// The dates a summary's row gives: those of its column windows, or, in the table of the windows,
+// its two; none where the row reads one window.
+Dates dates_given(const ResultsFile& summary, const std::string& table, const std::string& key) {
+  constexpr std::string_view kDifferent = "different-windows:";
+  Dates out;
+  if (table == "rerun_windows") {
+    for (const std::string column : {"first_window", "later_window"}) {
+      out.push_back(report_cell(summary, {table, key, column}).value_or(""));
+    }
+    return out;
+  }
+  const std::string said = report_cell(summary, {table, key, "windows"}).value_or("");
+  if (said.starts_with(kDifferent)) {
+    std::string_view rest = std::string_view(said).substr(kDifferent.size());
+    for (std::size_t plus = rest.find('+'); plus != std::string_view::npos; plus = rest.find('+')) {
+      out.emplace_back(rest.substr(0, plus));
+      rest.remove_prefix(plus + 1);
+    }
+    out.emplace_back(rest);
+  }
+  return out;
+}
+
+// What a cell row of a figures table reads of the summary of `host`: the row's own dates, and the
+// step or the file the row is of.
+void read_summary_row(const ResultsFile& summary, const std::string& host,
+                      const std::vector<std::string>& parts, const RunWindowReads& windows,
+                      WindowsRead& read) {
+  if (Dates dates = dates_given(summary, parts[0], parts[1]); !dates.empty()) {
+    read.rows.insert(std::move(dates));
+    return;
+  }
+  const std::string named = report_cell(summary, {parts[0], parts[1], "file"}).value_or("");
+  for (const auto& [path, file] : windows.files) {
+    const bool by_name = !named.empty() && path.ends_with("/" + named);
+    if (file.host == host && !file.step.empty() && (by_name || row_of_step(parts[1], file.step))) {
+      read.add(file);
+    }
+  }
+}
+
+void read_figure_row(const Figure& f, const RunWindowReads& windows,
+                     const std::map<std::string, std::string, std::less<>>& files,
+                     WindowsRead& read) {
+  if (const auto file = windows.files.find(f.file); file != windows.files.end()) {
+    read.add(file->second);
+  }
+  const auto host = windows.summaries.find(f.file);
+  const auto text = files.find(f.file);
+  const std::vector<std::string> parts = parts_of(f.cells);
+  if (host == windows.summaries.end() || text == files.end() || parts.size() != 3) {
+    return;
+  }
+  if (const auto summary = parse_results_file(text->second)) {
+    read_summary_row(*summary, host->second, parts, windows, read);
+  }
+}
+
+// The dates the line must give: of each host whose files it reads are of two windows or more, and
+// of each summary row that gives its own, but for those another of them holds.
+std::vector<Dates> dates_to_say(const WindowsRead& read) {
+  std::set<Dates> all = read.rows;
+  for (const auto& [host, by_window] : read.files) {
+    Dates dates;
+    for (const auto& [window, date] : by_window) {
+      dates.push_back(date);
+    }
+    if (dates.size() > 1) {
+      all.insert(std::move(dates));
+    }
+  }
+  std::vector<Dates> out;
+  std::ranges::copy_if(all, std::back_inserter(out), [&all](const Dates& some) {
+    return std::ranges::none_of(all, [&some](const Dates& others) {
+      return others != some && std::ranges::includes(others, some);
+    });
+  });
+  return out;
 }
 
 }  // namespace
@@ -1092,6 +1208,42 @@ std::expected<FigureCounts, std::string> check_page_figures(
     (f.kind == "literal" ? counts.literal : counts.read) += count_numbers(f.text);
   }
   return counts;
+}
+
+std::expected<void, std::string> check_windows_said(
+    std::string_view csv, std::string_view csv_path, const HandLines& lines,
+    const RunWindowReads& windows, const std::map<std::string, std::string, std::less<>>& files) {
+  if (windows.files.empty()) {
+    return {};
+  }
+  const auto figures = read_figures(csv, csv_path);
+  if (!figures) {
+    return std::unexpected(figures.error());
+  }
+  std::map<std::pair<std::string, std::size_t>, WindowsRead> read;
+  for (const Figure& f : *figures) {
+    read_figure_row(f, windows, files, read[{f.page, f.line}]);
+  }
+  for (const auto& [page, by_line] : lines) {
+    for (const auto& [number, text] : by_line) {
+      WindowsRead& here = read[{page, number}];
+      for (const auto& [path, file] : windows.files) {
+        if (text.contains(path.substr(path.rfind('/') + 1))) {
+          here.add(file);
+        }
+      }
+      for (const Dates& dates : dates_to_say(here)) {
+        const std::string words = windows_words(dates);
+        if (!readable(text).contains(words)) {
+          std::string why = page;
+          why.append(": line ").append(std::to_string(number));
+          why.append(" reads rows of registered run 5 of different windows and does not say so: ");
+          return std::unexpected(why.append("it needs the words \"").append(words).append("\""));
+        }
+      }
+    }
+  }
+  return {};
 }
 
 std::expected<FigureReads, std::string> figure_reads(std::string_view csv,
@@ -1228,9 +1380,8 @@ std::expected<Writeup, std::string> render_writeup(const WriteupInputs& inputs) 
   if (!page) {
     return std::unexpected(page.error());
   }
-  page =
-      splice(*page, kMissed,
-             missed_block(*groups, *whys, missed, inputs.docs.figures, *stated, inputs.benchmarks));
+  page = splice(*page, kMissed,
+                missed_block(*groups, *whys, missed, inputs.docs, *stated, inputs.benchmarks));
   if (!page) {
     return std::unexpected(page.error());
   }
