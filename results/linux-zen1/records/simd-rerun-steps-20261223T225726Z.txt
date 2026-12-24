@@ -1,0 +1,47 @@
+aadp-results 1
+record: simd-rerun-steps-named 1
+host_label: linux-zen1
+commit: 8425f761581ad890b0cde61df93815739367c316
+binary: build/release-avx2/bin/aadp_bench_simd
+binary_sha256_before: 02f246e62e5d3538ae00e9ea239fb9a3b8cbc9a3037e228dbfd58dc3dc29768a
+binary_sha256_after: 02f246e62e5d3538ae00e9ea239fb9a3b8cbc9a3037e228dbfd58dc3dc29768a
+second_binary: build/release-avx2-vectorisers-off/bin/aadp_bench_simd
+second_binary_sha256_before: e17095ed679a62222a7e04a321ef28acb96aa5f2773a7e65e8b73b96429d3340
+second_binary_sha256_after: e17095ed679a62222a7e04a321ef28acb96aa5f2773a7e65e8b73b96429d3340
+started_at: 2026-12-23T22:57:26Z
+ended_at: 2026-12-23T22:57:39Z
+steps: 3
+measured_cpu: 4
+sibling_cpu: 5
+withdrawal_rule: sibling busy share above 0.02 in the step
+kernel_start: 6.12.122+deb13-amd64
+kernel_end: 6.12.122+deb13-amd64
+libc6_start: 2.41-12+deb13u6
+libc6_end: 2.41-12+deb13u6
+microcode_start: 0x810100b
+microcode_end: 0x810100b
+
+@section report_simd_rerun_steps
+type table
+title The run's steps in order: start, end, exit, status, reason, and each CPU's busy share
+targets none
+timing no
+uses_chain no
+column file text none
+column started text utc
+column ended text utc
+column exit integer none
+column status text none
+column reason text none
+column cpu0_busy real share
+column cpu1_busy real share
+column cpu2_busy real share
+column cpu3_busy real share
+column cpu4_busy real share
+column cpu5_busy real share
+column cpu6_busy real share
+column cpu7_busy real share
+column role text none
+row simd-math-philox-plain simd-math-philox-plain-20261223T225726Z.txt 20261223T225726Z 20261223T225730Z 0 ran none 0.041025641025641026 0.02056555269922879 0.018229166666666668 0.00516795865633075 0.8134715025906736 0.00516795865633075 0.026041666666666668 0.002577319587628866 named
+row simd-math-xoshiro256pp-scalar simd-math-xoshiro256pp-scalar-20261223T225731Z.txt 20261223T225731Z 20261223T225734Z 0 ran none 0.037940379403794036 0.02702702702702703 0.01907356948228883 0.01643835616438356 0.8104395604395604 0.00546448087431694 0.03314917127071823 0.00273224043715847 named
+row simd-math-philox-novec simd-math-philox-novec-20261223T225735Z.txt 20261223T225735Z 20261223T225739Z 0 ran none 0.030303030303030304 0.014218009478672985 0.03990610328638498 0.01179245283018868 0.8376470588235294 0.01182033096926714 0.02619047619047619 0.009456264775413711 control

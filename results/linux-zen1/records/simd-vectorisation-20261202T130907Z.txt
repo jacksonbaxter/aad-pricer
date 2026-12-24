@@ -1,0 +1,96 @@
+aadp-results 1
+summary: simd_vectorisation 1
+summary_tool: scripts/simd_vectorisation_record.py
+registration: docs/REGISTERED-RUNS.md, 5
+commit: 8425f761581ad890b0cde61df93815739367c316
+host_label: linux-zen1
+build_dir: release-avx2
+compiler: clang++
+record_arguments: -Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang yaml
+source_sha256: f01953a4f23962a660f74e037cb3b16a1ed07dab8e282bec110a0e2bd445dc38
+object_sha256: ce4c056f946e17c304e0cb1a724607a9cc724a32c55fc5ab1f79f78cf42cf2dd
+binary_sha256: 02f246e62e5d3538ae00e9ea239fb9a3b8cbc9a3037e228dbfd58dc3dc29768a
+pricer_object_sha256: 4b47ffc62c88b3c8f859409a4eb8fe0db9b453b48108470be96a77cc586a556b
+
+@section report_simd_vectorisation
+type table
+title Timed scalar loops of aadp_bench_simd as the compiler's optimisation record reads them
+targets none
+timing no
+uses_chain no
+column vectorised text -
+column width integer lanes
+column inlined text -
+column out_of_line text -
+row exp-novec no 1 yes none
+row exp-plain yes 4 yes none
+row exp-indirect no 1 none through_a_pointer
+row log-novec no 1 yes none
+row log-plain yes 4 yes none
+row log-indirect no 1 none through_a_pointer
+row inverse-normal-novec no 1 no aadp::math::inverse_normal_detail::SelectForm
+row inverse-normal-plain no 1 no aadp::math::inverse_normal_detail::SelectForm
+row inverse-normal-indirect no 1 none through_a_pointer
+row normal-cdf-novec no 1 no aadp::pricer::NormalCdf
+row normal-cdf-plain no 1 no aadp::pricer::NormalCdf
+row normal-cdf-indirect no 1 none through_a_pointer
+row philox-novec no 1 yes none
+row philox-plain yes 4 yes none
+row xoshiro256pp-scalar no 1 yes none
+@section report_simd_slp
+type table
+title Where the straight-line vectoriser combined operations in each timed loop's functions (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row exp-novec.0 none none
+row exp-plain.0 none none
+row exp-indirect.0 none none
+row log-novec.0 none none
+row log-plain.0 none none
+row log-indirect.0 none none
+row inverse-normal-novec.0 none none
+row inverse-normal-plain.0 none none
+row inverse-normal-indirect.0 none none
+row normal-cdf-novec.1 aadp::pricer::NormalCdf common.hpp:40
+row normal-cdf-novec.2 aadp::pricer::NormalCdf exp.hpp:99
+row normal-cdf-novec.3 aadp::pricer::NormalCdf normal_cdf.hpp:76
+row normal-cdf-plain.1 aadp::pricer::NormalCdf common.hpp:40
+row normal-cdf-plain.2 aadp::pricer::NormalCdf exp.hpp:99
+row normal-cdf-plain.3 aadp::pricer::NormalCdf normal_cdf.hpp:76
+row normal-cdf-indirect.0 none none
+row philox-novec.1 anon::PhiloxNovec constexpr_c_functions.h:227
+row philox-plain.1 _ZNSt3__110__function6__funcIZN12_GLOBAL__N_19AddPhiloxERKNS2_8W constexpr_c_functions.h:227
+row philox-plain.2 _ZNSt3__110__function6__funcIZN12_GLOBAL__N_19AddPhiloxERKNS2_8W philox.hpp:24
+row philox-plain.3 _ZNSt3__110__function6__funcIZN12_GLOBAL__N_19AddPhiloxERKNS2_8W philox.hpp:41
+row xoshiro256pp-scalar.0 none none
+@section report_pricer_vectorised_loops
+type table
+title Loops of src/pricer/pricer.cpp the record reports vectorised (row none: no such loop)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+column width integer lanes
+row loop-1 _ZNSt3__134__uninitialized_allocator_relocateB9nqe230104INS_9all uninitialized_algorithms.h:415 4
+row loop-2 _ZZN4aadp6pricer10RunBatchesILm1EZNS0_5PriceERKNS0_8ContractERKN draws.hpp:39 4
+row loop-3 aadp::pricer::Price runner.hpp:103 4
+@section report_pricer_slp
+type table
+title Where the straight-line vectoriser combined operations in src/pricer/pricer.cpp (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row site.1 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE7reserveB9nqe23 swap.h:45
+row site.2 _ZZN4aadp6pricer10RunBatchesILm1EZNS0_5PriceERKNS0_8ContractERKN philox.hpp:52
+row site.3 aadp::pricer::NormalCdf common.hpp:40
+row site.4 aadp::pricer::NormalCdf exp.hpp:99
+row site.5 aadp::pricer::NormalCdf normal_cdf.hpp:76
+row site.6 aadp::pricer::Price swap.h:45
+row site.7 aadp::pricer::anon::WithinRange common.hpp:40
+row site.8 aadp::pricer::anon::WithinRange pricer.cpp:55

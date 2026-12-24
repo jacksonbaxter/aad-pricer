@@ -1,0 +1,297 @@
+aadp-results 1
+claim: result
+reportable: yes
+reportable_reason: none
+host_label: linux-zen1
+cpu_model: AMD Ryzen Embedded V1605B with Radeon Vega Gfx
+logical_cpus: 8
+arch: x86_64
+kernel: Linux 6.12.118+deb13-amd64
+os: Linux, os-release VERSION_ID 13, name withheld
+compiler_id: Clang
+compiler_version: 23.1.4
+cxx_standard: 23
+cxx_flags: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -march=x86-64-v3 -maes -mpclmul -O3 -DNDEBUG
+build_type: Release
+simd_cmake_target: avx2
+simd_target: AVX2
+simd_double_lanes: 4
+pinning_state: pinned
+pinned_cpus: 4
+meant_idle_cpus: 5 (not enforced)
+pin_method: inherited mask, read back
+observed_cpu: 4
+qos_class: not applicable
+process_nice: 0
+fp_register: MXCSR
+fp_state: 0x1fa0
+fp_ftz: clear
+fp_daz: clear
+timer_source: rdtscp
+timer_calibrated_hz: 1997961204.9
+timer_calibration_spread: 0.000000
+timer_granularity_ticks: 20
+timer_min_delta_ticks: 20
+timer_resolution_ns: 10.010
+timer_read_cost_ns: 19.559
+timer_note: invariant TSC yes
+clock_source: CLOCK_MONOTONIC_RAW
+clock_getres_ns: 1.0
+clock_resolution_ns: 20.0
+repetitions: 5
+batches_per_repetition: 50
+warmup: harness 50 ms, then Google Benchmark min_warmup_time 0.05 s; samples from both discarded
+commit: 8425f761581ad890b0cde61df93815739367c316
+commit_source: COMMIT file
+tree_state: exported
+run_started_at: 2026-12-02T12:35:31Z
+bench_workloads: simd-math
+bench_scale: 1 (the workloads' full sizes)
+bench_seed: 20261119
+bench_mc_batches: 50
+bench_threads: 1 for every variant
+bench_instruction_set: AVX2 (AADP_SIMD_TARGET=avx2, Highway static dispatch); the pricing workloads' scalar variant is the scalar pricer, and the math kernels' scalar forms (simd_scalar_forms) are the scalar kernels, of the same binary
+simd_scalar_forms: novec: the scalar kernel called directly in an array loop with vectorising, interleaving and unrolling off by loop pragmas; plain: the same loop with no pragma, as the compiler makes it, vectorised or not; indirect: the scalar kernel called through a function pointer, one call a value, and no verdict rests on it. Philox has novec and plain, one block at a time and as the compiler makes the loop. Whether a loop was vectorised, and whether its kernel was inlined, is the compiler's record of the build, not this file's
+simd_lane_widths_timed: 1,2,4
+simd_lane_ceiling: 4 double lanes on AVX2: no SIMD speedup over one lane can exceed 4. NEON is 2 wide, SSE2 2, AVX2 4, AVX-512 8; Zen 1 runs each 256-bit AVX2 operation as two 128-bit halves, so about 2 lanes' throughput there
+simd_check: pass
+smt_siblings: 4-5
+governor: performance
+cpufreq_driver: acpi-cpufreq
+frequency_khz: cpu4:3568132
+max_frequency_khz: 2000000
+turbo: enabled
+perf_counters_source: perf_event_open
+perf_counters_scope: user space only, this thread (exclude_kernel, exclude_hv), measured repetitions only
+perf_cycles: 16437036607
+perf_instructions: 25843697155
+perf_counters_note: time_enabled_ns=4721466676 time_running_ns=4721466676 not multiplexed
+peak_rss_bytes: 227348480
+measure_start: measure.sh: start load1=1.00 at=2026-12-02T12:35:31Z cpus=4 governor=performance freq_khz=cpu4:2721508 perf_event_paranoid=2
+measure_end: measure.sh: end load1=1.00 exit=0 at=2026-12-02T12:35:39Z cpus=4 governor=performance freq_khz=cpu4:3237712 perf_event_paranoid=2
+
+@section benchmark_json
+{
+  "context": {
+    "date": "2026-12-02T05:35:33-07:00",
+    "num_cpus": 8,
+    "mhz_per_cpu": 2000,
+    "cpu_scaling_enabled": false,
+    "aslr_enabled": true,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 2
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 65536,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 524288,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 4194304,
+        "num_sharing": 8
+      }
+    ],
+    "load_avg": [
+      1.00293,
+      1.00098,
+      1
+    ],
+    "library_version": "v1.10.0",
+    "library_build_type": "release",
+    "json_schema_version": 1
+  },
+  "benchmarks": [
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50,
+      "real_time": 2.0282211837066367e+07,
+      "cpu_time": 2.0278351980000000e+07,
+      "time_unit": "ns",
+      "items_per_second": 4.9304287324939047e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 50,
+      "real_time": 1.8771637361145698e+07,
+      "cpu_time": 1.8768963579999998e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.3271858003705141e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 50,
+      "real_time": 1.8476330526081368e+07,
+      "cpu_time": 1.8474359400000006e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.4123301084508654e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 3,
+      "threads": 1,
+      "iterations": 50,
+      "real_time": 1.8445504902516216e+07,
+      "cpu_time": 1.8443222079999994e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.4213750465761791e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 4,
+      "threads": 1,
+      "iterations": 50,
+      "real_time": 1.8460779473376337e+07,
+      "cpu_time": 1.8457619319999985e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.4168893650572791e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time_mean",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 1.8887292820037194e+07,
+      "cpu_time": 1.8884503271999996e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.3016418105897486e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time_median",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 1.8476330526081365e+07,
+      "cpu_time": 1.8474359400000006e+07,
+      "time_unit": "ns",
+      "items_per_second": 5.4123301084508654e+01
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time_stddev",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 7.9138414427542943e+05,
+      "cpu_time": 7.9078135977146984e+05,
+      "time_unit": "ns",
+      "items_per_second": 2.1114070584401903e+00
+    },
+    {
+      "name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time_cv",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-math.log-indirect/iterations:50/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 5,
+      "real_time": 4.1900348123785312e-02,
+      "cpu_time": 4.1874617954286319e-02,
+      "time_unit": "ns",
+      "items_per_second": 3.9825532049765536e-02
+    }
+  ]
+}
+@section histogram_simd-math.log-indirect
+unit ns
+batch_units 1
+batches 250
+gate_ns 100.1
+timer_resolution_ns 10.010
+min 18268160
+p50 18431999
+p90 19890175
+p99 25755647
+p99.9 25952255
+p99.99 25952255
+max 25952255
+@section simd_simd-math
+each math kernel over 2^20 doubles: exp on [-5, 5], log on (0, 4], inverse normal on Philox-grid uniforms, normal CDF on [-6, 6]; and the pricer's Philox4x32-10 generator alone, its raw words, 2^18 blocks of 16 bytes (2^20 32-bit words), and xoshiro256++ over as many bytes
+targets: RNG-1, RNG-2, RNG-4, SIMD-1, SIMD-2
+values per call: 1048576; time per call, so ns per value is the time over 1048576
+novec: the scalar kernel called directly in an array loop with vectorising, interleaving and unrolling off by loop pragmas; plain: the same loop with no pragma, as the compiler makes it, vectorised or not; indirect: the scalar kernel called through a function pointer, one call a value, and no verdict rests on it. Philox has novec and plain, one block at a time and as the compiler makes the loop. Whether a loop was vectorised, and whether its kernel was inlined, is the compiler's record of the build, not this file's
+check exp-novec-bits: pass, 1048576 values, the novec loop against the scalar kernel
+check exp-plain-bits: pass, 1048576 values, the plain loop against the scalar kernel
+check exp-lanes-1-bits: pass, 1048576 values, 1 lanes against the scalar kernel
+check exp-lanes-4-bits: pass, 1048576 values, 4 lanes against the scalar kernel
+check log-novec-bits: pass, 1048576 values, the novec loop against the scalar kernel
+check log-plain-bits: pass, 1048576 values, the plain loop against the scalar kernel
+check log-lanes-1-bits: pass, 1048576 values, 1 lanes against the scalar kernel
+check log-lanes-4-bits: pass, 1048576 values, 4 lanes against the scalar kernel
+check inverse-normal-novec-bits: pass, 1048576 values, the novec loop against the scalar kernel
+check inverse-normal-plain-bits: pass, 1048576 values, the plain loop against the scalar kernel
+check inverse-normal-lanes-1-bits: pass, 1048576 values, 1 lanes against the scalar kernel
+check inverse-normal-lanes-4-bits: pass, 1048576 values, 4 lanes against the scalar kernel
+check normal-cdf-novec-bits: pass, 1048576 values, the novec loop against the scalar kernel
+check normal-cdf-plain-bits: pass, 1048576 values, the plain loop against the scalar kernel
+check normal-cdf-lanes-1-bits: pass, 1048576 values, 1 lanes against the scalar kernel
+check normal-cdf-lanes-4-bits: pass, 1048576 values, 4 lanes against the scalar kernel
+philox: 262144 Philox4x32-10 blocks a call, counters 0 to 262144 - 1, key the seed, 4194304 bytes a call; time per byte is the time over 4194304
+check philox-novec-bits: pass, 1048576 words, the novec loop against the scalar generator
+check philox-lanes-1-bits: pass, 1048576 words, 1 lanes against the scalar generator
+check philox-lanes-4-bits: pass, 1048576 words, 4 lanes against the scalar generator
+xoshiro256pp: 524288 outputs of 64 bits a call from the state (1, 2, 3, 4), 4194304 bytes a call; time per 64 bits is the time over 524288
+check xoshiro256pp-kat: pass, the first 4 outputs against the published ones
