@@ -20,6 +20,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,9 +32,11 @@
 #include "rng/philox.hpp"
 #include "svi/arbitrage.hpp"
 #include "svi/chain_adjoint.hpp"
+#include "svi/chain_fit.hpp"
 #include "svi/fit.hpp"
 #include "svi/implied_vol.hpp"
 #include "svi/raw_svi.hpp"
+#include "synthetic_chain.hpp"
 
 namespace aadp::svi {
 namespace {
@@ -705,6 +708,101 @@ void BumpAndRefit(const Spec& s, std::uint32_t salt, double slope_factor, std::s
 TEST(ChainAdjoint, BumpAndRefitAgreesWithTheExactHessianOnly) {
   BumpAndRefit(kA, 1, 4.0e3, 0);
   BumpAndRefit(kC, 2, 0.8, 1);
+}
+
+// A fit free of its bounds, moved by one Newton step from where the search stops to the optimum:
+// at small bumps the stopping errors of two refits do not cancel (docs/NOTES.md, "Stage 7b", on
+// polished refits).
+std::optional<FitResult> FitToTheOptimum(const FitSlice& slice, const FitOptions& options = {}) {
+  auto fit = FitRawSvi(slice, options);
+  if (!fit || !fit->converged || !fit->ActiveBounds().empty()) return std::nullopt;
+  const auto adjoint = CalibrationAdjointOf(slice, *fit);
+  if (!adjoint) return std::nullopt;
+  const Vector5& step = adjoint->newton_step;
+  SviParams& p = fit->params;
+  p = {.a = p.a + step[0],
+       .b = p.b + step[1],
+       .rho = p.rho + step[2],
+       .m = p.m + step[3],
+       .sigma = p.sigma + step[4]};
+  return *fit;
+}
+
+// BumpLevels for a quote that also moves its parity regression, which is fitted again.
+Levels ThroughParityLevels(const ChainSlice& slice, std::span<const ParityPoint> points,
+                           std::span<const QuoteLeg> legs, std::size_t i) {
+  const auto refitted = [&](double move) -> std::optional<FitResult> {
+    const auto bumped = BumpQuote(slice, points, legs, i, move, QuoteChain::kThroughParity);
+    if (!bumped) return std::nullopt;
+    return FitToTheOptimum(bumped->quotes);
+  };
+  const FitQuote& q = slice.quotes.quotes[i];
+  Levels out;
+  for (std::size_t l = 0; l < kLevels; ++l) {
+    out.h[l] = std::ldexp(std::min(q.noise, q.price / 2.0), -static_cast<int>(l));
+    const auto up = refitted(out.h[l]);
+    const auto down = refitted(-out.h[l]);
+    if (!up || !down) continue;
+    out.usable[l] = true;
+    const Vector5 pu = AsVector(up->params);
+    const Vector5 pd = AsVector(down->params);
+    for (std::size_t j = 0; j < 5; ++j) out.difference[l][j] = (pu[j] - pd[j]) / (2.0 * out.h[l]);
+  }
+  return out;
+}
+
+// A quote also moves the forward, the discount and the noise, through the parity regression it is
+// a leg of. The same check with that route open. It must see the route: the sensitivity with the
+// market held fixed has to fail it somewhere.
+TEST(ChainAdjoint, BumpAndRefitAgreesThroughParityToo) {
+  constexpr std::array<std::string_view, 1> kExpiry = {"202412"};
+  const std::array<aadp::testing::SyntheticExpiry, 1> made = {
+      {{.expiry = "202412",
+        .forward = kForward,
+        .discount = 0.9985,
+        .params = {.a = 0.0025, .b = 0.011, .rho = -0.25, .m = 0.0, .sigma = 0.1}}}};
+  const auto rows = aadp::testing::SyntheticRows(made, 20500.0, 25000.0, 250.0);
+  const auto slices = BuildChainSlices(rows, {}, kExpiry);
+  ASSERT_TRUE(slices.has_value());
+  const ChainSlice& slice = slices->front();
+  const auto points = settlement_parity_points(rows, kExpiry[0]);
+  const auto fit = FitToTheOptimum(slice.quotes);
+  if (!fit) FAIL() << "no fit";
+  const auto library = SliceQuoteSensitivities(slice, points, *fit);
+  ASSERT_TRUE(library.has_value());
+
+  Vector5 refit{};
+  const Vector5 want = AsVector(fit->params);
+  for (const FitOptions& other : {FitOptions{.grid_m = 8}, FitOptions{.grid_sigma = 8}}) {
+    const auto again = FitToTheOptimum(slice.quotes, other);
+    if (!again) FAIL() << "no fit from another grid";
+    const Vector5 got = AsVector(again->params);
+    for (std::size_t j = 0; j < 5; ++j) refit[j] = std::max(refit[j], std::abs(got[j] - want[j]));
+  }
+  std::size_t fixed_failures = 0;
+  std::size_t comparisons = 0;
+  for (std::size_t i = 0; i < slice.quotes.quotes.size(); i += 3) {
+    const Levels levels = ThroughParityLevels(slice, points, library->legs, i);
+    const Vector5& through = library->through_parity[i];
+    double largest = 0.0;
+    for (const double v : through) largest = std::max(largest, std::abs(v));
+    const double floor = library->adjoint.exact.condition * 0x1p-52 * largest;
+    for (std::size_t j = 0; j < 5; ++j) {
+      std::array<double, kLevels> column{};
+      for (std::size_t l = 0; l < kLevels; ++l) column[l] = levels.difference[l][j];
+      const auto judge = [&](double value) {
+        return JudgeByHalving(levels.h, column, levels.usable, refit[j], value, floor);
+      };
+      const HalvingJudgement e = judge(through[j]);
+      EXPECT_TRUE(e.pass) << "quote " << i << " parameter " << j << ": " << e.error << " > "
+                          << e.tolerance << " at level " << e.level;
+      fixed_failures += judge(library->adjoint.exact.quote[i][j]).pass ? 0U : 1U;
+      ++comparisons;
+    }
+  }
+  std::printf("through parity: %zu comparisons, with the market held fixed %zu failures\n",
+              comparisons, fixed_failures);
+  EXPECT_GT(fixed_failures, 0U);
 }
 
 }  // namespace

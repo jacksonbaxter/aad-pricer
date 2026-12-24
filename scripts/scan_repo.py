@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fails if a tracked file holds something private or a line of the raw market data.
 
-    python3 -I scripts/scan_repo.py [--root <dir>]
+    python3 -I scripts/scan_repo.py [--root <dir>] [--allow-missing-data]
 
 Reads the working-tree bytes of every file git tracks, binary files included, and the tracked
 paths themselves. Standard library only. Exit codes: 0 clean, 1 findings, 2 could not run.
@@ -36,7 +36,9 @@ Exceptions, each counted in the output so that none is silent:
     matches it. It is not counted, since nothing is left out: NOTE_FILES reads paths only.
   - TAIFEX: the first line of each file, the column header, is not a data row. A row with a
     changed field is not caught, only a whole one. With no data/ this check cannot run: the
-    output says so, and the exit is 2 unless another finding gives 1.
+    output says so, and the exit is 2 unless another finding gives 1. --allow-missing-data makes
+    that exit 0, for a clone without the data (check.sh --fast). The output still says so, every
+    other check still runs, and with data/ present the flag changes nothing.
 """
 
 import argparse
@@ -348,7 +350,7 @@ class Scan:
             self.hit("tracked-data", path, 0)
 
 
-def run(root):
+def run(root, allow_missing_data=False):
     paths = tracked_paths(root)
 
     user = current_user()
@@ -391,6 +393,9 @@ def run(root):
     if scan.findings:
         print(f"scan_repo: FAIL, {len(scan.findings)} findings")
         return 1
+    if rows is None and allow_missing_data:
+        print("scan_repo: clean, WITHOUT the TAIFEX row check, as --allow-missing-data allows")
+        return 0
     if rows is None:
         # The check that keeps raw data out did not run, so the scan cannot pass.
         print("scan_repo: could not run the TAIFEX row check: there is no data/ directory")
@@ -405,9 +410,12 @@ def main():
     parser = argparse.ArgumentParser(description="Scans tracked files for private content.")
     default_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
     parser.add_argument("--root", default=default_root, help="repository root")
+    parser.add_argument(
+        "--allow-missing-data", action="store_true", help="pass without the row check if no data/"
+    )
     arguments = parser.parse_args()
     try:
-        return run(arguments.root)
+        return run(arguments.root, arguments.allow_missing_data)
     except CannotRun as error:
         print(f"scan_repo: could not run: {error}", file=sys.stderr)
         return 2

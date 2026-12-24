@@ -74,6 +74,15 @@ scripts/fetch_data.sh            # download the pinned captures and verify their
 scripts/fetch_data.sh --verify   # verify what is on disk, with no network
 ```
 
+The everyday check takes about two minutes from a clean build. It needs no market data:
+
+```sh
+scripts/fetch_tools.sh --llvm --ninja   # once, if the machine has no LLVM 23.1.4 or Ninja
+scripts/check.sh --fast
+```
+
+It runs the static checks, builds `release`, compares the generated pages with a fresh generation and runs the release tests, among them the acceptance tests of [`tests/acceptance/`](tests/acceptance/), which say from the outside what the library promises. It leaves out the slowest tests and those that need the market data, a Metal device or a known host, and prints which. It ends with a list of what failed and exits 0 only if every step passed. It does not replace the full run.
+
 Run every check, one after another:
 
 ```sh
@@ -84,8 +93,8 @@ Each step prints one PASS, FAIL or SKIP line and writes a log under `build/logs/
 
 Other scripts:
 
-- `scripts/fetch_tools.sh` installs the pinned actionlint and the shellcheck it runs into `build/tools/`, each checked by sha256. With `--llvm` it also installs LLVM 23.1.4's clang, clang-format and clang-tidy, which is how CI gets its compiler.
-- `python3 -I scripts/scan_repo.py` fails if a tracked file holds a home path, an IP address, the current user or host name, an agent notes file, or a raw line of the market data. The exceptions are listed at the top of the script.
+- `scripts/fetch_tools.sh` installs the pinned actionlint and the shellcheck it runs into `build/tools/`, each checked by sha256. With `--llvm` it also installs LLVM 23.1.4's clang, clang-format and clang-tidy, which is how CI gets its compiler, and with `--ninja` Ninja 1.13.2. `scripts/check.sh --fast` uses both from there when the environment names no compiler and has no Ninja.
+- `python3 -I scripts/scan_repo.py` fails if a tracked file holds a home path, an IP address, the current user or host name, an agent notes file, or a raw line of the market data. The last needs `data/`: without it the scan fails, unless `--allow-missing-data` is given, which runs the rest and says what was not checked. The exceptions are listed at the top of the script.
 - `scripts/verify_commits.sh <range>` builds and tests each commit of a range in an export under `build/commit-check/`. It never checks out a commit. Not every commit in this history passes it: [`docs/FAILING_COMMITS.md`](docs/FAILING_COMMITS.md) lists the 92 of 327 through 6791f36 that fail on the Linux host, by full hash, with what fails. A range may be given by ids of this repository's history before it was rewritten, as the pages give them: each end is resolved through `scripts/commit_ids.csv` first, and an end that resolves neither through it nor in this history stops the run.
 - `python3 -I scripts/check_commit_ids.py check`, `history` and `resolve <id>` hold `scripts/commit_ids.csv`, the map from the commit ids of the history before I rewrote it to the commits of this history with the same trees, and print, for an id, the full id of the commit of this history it names. `docs/NOTES.md`, "Commit ids written before the rewritten history", says what they can and cannot verify.
 - `python3 -I scripts/run_tests.py fuzz --seconds <n>` is the fuzz step's runner. A long run is cut into slices of at most 300 s (`--slice`), each its own libFuzzer process on the target's one corpus, so a target that starts threads cannot reach libFuzzer's memory limit through the sanitizer runtime's per-thread bookkeeping. Each slice has a hard limit, and a hang is killed and recorded as timed out; `--wrapper <program>` runs each slice through a lock wrapper, and `--only <target>` picks targets. It and the ctest runs point the sanitizers at the `llvm-symbolizer` beside the build's compiler, so a report cannot hang on the system's own symbolizer; on macOS each program they run gets a dSYM bundle first, so that symbolizer can name lines and inlined frames. The design and its cost are at the top of the script.
@@ -137,7 +146,7 @@ The raw files are never committed. `scripts/fetch_data.sh` downloads the Interne
 
 ## CI
 
-`.github/workflows/ci.yml` runs on GitHub. Its first run, at bc3e6d3, failed 9 of 17 jobs: actionlint, clang-tidy, the two GCC jobs, Linux TSan and the four macOS jobs. The fixes for it, and for the later failed runs 41884006533, 41942650525 and 42018873540, are pushed, and CI has confirmed them: run 43309647994, at ae08e87, passed all 22 jobs. `docs/NOTES.md` has the causes. The two release jobs also check that the README headline and `RESULTS.md` match a fresh generation. The workflow covers Linux and macOS, clang and, on Linux, gcc, Debug and Release, ASan with UBSan, TSan, clang-tidy on libc++ and on libstdc++, format, a fuzz smoke, the repo scan, AVX2 and AVX-512 builds, a SIMD lane matrix at 1, 2, 4 and 8 lanes, and the Metal GPU tests on the four macOS jobs, whose runners have a Metal device (`Apple Paravirtual device`). A step prints the device first, and only a runner with none may skip the GPU tests, by name and with a warning. The 8-lane job always runs its tests: natively on a runner with every x86-64-v4 feature, and otherwise under Intel SDE as a Skylake-X (`-skx`), so a green run has tested 8 lanes either way. AVX-512 is build-only on the two measurement hosts, which cannot run it.
+`.github/workflows/ci.yml` runs on GitHub. Its first run, at bc3e6d3, failed 9 of 17 jobs: actionlint, clang-tidy, the two GCC jobs, Linux TSan and the four macOS jobs. The fixes for it, and for the later failed runs 41884006533, 41942650525 and 42018873540, are pushed, and CI has confirmed them: run 43309647994, at ae08e87, passed all 22 jobs. `docs/NOTES.md` has the causes. The two release jobs also check that the README headline and `RESULTS.md` match a fresh generation. The `fast-check` job runs `scripts/check.sh --fast` on Linux. The workflow runs on every pull request and on every push to `main`. The workflow covers Linux and macOS, clang and, on Linux, gcc, Debug and Release, ASan with UBSan, TSan, clang-tidy on libc++ and on libstdc++, format, a fuzz smoke, the repo scan, AVX2 and AVX-512 builds, a SIMD lane matrix at 1, 2, 4 and 8 lanes, and the Metal GPU tests on the four macOS jobs, whose runners have a Metal device (`Apple Paravirtual device`). A step prints the device first, and only a runner with none may skip the GPU tests, by name and with a warning. The 8-lane job always runs its tests: natively on a runner with every x86-64-v4 feature, and otherwise under Intel SDE as a Skylake-X (`-skx`), so a green run has tested 8 lanes either way. AVX-512 is build-only on the two measurement hosts, which cannot run it.
 
 ## Licence
 
