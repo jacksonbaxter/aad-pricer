@@ -563,7 +563,7 @@
       "targets": [],
       "command": ["scripts/fetch_data.sh"],
       "detect": "test",
-      "reason": "(?s)capture unavailable: CaptureThatIsGone\\.csv\\n.*Report this to the user\\.\\n.*Do not substitute any other source\\. There is no fallback URL\\.",
+      "reason": "(?s)capture unavailable: CaptureThatIsGone\\.csv\\n.*The pinned capture is unavailable; no other source is used\\.\\n.*Do not substitute any other source\\. There is no fallback URL\\.",
       "timeout_s": 120,
       "mutated_exit": 3,
       "data": true
