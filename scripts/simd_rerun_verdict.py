@@ -41,9 +41,13 @@ and one more, role: `named`, or `control` for at most one step, the last. A name
 record gives as withdrawn and no record between them as ran; a control is one the first gives as ran.
 Every record gives the same sha256 for each binary. A step takes its state, reason and file from the
 record with the latest start that names it other than as a control. Every step of a record lies between
-its started_at and its ended_at, and a window starts after the one before it ended. On linux-zen1 the
-control is simd-math-philox-novec, and the record's header gives the kernel, the libc6 version and the
-microcode revision, each at the window's start and at its end. A step record in records/ of another
+its started_at and its ended_at, the runner's start and end (on mac-m4max not the end of the night's
+hold, which may come before), and a window starts after the one before it ended. The entry withdraws a
+step that is cut off and nothing else for it, so a record that a cut-off runner left with no ended_at is
+read: its steps lie within a day of its start, since no window spans the hour the entry keeps clear, and
+it ended with the last time they give. On linux-zen1 the control is simd-math-philox-novec, and the
+record's header gives the kernel, the libc6 version and the microcode revision, each at the window's
+start and at its end, on two lines or on one. A step record in records/ of another
 commit, or in a file not named simd-rerun-steps-<stamp>.txt, is refused. A control that ran has its file
 in records/, beside the step records and never among the run's files; it is read for table
 rerun_windows and nothing else, and any other step's file in records/ is refused. That table is there
@@ -84,6 +88,7 @@ found a difference, 2 refused.
 """
 
 import argparse
+import datetime
 import hashlib
 import importlib.util
 import pathlib
@@ -213,10 +218,13 @@ LATER_RECORD = "simd-rerun-steps-named 1"
 ROLES = ("named", "control")
 STEP_COLUMNS = {"file", "started", "ended", "exit", "status", "reason"}
 # The control the entry registers for a host's later windows, and what the header of such a record gives
-# at the window's start and at its end. The entry names the three and not their keys, so two lines or
-# more whose key holds the word are asked for.
+# at the window's start and at its end. The entry names the three and not their lines: they are two
+# (kernel_start and kernel_end, as the runner writes them, or _before and _after) or one that holds both.
 LATER_CONTROL = {"linux-zen1": "simd-math-philox-novec"}
 HOST_LINES = {"linux-zen1": ("kernel", "libc6", "microcode")}
+HOST_ENDS = (("start", "end"), ("before", "after"))
+HOST_VALUE = re.compile(r"[A-Za-z0-9._+~:-]*[0-9][A-Za-z0-9._+~:-]*")
+NO_VALUE = ("", "none")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 STEP_TIME = re.compile(r"\d{8}T\d{6}Z")
 WINDOWS_TABLE = "rerun_windows"
@@ -425,13 +433,32 @@ def step_rows(path):
     return rows
 
 
+def host_at_both(header, word):
+    """Whether a header gives a value of `word` at the window's start and one at its end: on two lines,
+    or on the one line `word` as "<value> <value>" or "start <value>, end <value>"."""
+    for first, last in HOST_ENDS:
+        if all(HOST_VALUE.fullmatch(header.get(f"{word}_{end}", "")) for end in (first, last)):
+            return True
+        words = re.split(r"[ ,;=]+", header.get(word, ""))
+        if len(words) == 4 and (words[0], words[2]) == (first, last):
+            words = words[1::2]
+        if len(words) == 2 and all(HOST_VALUE.fullmatch(value) for value in words):
+            return True
+    return False
+
+
 def window_times(where, header, rows):
     """A window's start and end, each of its steps between the two. A step withdrawn before it started or
-    ended has none for that time."""
+    ended has none for that time. A record with no end (a cut-off runner's) ended with the last time its
+    steps give, each within a day of its start."""
     start, end = header.get("started_at", ""), header.get("ended_at", "")
-    for key, value in ("started_at", start), ("ended_at", end):
+    given = end not in NO_VALUE
+    for key, value in [("started_at", start), *([("ended_at", end)] if given else [])]:
         if not UTC.fullmatch(value):
             raise Refused(f"{where}: {key} {value or 'none'}, not a UTC time")
+    if not given:
+        day_on = datetime.datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ") + datetime.timedelta(days=1)
+        end = day_on.strftime("%Y-%m-%dT%H:%M:%SZ")
     low, high = (re.sub("[-:]", "", value) for value in (start, end))
     for stem, row in rows.items():
         for column in ("started", "ended"):
@@ -440,6 +467,9 @@ def window_times(where, header, rows):
                 continue
             if not STEP_TIME.fullmatch(value) or not low <= value <= high:
                 raise Refused(f"{where}: {stem}: {column} {value}, not within its window, {start} to {end}")
+    if not given:
+        last = max([low, *(row[c] for row in rows.values() for c in ("started", "ended") if row[c] != "none")])
+        end = datetime.datetime.strptime(last, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
     return start, end
 
 
@@ -495,9 +525,8 @@ def later_record(path, host, commit, first):
         if header[key] != first["header"][key]:
             raise Refused(f"{where}: {key} {header[key]}, not the {first['header'][key]} of {first['path'].name}")
     for word in HOST_LINES.get(host, ()):
-        given = sum(word in key and value.strip() != "" for key, value in header.items())
-        if given < 2:
-            raise Refused(f"{where}: {given} header lines of the {word}, not one at its start and one at its end")
+        if not host_at_both(header, word):
+            raise Refused(f"{where}: its header does not give the {word} at its start and at its end")
     rows = step_rows(path)
     if header.get("steps") != str(len(rows)):
         raise Refused(f"{where}: steps {header.get('steps')}, and it names {len(rows)}")

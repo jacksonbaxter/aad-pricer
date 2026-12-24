@@ -806,6 +806,31 @@ def later_windows(scratch):
                             == {"simd-european": "none", "simd-asian252": DIFFERENT["windows"], "simd-barrier-onestep": "none"}
                             for table in ("rerun_vectorisers_off", "rerun_simd1_pricing")))  # fmt: skip
 
+    for end in (None, "none"):
+        root = fixture(scratch / "later-cut-off", host, withdrawn=OWED)
+        window(root, host, LATER, {"simd-math-philox-plain": None, "simd-math-xoshiro256pp-scalar": "cut-off"},
+               control_reason="not-run", header={"ended_at": end})  # fmt: skip
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None})
+        code, out, err = run(root, host)
+        if code != 0:
+            print(err)
+        r = cells(out, "rerun_rows")
+        check(f"a cut-off window whose record gives {'no end' if end is None else 'an end of none'}: its step that ran stands, "
+              "the one cut off waits for the next window",
+              code == 0 and r.get("simd-math-philox-plain", {}).get("file") == f"simd-math-philox-plain-{LATER}0001Z.txt"
+              and r.get("simd-math-xoshiro256pp-scalar", {}).get("file") == f"simd-math-xoshiro256pp-scalar-{AGAIN}0001Z.txt")  # fmt: skip
+    one_line = {f"{k}_{w}": None for k in ("kernel", "libc6", "microcode") for w in ("start", "end")}
+    for what, value in (("both values", "6.12.1+deb13-amd64 6.12.2+deb13-amd64"), ("each named", "start 2.41-12+deb13u6, end 2.41-12+deb13u6")):
+        root = fixture(scratch / "later-one-line", host, withdrawn=OWED)
+        window(root, host, LATER, ran, header={**one_line, **dict.fromkeys(("kernel", "libc6", "microcode"), value)})
+        check(f"a record that gives the host's software on one line each, {what}: a summary", run(root, host)[0] == 0)
+
+    # The night's hold ended at 10:00:20Z: a step that ended after it is withdrawn, and the runner ended later.
+    root = fixture(scratch / "later-mac-hold", "mac-m4max", withdrawn={"simd-math-exp-novec": "browser-busy"})
+    window(root, "mac-m4max", LATER, {"simd-math-exp-novec": "ended-after-the-hold"}, control=None, header={"hold_ends_at": "2026-12-05T10:00:20Z"})
+    check("mac-m4max: a step that ended after the hold and before the runner did is withdrawn, not its record refused",
+          cells(run(root, "mac-m4max")[1], "rerun_rows").get("simd-math-exp-novec", {}).get("reason") == "ended-after-the-hold")  # fmt: skip
+
     root = fixture(scratch / "later-mac", "mac-m4max", withdrawn={"simd-math-exp-novec": "browser-busy"})
     window(root, "mac-m4max", LATER, {"simd-math-exp-novec": None}, control_cycles=1.5)
     code, out, _ = run(root, "mac-m4max")
@@ -884,10 +909,19 @@ def later_refusals(scratch):
     no("a control that is not the one registered", rows(plain, ("simd-math-exp-novec", "control", None)),
        f"its control is simd-math-exp-novec, not {CONTROL}, the one registered")  # fmt: skip
     for word in ("kernel", "libc6", "microcode"):
-        for when, header in (("at its end", {f"{word}_end": None}), ("at its start", {f"{word}_start": ""}),
-                             ("at all", {f"{word}_start": None, f"{word}_end": None})):  # fmt: skip
-            no(f"no {word} {when}", rows(plain, control, header=header),
-               f"{0 if when == 'at all' else 1} header lines of the {word}, not one at its start and one at its end")  # fmt: skip
+        gone = {f"{word}_start": None, f"{word}_end": None}
+        for what, header in (
+            ("no {} at its end", {f"{word}_end": None}),
+            ("no {} at its start", {f"{word}_start": ""}),
+            ("no {} at all", gone),
+            ("another line of the {} for its end", {f"{word}_end": None, f"{word}_config": "made-up-1"}),
+            ("a {} of none at its end", {f"{word}_end": "none"}),
+            ("a {} unknown at its end", {f"{word}_end": "unknown"}),
+            ("one line of the {} with one value", {**gone, word: "made-up-1"}),
+            ("one line of the {} with no end value", {**gone, word: "start made-up-1, end none"}),
+        ):  # fmt: skip
+            no(what.format(word), rows(plain, control, header=header),
+               f"its header does not give the {word} at its start and at its end")  # fmt: skip
     no("two controls", rows(plain, ("simd-math-exp-novec", "control", None), control), "roles named+control+control")
     no("a control before a step", rows(control, plain), "roles control+named")
     no("a role that is neither", rows((CONTROL, "again", None)), "roles again")
@@ -901,7 +935,18 @@ def later_refusals(scratch):
     no("a kind of record that is neither", rows(plain, header={"record": "simd-rerun-steps-named 2"}), "not a step record")
     no("a start before the first window's", rows(plain, header={"started_at": "2026-12-01T10:00:00Z"}), "not after")
     no("no start", rows(plain, header={"started_at": "today"}), "started_at today, not a UTC time")
-    no("no end", rows(plain, header={"ended_at": None}), "ended_at none, not a UTC time")
+    no("an end that is no time", rows(plain, header={"ended_at": "later"}), "ended_at later, not a UTC time")
+    no("no end, and steps of another day", rows(plain, control, header={"started_at": "2026-12-03T10:00:00Z", "ended_at": None}),
+       "started 20261205T100000Z, not within its window, 2026-12-03T10:00:00Z to 2026-12-04T10:00:00Z")  # fmt: skip
+    no("no end, and steps before its start", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z", "ended_at": None}),
+       "started 20261205T100000Z, not within its window")  # fmt: skip
+
+    def after_no_end(root):
+        window(root, host, LATER, {"simd-math-philox-plain": None}, header={"ended_at": None})
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None}, header={"started_at": "2026-12-05T10:01:30Z"})
+
+    no("a window that starts before the last step of one with no end", after_no_end,
+       f"started at 2026-12-05T10:01:30Z, not after simd-rerun-steps-{LATER}0000Z.txt, which ended at 2026-12-05T10:01:50Z")  # fmt: skip
     no("a start before the first window ended",
        lambda root: later_record(root / "run" / "records", host, [plain, control], "20261202T1200Z",
                                  header={"started_at": "2026-12-02T10:30:00Z"}),
