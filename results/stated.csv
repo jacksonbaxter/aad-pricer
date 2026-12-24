@@ -68,25 +68,24 @@ MC-3,linux-zen1,stretch,missed by 9.9 times; the stretch 5.41 by more
 MC-3,mac-m4max,8 threads: scalar tape,the scalar tape (`release`, NEON, scalar code) 7.344e5 paths/s, missed ... on 8 threads
 MC-3,mac-m4max,8 threads: lane tape,the lane tape (NEON, 2 lanes, lane ceiling 2 lanes) 7.800e5 paths/s, missed ... on 8 threads
 MC-3,mac-m4max,stretch,missed by 1.60 times; the stretch 5.41 by more
-MC-4,linux-zen1,4 lanes,4 lanes 29.6 million paths/s (33.74 ms a call), met
-MC-4,linux-zen1,scalar,the scalar pricer 12.4 million (80.68 ms), missed
-MC-4,mac-m4max,2 lanes,2 lanes 31.9 million paths/s (31.37 ms a call), met
-MC-4,mac-m4max,scalar,the scalar pricer 37.3 million (26.84 ms), met
-RNG-1,linux-zen1,,scalar generator 1.140 cycles per byte, met
-RNG-1,mac-m4max,,scalar generator 1.375 cycles per byte, met
-RNG-2,linux-zen1,cycles per byte,0.468 cycles per byte. Missed
-RNG-2,linux-zen1,ns per 64 bits,1.09 ns per 64 bits. Missed
-RNG-2,mac-m4max,ns per 64 bits,0.688 ns per 64 bits. Missed
-RNG-2,mac-m4max,cycles per byte,0.358 cycles per byte. Missed ... gave 0.357, missed too
+MC-4,linux-zen1,4 lanes,4 lanes 33.23 ms a call, met
+MC-4,linux-zen1,scalar,the scalar pricer, as built, 78.75 ms a call, missed
+MC-4,mac-m4max,2 lanes,2 lanes 30.92 ms a call, met
+MC-4,mac-m4max,scalar,the scalar pricer, as built, 25.54 ms a call, met
+RNG-1,linux-zen1,,2.399 cycles per byte, met (unsteady, cv 51.4%)
+RNG-1,mac-m4max,,1.376 cycles per byte, met
+RNG-2,linux-zen1,cycles per byte,0.4927 cycles per byte. Missed
+RNG-2,linux-zen1,ns per 64 bits,Missed: 0.5717 ms a call, where the bar's 0.58 ns per 64 bits
+RNG-2,mac-m4max,ns per 64 bits,Missed: 0.3550 ms a call, where the bar's 0.58 ns per 64 bits
+RNG-2,mac-m4max,cycles per byte,0.3574 cycles per byte. Missed
 RNG-3,any,,Measured: missed
 RNG-4,linux-zen1,47 scalar,47 scalar: missed
 RNG-4,linux-zen1,stretch 9 vector,stretch 9 vector: missed
-RNG-4,mac-m4max,47 scalar,47 scalar: met
 RNG-4,mac-m4max,stretch 9 vector,stretch 9 vector: missed
 SIMD-2,linux-zen1,within each build,met within each build
-SIMD-2,linux-zen1,the reported run,by the in-run checks of the stamped files: met ... Measured in the reported run on `linux-zen1`
+SIMD-2,linux-zen1,the stamped files,Measured on `linux-zen1`, by the in-run checks of the stamped files: met
 SIMD-2,mac-m4max,within each build,met within each build
-SIMD-2,mac-m4max,the batch of 2026-11-18,by the in-run checks of the stamped files: met ... Measured in the batch of 2026-11-18 on `mac-m4max`
+SIMD-2,mac-m4max,the stamped files,Measured on `mac-m4max`, by the in-run checks of the stamped files: met
 GPU-2,mac-m4max,the reported table,met on all three ... the reported table of the batch
 GPU-2,mac-m4max,by tests,Measured: met, by tests
 QL-2,mac-m4max,,of `bench/quantlib/ceilings.csv`. Met

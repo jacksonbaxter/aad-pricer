@@ -12,17 +12,26 @@ B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,m
 B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,`hand` 0.629 times (unsteady, cv 22.8%)
 B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,the bumps 56.9 (unsteady, cv 22.8%)
 B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,and 28.5 (unsteady, cv 22.8%)
-RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt,simd-math.philox-scalar,marked,1.140 cycles per byte, met by 2.46 (unsteady, cv 93.1%)
-RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt,simd-math.philox-lanes-1,marked,at 1 lane 2.657 (unsteady, cv 34.4%)
-RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261117T104157Z.txt,simd-math.philox-lanes-4,marked,at 4 lanes 1.255 (unsteady, cv 32.6%)
-RNG-2,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,not-read,the line's time is that file's xoshiro256++ row, and it gives no figure of this row
-RNG-4,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,marked,at 4 lanes 59.2 (unsteady, cv 14.6%)
-RNG-4,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,marked,missed, by 50.2 cycles, 6.6 times (unsteady, cv 14.6%)
-SIMD-1,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,marked,`exp` 2.53 (unsteady, cv 13.8%)
 SIMD-2,linux-zen1,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-20261117T103815Z.txt,simd-math.exp-scalar,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261117T104055Z.txt,simd-math.inverse-normal-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-log-lanes-4-20261117T104021Z.txt,simd-math.log-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261117T104153Z.txt,simd-math.philox-lanes-1,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261117T104157Z.txt,simd-math.philox-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-scalar-20261117T104150Z.txt,simd-math.philox-scalar,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,simd-math.philox-novec,marked,2.399 cycles per byte, met (unsteady, cv 51.4%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-plain-20261223T225726Z.txt,simd-math.philox-plain,marked,takes 1.143 (unsteady, cv 5.1%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261202T123813Z.txt,simd-math.philox-lanes-1,marked,lane 2.661 (unsteady, cv 35.5%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261202T123818Z.txt,simd-math.philox-lanes-4,marked,lanes 1.247 (unsteady, cv 21.7%)
+RNG-2,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.inverse-normal-lanes-4,not-read,the line's time is that file's xoshiro256++ row, and it gives no figure of this row
+RNG-2,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.philox-plain,not-read,the line's time is that file's xoshiro256++ row, and it gives no figure of this row
+RNG-4,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261202T123640Z.txt,simd-math.inverse-normal-lanes-4,marked,59.25 cycles a value at 4 lanes (unsteady, cv 8.2%)
+SIMD-1,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.inverse-normal-lanes-4,marked,inverse normal 0.8208 (unsteady, cv 7.5%)
+SIMD-1,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.inverse-normal-lanes-4,marked,3.037 (unsteady, cv 7.5%)
+SIMD-1,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.philox-plain,marked,1.181 (unsteady, cv 8.9%)
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.inverse-normal-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.philox-plain,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-exp-plain-20261202T123449Z.txt,simd-math.exp-plain,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-exp-indirect-20261202T123454Z.txt,simd-math.exp-indirect,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-exp-lanes-4-20261202T123510Z.txt,simd-math.exp-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-log-plain-20261202T123524Z.txt,simd-math.log-plain,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-log-lanes-4-20261202T123549Z.txt,simd-math.log-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-inverse-normal-lanes-4-20261202T123640Z.txt,simd-math.inverse-normal-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,simd-math.philox-novec,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-plain-20261223T225726Z.txt,simd-math.philox-plain,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261202T123813Z.txt,simd-math.philox-lanes-1,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
+SIMD-2,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261202T123818Z.txt,simd-math.philox-lanes-4,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row

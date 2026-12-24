@@ -17,7 +17,7 @@ Every figure in this table is from Zen 1, and each links its results file.
 | 252-fixing Asian, price and five Greeks by tape, one thread, paths a second | 0.197 million paths/s, NablaTensor blog | [48,940 paths/s](results/linux-zen1/mc-asian252-20261117T075630Z.txt) | missed, by 4.0 times |
 | SVI fit to settlement prices, mean absolute price error, 33-day slice | at most 4 bp of forward, Corbetta | [1.23 bp of F](results/linux-zen1/svi-fit-report-20261117T104614Z.txt) | met |
 
-Every target, by machine: Zen 1, 21 judged: 8 met, 8 missed, 5 met in part, 0 waiting, 6 being measured again (their earlier rows read: 2 met, 2 missed, 1 met in part, 1 with no verdict stated); M4 Max, 23 judged: 13 met, 8 missed, 2 met in part, 5 waiting, 6 being measured again (their earlier rows read: 3 met, 1 missed, 1 met in part, 1 with no verdict stated); by tests that name no machine, 6 judged: 5 met, 1 missed, 0 met in part, 0 waiting. [Every verdict, with its file](RESULTS.md#verdicts).
+Every target, by machine: Zen 1, 26 judged: 10 met, 10 missed, 6 met in part, 0 waiting; M4 Max, 28 judged: 16 met, 10 missed, 2 met in part, 6 waiting; by tests that name no machine, 6 judged: 5 met, 1 missed, 0 met in part, 0 waiting. [Every verdict, with its file](RESULTS.md#verdicts).
 <!-- END GENERATED HEADLINE -->
 
 The emphasis is on checking the numbers. Every comparison against a reference value was registered, with its tolerance, before the run that judged it, and a failed comparison stays failed.
@@ -101,7 +101,7 @@ Other scripts:
 
 ## Fault injection
 
-A check that cannot fail proves nothing. `scripts/fault_injection.py` plants one bug at a time, from `faults/manifest.json`, and shows that the oracle or check aimed at it fails for the stated reason. <!-- GENERATED FAULT COUNT, from faults/manifest.json by aadp_results_table; do not edit -->There are 1273 faults: 75 against the oracles, 1161 against the checks and 37 against the fuzz targets. 5 of them are marked for Linux and 24 for macOS, and none of them is run on a system other than its own.<!-- END GENERATED FAULT COUNT --> Each is applied to a copy under `build/fault`, never to the working tree. The unmutated copy must pass first, and the mutated run must fail with output matching the fault's reason. Failing for some other reason, such as a compile error where a test failure was expected, counts as not caught.
+A check that cannot fail proves nothing. `scripts/fault_injection.py` plants one bug at a time, from `faults/manifest.json`, and shows that the oracle or check aimed at it fails for the stated reason. <!-- GENERATED FAULT COUNT, from faults/manifest.json by aadp_results_table; do not edit -->There are 1275 faults: 75 against the oracles, 1163 against the checks and 37 against the fuzz targets. 5 of them are marked for Linux and 24 for macOS, and none of them is run on a system other than its own.<!-- END GENERATED FAULT COUNT --> Each is applied to a copy under `build/fault`, never to the working tree. The unmutated copy must pass first, and the mutated run must fail with output matching the fault's reason. Failing for some other reason, such as a compile error where a test failure was expected, counts as not caught.
 
 ```sh
 python3 -I scripts/fault_injection.py --list                 # print the faults

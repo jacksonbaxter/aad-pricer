@@ -15,9 +15,5 @@
 # registration is the heading in docs/REGISTERED-RUNS.md that measures the rows again, the rest
 # of the line.
 host,form,source,names,reads,registration
-linux-zen1,call,bench/simd_bench.cpp,simd-math.exp-scalar simd-math.log-scalar simd-math.inverse-normal-scalar simd-math.normal-cdf-scalar,results/linux-zen1/iteration/simd-call-summary.txt,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
-linux-zen1,vectorised,bench/simd_bench.cpp,simd-math.philox-scalar,results/linux-zen1/records/simd-vectorisation-20261202T030627Z.txt,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
-linux-zen1,other,bench/simd_bench.cpp,*,-,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
-mac-m4max,call,bench/simd_bench.cpp,simd-math.exp-scalar simd-math.log-scalar simd-math.inverse-normal-scalar simd-math.normal-cdf-scalar,-,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
-mac-m4max,vectorised,bench/simd_bench.cpp,simd-math.philox-scalar,results/mac-m4max/records/simd-vectorisation-20261202T030234Z.txt,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
-mac-m4max,other,bench/simd_bench.cpp,*,-,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
+linux-zen1,replaced,bench/simd_bench.cpp,*,-,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
+mac-m4max,replaced,bench/simd_bench.cpp,*,-,5. The corrected SIMD bench: three scalar forms of each math kernel (linux-zen1 and mac-m4max)
