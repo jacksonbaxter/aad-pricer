@@ -1753,3 +1753,86 @@ The search also read, at 8bb2116: on linux-zen1 the scalar rows 44.74 (exp), 63.
 18.92 (exp), 25.31 (inverse normal) and 73.22 (normal CDF), and `exp-lanes-1` 16.13, `log-lanes-1`
 19.93, `philox-scalar` 1.375 and `philox-lanes-1` 1.545; and a figure of `docs/NOTES.md`, the batched
 Philox fill's 18.4 of 206 cycles a path step.
+
+Added before a second mac-m4max night: (2026-12-24) how the six steps withdrawn on 2026-12-24 are
+run again, with one control step after them, and when the four other steps owed on that host may
+follow. The night has not started and no day is named for it.
+- Why the six are run again. For one reason: in each, a process that is not this project's had 10%
+  of a core or more in a snapshot of the step, which is what the host's rule in `BENCHMARKS.md`
+  withdraws a step for. The step record of 2026-12-24 names the process and its share. Their results
+  are no part of the reason: the six files of that night are kept, and no figure in them has been
+  read by me or by a script of this repository, and none is before this night's steps have ended and
+  its files are hashed. No step that ran on 2026-12-24 is run again for a row.
+- What runs, each once and in this order: `simd-asian252`, `simd-math-log-plain`,
+  `simd-math-log-lanes-1`, `simd-math-inverse-normal-novec`, `simd-asian252-scalar-vectorisers-off`,
+  `simd-barrier-onestep-scalar-vectorisers-off`, and then the control, `simd-math-philox-novec`. Each
+  has the command "The run" or "The builds" gives for it.
+- From what. The two builds of 2026-12-24, as the addition of 2026-12-23 says. Nothing is built. The
+  sha256 of each bench binary is compared with the one in the step record of 2026-12-24, and that of
+  each build's `aadp_results_stamp` with the one it has today, when the night's script starts and
+  again when the hold begins, before any step. If one differs, nothing runs and the six stay owed.
+- The control. It is the control of the linux-zen1 windows, taken for the same purpose and held to
+  what the addition of 2026-12-09 says of it: it ran on 2026-12-24, its row of record stays that
+  night's, no prediction or verdict is judged with its new figure, its two figures are given side by
+  side with nothing computed from them, and it is never owed. That addition's rules (1) to (5) for a
+  later window's record, files and pages hold for this night too. This night's record gives no
+  kernel, C library or microcode line, which were asked of linux-zen1 alone; each results file names
+  the system it ran on.
+- How many tries. This is each step's second run. The host's rule ("Reruns") gives a withdrawn step
+  one rerun and, if that fails too, one more in a later quiet hour. So a step withdrawn in this night
+  has one run left, in a night asked for separately, and none after that: it is then reported as not
+  measured, with the reason of each withdrawal, its rows absent from the pages and the verdicts that
+  need it not judged, as "What voids a step" says. That is stricter than the host's general rule,
+  which would publish such a figure with its mark, and this entry's rule is the one followed, being
+  specific to this run. A step that is not started is not a run.
+- The wait before a step. The system indexer is not paused, stopped or slowed, in this night as in the
+  last. Its work comes in bursts, so each step waits for a quiet stretch: the night's script takes a
+  record of the load and the busiest processes every 15 s, in the form of the step's own record, and
+  the step starts when 8 in a row would each pass the host's rule for a record before a step (no
+  process at 10% of a core or more, the kernel's own included, and the 1-minute load under 2), with
+  no keyboard or pointer input meanwhile. The last of the 8 is the step's record before it, and the
+  step starts at once. Every record of the wait is kept. This is the load gate the rule already has,
+  asked of the processes as well and for longer. It is asked before the step, from load and process
+  records alone. What withdraws a step once it has started does not change: one process at 10% in a
+  record during it or after it withdraws it, the indexer's too. A step whose wait does not end in
+  time is not started and stays owed, with the steps after it.
+- The start of the night is chosen as the addition of 2026-12-23 says, 20 snapshots in a row included,
+  with one difference: there is no other try in that night once the first step has started, there
+  being no build. The media-analysis daemons are held stopped for the steps and resumed after.
+  Nothing else is paused, frozen, closed or slowed.
+- The four other steps. `lw-worst`, `ql-speed-default`, `ql-speed-tuned-nolto` and `metal-timing` are
+  not this entry's. Each has one run left, after which its figure is published with its mark and no
+  verdict resting on it is counted. The addition of 2026-12-23 says that a night in which other
+  programs stay open is not the hour to spend it in. So they are not part of this night unless I ask
+  for them when it is set up, having closed those programs myself, and then each is started, in that
+  order, only if all of this holds, asked before its wait and again after it:
+  - the six, the control and those of the four before it have all run in this night, and none was
+    withdrawn, for any reason;
+  - no web browser is running, and no heavy job is on the machine's list of running ones (one that is
+    not on it shows as a busy process in the stretch below);
+  - there has been no keyboard or pointer input since the hold was taken, the machine is on mains
+    power and its lid is open;
+  - its quiet stretch, by the test above, has lasted as long as its own estimate and at least 5
+    minutes: 5 minutes for `lw-worst` (estimate 60 s) and `ql-speed-tuned-nolto` (190 s), 6 for
+    `ql-speed-default` (360 s) and 64 min 15 s for `metal-timing` (3,850 s);
+  - the time left covers its estimate, as for every step.
+  If one of these fails, the step is not started and keeps its run. `metal-timing` is asked for the
+  longest stretch because it has a record a minute for most of an hour, and one bad record in any of
+  them withdraws it: on 2026-11-26 it had 45, and 12 were bad. Once started, each of the four is held
+  to the host's rule as it stands, and that was its last run.
+- What the pages say afterwards. Each line, cell or sentence that reads a step of this night beside one
+  of 2026-12-24 says that the rows are of different windows, with both dates. On this host those are
+  the predictions that read log's `plain` or the inverse normal's `novec`, the kernel ratios of
+  `log-plain`, `log-lanes-1` and the inverse normal's `novec`, and the barrier's vectorisers-off row
+  over the first build's. The two Asian rows are both of this night if both run. RNG-4's 47 cycles
+  is judged on the `novec` row, with `plain`'s of 2026-12-24 beside it. No row of 8bb2116 comes back
+  in place of a step withdrawn again. What the pages do for the other rows of this entry they do for
+  these: a figure outside its band says so where it is read, and a met or missed row gives its figure,
+  its bar and the size of the difference in one unit. The judging script reads such a record of this
+  host without a change, and the program that writes the pages then asks only for the hand-kept rows
+  that change, as a trial with a made-up record showed.
+- What has been read. The step record and the process records of 2026-12-24; the summaries of both
+  hosts, and with them every figure of the 26 steps that ran there, which are published above. So
+  this addition is written knowing those results, and it changes no prediction, band, threshold,
+  estimate or rule for withdrawing a step. The predictions the six steps decide stand as written
+  before any step ran.
