@@ -6,12 +6,13 @@ with the diagnosis's added forms beside it (docs/REGISTERED-RUNS.md, 1, with its
     python3 -I scripts/simd_call_verdict.py [--write | --check] [--iteration <dir>]
         [--published <dir>] [--summary <file>]
 
-Defaults: the folder results/linux-zen1/iteration/, the published rows in results/linux-zen1/
-(simd-math-<kernel>-scalar-<stamp>.txt, one per kernel), and the summary
-simd-call-summary.txt in the folder, report sections in the results-file syntax. With neither
-option it prints the summary; --write writes it; --check recomputes it and exits 1 if the
-committed one differs in any byte, and passes with a line saying so when the folder holds no run
-and no summary yet. The folder holds exactly these, five timing runs of each, and nothing else:
+Defaults: the folder results/linux-zen1/iteration/, the published rows of 8bb2116 in
+results/linux-zen1/replaced/ (simd-math-<kernel>-scalar-<stamp>.txt, one per kernel; registered
+run 5's rows took their place on the pages), and the summary simd-call-summary.txt in the folder,
+report sections in the results-file syntax. With neither option it prints the summary; --write
+writes it; --check recomputes it and exits 1 if the committed one differs in any byte, and passes
+with a line saying so when the folder holds no run and no summary yet. The folder holds exactly
+these, five timing runs of each, and nothing else:
 simd-call-<kernel>-<form>-<UTC stamp>.txt for each of the four kernels in indirect, direct and
 scalar-inline, simd-call-inverse-normal-scalar-inline-sorted-<stamp>.txt,
 simd-call-exp-libm-<stamp>.txt and simd-call-reference-loop-<stamp>.txt; and the four counted
@@ -291,7 +292,7 @@ def main(argv):
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
     parser.add_argument("--iteration", type=pathlib.Path, default=ROOT / "results/linux-zen1/iteration")
-    parser.add_argument("--published", type=pathlib.Path, default=ROOT / "results/linux-zen1")
+    parser.add_argument("--published", type=pathlib.Path, default=ROOT / "results/linux-zen1/replaced")
     parser.add_argument("--summary", type=pathlib.Path)
     args = parser.parse_args(argv)
     target = args.summary or args.iteration / SUMMARY

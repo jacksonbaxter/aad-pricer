@@ -1613,3 +1613,143 @@ corrections to the first addition of this date. It has not started, and no day i
   run from this night's two builds, which are kept.
 - What has been read. No figure of any step. No prediction, threshold, estimate or rule for
   withdrawing a step changes.
+
+Added after the run: (2026-12-24) the run and its result, on both hosts, with six mac-m4max steps
+not measured. The figures are those of the run's two summaries,
+`results/linux-zen1/records/simd-rerun-summary.txt` and
+`results/mac-m4max/records/simd-rerun-summary.txt`, as they print them (four significant digits);
+the shares of a core are the step records'. An unsteady row's cv stands beside its figure.
+
+What ran, window by window:
+- linux-zen1, 2026-12-02, 11:49:24Z to 12:51:38Z: the 32 steps once each, 30 ran. Withdrawn:
+  `simd-math-philox-plain` (cpu5 2.8% busy) and `simd-math-xoshiro256pp-scalar` (2.7%).
+- linux-zen1, 2026-12-10: given up before its first step, as the first addition of 2026-12-23 says.
+  Nothing ran and there is no step record.
+- linux-zen1, 2026-12-23, 22:49:00Z to 22:49:13Z: the two steps owed and the control, none to a
+  results file, each withdrawn for its exit status, as the second addition of 2026-12-23 says.
+- linux-zen1, 2026-12-23, 22:57:26Z to 22:57:39Z: the same three, and all three ran.
+- mac-m4max, 2026-12-24, 10:52:04Z to 11:26:26Z: the two builds, then the 32 steps once each, 26 ran.
+  Every step ended before the night's hold was released, and no daemon held stopped was resumed in a
+  step. Withdrawn, each under the host's rule for a process that is not this project's at 10% of a
+  core or more: `simd-asian252` (a browser's helper, 19.8%, during it), `simd-math-log-plain` (the
+  system's service manager, 37.6%, before it), `simd-math-log-lanes-1` (the browser's helper, 12.3%,
+  after it), `simd-math-inverse-normal-novec` (the system's login process, 10.9%, after it),
+  `simd-asian252-scalar-vectorisers-off` (the system indexer, 154.1%, after it) and
+  `simd-barrier-onestep-scalar-vectorisers-off` (the indexer, 164.0%, before it). The largest such
+  share in a step that ran is 9.6%, by the night's process records, which are not in the repository.
+  The night's script had looked for a start on 2026-12-03,
+  2026-12-04 and 2026-12-08 and refused each before anything was built or run.
+The six stay owed and wait for a night asked for separately, from that night's two builds. No figure
+of a withdrawn step is given here or on a page, and none of its files is in this repository.
+
+The control. `simd-math-philox-novec` took 4.085e+06 ns a call (unsteady, cv 51.4%) and 2.399 cycles
+a byte on 2026-12-02, and 2.807e+06 ns (cv 0.2%) and 2.398 cycles a byte on 2026-12-23. Nothing is
+computed from the two. For the window of 22:49:00Z the difference between the two windows is not
+measured.
+
+The verdicts:
+- RNG-4, 47 cycles scalar. linux-zen1: missed, `novec` 50.73 cycles a value and `plain` 50.76, neither
+  loop vectorised and neither with a straight-line site. mac-m4max: not judged, because the `novec`
+  step was withdrawn. The verdict published there before, met at 25.3, was read from a row timed
+  through one indirect call a value.
+- RNG-4, the stretch, 9 cycles vector: missed on both, 59.25 at 4 lanes on linux-zen1 (unsteady, cv
+  8.2%) and 47.98 at 2 lanes on mac-m4max.
+- RNG-1, 3.6 cycles a byte: met on both. linux-zen1: `novec` 2.399 (unsteady, cv 51.4%) and `plain`
+  1.143 (unsteady, cv 5.1%), rows of different windows, of 2026-12-02 and 2026-12-23 (the summary's
+  table of the windows, `rerun_windows`). mac-m4max: 1.376 and 1.367.
+- RNG-2: missed on both, in cycles (0.4927 a byte on linux-zen1 and 0.3574 on mac-m4max, against
+  0.33) and in time.
+- MC-4: the lanes met on both; the scalar pricer as built missed on linux-zen1 and met on mac-m4max.
+- SIMD-2: met on both, every lane check of the files that stand.
+- SIMD-1 has no verdict. Its ratios are on `BENCHMARKS.md`; mac-m4max has none for the Asian, and for
+  the barrier only the one over the scalar as built.
+One verdict differs from the one published before: RNG-4's 47 cycles on mac-m4max, met before, is
+not judged now.
+
+The predictions, in their two groups, each counted by row as the summary counts it.
+
+Blind, linux-zen1, five rows: three met, two missed.
+- `philox-novec` above `philox-plain` by more than the band: missed. 2.399 against 1.143 is a
+  difference of 0.5238 of the larger, and the band, twice the larger cv, is 1.027, because the
+  `novec` row's repetitions spread by 51.4%. The rows are rows of different windows, of 2026-12-02 and
+  2026-12-23 (the summary's table of the windows, `rerun_windows`).
+- The second build's `simd-european` equal to the first's: missed. It was shorter, by 0.06695 of the
+  first, outside the band of 0.03.
+- The second build's `simd-asian252` longer by about 5% to 20%: met, longer by 0.09935.
+- The second build's `simd-barrier-onestep` longer by about 3% to 20%: met, longer by 0.05683.
+- RNG-1's verdict, not known beforehand: met.
+Blind, mac-m4max, ten rows: five met, one missed, four not judged.
+- `novec` below `indirect`: met for exp (14.58 against 19.19) and log (18.04 against 21.79); not judged
+  for the inverse normal, its `novec` withdrawn.
+- `plain` below `novec`: met for exp (8.837 against 14.58); not judged for log, its `plain` withdrawn.
+- `plain` equal to `novec`: met for the normal CDF (72.93 and 72.94) and for Philox (1.367 and 1.376);
+  not judged for the inverse normal.
+- The second build's `simd-european` equal to the first's: missed. It was longer, by 0.03539 of the
+  first; the gap over the larger, 0.03418, is outside the band of 0.03.
+- The second build's `simd-asian252` equal to the first's: not judged, both steps withdrawn.
+Not blind, linux-zen1:
+- The three forms of each kernel against the figures seen: all twelve rows inside 5%.
+- The unchanged rows: 33 inside their band, 5 outside, 10 with no band. Outside: the unfiltered
+  file's `inverse-normal-lanes-4` (0.03148, unsteady, cv 7.5%) and `philox-plain` (0.2927, unsteady,
+  cv 8.9%), the time of `exp-lanes-4` (0.1496, unsteady, cv 16.4%), whose cycles are inside, and the
+  time (-0.5299) and the cycles (0.05247) of `xoshiro256pp-scalar`, whose cv is 0.6%. Its clock,
+  3.583 GHz against 1.6, and its cycles together give that time: 1.05247 x 1.6 / 3.583 = 0.470 of the
+  one before, which is arithmetic and no cause for the cycles.
+- RNG-4 missed, as expected, and the compiler's record reads as registered on each of the ten loops
+  whose reading the entry states.
+- The kernel ratios, for which no range was registered, are among those of `BENCHMARKS.md`, SIMD-1.
+Not blind, mac-m4max:
+- `indirect` against the three published rows: all three inside 3%.
+- The unchanged rows: 30 inside, 6 outside, 9 with no figure to compare (withdrawn, or none published
+  before). Outside, all of them times: `simd-european.scalar` (-0.04848), and the per-kernel files'
+  `log-lanes-2` (0.03899), `philox-plain` (0.05585), `philox-lanes-1` (0.08292), `philox-lanes-2`
+  (0.05412) and `xoshiro256pp-scalar` (0.08235); the cycles of those five per-kernel rows are inside.
+- The compiler's record reads as registered on each of the ten loops whose reading the entry states.
+  RNG-1 met, as expected. RNG-4, expected met, not judged.
+
+What is not established. Why `xoshiro256pp-scalar` took 5.2% more cycles than the published row on
+linux-zen1: it is a row of the later window, whose kernel, C library, load and clock differ, and no step
+separates them. Why the scalar European is faster with the vectorisers off on linux-zen1 and slower on
+mac-m4max. Why the Philox rows of 2026-12-02 spread as they do in time while their cycles do not move.
+What the six withdrawn mac-m4max steps would have given. And the list above, under "What it will not
+establish".
+
+Two tables of the summaries were added after the run, on 2026-12-24, with the figures known. They
+change no rule, band, prediction or verdict of this entry. `rerun_margins` puts each figure that a
+target of `BENCHMARKS.md` is read against beside its bar in the bar's own unit, with the difference
+and the larger over the smaller, because MC-4's bar is in paths a second and RNG-2's in ns per 64
+bits where the bench gives the time of a call. `rerun_clocks` gives, for each per-kernel row whose
+code did not change, its cycles over the time of its measured calls in the published file and in the
+run's. A figure outside its band is also marked wherever a page reads it, whichever way it fell.
+
+The figures of the search made before this entry was committed, as "What was already known" promises.
+The table with sha256 `ebee36f9...` compares each prediction with what was already committed, and the one
+with sha256 `983f8556...` holds what was computed from earlier rows for it. Every row they read is
+8bb2116's, whose files of this bench are now in `results/<host>/replaced/`, or the diagnosis's
+(`results/linux-zen1/iteration/simd-call-summary.txt`). Cycles are a value, or a byte for Philox.
+
+| host | what was computed | from | figure |
+|---|---|---|---|
+| linux-zen1 | exp over `novec` | 42.2849 over 18.8599 | 2.242 |
+| linux-zen1 | log over `novec` | 52.0331 over 23.3783 (unsteady, cv 14.4%) | 2.226 |
+| linux-zen1 | inverse normal over `novec` | 50.7798 over 59.2450 (unsteady, cv 14.6%) | 0.857 |
+| linux-zen1 | normal CDF over `novec` | 123.6771 over 78.9174 | 1.567 |
+| linux-zen1 | exp over `plain` | 19.1543 over 18.8599 | 1.016 |
+| linux-zen1 | log over `plain` | 24.0800 over 23.3783 (unsteady, cv 14.4%) | 1.030 |
+| linux-zen1 | `simd-asian252`, a scalar path step | 3.41800e9 ns, 300,000 x 252 steps, 3,555,257 kHz | 160.7 cycles |
+| linux-zen1 | `simd-barrier-onestep`, a scalar path step | 8.17899e9 ns, 500,000 x 156 steps, 3,538,757 kHz | 371.1 cycles |
+| linux-zen1 | a Philox block as vectorised | 1.1404 (unsteady, cv 93%) x 16 bytes | 18.25 cycles |
+| linux-zen1 | a Philox block one at a time | 2.6573 (unsteady, cv 34%) x 16 bytes | 42.52 cycles |
+| linux-zen1 | the draw's added cost a path step, if an unvectorised block costs what one lane costs | the two above | 24.27 cycles |
+| linux-zen1 | the second build's `simd-asian252`, longer by | 24.27 over 160.7 | 15.1% |
+| linux-zen1 | the second build's `simd-barrier-onestep`, longer by | 24.27 over 371.1 | 6.5% |
+| linux-zen1 | RNG-4's `novec`, 5% either way | 50.7798 | 48.24 to 53.32 |
+| linux-zen1 | the inverse normal's indirect call | 56.2984 less 50.7798 | 5.52 |
+| linux-zen1 | the normal CDF's two forms | 126.9791 less 123.6771, over the first | 2.60% |
+| mac-m4max | RNG-1, under the target by | 3.6 less 1.3745 | 2.23 |
+
+The search also read, at 8bb2116: on linux-zen1 the scalar rows 44.74 (exp), 63.96 (log), 55.66
+(inverse normal) and 127.26 (normal CDF); on mac-m4max the scalar rows
+18.92 (exp), 25.31 (inverse normal) and 73.22 (normal CDF), and `exp-lanes-1` 16.13, `log-lanes-1`
+19.93, `philox-scalar` 1.375 and `philox-lanes-1` 1.545; and a figure of `docs/NOTES.md`, the batched
+Philox fill's 18.4 of 206 cycles a path step.

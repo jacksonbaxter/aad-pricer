@@ -109,7 +109,7 @@ WRITEUP.md,50,59.40,cell,results/linux-zen1/counters/branch-counts-summary.txt,b
 WRITEUP.md,50,30,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_predictions;aad4-asian12-avx2-price.remainder;low
 WRITEUP.md,50,90,cell,results/linux-zen1/counters/branch-counts-summary.txt,branch_counts_predictions;aad4-asian12-avx2-price.remainder;high
 WRITEUP.md,50,4,literal,,"lanes: the width the registration gives for that row's loop, docs/REGISTERED-RUNS.md entry 2, added after the run (""the compiler vectorised its loop 4 values wide"")"
-WRITEUP.md,50,93.1,literal,,"percent: the cv the registration gives for the earlier simd-math.philox-scalar row, docs/REGISTERED-RUNS.md entry 2, added after the run (""whose cv is 93.1%""); not recomputed: the kernel rows are being measured again"
+WRITEUP.md,50,93.1,literal,,"percent: the cv the registration gives for the earlier simd-math.philox-scalar row, docs/REGISTERED-RUNS.md entry 2, added after the run (""whose cv is 93.1%""); not recomputed: the row's file is in results/linux-zen1/replaced/, from which no figure is read"
 WRITEUP.md,50,71.07,literal,,"R with G at that row's fastest repetition, docs/REGISTERED-RUNS.md entry 2, added after the run (""R is 71.068""), to two places; not recomputed, as above"
 WRITEUP.md,50,30.00,literal,,"R with G at its slowest repetition, docs/REGISTERED-RUNS.md entry 2, added after the run (""R is 30.003""), to two places; not recomputed, as above"
 WRITEUP.md,54,252,field,results/linux-zen1/mc-asian252-20261117T075630Z.txt,mc-asian252;steps

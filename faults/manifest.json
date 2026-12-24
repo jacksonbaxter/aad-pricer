@@ -21208,8 +21208,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  const std::string what = kernel == \"philox\" ? \"the generator\" : \"the kernel\";",
-          "replace": "  const std::string what = kernel == \"philox\" ? \"the kernel\" : \"the kernel\";"
+          "find": "  const std::string what = generator ? \"the generator\" : \"the kernel\";",
+          "replace": "  const std::string what = generator ? \"the kernel\" : \"the kernel\";"
         }
       ],
       "preset": "release",
@@ -21246,8 +21246,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"}) +\n                      \" (\" + *line + \")\";",
-          "replace": "  std::string plain = \"plain \" + c->at(\"plain\") + \" \" + unit + run_marks(cv, {step + \"-plain\"});"
+          "find": "run_marks(runs, \"cycles\", {step + \"-plain\"}) + \" (\" + *line + \")\";",
+          "replace": "run_marks(runs, \"cycles\", {step + \"-plain\"});"
         }
       ],
       "preset": "release",
@@ -21322,8 +21322,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "  runs.reads[*record] =",
-          "replace": "  runs.reads[*record + \".unread\"] ="
+          "find": "    runs.reads[*record] =\n",
+          "replace": "    runs.reads[*record + \".unread\"] =\n"
         }
       ],
       "preset": "release",
@@ -22861,8 +22861,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + run_marks(cv, {step + \"-novec\"}) + \" (\" +",
-          "replace": "         \"): novec \" + c->at(\"novec\") + \" \" + unit + \" (\" +"
+          "find": "run_marks(runs, \"cycles\", {step + \"-novec\"}) +",
+          "replace": "std::string() +"
         }
       ],
       "preset": "release",
@@ -22880,8 +22880,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "unit + run_marks(cv, {step + \"-plain\"}) +",
-          "replace": "unit + std::string() +"
+          "find": "run_marks(runs, \"cycles\", {step + \"-plain\"}) + \" (\"",
+          "replace": "std::string() + \" (\""
         }
       ],
       "preset": "release",
@@ -22899,8 +22899,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "    return number ? words + run_marks(cv, {key, widest}) : words;",
-          "replace": "    return number ? words + run_marks(cv, {widest, key.substr(0, 0)}) : words;"
+          "find": "    return number ? words + run_marks(runs, \"time\", {key, widest}) : words;",
+          "replace": "    return number ? words + run_marks(runs, \"time\", {widest, key.substr(0, 0)}) : words;"
         }
       ],
       "preset": "release",
@@ -22918,8 +22918,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "      part += built + run_marks(cv, {scalar, widest});\n      part += \" alone (the second build's",
-          "replace": "      part += built + run_marks(cv, {widest});\n      part += \" alone (the second build's"
+          "find": "      part += built + run_marks(runs, \"time\", {scalar, widest});\n      part += \" alone (the second build's",
+          "replace": "      part += built + run_marks(runs, \"time\", {widest});\n      part += \" alone (the second build's"
         }
       ],
       "preset": "release",
@@ -23167,8 +23167,8 @@
       "edits": [
         {
           "file": "src/results/docs.cpp",
-          "find": "         *novec + \"), \" + plain + (apart->empty() ? \"\" : \", \" + *apart);",
-          "replace": "         *novec + \"), \" + plain;"
+          "find": "\"), \" + plain + (apart->empty() ? \"\" : \", \" + *apart);",
+          "replace": "\"), \" + plain;"
         }
       ],
       "preset": "release",
@@ -23235,19 +23235,19 @@
       "id": "check-results-docs-unsteady-hand-mark",
       "kind": "check",
       "covers": "scripts/check.sh results-docs: a marked row of results/unsteady-sentences.csv stands on BENCHMARKS.md",
-      "bug": "SIMD-1's Measured line loses the mark of the unsteady exp-scalar row, so the page gives a figure of that row unmarked.",
+      "bug": "SIMD-1's Measured line loses the mark of the unsteady inverse-normal-lanes-4 row, so the page gives a figure of that row unmarked.",
       "edits": [
         {
           "file": "BENCHMARKS.md",
-          "find": "`exp` 2.53 (unsteady, cv 13.8%), `log` 2.74",
-          "replace": "`exp` 2.53, `log` 2.74"
+          "find": "inverse normal 0.8208 (unsteady, cv 7.5%)",
+          "replace": "inverse normal 0.8208"
         }
       ],
       "preset": "release",
       "targets": [],
       "command": ["scripts/check.sh", "--only", "results-docs"],
       "detect": "test",
-      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.exp-scalar of results/linux-zen1/simd-math-20261117T103815Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.inverse-normal-lanes-4 of results/linux-zen1/simd-math-20261202T123227Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
       "timeout_s": 900,
       "baseline_exit": 3,
       "mutated_exit": 1,
@@ -25240,8 +25240,8 @@
       "edits": [
         {
           "file": "scripts/simd_rerun_verdict.py",
-          "find": "            if not STEP_TIME.fullmatch(value) or not low <= value <= high:",
-          "replace": "            if not STEP_TIME.fullmatch(value):"
+          "find": "            if not low <= value <= high:",
+          "replace": "            if value is None:"
         }
       ],
       "preset": "release",
@@ -25254,6 +25254,31 @@
       ],
       "detect": "test",
       "reason": "FAILED: refused, later window: a date that is not its steps'",
+      "timeout_s": 120,
+      "mutated_exit": 1
+    },
+    {
+      "id": "simd-rerun-verdict-window-no-date",
+      "kind": "check",
+      "covers": "a window's time that no calendar has is refused with exit 2",
+      "bug": "An impossible date ends the script with a traceback, or passes.",
+      "edits": [
+        {
+          "file": "scripts/simd_rerun_verdict.py",
+          "find": " or real_time(value, HEADER_FORM) is None:",
+          "replace": ":"
+        }
+      ],
+      "preset": "release",
+      "targets": [],
+      "command": [
+        "python3",
+        "-I",
+        "tests/simd/simd_rerun_verdict_test.py",
+        "{build}/simd-rerun-verdict-fault"
+      ],
+      "detect": "test",
+      "reason": "FAILED: refused, later window: a start on no day of the calendar",
       "timeout_s": 120,
       "mutated_exit": 1
     },
@@ -25567,6 +25592,30 @@
           "file": "src/results/docs.cpp",
           "find": "at->size() != low.size() || *at < low || *at > high",
           "replace": "at->size() != low.size()"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunWindows.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunWindows\\.RefusesAWindowWhoseTimesAreNotItsSteps(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "windows-no-date",
+      "kind": "check",
+      "covers": "a window's time that no calendar has is refused",
+      "bug": "A record may start on a day that does not exist.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "return day.ok() && field(11, 2) < 24",
+          "replace": "return field(11, 2) < 24"
         }
       ],
       "preset": "release",
@@ -26107,6 +26156,126 @@
       ],
       "detect": "test",
       "reason": "^\\[  FAILED  \\] Writeup\\.AMissedRowOnFilesOfTwoWindowsSaysSoInItsCell(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "stated-quote-cut-unrefused",
+      "kind": "check",
+      "covers": "a quote of results/stated.csv is not cut off before the size or the bar its sentence goes on to give",
+      "bug": "A quote that stops before the size of a miss is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (const std::string rest = cut_from(quote, on); !rest.empty()) {",
+          "replace": "    if (const std::string rest = cut_from(quote, on); rest.size() > quote.size() + 4096) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Verdicts.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Verdicts\\.RefusesAQuoteCutOffBeforeItsSizeOrItsBar(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run5-margin-quote-unsized",
+      "kind": "check",
+      "covers": "the quotes of a row on a file of registered run 5 give its figure, its bar and how many times",
+      "bug": "A quote that leaves out the figure of the summary's margin is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "      if (quoted != stated.end() && std::ranges::find(said, c->find(cell)->second) == said.end()) {",
+          "replace": "      if (quoted == stated.end() && std::ranges::find(said, c->find(cell)->second) == said.end()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunSummary.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AMarginStandsBesideItsRowAndItsQuotesGiveTheFigureTheBarAndTheSize(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run5-outside-band-unmarked",
+      "kind": "check",
+      "covers": "a row of registered run 5 outside its band says so after its name and beside its figure",
+      "bug": "No figure is read as outside its band.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "    if (c->at(\"result\") == \"outside\") {",
+          "replace": "    if (c->at(\"result\") == \"far-outside\") {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunSummary.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AFigureOutsideItsBandIsMarkedWhereItIsRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run5-outside-band-line-unsaid",
+      "kind": "check",
+      "covers": "a line whose figure is read from a row outside its band says so",
+      "bug": "Such a line of BENCHMARKS.md says nothing of the band.",
+      "edits": [
+        {
+          "file": "src/results/writeup.cpp",
+          "find": "      if (!said || !line.contains(\"band of \" + out->band)) {",
+          "replace": "      if (!said && line.empty()) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunSummary.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.AFigureOutsideItsBandIsMarkedWhereItIsRead(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
+      "id": "run5-clock-time-unheld",
+      "kind": "check",
+      "covers": "the clock and the cycles beside a time outside its band give that time",
+      "bug": "A summary whose clocks do not give the time's difference is taken.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 0.001)) {",
+          "replace": "  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 1000)) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=RunSummary.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] RunSummary\\.ATimeOutsideItsBandStandsWithTheClockAndTheCyclesThatGiveIt(?:/\\d+)?(?: \\(|, where |$)",
       "timeout_s": 300
     }
   ]

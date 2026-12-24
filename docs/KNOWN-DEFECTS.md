@@ -62,9 +62,15 @@ switched off; `plain`, the same loop as the compiler makes it; and `indirect`. R
 one commit, its predictions registered first; registered run 1 ran on `linux-zen1` only. Its
 runs show the compiler vectorising the plain loop for exp and log on `linux-zen1` (`direct`,
 19.15 and 24.08 cycles a value, against 42.28 and 52.03 for `scalar-inline`), so the corrected
-bench times both `novec` and `plain`. A machine's rows of 8bb2116 stay its published rows of
-the binary until its rows of registered run 5 are in, each with a generated note that says so
-(`results/remeasure-notes.csv`); `results/retired-names.csv` names the rows that take their place.
+bench times both `novec` and `plain`. `results/retired-names.csv` names the rows that take the place
+of the old ones.
+
+*Corrected and measured, 2026-12-24:* registered run 5's rows are in on both machines, and the files
+of 8bb2116 are in `results/<host>/replaced/`, from which no page takes a figure. On `linux-zen1`
+every scalar form of every kernel stands; RNG-4's 47 cycles stays missed there, on a row with no call
+a value. On `mac-m4max` six of the run's 32 steps were withdrawn, `simd-math-inverse-normal-novec`
+among them, so RNG-4's 47 cycles, met there on the old row, is not judged until that step has run
+(`docs/REGISTERED-RUNS.md`, entry 5, the addition of 2026-12-24).
 
 ### The hand-versus-tape check applies a wider bound than its header states
 
@@ -568,9 +574,8 @@ stamping code pinned at a commit other than the measured one and the file change
 registered run. What differs from the measured commit:
 
 - `bench/simd_bench.cpp`, 4e27cdd: the corrected SIMD bench of the first entry above, a change
-  of code. Its row is `remeasure-pending`: measured at 8bb2116 and measured again under
-  registered run 5, with the machines whose published rows are still of the earlier file
-  named, both until their new rows are in.
+  of code. Registered run 5 measured it again on both machines, so its row is measured
+  at that run's commit, 8425f76, and no longer at 8bb2116.
 - `src/results/provenance.cpp` and `.hpp`, b030916: the git commands `read_provenance` starts run
   without the repository-location variables a hook can set. It runs outside every timed region
   and reads the same commit and tree state.

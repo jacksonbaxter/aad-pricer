@@ -1205,6 +1205,37 @@ TEST(Verdicts, RefusesVerdictsSwappedBetweenConditions) {
       << both.error();
 }
 
+// A quote cut off before the size or the bar its sentence goes on to give is refused, whether the
+// rest begins with a comma, a space or "is"; one that ends where its clause does, or before "by
+// test", stands.
+TEST(Verdicts, RefusesAQuoteCutOffBeforeItsSizeOrItsBar) {
+  const auto with = [](std::string_view line, std::string_view quoted) {
+    DocsInputs in = two_conditions();
+    in.benchmarks = swapped(in.benchmarks, "1.15 on two threads, missed", line);
+    quote(in, "MEM-5,linux-zen1,two threads", quoted);
+    return render_docs(in);
+  };
+  constexpr std::string_view kQuote = "1.15 on two threads, missed";
+  for (const std::string_view rest :
+       {" by 0.06", ", by 0.06", ", against 1.09", " against 1.09", " over 1.09"}) {
+    const auto docs = with(std::string(kQuote) + std::string(rest), kQuote);
+    ASSERT_FALSE(docs.has_value()) << rest;
+    EXPECT_TRUE(has(docs.error(), "results/stated.csv: MEM-5 on linux-zen1 (two threads): \"" +
+                                      std::string(kQuote) + "\" stops before \"" +
+                                      std::string(rest)))
+        << docs.error();
+    const std::string whole = std::string(kQuote) + std::string(rest);
+    const auto stands = with(whole, whole);
+    EXPECT_TRUE(stands.has_value()) << stands.error();
+  }
+  const auto bar = with("on two threads, missed: 1.15, where the bar is 1.09",
+                        "on two threads, missed: 1.15, where the bar");
+  ASSERT_FALSE(bar.has_value());
+  EXPECT_TRUE(has(bar.error(), "stops before \" is 1.09")) << bar.error();
+  const auto tested = with(std::string(kQuote) + ", by test", kQuote);
+  EXPECT_TRUE(tested.has_value()) << tested.error();
+}
+
 // A row beside the two, with a verdict the line states for another condition.
 TEST(Verdicts, RefusesARowNoWordsOfItsLineState) {
   DocsInputs in = two_conditions();
@@ -3065,8 +3096,12 @@ TEST(Remeasure, APlacedHostsEarlierFilesAreInReplacedAndItsPageSaysSo) {
   const std::string& page = docs->results_md;
   EXPECT_TRUE(has(page,
                   "\nThe rows of `bench/simd_bench.cpp` at `0123456` on this host were measured "
-                  "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), and "
-                  "this host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
+                  "again under registered run [5. Again](docs/REGISTERED-RUNS.md#5-again), because "
+                  "the bench at the earlier commit timed each math kernel's scalar side through a "
+                  "function pointer, one call a value, and registered run 1 of the same page, on "
+                  "`linux-zen1`, found that removing the call moves `exp`, `log` and the inverse "
+                  "normal by more than twice their spread. "
+                  "This host's files of `5e5e5e5` stand in their place in the tables here. The 1 "
                   "earlier file is in [`results/linux-zen1/replaced/`](results/linux-zen1/"
                   "replaced/). The table of runs counts it in its run as replaced and takes that "
                   "run's first and last start from it with this host's other files, and the "
@@ -3847,7 +3882,12 @@ constexpr std::string_view kLoopSites =
     "row inverse-normal-plain.2 g inverse_normal.hpp:52\nrow philox-novec.1 h philox.hpp:7\n"
     "row philox-plain.0 none none\n";
 
-std::string loop_tables(std::string_view lines = kLoopLines, std::string_view sites = kLoopSites) {
+constexpr std::string_view kPricerLines =
+    "row as-built.loop-1 f draws.hpp:39 4\nrow as-built.loop-2 g runner.hpp:103 4\n"
+    "row vectorisers-off.none none none 0\n";
+
+std::string loop_tables(std::string_view lines = kLoopLines, std::string_view sites = kLoopSites,
+                        std::string_view pricer = kPricerLines) {
   return record_table("rerun_record_status", "column file text none\ncolumn status text none\n",
                       "row record simd-vectorisation-1.txt used\n") +
          record_table("rerun_record",
@@ -3855,7 +3895,11 @@ std::string loop_tables(std::string_view lines = kLoopLines, std::string_view si
                       "column inlined text none\ncolumn out_of_line text none\n",
                       lines) +
          record_table("rerun_record_slp",
-                      "column function text none\ncolumn source_line text none\n", sites);
+                      "column function text none\ncolumn source_line text none\n", sites) +
+         record_table("rerun_record_pricer",
+                      "column function text none\ncolumn source_line text none\n"
+                      "column width text none\n",
+                      pricer);
 }
 
 std::string summary_text(std::string_view verdict, std::string_view label = "linux-zen1",
@@ -4169,15 +4213,25 @@ TEST(RunSummary, TheJudgedRowGivesItsLoopsLinesOfTheLinkedRecord) {
       docs->inventory, "registered run 5's figures, copied from each host's summary",
       &InventoryRow::kind);
   ASSERT_NE(copied, docs->inventory.end());
-  EXPECT_EQ(copied->numbers, count_numbers(page.substr(from, page.find(" |\n", from) - from)));
+  // Beside them, the loops' lines after the rows' names in the table.
+  std::size_t in_table = 0;
+  for (const std::string_view row : {"novec, ", "plain, "}) {
+    const std::string name = "| simd-math.inverse-normal-" + std::string(row);
+    ASSERT_TRUE(has(page, name)) << page;
+    const std::size_t at = page.find(name) + name.size();
+    in_table += count_numbers(page.substr(at, page.find(" |", at) - at));
+  }
+  EXPECT_EQ(copied->numbers,
+            count_numbers(page.substr(from, page.find(" |\n", from) - from)) + in_table);
   EXPECT_TRUE(copied->by.contains("this tool recomputes none of them")) << copied->by;
   EXPECT_TRUE(has(page,
                   "the figures and verdicts of a host's summary of registered run 5, which it "
                   "takes as written"))
       << page;
   EXPECT_TRUE(has(docs->results_md, "[simd-vectorisation-1.txt](" + std::string(kLoopRecord) +
-                                        "), for the lines of RNG-4's and RNG-1's loops beside "
-                                        "their judged rows, as the summary copies them"))
+                                        "), for the lines of the timed loops and of the scalar "
+                                        "pricer beside the run's rows, as the summary copies "
+                                        "them"))
       << docs->results_md;
   const auto part = render_docs(
       with_loops(loop_tables(swapped(std::string(kLoopLines), "inverse-normal-plain yes 4 no",
@@ -4430,12 +4484,211 @@ TEST(RunSummary, SimdOnesPricingRatioFollowsWhetherThePagePublishesTheSecondBuil
                           "published");
 }
 
-// --- BENCHMARKS.md's figures of registered run 5 (results/benchmarks-figures.csv) ---
-
 // The number of the first line of `text` that holds `part`, from 1.
 std::size_t line_number(std::string_view text, std::string_view part) {
   return static_cast<std::size_t>(std::ranges::count(text.substr(0, text.find(part)), '\n')) + 1;
 }
+
+// A summary's tables of the unchanged rows and of the margins: the widest lanes' cycles outside
+// their band, or not, and its stretch against 9.
+std::string margin_tables(std::string_view result = "outside", std::string_view side = "missed") {
+  return record_table("rerun_unchanged",
+                      "column figure text none\ncolumn difference text none\n"
+                      "column band text none\ncolumn result text none\n",
+                      "row simd-math-inverse-normal-lanes-4.cycles cycles -0.0512 0.03 " +
+                          std::string(result) + "\n") +
+         record_table("rerun_margins",
+                      "column unit text none\ncolumn measured text none\ncolumn bar text none\n"
+                      "column side text none\ncolumn gap text none\ncolumn times text none\n"
+                      "column row text none\ncolumn file text none\n",
+                      "row RNG-4.stretch cycles/value 59.2 9 " + std::string(side) +
+                          " 50.2 6.58 simd-math-inverse-normal-lanes-4.cycles " +
+                          std::string(kLanes) + "\n");
+}
+
+constexpr std::string_view kStretchSaid =
+    "the stretch, missed by 6.58 times, 59.2 cycles against 9";
+constexpr std::string_view kBandSaid =
+    ", its cycles a fraction 0.0512 below those published before, outside the band of 0.03";
+
+// summary_inputs() with margin_tables(), RNG-4's stretch stated as `said` and quoted as `quoted`,
+// 59.2 read from the margins, and `rows` more of results/benchmarks-figures.csv.
+DocsInputs margin_inputs(std::string_view said, std::string_view quoted, std::string_view rows,
+                         const std::string& tables = margin_tables()) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.benchmarks = swapped(in.benchmarks, "the stretch, missed", said);
+  quote(in, "RNG-4,linux-zen1,stretch", quoted);
+  in.run_records[std::string(kSummary)] =
+      summary_text("missed", "linux-zen1", testing::kCommit, tables);
+  in.figure_files[std::string(kSummary)] = in.run_records[std::string(kSummary)];
+  literal_figures(in, "47 scalar, missed", {"6.58", "9", "0.0512", "0.03", "0.58"});
+  const std::string csv = in.benchmarks_figures.value_or("");
+  // A literal of a number the line does not give is refused: keep those it gives.
+  std::string kept;
+  for (std::size_t at = 0; at < csv.size();) {
+    const std::size_t end = csv.find('\n', at) + 1;
+    const std::string row = csv.substr(at, end - at);
+    const bool unsaid = (row.contains(",0.0512,literal") && !said.contains("0.0512")) ||
+                        (row.contains(",0.03,literal") && !said.contains("0.03")) ||
+                        (row.contains(",0.58,literal") && !said.contains(" 0.58")) ||
+                        (row.contains(",9,literal") && !said.contains("against 9"));
+    kept += unsaid ? "" : row;
+    at = end;
+  }
+  const std::string line = std::to_string(line_number(in.benchmarks, "47 scalar, missed"));
+  kept += "BENCHMARKS.md," + line + ",59.2,cell," + std::string(kSummary) +
+          ",rerun_margins;RNG-4.stretch;measured\n";
+  std::string more(rows);
+  for (std::size_t at = more.find("<line>"); at != std::string::npos; at = more.find("<line>")) {
+    more.replace(at, 6, line);
+  }
+  in.benchmarks_figures = kept + more;
+  return in;
+}
+
+const std::string kBandRow = "BENCHMARKS.md,<line>,0.0512,cell," + std::string(kSummary) +
+                             ",rerun_unchanged;simd-math-inverse-normal-lanes-4.cycles;"
+                             "difference\n";
+
+// A row of the summary's margins stands beside the verdict row of its target and condition, its
+// figure and bar in one unit with the size; the row's quotes give all three, and its word is the
+// margin's side.
+TEST(RunSummary, AMarginStandsBesideItsRowAndItsQuotesGiveTheFigureTheBarAndTheSize) {
+  const std::string said = std::string(kStretchSaid) + std::string(kBandSaid);
+  const auto docs = render_docs(margin_inputs(said, kStretchSaid, kBandRow));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "registered run 5's summary ([simd-rerun-summary.txt](" + std::string(kSummary) +
+                      ")): 59.2 cycles/value against the bar's 9, missed by 50.2, 6.58 times "
+                      "(simd-math-inverse-normal-lanes-4 outside its band: its cycles a fraction "
+                      "0.0512 below those published before, the band 0.03) |\n"))
+      << docs->results_md;
+  // A quote that leaves the size out, though its sentence gives it.
+  const std::string_view unsized_quote = "the stretch, missed by 6.58 times";
+  expect_refused(margin_inputs(said, unsized_quote, kBandRow),
+                 "rerun_margins, RNG-4.stretch: its measured, 59.2, is in no quote of the row in "
+                 "results/stated.csv");
+  expect_refused(margin_inputs(said, kStretchSaid, kBandRow, margin_tables("outside", "met")),
+                 "rerun_margins, RNG-4.stretch: its side is met, and its row says missed");
+}
+
+// A row whose code did not change and whose figure fell outside its band says so after its name
+// and on the line of BENCHMARKS.md that reads it, with the difference, its direction and the band,
+// whichever way it fell; a row inside its band says nothing.
+TEST(RunSummary, AFigureOutsideItsBandIsMarkedWhereItIsRead) {
+  const std::string said = std::string(kStretchSaid) + std::string(kBandSaid);
+  const auto docs = render_docs(margin_inputs(said, kStretchSaid, kBandRow));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "| simd-math.inverse-normal-lanes-4, outside its band: its cycles a fraction "
+                  "0.0512 below those published before, the band 0.03 |"))
+      << docs->results_md;
+  const std::string why =
+      "59.2 reads simd-math-inverse-normal-lanes-4.cycles, which is 0.0512 below the figure "
+      "published before, outside its band of 0.03, and line ";
+  expect_refused(margin_inputs(kStretchSaid, kStretchSaid, ""), why);
+  // Said the wrong way round, or as a literal that no check reads.
+  const std::string above = swapped(said, "0.0512 below", "0.0512 above");
+  expect_refused(margin_inputs(above, kStretchSaid, kBandRow), why);
+  expect_refused(margin_inputs(said, kStretchSaid, ""), why);
+  const auto inside =
+      render_docs(margin_inputs(kStretchSaid, kStretchSaid, "", margin_tables("inside")));
+  ASSERT_TRUE(inside.has_value()) << inside.error();
+  EXPECT_FALSE(has(inside->results_md, "outside its band: its")) << inside->results_md;
+}
+
+// A per-kernel row's time outside its band stands with its clocks and its cycles, which give it; a
+// summary whose clocks do not give the difference it states is refused.
+TEST(RunSummary, ATimeOutsideItsBandStandsWithTheClockAndTheCyclesThatGiveIt) {
+  const std::string said = std::string(kStretchSaid) + std::string(kBandSaid);
+  const auto with_time = [&said](const std::string& difference) {
+    std::string tables = margin_tables();
+    const std::string cycles = "row simd-math-inverse-normal-lanes-4.cycles ";
+    tables.insert(tables.find(cycles), "row simd-math-inverse-normal-lanes-4.time time " +
+                                           difference + " 0.03 outside\n");
+    tables += record_table("rerun_clocks", "column published text GHz\ncolumn new text GHz\n",
+                           "row simd-math-inverse-normal-lanes-4 1.6 3.583\n");
+    return margin_inputs(said, kStretchSaid, kBandRow, tables);
+  };
+  const auto docs = render_docs(with_time("-0.5763"));
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "its time a fraction 0.5763 below the one published before, the band 0.03, which "
+                  "its clock (3.583 against 1.6 GHz) and its cycles together give: 0.9488 x 1.6 / "
+                  "3.583 = 0.424 of the time before"))
+      << docs->results_md;
+  expect_refused(with_time("-0.5299"),
+                 "rerun_clocks, simd-math-inverse-normal-lanes-4: its clocks and its cycles do not "
+                 "give its time's difference, -0.5299");
+}
+
+// Each row named by a scalar form stands with its loop's line of the compiler's record, and a
+// pricing row as built with the pricer's; a summary that names a record without such a line is
+// refused.
+TEST(RunSummary, EveryScalarFormRowStandsWithItsLineOfTheRecord) {
+  DocsInputs in = summary_inputs("missed", run_files({kNovec, kPlain}));
+  in.files.push_back(
+      corrected_file("p1.txt", kOld, {"simd-european.scalar", "simd-european.lanes-1"}));
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  const std::string& page = docs->results_md;
+  EXPECT_TRUE(
+      has(page,
+          "| simd-math.inverse-normal-novec, its loop not vectorised, the kernel not wholly "
+          "inlined: `aadp::math::inverse_normal_detail::SelectForm` called out of line, no "
+          "straight-line site |"))
+      << page;
+  EXPECT_TRUE(has(page,
+                  "| simd-european.scalar, as built; the pricer's unit has loops vectorised: `f` "
+                  "at `draws.hpp:39` 4 wide, `g` at `runner.hpp:103` 4 wide |"))
+      << page;
+  EXPECT_TRUE(has(page, "| simd-european.lanes-1 |")) << page;
+  EXPECT_TRUE(has(page,
+                  "stands with its loop's line of the compiler's record of the first build "
+                  "([simd-vectorisation-1.txt](" +
+                      std::string(kLoopRecord) + "))"))
+      << page;
+  const auto with_pricer = [&in](std::string_view pricer) {
+    DocsInputs other = in;
+    other.run_records[std::string(kSummary)] =
+        summary_text("missed", "linux-zen1", testing::kCommit, "", "", "48.3",
+                     loop_tables(kLoopLines, kLoopSites, pricer));
+    return other;
+  };
+  const auto none = render_docs(with_pricer("row as-built.none none none 0\n"));
+  ASSERT_TRUE(none.has_value()) << none.error();
+  EXPECT_TRUE(has(none->results_md,
+                  "| simd-european.scalar, as built; the pricer's unit has no vectorised loop |"))
+      << none->results_md;
+  expect_refused(with_pricer("row vectorisers-off.none none none 0\n"),
+                 std::string(kSummary) +
+                     ": p1.txt, row simd-european.scalar: no row as-built.<loop> in "
+                     "rerun_record_pricer");
+  DocsInputs unlined = in;
+  unlined.files.push_back(
+      corrected_file("simd-math-exp-novec-20260102T030407Z.txt", kOld, {"simd-math.exp-novec"}));
+  expect_refused(unlined, "row simd-math.exp-novec: ");
+}
+
+// A target judged on one condition of a host and waiting on another stands under both counts, and
+// both the README's line and the page's say so.
+TEST(RunSummary, ATargetCountedAndWaitingIsSaidToBeUnderBoth) {
+  DocsInputs in = summary_inputs("not-judged-withdrawn", run_files({kPlain}), "waiting");
+  in.files.erase(std::ranges::find(in.files, std::string(kNovec), &DocsFile::name));
+  in.run_records["results/linux-zen1/records/simd-rerun-steps-1.txt"] = run_step_record(
+      "row simd-math-inverse-normal-novec withdrawn cpu5-busy\n"
+      "row simd-math-inverse-normal-plain ran none\nrow simd-math-inverse-normal-lanes-4 ran "
+      "none\n");
+  const auto docs = render_docs(in);
+  ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(
+      has(docs->counts, "1 waiting, 1 of which is also counted as missed, on another condition"))
+      << docs->counts;
+  EXPECT_TRUE(has(docs->results_md, " Also counted above, on another condition: RNG-4 as missed."))
+      << docs->results_md;
+}
+
+// --- BENCHMARKS.md's figures of registered run 5 (results/benchmarks-figures.csv) ---
 
 // summary_inputs() with a figure of the run on RNG-4's line, the summary among the files a figure
 // may read, and `rows` (each "<line>" the line's number) as results/benchmarks-figures.csv.
@@ -5274,11 +5527,18 @@ TEST(RunSummary, SimdOnesRatiosCarryTheMarksOfTheUnsteadyRowsTheyRead) {
       "row simd-math.exp-plain m.txt 1 0.01 no none none none yes none\n"
       "row simd-math.exp-lanes-1 m.txt 1 0.01 no none none none yes none\n"
       "row simd-math.exp-lanes-4 m.txt 1 0.01 no none none none yes none\n";
-  in.run_records[std::string(kSummary)] =
-      summary_text("missed", "linux-zen1", testing::kCommit,
-                   std::string(kSimd1Tables) + record_table("rerun_rows", kRerunRowsColumns, rows));
+  in.run_records[std::string(kSummary)] = summary_text(
+      "missed", "linux-zen1", testing::kCommit,
+      std::string(kSimd1Tables) + record_table("rerun_rows", kRerunRowsColumns, rows), "", "48.3",
+      loop_tables(
+          std::string(kLoopLines) + "row exp-novec no 1 yes none\nrow exp-plain no 1 yes none\n",
+          std::string(kLoopSites) + "row exp-novec.0 none none\nrow exp-plain.0 none none\n"));
   const auto docs = render_docs(in);
   ASSERT_TRUE(docs.has_value()) << docs.error();
+  EXPECT_TRUE(has(docs->results_md,
+                  "The 5% line was set after the rows of the earlier runs were seen, 0 of these, "
+                  "and before registered run 5, whose entry holds it, measured the other 3. "))
+      << docs->results_md;
   EXPECT_TRUE(has(docs->results_md,
                   "each over the widest lanes: exp: novec 2.1 (simd-math.exp-novec unsteady, cv "
                   "7.0%), plain not given (the plain loop is not vectorised), one lane 1.2; "))
@@ -5472,12 +5732,15 @@ TEST(RunWindows, AStepOfALaterWindowStandsAndSaysWhichWindowsItIsReadWith) {
   EXPECT_FALSE(has(page, "its rows are absent from these pages")) << page;
   EXPECT_TRUE(has(page, "`g` at `inverse_normal.hpp:52`), " + std::string(kApart) + " |\n"))
       << page;
+  // After the row's line of the compiler's record.
   const std::string beside =
-      ", in the summary's table of the windows (`rerun_windows`" + std::string(kColumns) + ": `";
+      "; in the summary's table of the windows (`rerun_windows`" + std::string(kColumns) + ": `";
+  EXPECT_TRUE(has(page, "| simd-math.inverse-normal-plain, its loop vectorised 4 wide, ")) << page;
   EXPECT_TRUE(
-      has(page, "| simd-math.inverse-normal-plain" + beside + std::string(kPlainLine) + "` | "))
+      has(page, "`g` at `inverse_normal.hpp:52`" + beside + std::string(kPlainLine) + "` | "))
       << page;
-  EXPECT_TRUE(has(page, "| simd-math.philox-novec" + beside + std::string(kControlLine) + "` | "))
+  EXPECT_TRUE(has(page, "| simd-math.philox-novec, its loop not vectorised, ")) << page;
+  EXPECT_TRUE(has(page, "`h` at `philox.hpp:7`" + beside + std::string(kControlLine) + "` | "))
       << page;
   EXPECT_FALSE(has(page, "whose rows are not on this page")) << page;
   // The control's figure, 5210.5, is counted with what is copied from the summary.
@@ -5676,6 +5939,12 @@ TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
       ": it does not give the UTC times its window started at and ended at";
   expect_refused(with(kSteps2, "started_at: 2026-01-05T10:00:00Z", "started_at: later"),
                  at + no_times);
+  for (const std::string_view start :
+       {"2026-13-45T10:00:00Z", "2026-02-29T10:00:00Z", "2026-01-05T24:00:00Z",
+        "2026-01-05T10:60:00Z", "2026-01-05T10:00:60Z"}) {
+    expect_refused(with(kSteps2, "2026-01-05T10:00:00Z\nended_at: 2026-01-05T10:30:00Z", start),
+                   at + no_times);
+  }
   expect_refused(with(kSteps2, "ended_at: 2026-01-05T10:30:00Z", "ended_at: later"), at + no_times);
   expect_refused(with(kSteps1, "ended_at: 2026-01-02T04:00:00Z", "ended_at: later"),
                  std::string(kSteps1) + no_times);

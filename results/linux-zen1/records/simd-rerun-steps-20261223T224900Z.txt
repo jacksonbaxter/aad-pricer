@@ -1,0 +1,47 @@
+aadp-results 1
+record: simd-rerun-steps-named 1
+host_label: linux-zen1
+commit: 8425f761581ad890b0cde61df93815739367c316
+binary: build/release-avx2/bin/aadp_bench_simd
+binary_sha256_before: 02f246e62e5d3538ae00e9ea239fb9a3b8cbc9a3037e228dbfd58dc3dc29768a
+binary_sha256_after: 02f246e62e5d3538ae00e9ea239fb9a3b8cbc9a3037e228dbfd58dc3dc29768a
+second_binary: build/release-avx2-vectorisers-off/bin/aadp_bench_simd
+second_binary_sha256_before: e17095ed679a62222a7e04a321ef28acb96aa5f2773a7e65e8b73b96429d3340
+second_binary_sha256_after: e17095ed679a62222a7e04a321ef28acb96aa5f2773a7e65e8b73b96429d3340
+started_at: 2026-12-23T22:49:00Z
+ended_at: 2026-12-23T22:49:13Z
+steps: 3
+measured_cpu: 4
+sibling_cpu: 5
+withdrawal_rule: sibling busy share above 0.02 in the step
+kernel_start: 6.12.122+deb13-amd64
+kernel_end: 6.12.122+deb13-amd64
+libc6_start: 2.41-12+deb13u6
+libc6_end: 2.41-12+deb13u6
+microcode_start: 0x810100b
+microcode_end: 0x810100b
+
+@section report_simd_rerun_steps
+type table
+title The run's steps in order: start, end, exit, status, reason, and each CPU's busy share
+targets none
+timing no
+uses_chain no
+column file text none
+column started text utc
+column ended text utc
+column exit integer none
+column status text none
+column reason text none
+column cpu0_busy real share
+column cpu1_busy real share
+column cpu2_busy real share
+column cpu3_busy real share
+column cpu4_busy real share
+column cpu5_busy real share
+column cpu6_busy real share
+column cpu7_busy real share
+column role text none
+row simd-math-philox-plain none 20261223T224901Z 20261223T224904Z 1 withdrawn exit-1 0.031496062992125984 0.005291005291005291 0.034574468085106384 0.002652519893899204 0.8328912466843501 0.0026455026455026454 0.032 0 named
+row simd-math-xoshiro256pp-scalar none 20261223T224905Z 20261223T224908Z 1 withdrawn exit-1 0.03773584905660377 0.010752688172043012 0.01078167115902965 0.03763440860215054 0.7967479674796748 0.016129032258064516 0.008086253369272238 0.0215633423180593 named
+row simd-math-philox-novec none 20261223T224909Z 20261223T224913Z 1 withdrawn exit-1 0.04176334106728538 0.018604651162790697 0.014150943396226415 0.018691588785046728 0.8337236533957846 0.00468384074941452 0.01411764705882353 0.020930232558139535 control

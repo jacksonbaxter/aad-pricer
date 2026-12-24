@@ -1,0 +1,34 @@
+aadp-results 1
+summary: unit_vectorisation 1
+summary_tool: scripts/simd_vectorisation_record.py
+commit: 8425f761581ad890b0cde61df93815739367c316
+host_label: mac-m4max
+build_dir: release-vectorisers-off
+unit: src/pricer/pricer.cpp
+unit_sha256: 532b7332c010ccca64ed88599399713c81a5bf259dd0da974cf2c240bc570bb7
+binary: bin/aadp_bench_simd
+binary_sha256: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+compiler: clang++
+record_arguments: -Xclang -opt-record-file -Xclang <file> -Xclang -opt-record-format -Xclang yaml
+object: CMakeFiles/aadp_pricer.dir/src/pricer/pricer.cpp.o
+object_sha256: fee52e8fadc0aca8ec8f0f94ec7859349d09c01e289c9d155da0cd470eb65acb
+
+@section report_unit_vectorised_loops
+type table
+title Loops of src/pricer/pricer.cpp the record reports vectorised (row none: no such loop)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+column width integer lanes
+row none none none 0
+@section report_unit_slp
+type table
+title Where the straight-line vectoriser combined operations in src/pricer/pricer.cpp (row .0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text -
+column source_line text -
+row site.0 none none

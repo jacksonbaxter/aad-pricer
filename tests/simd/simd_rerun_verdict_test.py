@@ -497,6 +497,21 @@ def linux(scratch, reader):
     rng1 = v.get("RNG-1", {})
     check("RNG-1: philox-novec 4.0 against 3.6, philox-plain 1.2 beside",
           rng1.get("verdict") == "missed" and rng1.get("straddle") == "yes" and rng1.get("plain_vectorised") == "yes")
+    m = cells(out, "rerun_margins")
+    check("the margins: novec 48 against 47, the difference and the larger over the smaller, by the row read",
+          m.get("RNG-4.47_scalar", {}) == {"unit": "cycles/value", "measured": "48", "bar": "47", "side": "missed", "gap": "1",
+                                           "times": "1.021", "row": "simd-math-inverse-normal-novec.cycles",
+                                           "file": r.get("simd-math-inverse-normal-novec", {}).get("file")})  # fmt: skip
+    row = m.get("MC-4.scalar", {})
+    check("MC-4 as a rate against its bar, more is better: 4096 paths over 1.01 ms, 4.055 million a second, missed",
+          (row.get("measured"), row.get("bar"), row.get("side"), row.get("times"), row.get("row"))
+          == ("4.055", "18.2", "missed", "4.488", "simd-european.scalar.time"))  # fmt: skip
+    row, mean = m.get("RNG-2.ns_per_64_bits", {}), float(r.get("simd-math.xoshiro256pp-scalar", {}).get("mean", 0))
+    check("RNG-2 in ns an output, the unit of its bar: the mean time over the 512 outputs a call",
+          row.get("bar") == "0.58" and row.get("measured") == f"{mean / 512:.4g}")
+    clock = cells(out, "rerun_clocks").get("simd-math-exp-lanes-1", {})
+    check("the clocks: cycles over the measured calls' time, in both files",
+          (clock.get("published"), clock.get("new")) == ("1.024", "1.024") and "simd-math-exp-novec" not in cells(out, "rerun_clocks"))
     s = cells(out, "rerun_simd1")
     exp = s.get("exp", {})
     check("SIMD-1 exp: means of the unfiltered file, novec / lanes-4 and plain / lanes-4 (plain vectorised)",
@@ -597,6 +612,9 @@ def variants(scratch):
           r.get("published") == "withdrawn" and r.get("reason") == "cpu5-busy-0.031")
     check("a withdrawn step's row is not judged against its band",
           cells(out, "rerun_unchanged").get("simd-math-exp-lanes-4.cycles", {}).get("result") == "withdrawn")
+    row = cells(out, "rerun_margins").get("RNG-4.47_scalar", {})
+    check("a withdrawn step's margin gives no figure and no side",
+          (row.get("measured"), row.get("side"), row.get("gap"), row.get("bar")) == ("none", "none", "none", "47"))
     v = cells(out, "rerun_verdicts").get("RNG-4", {})
     check("RNG-4 needs the withdrawn novec step: not judged", v.get("verdict") == "not-judged-withdrawn")
 
@@ -936,10 +954,17 @@ def later_refusals(scratch):
     no("a start before the first window's", rows(plain, header={"started_at": "2026-12-01T10:00:00Z"}), "not after")
     no("no start", rows(plain, header={"started_at": "today"}), "started_at today, not a UTC time")
     no("an end that is no time", rows(plain, header={"ended_at": "later"}), "ended_at later, not a UTC time")
+    for what, header in (("no end", {"ended_at": None}), ("its end", {})):
+        no(f"a start on no day of the calendar, and {what}", rows(plain, header={"started_at": "2026-13-45T10:00:00Z", **header}),
+           "started_at 2026-13-45T10:00:00Z, not a UTC time")  # fmt: skip
     no("no end, and steps of another day", rows(plain, control, header={"started_at": "2026-12-03T10:00:00Z", "ended_at": None}),
        "started 20261205T100000Z, not within its window, 2026-12-03T10:00:00Z to 2026-12-04T10:00:00Z")  # fmt: skip
     no("no end, and steps before its start", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z", "ended_at": None}),
        "started 20261205T100000Z, not within its window")  # fmt: skip
+
+    no("no end, and a start on the calendar's last day",
+       rows(plain, control, header={"started_at": "9999-12-31T10:00:00Z", "ended_at": None}),
+       "started_at 9999-12-31T10:00:00Z with no ended_at: the calendar has no day after it")  # fmt: skip
 
     def after_no_end(root):
         window(root, host, LATER, {"simd-math-philox-plain": None}, header={"ended_at": None})

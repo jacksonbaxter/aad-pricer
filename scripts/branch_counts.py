@@ -11,6 +11,7 @@ branch-counts-summary.txt beside them, report sections in the results-file synta
 option the summary is printed; --write writes it; --check recomputes it and exits 1 if the
 committed one differs in any byte, and, with no run and no summary in the folder, passes with a
 line that says so in capitals.
+The published per-kernel files of 8bb2116 are read from results/linux-zen1/replaced/.
 
 Pairing: by file name, each variant's run at 1 repetition against its run at the higher. Every
 figure: per call = (count at the higher - count at 1) / (difference in calls), calls being
@@ -412,7 +413,7 @@ def main(argv):
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
     parser.add_argument("--counters", type=pathlib.Path, default=ROOT / "results/linux-zen1/counters")
-    parser.add_argument("--published", type=pathlib.Path, default=ROOT / "results/linux-zen1")
+    parser.add_argument("--published", type=pathlib.Path, default=ROOT / "results/linux-zen1/replaced")
     parser.add_argument("--iteration", type=pathlib.Path, default=ROOT / "results/linux-zen1/iteration")
     parser.add_argument("--summary", type=pathlib.Path)
     args = parser.parse_args(argv)

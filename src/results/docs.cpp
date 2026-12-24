@@ -427,7 +427,17 @@ bool is_utc_time(std::string_view text) {
       return false;
     }
   }
-  return true;
+  const auto field = [text](std::size_t at, std::size_t digits) {
+    unsigned value = 0;
+    for (const char c : text.substr(at, digits)) {
+      value = value * 10 + static_cast<unsigned>(c - '0');
+    }
+    return value;
+  };
+  const std::chrono::year_month_day day{std::chrono::year{static_cast<int>(field(0, 4))},
+                                        std::chrono::month{field(5, 2)},
+                                        std::chrono::day{field(8, 2)}};
+  return day.ok() && field(11, 2) < 24 && field(14, 2) < 60 && field(17, 2) < 60;
 }
 
 constexpr std::size_t kConditionsFieldsBeforeText = 5;
@@ -3783,7 +3793,11 @@ std::string replaced_words(std::string_view label, const HostFiles& host, const 
   out += rule.registration;
   out += "](docs/REGISTERED-RUNS.md#";
   out += anchor_of(rule.registration);
-  out += "), and this host's files of `";
+  out +=
+      "), because the bench at the earlier commit timed each math kernel's scalar side through a "
+      "function pointer, one call a value, and registered run 1 of the same page, on "
+      "`linux-zen1`, found that removing the call moves `exp`, `log` and the inverse normal by "
+      "more than twice their spread. This host's files of `";
   out += short_commit(pinned);
   out += "` stand in their place in the tables here. The ";
   out += count_of(host.replaced.size(), "earlier file");
@@ -4322,6 +4336,8 @@ std::string no_step_record(std::string_view label, std::string_view commit) {
          ", its binary_sha256) is not in results/" + std::string(label) + "/records/";
 }
 constexpr std::string_view kNotJudged = "not-judged-";
+constexpr std::string_view kUnchangedTable = "rerun_unchanged";
+constexpr std::string_view kMarginsTable = "rerun_margins";
 
 // A step as one step record gives it.
 struct StepState {
@@ -4367,6 +4383,15 @@ struct RunRecords {
   std::string columns;  // the names of that table's columns, in the order of a line's cells
   // Each row of the summary's rerun_rows that names a file -> the cv the tool reads in that file.
   std::map<std::string, double, std::less<>> cv;
+  // Each figure of the summary's rerun_unchanged ("<row>.time" or "<row>.cycles") outside its
+  // band -> its words.
+  std::map<std::string, std::string, std::less<>> outside;
+  // Each row of the run named by a scalar form, and each pricing scalar of the first build -> its
+  // line of the compiler's record.
+  std::map<std::string, std::string, std::less<>> loops;
+  // What each row of the first build's files says of `loops` and `outside`, by file and row.
+  std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> beside;
+  std::string loops_note;  // once under the table: which record those lines are of
 };
 
 using HostRuns = std::map<std::string, RunRecords, std::less<>>;
@@ -5388,7 +5413,8 @@ std::expected<std::string, std::string> loop_words(const std::vector<ReportTable
   }
   const std::string& vectorised = c->at("vectorised");
   const std::string& inlined = c->at("inlined");
-  const std::string what = kernel == "philox" ? "the generator" : "the kernel";
+  const bool generator = kernel == "philox" || kernel == "xoshiro256pp";
+  const std::string what = generator ? "the generator" : "the kernel";
   std::string out = "its loop ";
   if (vectorised == "yes") {
     out += "vectorised " + c->at("width") + " wide";
@@ -5496,14 +5522,13 @@ std::expected<std::map<std::string, double, std::less<>>, std::string> run_row_c
   return out;
 }
 
-// The marks of the unsteady rows, by rerun_rows key, that a figure of the run reads: each
-// " (<key> unsteady, cv X.X%)".
-std::string run_marks(const std::map<std::string, double, std::less<>>& cv,
+// The marks of the rows, by rerun_rows key, whose `kind` ("time" or "cycles") a figure of the run
+// reads: each " (<key> unsteady, cv X.X%)", and each " (<key> outside its band: ...)" of a row
+// whose code did not change.
+std::string run_marks(const RunRecords& runs, std::string_view kind,
                       std::initializer_list<std::string> keys) {
   std::string out;
-  for (const std::string& key : keys) {
-    const auto found = cv.find(key);
-    const std::string words = found == cv.end() ? std::string() : unsteady_words(found->second);
+  const auto mark = [&out](const std::string& key, const std::string& words) {
     if (!words.empty()) {
       out += " (";
       out += key;
@@ -5511,8 +5536,309 @@ std::string run_marks(const std::map<std::string, double, std::less<>>& cv,
       out += words;
       out += ')';
     }
+  };
+  for (const std::string& key : keys) {
+    const auto cv = runs.cv.find(key);
+    mark(key, cv == runs.cv.end() ? std::string() : unsteady_words(cv->second));
+    const auto outside = runs.outside.find(key + "." + std::string(kind));
+    mark(key, outside == runs.outside.end() ? std::string() : outside->second);
   }
   return out;
+}
+
+// `value` in decimal digits, at most `digits` significant ones or, when `fixed`, after the point.
+std::string digits_of(double value, int digits, bool fixed) {
+  std::array<char, 32> buffer{};
+  const auto end =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), value,
+                    fixed ? std::chars_format::fixed : std::chars_format::general, digits);
+  return {buffer.data(), end.ptr};
+}
+
+// How a per-kernel row's new time follows from its cycles and its clock, both runs' of the
+// summary's rerun_clocks: the new time over the old is the cycles' ratio times the old clock over
+// the new. The time's own `difference` must be that to 0.001. A row without a clock says nothing.
+std::expected<std::string, std::string> clock_words(const std::vector<ReportTable>& tables,
+                                                    const std::string& row,
+                                                    const std::string& difference) {
+  const auto table = std::ranges::find(tables, "rerun_clocks", &ReportTable::name);
+  if (table == tables.end() || table->row(row) == nullptr) {
+    return std::string();
+  }
+  const auto clocks = summary_cells(tables, "rerun_clocks", row, {"published", "new"});
+  const auto cycles = summary_cells(tables, kUnchangedTable, row + ".cycles", {"difference"});
+  if (!clocks || !cycles) {
+    return std::unexpected(clocks ? cycles.error() : clocks.error());
+  }
+  const std::string& before = clocks->at("published");
+  const std::string& now = clocks->at("new");
+  const double more = 1 + parse_number(cycles->at("difference")).value_or(NAN);
+  const double time = more * parse_number(before).value_or(NAN) / parse_number(now).value_or(NAN);
+  if (!(std::abs(time - 1 - parse_number(difference).value_or(NAN)) <= 0.001)) {
+    return std::unexpected("rerun_clocks, " + row +
+                           ": its clocks and its cycles do not give its time's difference, " +
+                           difference);
+  }
+  return ", which its clock (" + now + " against " + before +
+         " GHz) and its cycles together give: " + digits_of(more, 6, false) + " x " + before +
+         " / " + now + " = " + digits_of(time, 3, true) + " of the time before";
+}
+
+// The figures of the summary's rerun_unchanged, by name, that fell outside the band registered for
+// a row whose code did not change, each with its words. A summary without the table has none.
+std::expected<std::map<std::string, std::string, std::less<>>, std::string> outside_figures(
+    const std::vector<ReportTable>& tables) {
+  std::map<std::string, std::string, std::less<>> out;
+  const auto table = std::ranges::find(tables, kUnchangedTable, &ReportTable::name);
+  for (const ReportRow& row : table == tables.end() ? std::vector<ReportRow>{} : table->rows) {
+    const auto c =
+        summary_cells(tables, kUnchangedTable, row.key, {"figure", "difference", "band", "result"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    if (c->at("result") == "outside") {
+      const std::string& difference = c->at("difference");
+      const bool below = difference.starts_with('-');
+      const std::string& figure = c->at("figure");
+      const auto clock =
+          figure == "time" ? clock_words(tables, row.key.substr(0, row.key.rfind('.')), difference)
+                           : std::expected<std::string, std::string>();
+      if (!clock) {
+        return std::unexpected(clock.error());
+      }
+      out[row.key] = "outside its band: its " + figure + " a fraction " +
+                     difference.substr(below ? 1 : 0) + (below ? " below" : " above") +
+                     (figure == "cycles" ? " those" : " the one") + " published before, the band " +
+                     c->at("band") + *clock;
+    }
+  }
+  return out;
+}
+
+// What a row of the run whose name ends in a scalar form is registered to stand with: its loop.
+std::optional<std::string> scalar_form_loop(std::string_view name) {
+  constexpr std::string_view kMath = "simd-math.";
+  const bool form = name.ends_with("-novec") || name.ends_with("-plain") ||
+                    name.ends_with("-indirect") || name.ends_with("-scalar");
+  if (!name.starts_with(kMath) || !form) {
+    return std::nullopt;
+  }
+  return std::string(name.substr(kMath.size()));
+}
+
+// The first build's lines of the summary's rerun_record_pricer, in words: every loop of the scalar
+// pricer's unit that its record reports vectorised, or that there is none.
+std::expected<std::string, std::string> pricer_words(const std::vector<ReportTable>& tables) {
+  constexpr std::string_view kTable = "rerun_record_pricer";
+  constexpr std::string_view kBuild = "as-built.";
+  const auto table = std::ranges::find(tables, kTable, &ReportTable::name);
+  std::string out;
+  bool none = false;
+  for (const ReportRow& row : table == tables.end() ? std::vector<ReportRow>{} : table->rows) {
+    if (!row.key.starts_with(kBuild)) {
+      continue;
+    }
+    if (row.key == "as-built.none") {
+      none = true;
+      continue;
+    }
+    const auto c = summary_cells(tables, kTable, row.key, {"function", "source_line", "width"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    out += out.empty() ? "the pricer's unit has loops vectorised: `" : ", `";
+    out += c->at("function") + "` at `" + c->at("source_line") + "` " + c->at("width") + " wide";
+  }
+  if (out.empty() && !none) {
+    return std::unexpected("no row as-built.<loop> in " + std::string(kTable));
+  }
+  return out.empty() ? std::string("the pricer's unit has no vectorised loop") : out;
+}
+
+// The compiler's record a host's summary read its loops from (rerun_record_status, row record,
+// column file): it is in the host's records/ and of the summary's host and binary.
+std::expected<std::string, std::string> summary_record(const DocsInputs& inputs,
+                                                       const std::string& label,
+                                                       const std::vector<ReportTable>& tables,
+                                                       const ResultsFile& summary) {
+  const std::string at = "results/" + label + std::string(kSummaryPath) + ": ";
+  const auto name = cell_of(tables, "rerun_record_status", "record", "file");
+  if (!name) {
+    return std::unexpected(at + name.error());
+  }
+  std::string path = "results/" + label + std::string(kRecordsDir) + *name;
+  const auto text = inputs.run_records.find(path);
+  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {
+    return std::unexpected(at + "it names the compiler's record " + *name +
+                           ", which is not in results/" + label + "/records/");
+  }
+  const auto file = parse_results_file(text->second);
+  if (!file || file->value("binary_sha256") != summary.value("binary_sha256") ||
+      file->value("host_label") != label) {
+    return std::unexpected(path + " is not the compiler's record of " + label +
+                           "'s measured binary, whose sha256 the summary gives");
+  }
+  return path;
+}
+
+// Every row of the run on the page named by a scalar form with its loop's line of the compiler's
+// record, and every scalar pricing row of the first build with the pricer's lines, as the entry
+// registers; a row whose line the summary does not hold is refused. Nothing where the summary
+// names no record.
+std::expected<void, std::string> loop_lines(const DocsInputs& inputs, const std::string& label,
+                                            const HostFiles& host,
+                                            const std::vector<ReportTable>& tables,
+                                            const ResultsFile& summary, const HostBuilds& builds,
+                                            RunRecords& runs) {
+  const auto status = cell_of(tables, "rerun_record_status", "record", "status");
+  if (!status || *status != "used") {
+    return {};
+  }
+  const auto record = summary_record(inputs, label, tables, summary);
+  if (!record) {
+    return std::unexpected(record.error());
+  }
+  const auto refused = [&label](const ResultsEntry& e, const std::string& row,
+                                const std::string& why) {
+    return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + e.name +
+                           ", row " + row + ": " + why);
+  };
+  for (const ResultsEntry& e : host.results) {
+    const auto build = builds.builds.find(e.name);
+    if (build == builds.builds.end() || build->second != Build::kFirst) {
+      continue;
+    }
+    for (const std::string& name : e.benchmarks) {
+      const auto loop = scalar_form_loop(name);
+      if (!loop && !is_pricing_scalar(name)) {
+        continue;
+      }
+      const std::size_t dash = loop ? loop->rfind('-') : 0;
+      const auto words = loop ? loop_words(tables, loop->substr(0, dash), loop->substr(dash + 1))
+                              : pricer_words(tables);
+      if (!words) {
+        return refused(e, name, words.error());
+      }
+      runs.loops[name] = *words;
+    }
+  }
+  if (!runs.loops.empty()) {
+    runs.reads[*record] =
+        "the lines of the timed loops and of the scalar pricer beside the run's rows, as the "
+        "summary copies them";
+    runs.loops_note =
+        "\nEach row of registered run 5 named `novec`, `plain`, `indirect` or `scalar` "
+        "stands with its loop's line of the compiler's record of the first build ([" +
+        record->substr(record->rfind('/') + 1) + "](" + *record +
+        ")), and each scalar pricing row as built with the pricer's lines of it, as "
+        "the summary copies them.\n";
+  }
+  return {};
+}
+
+// More words of a row, after those it has.
+void add_words(std::string& row, std::string_view more) {
+  if (!more.empty()) {
+    row += row.empty() ? "" : "; ";
+    row += more;
+  }
+}
+
+// What each row of the first build's files on the page says of its loop and of its band.
+void words_beside(const HostFiles& host, const HostBuilds& builds, RunRecords& runs) {
+  for (const ResultsEntry& e : host.results) {
+    const auto build = builds.builds.find(e.name);
+    if (build == builds.builds.end() || build->second != Build::kFirst) {
+      continue;
+    }
+    for (const std::string& name : e.benchmarks) {
+      const auto loop = runs.loops.find(name);
+      std::string words = loop == runs.loops.end() ? std::string() : loop->second;
+      const std::string figure = e.benchmarks.size() == 1 ? step_of(e.name) : name;
+      for (const std::string_view kind : {".time", ".cycles"}) {
+        if (const auto outside = runs.outside.find(figure + std::string(kind));
+            outside != runs.outside.end()) {
+          add_words(words, outside->second);
+        }
+      }
+      if (!words.empty()) {
+        runs.beside[e.name][name] = std::move(words);
+      }
+    }
+  }
+}
+
+// A margin's side, size and bar in words: "39.15 million paths/s against the bar's 18.2, met by
+// 20.95, 2.151 times".
+std::string margin_words(const std::map<std::string, std::string, std::less<>>& c) {
+  std::string unit = c.at("unit");
+  std::ranges::replace(unit, '_', ' ');
+  return c.at("measured") + " " + unit + " against the bar's " + c.at("bar") + ", " + c.at("side") +
+         " by " + c.at("gap") + ", " + c.at("times") + " times";
+}
+
+// The key of a verdict row in the summary's rerun_margins: its target, and its condition with its
+// spaces as underscores.
+std::string margin_key(std::string_view target, std::string_view condition) {
+  std::string out = std::string(target) + (condition.empty() ? "" : ".") + std::string(condition);
+  std::ranges::replace(out, ' ', '_');
+  return out;
+}
+
+// Each met or missed row of a host that cites the file of a line of the summary's rerun_margins of
+// its target and condition: the line's side is the row's word, its quotes in results/stated.csv
+// give the figure, the bar and how many times, each in the line's unit, and the page gives the line
+// beside it with the marks of the row it reads. A summary without the table holds none.
+std::expected<void, std::string> margin_rows(const std::string& label,
+                                             const std::vector<VerdictRow>& verdicts,
+                                             const std::vector<StatedRow>& stated,
+                                             const std::vector<ReportTable>& tables,
+                                             const std::string& link, RunRecords& runs) {
+  const auto table = std::ranges::find(tables, kMarginsTable, &ReportTable::name);
+  for (const VerdictRow& row : verdicts) {
+    const std::string key = margin_key(row.target, row.condition);
+    if (row.host != label || !judged_word(row) || table == tables.end() ||
+        table->row(key) == nullptr) {
+      continue;
+    }
+    const auto c =
+        summary_cells(tables, kMarginsTable, key,
+                      {"unit", "measured", "bar", "side", "gap", "times", "row", "file"});
+    if (!c) {
+      return std::unexpected(c.error());
+    }
+    if (std::ranges::find(row.files, "results/" + label + "/" + c->at("file")) == row.files.end()) {
+      continue;
+    }
+    const std::string at = std::string(kMarginsTable) + ", " + key + ": ";
+    if (c->at("side") != row.verdict) {
+      return std::unexpected(at + "its side is " + c->at("side") + ", and its row says " +
+                             row.verdict);
+    }
+    const auto quoted = std::ranges::find_if(stated, [&row](const StatedRow& q) {
+      return q.target == row.target && q.host == row.host && q.condition == row.condition;
+    });
+    std::vector<std::string> said;
+    for (const std::string& q :
+         quoted == stated.end() ? std::vector<std::string>{} : quoted->quotes) {
+      std::ranges::copy(numbers_of(q), std::back_inserter(said));
+    }
+    for (const std::string_view cell : {"measured", "bar", "times"}) {
+      if (quoted != stated.end() && std::ranges::find(said, c->find(cell)->second) == said.end()) {
+        return std::unexpected(
+            at + "its " + std::string(cell) + ", " + c->find(cell)->second +
+            ", is in no quote of the row in results/stated.csv, which gives a "
+            "figure of registered run 5 with its bar in one unit and the size of "
+            "the miss or the margin");
+      }
+    }
+    const std::string& read = c->at("row");
+    const std::size_t dot = read.rfind('.');
+    std::string& figures = runs.figures[&row];
+    figures += figures.empty() ? "registered run 5's summary (" + link + "): " : "; ";
+    figures += margin_words(*c) + run_marks(runs, read.substr(dot + 1), {read.substr(0, dot)});
+  }
+  return {};
 }
 
 // The widest lanes' key among those starting with `prefix` ("simd-math.exp-lanes-"), or empty.
@@ -5546,7 +5872,6 @@ constexpr std::string_view kUntimedPlain =
 std::expected<std::string, std::string> verdict_figures(
     const std::vector<ReportTable>& tables, std::string_view target, std::string_view kernel,
     const std::string& link, const std::string& record, const RunRecords& runs) {
-  const auto& cv = runs.cv;
   const auto plain_step = runs.withdrawn.find("simd-math-" + std::string(kernel) + "-plain");
   const std::string withdrawn =
       plain_step == runs.withdrawn.end() ? std::string() : plain_step->second;
@@ -5564,8 +5889,8 @@ std::expected<std::string, std::string> verdict_figures(
     return std::unexpected(line.error());
   }
   const std::string step = "simd-math-" + std::string(kernel);
-  std::string plain = "plain " + c->at("plain") + " " + unit + run_marks(cv, {step + "-plain"}) +
-                      " (" + *line + ")";
+  std::string plain = "plain " + c->at("plain") + " " + unit +
+                      run_marks(runs, "cycles", {step + "-plain"}) + " (" + *line + ")";
   if (c->at("plain") == "none") {
     if (withdrawn.empty()) {
       return std::unexpected("rerun_verdicts, " + std::string(target) +
@@ -5582,8 +5907,8 @@ std::expected<std::string, std::string> verdict_figures(
     return std::unexpected(apart.error());
   }
   return "registered run 5's summary (" + link + ") and the compiler's record (" + record +
-         "): novec " + c->at("novec") + " " + unit + run_marks(cv, {step + "-novec"}) + " (" +
-         *novec + "), " + plain + (apart->empty() ? "" : ", " + *apart);
+         "): novec " + c->at("novec") + " " + unit + run_marks(runs, "cycles", {step + "-novec"}) +
+         " (" + *novec + "), " + plain + (apart->empty() ? "" : ", " + *apart);
 }
 
 constexpr std::string_view kOffRatio =
@@ -5625,10 +5950,10 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
   std::string out = "registered run 5's summary (" + link + "), each over the widest lanes: ";
   // A ratio given as a number carries the mark of each unsteady row it reads, the widest lanes'
   // among them.
-  const auto marked = [&cv](const std::string& words, std::string_view value,
-                            const std::string& key, const std::string& widest) {
+  const auto marked = [&runs](const std::string& words, std::string_view value,
+                              const std::string& key, const std::string& widest) {
     const bool number = !value.starts_with("not-") && value != "none";
-    return number ? words + run_marks(cv, {key, widest}) : words;
+    return number ? words + run_marks(runs, "time", {key, widest}) : words;
   };
   const auto kernels = std::ranges::find(tables, "rerun_simd1", &ReportTable::name);
   const auto pricing = std::ranges::find(tables, "rerun_simd1_pricing", &ReportTable::name);
@@ -5685,13 +6010,13 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
       part += ratio_words(kOffRatio, off, reason);
     } else if (!unpublished.empty()) {
       part += "the scalar as built ";
-      part += built + run_marks(cv, {scalar, widest});
+      part += built + run_marks(runs, "time", {scalar, widest});
       part += " alone (the second build's rows are not published: ";
       part += unpublished;
       part += ')';
     } else if (off == "not-judged" && reason == "withdrawn") {
       part += "the scalar as built ";
-      part += built + run_marks(cv, {scalar, widest});
+      part += built + run_marks(runs, "time", {scalar, widest});
       part += ", the scalar with the vectorisers off not given (its step was withdrawn)";
     } else if (off.starts_with("not-judged")) {
       refused += "the ratio over the scalar with the vectorisers off is not judged (";
@@ -5700,11 +6025,11 @@ std::expected<std::string, std::string> simd1_figures(const std::vector<ReportTa
       return std::unexpected(refused);
     } else {
       part += "the scalar as built ";
-      part += built + run_marks(cv, {scalar, widest});
+      part += built + run_marks(runs, "time", {scalar, widest});
       part += ", ";
       part += kOffRatio;
       part += ' ';
-      part += off + run_marks(cv, {row.key + "-scalar-vectorisers-off", widest});
+      part += off + run_marks(runs, "time", {row.key + "-scalar-vectorisers-off", widest});
       part += apart->at(row.key);
     }
     part += ", ";
@@ -6259,40 +6584,12 @@ void rows_of_windows(const std::string& label, const HostFiles& host,
   }
 }
 
-// The compiler's record a host's summary read its loops from (rerun_record_status, row record,
-// column file): it is in the host's records/ and of the summary's host and binary.
-std::expected<std::string, std::string> summary_record(const DocsInputs& inputs,
-                                                       const std::string& label,
-                                                       const std::vector<ReportTable>& tables,
-                                                       const ResultsFile& summary) {
-  const std::string at = "results/" + label + std::string(kSummaryPath) + ": ";
-  const auto name = cell_of(tables, "rerun_record_status", "record", "file");
-  if (!name) {
-    return std::unexpected(at + name.error());
-  }
-  std::string path = "results/" + label + std::string(kRecordsDir) + *name;
-  const auto text = inputs.run_records.find(path);
-  if (!name->starts_with(kVectorisationPrefix) || text == inputs.run_records.end()) {
-    return std::unexpected(at + "it names the compiler's record " + *name +
-                           ", which is not in results/" + label + "/records/");
-  }
-  const auto file = parse_results_file(text->second);
-  if (!file || file->value("binary_sha256") != summary.value("binary_sha256") ||
-      file->value("host_label") != label) {
-    return std::unexpected(path + " is not the compiler's record of " + label +
-                           "'s measured binary, whose sha256 the summary gives");
-  }
-  return path;
-}
-
 // The figures beside the row of a target the summary judges met or missed, with its loops' lines
-// of the compiler's record, which the pages then read.
-std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
-                                                       const std::string& label,
-                                                       const std::vector<ReportTable>& tables,
-                                                       const ResultsFile& summary,
-                                                       std::string_view target,
-                                                       const std::string& link, RunRecords& runs) {
+// of the compiler's record.
+std::expected<std::string, std::string> judged_figures(
+    const DocsInputs& inputs, const std::string& label, const std::vector<ReportTable>& tables,
+    const ResultsFile& summary, std::string_view target, const std::string& link,
+    const RunRecords& runs) {
   const auto kernel = summary_kernel(target);
   if (!kernel) {
     return std::string();  // hold_summary_verdict refuses the target
@@ -6302,14 +6599,11 @@ std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
     return std::unexpected(record.error());
   }
   const std::string name = record->substr(record->rfind('/') + 1);
-  auto figures =
+  const auto figures =
       verdict_figures(tables, target, *kernel, link, "[" + name + "](" + *record + ")", runs);
   if (!figures) {
     return std::unexpected("results/" + label + std::string(kSummaryPath) + ": " + figures.error());
   }
-  runs.reads[*record] =
-      "the lines of RNG-4's and RNG-1's loops beside their judged rows, as the summary copies "
-      "them";
   return figures;
 }
 
@@ -6317,6 +6611,7 @@ std::expected<std::string, std::string> judged_figures(const DocsInputs& inputs,
 std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const std::string& label,
                                               const HostFiles& host,
                                               const std::vector<VerdictRow>& verdicts,
+                                              const std::vector<StatedRow>& stated,
                                               const ResultsFile& summary, const HostBuilds& builds,
                                               RunRecords& runs) {
   const std::string path = "results/" + label + std::string(kSummaryPath);
@@ -6332,6 +6627,11 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
     return std::unexpected(path + ": " + cv.error());
   }
   runs.cv = std::move(*cv);
+  auto outside = outside_figures(*tables);
+  if (!outside) {
+    return std::unexpected(path + ": " + outside.error());
+  }
+  runs.outside = std::move(*outside);
   for (const ReportRow& row : table->rows) {
     const auto verdict = cell_of(*tables, "rerun_verdicts", row.key, "verdict");
     if (!verdict) {
@@ -6349,6 +6649,13 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
       return std::unexpected(held.error());
     }
   }
+  if (auto lined = loop_lines(inputs, label, host, *tables, summary, builds, runs); !lined) {
+    return std::unexpected(lined.error());
+  }
+  words_beside(host, builds, runs);
+  if (auto held = margin_rows(label, verdicts, stated, *tables, link, runs); !held) {
+    return std::unexpected(path + ": " + held.error());
+  }
   runs.reads[path] =
       "the verdicts it holds the rows of RNG-4 and RNG-1 to, and the figures beside "
       "the rows that cite the run's files";
@@ -6362,6 +6669,7 @@ std::expected<void, std::string> hold_summary(const DocsInputs& inputs, const st
 // held against results/verdicts.csv.
 std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const Hosts& hosts,
                                                  const std::vector<VerdictRow>& verdicts,
+                                                 const std::vector<StatedRow>& stated,
                                                  const Builds& builds) {
   if (auto notes = check_run_notes(inputs, verdicts, hosts); !notes) {
     return std::unexpected(notes.error());
@@ -6380,7 +6688,8 @@ std::expected<HostRuns, std::string> run_records(const DocsInputs& inputs, const
     if (!file) {
       continue;
     }
-    if (auto held = hold_summary(inputs, label, host, verdicts, *file, builds.at(label), runs);
+    if (auto held =
+            hold_summary(inputs, label, host, verdicts, stated, *file, builds.at(label), runs);
         !held) {
       return std::unexpected(held.error());
     }
@@ -6408,8 +6717,10 @@ std::string lines_beside(const RunRecords& runs, const std::string& file, const 
   return out;
 }
 
-// Each pricing workload's scalar row of the corrected bench named by its build, and each row that
-// the summary's table of the windows names with its lines, copied as written.
+// Each pricing workload's scalar row of the corrected bench named by its build, each row of a
+// scalar form with its line of the compiler's record, each row whose code did not change with the
+// figures of it that fell outside their band, and each row that the summary's table of the windows
+// names with its lines, copied as written.
 RowMarks build_words(const HostFiles& host, const HostBuilds& builds, const RunRecords& runs) {
   RowMarks out;
   for (const ResultsEntry& e : host.results) {
@@ -6423,9 +6734,12 @@ RowMarks build_words(const HostFiles& host, const HostBuilds& builds, const RunR
         words[name] = b->second == Build::kFirst ? std::string("as built")
                                                  : std::string(kOffWords) + builds.row_line;
       }
+      if (const auto file = runs.beside.find(e.name);
+          file != runs.beside.end() && file->second.contains(name)) {
+        add_words(words[name], file->second.find(name)->second);
+      }
       if (const std::string lines = lines_beside(runs, e.name, name); !lines.empty()) {
-        std::string& row = words[name];
-        row += (row.empty() ? "" : "; ") + lines;
+        add_words(words[name], lines);
       }
     }
     out.emplace_back(e.file, std::move(words));
@@ -6493,13 +6807,14 @@ std::expected<std::string, std::string> host_section(std::string_view label, con
       marked += file->second.size();
     }
   }
-  const TableOptions options{.iteration = false,
-                             .host_heading = false,
-                             .workload_notes = host_workload_notes(label, host, verdicts, unsteady),
-                             .registrations = registrations,
-                             .row_marks = marks,
-                             .benchmark_note = note_paragraphs(note) + builds.paragraph,
-                             .row_words = build_words(host, builds, runs)};
+  const TableOptions options{
+      .iteration = false,
+      .host_heading = false,
+      .workload_notes = host_workload_notes(label, host, verdicts, unsteady),
+      .registrations = registrations,
+      .row_marks = marks,
+      .benchmark_note = note_paragraphs(note) + builds.paragraph + runs.loops_note,
+      .row_words = build_words(host, builds, runs)};
   if (!benchmarks.empty()) {
     auto table = render_host_table(benchmarks, options);
     if (!table) {
@@ -7233,6 +7548,39 @@ std::string joined(std::initializer_list<std::string_view> parts) {
   return out;
 }
 
+// Whether the text after a quote goes on with the size or the bar of what the quote states: with
+// "by", "against", "over" or "under" and what follows them, after a space or a comma. "by" a test
+// is no size.
+bool goes_on(std::string_view rest) {
+  if (rest.starts_with(',')) {
+    rest.remove_prefix(1);
+  }
+  for (const std::string_view more : {" by ", " against ", " over ", " under ", " is "}) {
+    if (rest.starts_with(more)) {
+      const std::string_view after = rest.substr(more.size());
+      return !after.starts_with("test") && !after.starts_with("a test");
+    }
+  }
+  return false;
+}
+
+// The rest of the line after `quote` where every counted line that holds it cuts it off from the
+// size or the bar it goes on to give, or nothing.
+std::string cut_from(std::string_view quote, const std::vector<const MeasuredLine*>& on) {
+  std::string out;
+  for (const MeasuredLine* m : on) {
+    for (std::size_t at = m->text.find(quote); at != std::string::npos;
+         at = m->text.find(quote, at + 1)) {
+      const std::string_view rest = std::string_view(m->text).substr(at + quote.size());
+      if (!goes_on(rest)) {
+        return {};
+      }
+      out = std::string(rest.substr(0, std::min<std::size_t>(rest.find(". "), 40)));
+    }
+  }
+  return out;
+}
+
 // One stated row against its verdict row and its lines.
 std::expected<void, std::string> check_quotes(const StatedRow& stated, const VerdictRow& row,
                                               const std::vector<const MeasuredLine*>& on) {
@@ -7247,6 +7595,11 @@ std::expected<void, std::string> check_quotes(const StatedRow& stated, const Ver
       return std::unexpected(
           joined({what, R"(")", quote, R"(" is in no counted "Measured" line of )", stated.target,
                   " that names ", stated.host}));
+    }
+    if (const std::string rest = cut_from(quote, on); !rest.empty()) {
+      return std::unexpected(
+          joined({what, R"(")", quote, R"(" stops before ")", rest,
+                  R"(": a quote holds the size and the bar its sentence goes on to give)"}));
     }
     for (const VerdictWord& w : verdict_words(quote)) {
       any_word = true;
@@ -7546,6 +7899,7 @@ struct HostTally {
   std::vector<std::string> commits;      // of the cited files, in backticks, first seen first
   std::vector<std::string> not_counted;  // each linked, with its runs
   std::vector<std::string> waiting;      // each linked, with what waits
+  std::set<std::string, std::less<>> parts_wait;  // the targets with a waiting row
   std::map<std::string, std::string, std::less<>> none_conditions;  // what a none row says
   bool tests = false;
   bool curated = false;                      // a row rests on a curated file under references/
@@ -7586,6 +7940,7 @@ HostTally tally_host(std::string_view host, const std::vector<VerdictRow>& rows,
     if (is_waiting(row)) {
       t.waiting.push_back(target_link(row.target, links) +
                           (row.condition.empty() ? "" : " (" + row.condition + ")"));
+      t.parts_wait.insert(row.target);
       continue;
     }
     if (!is_counted(row)) {
@@ -7696,6 +8051,21 @@ std::string again_line(std::string_view host, const HostTally& t,
          joined(again) + ".\n";
 }
 
+// The targets of a host that stand under two counts, waiting on one part and judged on another:
+// each with the word it is counted by.
+std::vector<std::pair<std::string, std::string>> counted_twice(const HostTally& t) {
+  std::vector<std::pair<std::string, std::string>> out;
+  for (const auto& [line, target] : t.order) {
+    const Stated& s = t.by_target.at(target);
+    if (!t.parts_wait.contains(target) || t.again.contains(target) || (!s.met && !s.missed)) {
+      continue;
+    }
+    const std::string word = s.met ? "met" : "missed";
+    out.emplace_back(target, s.met && s.missed ? "met in part" : word);
+  }
+  return out;
+}
+
 // One host's line of the counts: its targets judged, met, missed and met in part, each named and
 // linked, then its rows not counted with both runs, then those measured with no verdict; then,
 // on a line of their own, its targets being measured again.
@@ -7736,6 +8106,13 @@ std::string host_counts(std::string_view host, const std::vector<VerdictRow>& ro
   }
   if (!t.waiting.empty()) {
     out += " Waiting for a run, neither judged nor counted: " + joined(t.waiting) + ".";
+    std::vector<std::string> both;
+    for (const auto& [target, word] : counted_twice(t)) {
+      both.push_back(std::string(target).append(" as ").append(word));
+    }
+    if (!both.empty()) {
+      out += " Also counted above, on another condition: " + joined(both) + ".";
+    }
   }
   return out + "\n" + again_line(host, t, links);
 }
@@ -7769,7 +8146,8 @@ std::string verdict_counts(const std::vector<VerdictRow>& rows,
       "disagrees with the headline row it names, and a cited file that is not in "
       "`results/<host>/`. Each met or missed row also quotes, in "
       "[`results/stated.csv`](results/stated.csv), the words of its line that state it, and the "
-      "generator refuses a quote its line does not hold, a quote with a verdict word of the "
+      "generator refuses a quote its line does not hold, a quote that stops before the size or the "
+      "bar its sentence goes on to give, a quote with a verdict word of the "
       "other outcome, a word of the row's condition that no quote of the row holds, and a "
       "verdict word of a line that no row of its target and host quotes: so a verdict swapped "
       "between two conditions of one target, or a row added beside them, is refused. A target "
@@ -7794,6 +8172,20 @@ std::string verdict_counts(const std::vector<VerdictRow>& rows,
   for (const std::string_view host : order) {
     if (std::ranges::any_of(rows, [host](const VerdictRow& row) { return row.host == host; })) {
       out += host_counts(host, rows, links, hosts, notes);
+    }
+  }
+  return out;
+}
+
+// How many of a machine's waiting targets are counted as well, by the word they are counted under.
+std::string twice_tally(const HostTally& t) {
+  const auto both = counted_twice(t);
+  std::string out;
+  for (const std::string_view word : {"met", "missed", "met in part"}) {
+    const auto n = std::ranges::count(both, word, &std::pair<std::string, std::string>::second);
+    if (n > 0) {
+      out += ", " + std::to_string(n) + (n == 1 ? " of which is" : " of which are") +
+             " also counted as " + std::string(word) + ", on another condition";
     }
   }
   return out;
@@ -7828,7 +8220,7 @@ std::string count_line(const std::vector<VerdictRow>& rows,
            ", " + std::to_string(met + missed + part) + " judged: " + std::to_string(met) +
            " met, " + std::to_string(missed) + " missed, " + std::to_string(part) +
            " met in part, " + std::to_string(t.waiting.size()) + " waiting";
-    out += again_tally(t);
+    out += twice_tally(t) + again_tally(t);
     separator = "; ";
   }
   return out + ". [Every verdict, with its file](RESULTS.md#verdicts).\n";
@@ -7967,6 +8359,9 @@ Copied run_figures(const HostRuns& runs) {
       out.figures.push_back(figures);
     }
     std::ranges::copy(run.other_lines, std::back_inserter(out.lines));
+    for (const auto& [file, rows] : run.beside) {
+      std::ranges::copy(rows | std::views::values, std::back_inserter(out.lines));
+    }
     for (const auto& [file, rows] : run.lines) {
       for (const auto& [name, lines] : rows) {
         std::ranges::copy(lines, std::back_inserter(out.lines));
@@ -8384,10 +8779,13 @@ std::expected<UnsteadyNotes, std::string> unsteady_notes(const DocsInputs& input
 // The count of unsteady rows, said once on the page with what the mark is and is not.
 std::string unsteady_paragraph(const Hosts& hosts) {
   std::size_t count = 0;
+  std::size_t later = 0;  // of registered run 5's files, whose entry holds the line
   for (const auto& [label, host] : hosts) {
     for (const ResultsEntry& e : host.results) {
-      count += static_cast<std::size_t>(std::ranges::count_if(
+      const auto unsteady = static_cast<std::size_t>(std::ranges::count_if(
           e.cv, [](const auto& row) { return !unsteady_words(row.second).empty(); }));
+      count += unsteady;
+      later += is_corrected_simd(e.file) ? unsteady : 0;
     }
   }
   return "Unsteady rows: " + count_of(count, "timing row") +
@@ -8397,9 +8795,13 @@ std::string unsteady_paragraph(const Hosts& hosts) {
          "repetitions, read from the file. Each is marked \"(unsteady, cv X.X%)\" after its name "
          "in its host's tables, beside every figure the pages derive from its times, and on every "
          "verdict row citing its file. The " +
-         format("%g", kUnsteadyCv * 100.0) +
-         "% line was set after these rows were seen. The mark withdraws no row and changes no "
-         "verdict.\n";
+         format("%g", kUnsteadyCv * 100.0) + "% line was set after " +
+         (later == 0 ? std::string("these rows were seen")
+                     : "the rows of the earlier runs were seen, " + std::to_string(count - later) +
+                           " of these, and before registered run 5, whose entry holds it, measured "
+                           "the other " +
+                           std::to_string(later)) +
+         ". The mark withdraws no row and changes no verdict.\n";
 }
 
 // The digits from `at` of `token`, `at` moved past them; how many there were.
@@ -8920,7 +9322,9 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "verdict, from that figure and the bar its row states, the bar checked against the "
       "target's heading in BENCHMARKS.md; the oracle runs' counts, from their files; each "
       "verdict row against BENCHMARKS.md's \"Measured\" lines, by target, host and the words it "
-      "quotes in `results/stated.csv`, and against the headline row it names; that each file, "
+      "quotes in `results/stated.csv`, none cut off before a size or a bar that \"by\", "
+      "\"against\", \"over\", \"under\" or \"is\" goes on to give, "
+      "and against the headline row it names; that each file, "
       "test and curated file a row names exists; that each run of `results/run_conditions.csv` "
       "spans the files it counts, those moved to a host's `replaced/` folder among them, and "
       "that each file of a `replaced/` folder lies in such a run; and "
@@ -9027,6 +9431,17 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       "gives plain's loop line from the compiler's record of the plain build, which is made "
       "whether or not the step ran; a summary whose copy of that record holds no line for that "
       "loop is refused. "
+      "Every row of the run's first build named by a scalar form stands with its loop's line of "
+      "the compiler's record, and every scalar pricing row of that build with the pricer's lines "
+      "of it; a summary that names a record and holds no such line is refused. A row whose code "
+      "did not "
+      "change and whose time or cycles fell outside the band registered for it says by how much, "
+      "after its name in its host's table and beside each figure of a verdict row that is read "
+      "from it; and a line of BENCHMARKS.md, or a line by hand, whose row of a figures table reads "
+      "such a figure gives the same difference, above or below, read from the summary, and the "
+      "band. A met or missed row on a file of the run is on the side that the summary's table of "
+      "the margins (`rerun_margins`) gives, in which the figure and its bar are in one unit, and "
+      "its quotes in `results/stated.csv` hold the figure, the bar and how many times. "
       "It holds each unsteady row's mark, its cv read from its file: after the row's name in "
       "its host's tables, beside every figure the pages derive from its times, and on every "
       "verdict row citing its file, and, where a row that states no verdict has its note "
@@ -9520,7 +9935,7 @@ std::expected<Docs, std::string> render_docs(const DocsInputs& inputs) {
   if (!builds) {
     return std::unexpected(builds.error());
   }
-  const auto recorded = run_records(inputs, hosts, *verdicts, *builds);
+  const auto recorded = run_records(inputs, hosts, *verdicts, *stated, *builds);
   const RunWindowReads windows = window_reads(hosts, *verdicts, recorded.value_or(HostRuns{}));
   const auto figures = recorded.and_then([&](const HostRuns&) {
     return check_benchmarks_run(inputs, *verdicts, hosts, windows, *stated, lines);

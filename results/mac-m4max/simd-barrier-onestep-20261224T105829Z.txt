@@ -1,0 +1,574 @@
+aadp-results 1
+claim: result
+reportable: yes
+reportable_reason: none
+host_label: mac-m4max
+cpu_model: Apple M4 Max
+logical_cpus: 16
+arch: arm64
+kernel: Darwin 27.3.0
+os: macOS 27.3.1 (build 26C91)
+compiler_id: Clang
+compiler_version: 23.1.4
+cxx_standard: 23
+cxx_flags: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG
+build_type: Release
+simd_cmake_target: baseline
+simd_target: NEON
+simd_double_lanes: 2
+pinning_state: not pinned
+pinned_cpus: none
+meant_idle_cpus: none
+pin_method: none
+observed_cpu: unavailable
+qos_class: 0x15 (influence on placement, not a pin)
+process_nice: 0
+fp_register: FPCR
+fp_state: 0x0
+fp_ftz: clear
+fp_daz: clear
+timer_source: mach_absolute_time
+timer_calibrated_hz: 23999999.2
+timer_calibration_spread: 0.000000
+timer_granularity_ticks: 1
+timer_min_delta_ticks: 1
+timer_resolution_ns: 41.667
+timer_read_cost_ns: 4.433
+timer_note: mach_timebase 125/3, not used
+clock_source: CLOCK_MONOTONIC_RAW
+clock_getres_ns: 42.0
+clock_resolution_ns: 41.0
+repetitions: 5
+batches_per_repetition: 10
+warmup: harness 50 ms, then Google Benchmark min_warmup_time 0.05 s; samples from both discarded
+commit: 8425f761581ad890b0cde61df93815739367c316
+commit_source: COMMIT file
+tree_state: exported
+run_started_at: 2026-12-24T10:58:46Z
+bench_workloads: simd-barrier-onestep
+bench_scale: 1 (the workloads' full sizes)
+bench_seed: 20261119
+bench_mc_batches: 50
+bench_threads: 1 for every variant
+bench_instruction_set: NEON (AADP_SIMD_TARGET=baseline, Highway static dispatch); the pricing workloads' scalar variant is the scalar pricer, and the math kernels' scalar forms (simd_scalar_forms) are the scalar kernels, of the same binary
+simd_scalar_forms: novec: the scalar kernel called directly in an array loop with vectorising, interleaving and unrolling off by loop pragmas; plain: the same loop with no pragma, as the compiler makes it, vectorised or not; indirect: the scalar kernel called through a function pointer, one call a value, and no verdict rests on it. Philox has novec and plain, one block at a time and as the compiler makes the loop. Whether a loop was vectorised, and whether its kernel was inlined, is the compiler's record of the build, not this file's
+simd_lane_widths_timed: 1,2
+simd_lane_ceiling: 2 double lanes on NEON: no SIMD speedup over one lane can exceed 2. NEON is 2 wide, SSE2 2, AVX2 4, AVX-512 8; Zen 1 runs each 256-bit AVX2 operation as two 128-bit halves, so about 2 lanes' throughput there
+simd_check: pass
+smt_siblings: unavailable
+governor: unavailable
+cpufreq_driver: unavailable
+frequency_khz: unavailable
+max_frequency_khz: unavailable
+turbo: unavailable
+perf_counters_source: proc_pid_rusage
+perf_counters_scope: process-wide, user and kernel, all threads, measured repetitions only
+perf_cycles: 3795836554385
+perf_instructions: 9040248179630
+perf_counters_note: none
+peak_rss_bytes: 3784704
+measure_start: measure.sh: start load1=1.22 at=2026-12-24T10:58:29Z
+measure_end: measure.sh: end load1=1.96 exit=0 at=2026-12-24T11:16:17Z
+
+@section benchmark_json
+{
+  "context": {
+    "date": "2026-12-24T03:59:20-07:00",
+    "num_cpus": 16,
+    "mhz_per_cpu": 24,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 65536,
+        "num_sharing": 0
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 131072,
+        "num_sharing": 0
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 4194304,
+        "num_sharing": 1
+      }
+    ],
+    "load_avg": [
+      1.49951,
+      1.64355,
+      1.55957
+    ],
+    "library_version": "v1.10.0",
+    "library_build_type": "release",
+    "json_schema_version": 1
+  },
+  "benchmarks": [
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 5.3333589819401073e+09,
+      "cpu_time": 5.3330131999999981e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8749909829550448e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 5.3346951236513128e+09,
+      "cpu_time": 5.3343484000000019e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8745213678032149e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 5.3333138152719364e+09,
+      "cpu_time": 5.3329814999999971e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8750068618435717e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 3,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 5.3352210403355083e+09,
+      "cpu_time": 5.3348771999999943e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8743365878185139e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 4,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 5.3337536819532652e+09,
+      "cpu_time": 5.3334119000000048e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8748522328346284e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time_mean",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 5.3340685286304264e+09,
+      "cpu_time": 5.3337264399999990e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8747416066509948e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time_median",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 5.3337536819532652e+09,
+      "cpu_time": 5.3334119000000048e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.8748522328346284e-01
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time_stddev",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 8.5045308122145687e+05,
+      "cpu_time": 8.4759440587351902e+05,
+      "time_unit": "ns",
+      "items_per_second": 2.9888643899420222e-05
+    },
+    {
+      "name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time_cv",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.scalar/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 5,
+      "real_time": 1.5943797434485134e-04,
+      "cpu_time": 1.5891223807749672e-04,
+      "time_unit": "ns",
+      "items_per_second": 1.5942807154535160e-04
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 7.7287638451179399e+09,
+      "cpu_time": 7.7282667999999943e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2938679716959836e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 7.7289668826247072e+09,
+      "cpu_time": 7.7284803000000124e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2938339821950517e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 7.7301012618291855e+09,
+      "cpu_time": 7.7295924000000019e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2936441142601132e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 3,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 7.7299758701583385e+09,
+      "cpu_time": 7.7294755999999895e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2936650990858997e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 4,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 7.7305179826764088e+09,
+      "cpu_time": 7.7300298000000105e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2935743791566559e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time_mean",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 7.7296651684813156e+09,
+      "cpu_time": 7.7291689800000029e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2937171092787408e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time_median",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 7.7299758701583385e+09,
+      "cpu_time": 7.7294755999999895e+09,
+      "time_unit": "ns",
+      "items_per_second": 1.2936650990858997e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time_stddev",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 7.6059055097046588e+05,
+      "cpu_time": 7.5870288335670135e+05,
+      "time_unit": "ns",
+      "items_per_second": 1.2730275832560438e-05
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time_cv",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-1/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 5,
+      "real_time": 9.8398900132423556e-05,
+      "cpu_time": 9.8160990569609867e-05,
+      "time_unit": "ns",
+      "items_per_second": 9.8400768925887392e-05
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 3.8757510916879301e+09,
+      "cpu_time": 3.8755024999999933e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5801450514834001e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 1,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 3.8749743083287058e+09,
+      "cpu_time": 3.8747218999999971e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5806622713617539e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 2,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 3.8747984374895105e+09,
+      "cpu_time": 3.8745530000000029e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5807794034517623e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 3,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 3.8754087375098524e+09,
+      "cpu_time": 3.8751588000000086e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5803729818768761e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "iteration",
+      "repetitions": 5,
+      "repetition_index": 4,
+      "threads": 1,
+      "iterations": 10,
+      "real_time": 3.8757109666865931e+09,
+      "cpu_time": 3.8754556999999747e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5801717635691390e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time_mean",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 3.8753287083405190e+09,
+      "cpu_time": 3.8750783799999952e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5804262943485862e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time_median",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 3.8754087375098524e+09,
+      "cpu_time": 3.8751588000000086e+09,
+      "time_unit": "ns",
+      "items_per_second": 2.5803729818768761e-01
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time_stddev",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 5,
+      "real_time": 4.2945323512886174e+05,
+      "cpu_time": 4.2773170871509518e+05,
+      "time_unit": "ns",
+      "items_per_second": 2.8596191938860254e-05
+    },
+    {
+      "name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time_cv",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "simd-barrier-onestep.lanes-2/iterations:10/repeats:5/manual_time",
+      "run_type": "aggregate",
+      "repetitions": 5,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 5,
+      "real_time": 1.1081724092322502e-04,
+      "cpu_time": 1.1038014377275528e-04,
+      "time_unit": "ns",
+      "items_per_second": 1.1081964248112422e-04
+    }
+  ]
+}
+@section histogram_simd-barrier-onestep.scalar
+unit ns
+batch_units 1
+batches 50
+gate_ns 416.7
+timer_resolution_ns 41.667
+min 5326766080
+p50 5335154687
+p90 5343543295
+p99 5347737599
+p99.9 5347737599
+p99.99 5347737599
+max 5347737599
+@section histogram_simd-barrier-onestep.lanes-1
+unit ns
+batch_units 1
+batches 50
+gate_ns 416.7
+timer_resolution_ns 41.667
+min 7717519360
+p50 7730102271
+p90 7738490879
+p99 7746879487
+p99.9 7746879487
+p99.99 7746879487
+max 7746879487
+@section histogram_simd-barrier-onestep.lanes-2
+unit ns
+batch_units 1
+batches 50
+gate_ns 416.7
+timer_resolution_ns 41.667
+min 3865051136
+p50 3875536895
+p90 3881828351
+p99 3886022655
+p99.9 3886022655
+p99.99 3886022655
+max 3886022655
+@section simd_simd-barrier-onestep
+AAD-1's up-and-out call (K 120, H 150, 156 dates, vol 20%, r 3%, T 3) under one-step survival, 500,000 paths
+targets: SIMD-1, SIMD-2
+paths: 500000 in 50 batches, one thread, seed 20261119
+scalar price: 1.0594281861865114 (SE 0.00426)
+check lanes-1-bits: pass, mean, SE and 50 batch means
+check lanes-2-bits: pass, mean, SE and 50 batch means

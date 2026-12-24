@@ -2,7 +2,8 @@
 # how each rule compares a file, what the two classes mean and how a stamping row is re-pinned.
 # Measured commits: 8bb2116, the reported batch on both hosts (aadp_bench_aad, aadp_bench_simd,
 # aadp_bench_implied_vol and the report tools), and c5f3473, the QuantLib comparison
-# (aadp_bench_quantlib) and aadp_metal_report. In the measured folders, `git diff --stat 8bb2116
+# (aadp_bench_quantlib) and aadp_metal_report. bench/simd_bench.cpp alone is at 8425f76, the commit of
+# registered run 5, which measured aadp_bench_simd again on both hosts. In the measured folders, `git diff --stat 8bb2116
 # c5f3473` changes bench/quantlib/main.cpp, bench/quantlib/speed_report.cpp,
 # bench/quantlib/speed_report.hpp, tools/metal_report/main.cpp, cmake/area_metal.cmake and
 # cmake/area_quantlib.cmake and nothing else, so the rows of bench/quantlib/ and
@@ -67,7 +68,7 @@ bench/quantlib/speed_report.cpp,timed,c5f3473043b2ce1b3964fe520d3c728ff6e23aa0,c
 bench/quantlib/speed_report.hpp,timed,c5f3473043b2ce1b3964fe520d3c728ff6e23aa0,c5f3473043b2ce1b3964fe520d3c728ff6e23aa0,c,49,7820768e65e0bea880fd78c274206a98a5c90eebc4f428f065a732ca677b45fe,in the measured folders
 bench/rss_probe.cpp,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,c,163,6f1fbc42f7c6abc5684a70810459320c2b359fda4e4d5152b8197de63ca9d599,in the measured folders
 bench/rss_probe.hpp,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,c,48,1f24a39df4a955ad8cf01af5926e7a0e1cb976f32cfd6bd8e00ab21979d4b6e1,in the measured folders
-bench/simd_bench.cpp,remeasure-pending,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,4e27cdd8dd23e47e44bb807fbcd44ddc22da74c6,c,689,d28085ac05005d88ac189514128894b567215d6fd92aa8007212453c565f7b5d,registered run 5; waits for: linux-zen1 mac-m4max
+bench/simd_bench.cpp,timed,8425f761581ad890b0cde61df93815739367c316,8425f761581ad890b0cde61df93815739367c316,c,689,d28085ac05005d88ac189514128894b567215d6fd92aa8007212453c565f7b5d,in the measured folders
 cmake/AadpDependencies.cmake,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,hash,125,c22be76213b6319d2f50da76a3235baf1a596c5403d824fdfa8fcd44416d8e1d,sets the bench builds' flags
 cmake/AadpSimd.cmake,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,hash,31,dc40e6f547a5c962097309e038ae85ebd4af09289f416553751ed8c131d7d4a4,sets the bench builds' flags
 cmake/AadpTapeKnobs.cmake,timed,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,8bb2116be2fb3a66129edff1e0b1d7b2e5efcb6c,hash,44,0a3d0ddd4ca8d015d6270e81a3fdd8145e64040f766f81293f77faa7ca304597,sets the bench builds' flags

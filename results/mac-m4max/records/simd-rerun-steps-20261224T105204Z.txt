@@ -1,0 +1,59 @@
+aadp-results 1
+record: simd-rerun-steps 1
+host_label: mac-m4max
+commit: 8425f761581ad890b0cde61df93815739367c316
+binary: build/release/bin/aadp_bench_simd
+binary_sha256_before: 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+binary_sha256_after: 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+second_binary: build/release-vectorisers-off/bin/aadp_bench_simd
+second_binary_sha256_before: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+second_binary_sha256_after: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+started_at: 2026-12-24T10:52:04Z
+ended_at: 2026-12-24T11:26:26Z
+steps: 32
+withdrawal_rule: the night's rule, as it stands
+
+@section report_simd_rerun_steps
+type table
+title The run's steps in order: start, end, exit, status and reason
+targets none
+timing no
+uses_chain no
+column file text none
+column started text utc
+column ended text utc
+column exit integer none
+column status text none
+column reason text none
+row simd-european simd-european-20261224T105517Z.txt 20261224T105516Z 20261224T105531Z 0 ran none
+row simd-asian252 simd-asian252-20261224T105531Z.txt 20261224T105531Z 20261224T105828Z 0 withdrawn night-rule-foreign-plugin-container-19.8
+row simd-barrier-onestep simd-barrier-onestep-20261224T105829Z.txt 20261224T105829Z 20261224T111617Z 0 ran none
+row simd-math simd-math-20261224T111617Z.txt 20261224T111617Z 20261224T111713Z 0 ran none
+row simd-math-exp-novec simd-math-exp-novec-20261224T111714Z.txt 20261224T111714Z 20261224T111718Z 0 ran none
+row simd-math-exp-plain simd-math-exp-plain-20261224T111718Z.txt 20261224T111718Z 20261224T111721Z 0 ran none
+row simd-math-exp-indirect simd-math-exp-indirect-20261224T111722Z.txt 20261224T111722Z 20261224T111726Z 0 ran none
+row simd-math-exp-lanes-1 simd-math-exp-lanes-1-20261224T111726Z.txt 20261224T111726Z 20261224T111730Z 0 ran none
+row simd-math-exp-lanes-2 simd-math-exp-lanes-2-20261224T111730Z.txt 20261224T111730Z 20261224T111734Z 0 ran none
+row simd-math-log-novec simd-math-log-novec-20261224T111734Z.txt 20261224T111734Z 20261224T111738Z 0 ran none
+row simd-math-log-plain simd-math-log-plain-20261224T111739Z.txt 20261224T111739Z 20261224T111742Z 0 withdrawn night-rule-foreign-launchd-37.6
+row simd-math-log-indirect simd-math-log-indirect-20261224T111742Z.txt 20261224T111742Z 20261224T111747Z 0 ran none
+row simd-math-log-lanes-1 simd-math-log-lanes-1-20261224T111747Z.txt 20261224T111747Z 20261224T111751Z 0 withdrawn night-rule-foreign-plugin-container-12.3
+row simd-math-log-lanes-2 simd-math-log-lanes-2-20261224T111752Z.txt 20261224T111752Z 20261224T111755Z 0 ran none
+row simd-math-inverse-normal-novec simd-math-inverse-normal-novec-20261224T111756Z.txt 20261224T111756Z 20261224T111800Z 0 withdrawn night-rule-foreign-loginwindow-10.9
+row simd-math-inverse-normal-plain simd-math-inverse-normal-plain-20261224T111800Z.txt 20261224T111800Z 20261224T111804Z 0 ran none
+row simd-math-inverse-normal-indirect simd-math-inverse-normal-indirect-20261224T111804Z.txt 20261224T111804Z 20261224T111809Z 0 ran none
+row simd-math-inverse-normal-lanes-1 simd-math-inverse-normal-lanes-1-20261224T111809Z.txt 20261224T111809Z 20261224T111819Z 0 ran none
+row simd-math-inverse-normal-lanes-2 simd-math-inverse-normal-lanes-2-20261224T111819Z.txt 20261224T111819Z 20261224T111826Z 0 ran none
+row simd-math-normal-cdf-novec simd-math-normal-cdf-novec-20261224T111826Z.txt 20261224T111826Z 20261224T111834Z 0 ran none
+row simd-math-normal-cdf-plain simd-math-normal-cdf-plain-20261224T111834Z.txt 20261224T111834Z 20261224T111843Z 0 ran none
+row simd-math-normal-cdf-indirect simd-math-normal-cdf-indirect-20261224T111843Z.txt 20261224T111843Z 20261224T111851Z 0 ran none
+row simd-math-normal-cdf-lanes-1 simd-math-normal-cdf-lanes-1-20261224T111851Z.txt 20261224T111851Z 20261224T111900Z 0 ran none
+row simd-math-normal-cdf-lanes-2 simd-math-normal-cdf-lanes-2-20261224T111901Z.txt 20261224T111901Z 20261224T111907Z 0 ran none
+row simd-math-philox-novec simd-math-philox-novec-20261224T111907Z.txt 20261224T111907Z 20261224T111911Z 0 ran none
+row simd-math-philox-plain simd-math-philox-plain-20261224T111911Z.txt 20261224T111911Z 20261224T111914Z 0 ran none
+row simd-math-philox-lanes-1 simd-math-philox-lanes-1-20261224T111914Z.txt 20261224T111914Z 20261224T111918Z 0 ran none
+row simd-math-philox-lanes-2 simd-math-philox-lanes-2-20261224T111918Z.txt 20261224T111918Z 20261224T111921Z 0 ran none
+row simd-math-xoshiro256pp-scalar simd-math-xoshiro256pp-scalar-20261224T111921Z.txt 20261224T111921Z 20261224T111924Z 0 ran none
+row simd-european-scalar-vectorisers-off simd-european-scalar-vectorisers-off-20261224T111925Z.txt 20261224T111925Z 20261224T111930Z 0 ran none
+row simd-asian252-scalar-vectorisers-off simd-asian252-scalar-vectorisers-off-20261224T111930Z.txt 20261224T111930Z 20261224T112022Z 0 withdrawn night-rule-foreign-corespotlightd-154.1
+row simd-barrier-onestep-scalar-vectorisers-off simd-barrier-onestep-scalar-vectorisers-off-20261224T112023Z.txt 20261224T112023Z 20261224T112625Z 0 withdrawn night-rule-foreign-corespotlightd-164.0

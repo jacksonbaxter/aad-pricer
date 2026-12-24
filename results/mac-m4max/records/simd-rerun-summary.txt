@@ -1,0 +1,427 @@
+aadp-results 1
+summary: simd_rerun_verdict 1
+summary_tool: scripts/simd_rerun_verdict.py
+registration: docs/REGISTERED-RUNS.md, 5
+host_label: mac-m4max
+run_commit: 8425f761581ad890b0cde61df93815739367c316
+binary_sha256: 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+second_binary_sha256: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+cxx_flags_as_built: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG
+cxx_flags_vectorisers_off: -ffp-contract=off -DHWY_COMPILE_ONLY_STATIC -O3 -DNDEBUG -fno-vectorize -fno-slp-vectorize
+inputs: 46 files
+inputs_sha256: 39f0824cffa0fc5ac5290dea24cea904a14842c9df9088ece30d64d22f1fe5a7
+
+@section report_rerun_unchanged
+type table
+title Rows whose code did not change: the published figure, the new, their difference and the band
+targets none
+timing no
+uses_chain no
+column figure text none
+column unit text none
+column published text none
+column new text none
+column difference text none
+column band text none
+column result text none
+column cv_published text none
+column cv_new text none
+column unsteady text none
+column published_file text none
+row simd-european.lanes-1.time time ns/call 5.142e+07 5.099e+07 -0.00834 0.03 inside 0.002252 0.00212 no simd-european-20261118T051033Z.txt
+row simd-european.lanes-2.time time ns/call 3.137e+07 3.092e+07 -0.01451 0.03 inside 0.00274 0.003386 no simd-european-20261118T051033Z.txt
+row simd-european.scalar.time time ns/call 2.684e+07 2.554e+07 -0.04848 0.03 outside 0.003129 0.002829 no simd-european-20261118T051033Z.txt
+row simd-asian252.lanes-1.time time ns/call none none none none withdrawn none none none simd-asian252-20261118T051048Z.txt
+row simd-asian252.lanes-2.time time ns/call none none none none withdrawn none none none simd-asian252-20261118T051048Z.txt
+row simd-asian252.scalar.time time ns/call none none none none withdrawn none none none simd-asian252-20261118T051048Z.txt
+row simd-barrier-onestep.lanes-1.time time ns/call 7.729e+09 7.73e+09 3.514e-05 0.03 inside 0.00037 9.84e-05 no simd-barrier-onestep-20261118T051348Z.txt
+row simd-barrier-onestep.lanes-2.time time ns/call 3.874e+09 3.875e+09 0.0002318 0.03 inside 0.0003506 0.0001108 no simd-barrier-onestep-20261118T051348Z.txt
+row simd-barrier-onestep.scalar.time time ns/call 5.334e+09 5.334e+09 -5.038e-05 0.03 inside 0.0002863 0.0001594 no simd-barrier-onestep-20261118T051348Z.txt
+row simd-math.exp-lanes-1.time time ns/call 3.936e+06 3.869e+06 -0.01694 0.03 inside 0.005517 0.005887 no simd-math-20261118T053137Z.txt
+row simd-math.exp-lanes-2.time time ns/call 2.213e+06 2.181e+06 -0.01473 0.03 inside 0.003684 0.008706 no simd-math-20261118T053137Z.txt
+row simd-math.inverse-normal-lanes-1.time time ns/call 2.336e+07 2.293e+07 -0.01842 0.03 inside 0.001319 0.001712 no simd-math-20261118T053137Z.txt
+row simd-math.inverse-normal-lanes-2.time time ns/call 1.161e+07 1.143e+07 -0.01577 0.03 inside 0.005205 0.00381 no simd-math-20261118T053137Z.txt
+row simd-math.log-lanes-1.time time ns/call 4.852e+06 4.743e+06 -0.02249 0.03 inside 0.005916 0.00626 no simd-math-20261118T053137Z.txt
+row simd-math.log-lanes-2.time time ns/call 2.697e+06 2.674e+06 -0.008357 0.03 inside 0.004285 0.0104 no simd-math-20261118T053137Z.txt
+row simd-math.normal-cdf-lanes-1.time time ns/call 2.083e+07 2.053e+07 -0.01448 0.03 inside 0.002192 0.0008671 no simd-math-20261118T053137Z.txt
+row simd-math.normal-cdf-lanes-2.time time ns/call 1.202e+07 1.192e+07 -0.008681 0.03 inside 0.002372 0.004182 no simd-math-20261118T053137Z.txt
+row simd-math.philox-lanes-1.time time ns/call 1.576e+06 1.578e+06 0.001443 0.03 inside 0.006695 0.01406 no simd-math-20261118T053137Z.txt
+row simd-math.philox-lanes-2.time time ns/call 9.514e+05 9.339e+05 -0.0184 0.0385 inside 0.01925 0.01563 no simd-math-20261118T053137Z.txt
+row simd-math.philox-plain.time time ns/call 1.354e+06 1.333e+06 -0.01562 0.03 inside 0.01034 0.008997 no simd-math-20261118T053137Z.txt
+row simd-math.xoshiro256pp-scalar.time time ns/call 3.609e+05 3.55e+05 -0.01643 0.03 inside 0.0129 0.0117 no simd-math-20261118T053137Z.txt
+row simd-math-exp-lanes-1.time time ns/call 3.79e+06 3.871e+06 0.02153 0.03 inside 0.01386 0.005118 no simd-math-exp-lanes-1-20261126T080031Z.txt
+row simd-math-exp-lanes-1.cycles cycles cycles/value 16.13 16.13 -0.0002917 0.03 inside 0.01386 0.005118 no simd-math-exp-lanes-1-20261126T080031Z.txt
+row simd-math-exp-lanes-2.time time ns/call none 2.181e+06 none none no_published none 0.007702 no none
+row simd-math-exp-lanes-2.cycles cycles cycles/value none 8.947 none none no_published none 0.007702 no none
+row simd-math-log-lanes-1.time time ns/call none none none none withdrawn none none none simd-math-log-lanes-1-20261126T080042Z.txt
+row simd-math-log-lanes-1.cycles cycles none none none none none withdrawn none none none simd-math-log-lanes-1-20261126T080042Z.txt
+row simd-math-log-lanes-2.time time ns/call 2.567e+06 2.667e+06 0.03899 0.03 outside 0.002793 0.006332 no simd-math-log-lanes-2-20261126T080045Z.txt
+row simd-math-log-lanes-2.cycles cycles cycles/value 11.01 11.03 0.001892 0.03 inside 0.002793 0.006332 no simd-math-log-lanes-2-20261126T080045Z.txt
+row simd-math-inverse-normal-lanes-1.time time ns/call none 2.298e+07 none none no_published none 0.002757 no none
+row simd-math-inverse-normal-lanes-1.cycles cycles cycles/value none 95.33 none none no_published none 0.002757 no none
+row simd-math-inverse-normal-lanes-2.time time ns/call 1.123e+07 1.144e+07 0.01907 0.03 inside 0.005293 0.002996 no simd-math-inverse-normal-lanes-2-20261126T080102Z.txt
+row simd-math-inverse-normal-lanes-2.cycles cycles cycles/value 47.99 47.98 -0.0002454 0.03 inside 0.005293 0.002996 no simd-math-inverse-normal-lanes-2-20261126T080102Z.txt
+row simd-math-normal-cdf-lanes-1.time time ns/call 2.086e+07 2.064e+07 -0.01044 0.03 inside 0.0006779 0.002003 no simd-math-normal-cdf-lanes-1-20261118T053304Z.txt
+row simd-math-normal-cdf-lanes-1.cycles cycles cycles/value 83.17 83.2 0.0003802 0.03 inside 0.0006779 0.002003 no simd-math-normal-cdf-lanes-1-20261118T053304Z.txt
+row simd-math-normal-cdf-lanes-2.time time ns/call 1.205e+07 1.196e+07 -0.007918 0.03 inside 0.00337 0.002035 no simd-math-normal-cdf-lanes-2-20261118T053313Z.txt
+row simd-math-normal-cdf-lanes-2.cycles cycles cycles/value 47.58 47.65 0.001452 0.03 inside 0.00337 0.002035 no simd-math-normal-cdf-lanes-2-20261118T053313Z.txt
+row simd-math-philox-plain.time time ns/call 1.281e+06 1.352e+06 0.05585 0.03 outside 0.003198 0.0005187 no simd-math-philox-scalar-20261126T080107Z.txt
+row simd-math-philox-plain.cycles cycles cycles/byte 1.375 1.367 -0.005112 0.03 inside 0.003198 0.0005187 no simd-math-philox-scalar-20261126T080107Z.txt
+row simd-math-philox-lanes-1.time time ns/call 1.445e+06 1.564e+06 0.08292 0.03 outside 0.004176 0.01637 no simd-math-philox-lanes-1-20261126T080110Z.txt
+row simd-math-philox-lanes-1.cycles cycles cycles/byte 1.545 1.545 0.0002247 0.03 inside 0.004176 0.01637 no simd-math-philox-lanes-1-20261126T080110Z.txt
+row simd-math-philox-lanes-2.time time ns/call 8.844e+05 9.322e+05 0.05412 0.03 outside 0.001623 0.01389 no simd-math-philox-lanes-2-20261126T080113Z.txt
+row simd-math-philox-lanes-2.cycles cycles cycles/byte 0.9496 0.9484 -0.001242 0.03 inside 0.001623 0.01389 no simd-math-philox-lanes-2-20261126T080113Z.txt
+row simd-math-xoshiro256pp-scalar.time time ns/call 3.335e+05 3.61e+05 0.08235 0.03 outside 0.00265 0.002575 no simd-math-xoshiro256pp-scalar-20261126T080116Z.txt
+row simd-math-xoshiro256pp-scalar.cycles cycles cycles/byte 0.3584 0.3574 -0.002765 0.03 inside 0.00265 0.002575 no simd-math-xoshiro256pp-scalar-20261126T080116Z.txt
+@section report_rerun_rows
+type table
+title Every row of the run: mean manual time a call, its cv, cycles where per-kernel, and its record line
+targets none
+timing no
+uses_chain no
+column file text none
+column mean text ns/call
+column cv text none
+column unsteady text none
+column cycles text none
+column cycles_unit text none
+column record_line text none
+column published text none
+column reason text none
+row simd-european.lanes-1 simd-european-20261224T105517Z.txt 5.099e+07 0.00212 no none none none yes none
+row simd-european.lanes-2 simd-european-20261224T105517Z.txt 3.092e+07 0.003386 no none none none yes none
+row simd-european.scalar simd-european-20261224T105517Z.txt 2.554e+07 0.002829 no none none pricer yes none
+row simd-asian252 none none none none none none none withdrawn night-rule-foreign-plugin-container-19.8
+row simd-barrier-onestep.lanes-1 simd-barrier-onestep-20261224T105829Z.txt 7.73e+09 9.84e-05 no none none none yes none
+row simd-barrier-onestep.lanes-2 simd-barrier-onestep-20261224T105829Z.txt 3.875e+09 0.0001108 no none none none yes none
+row simd-barrier-onestep.scalar simd-barrier-onestep-20261224T105829Z.txt 5.334e+09 0.0001594 no none none pricer yes none
+row simd-math.exp-indirect simd-math-20261224T111617Z.txt 4.847e+06 0.004386 no none none exp-indirect yes none
+row simd-math.exp-lanes-1 simd-math-20261224T111617Z.txt 3.869e+06 0.005887 no none none none yes none
+row simd-math.exp-lanes-2 simd-math-20261224T111617Z.txt 2.181e+06 0.008706 no none none none yes none
+row simd-math.exp-novec simd-math-20261224T111617Z.txt 3.491e+06 0.005516 no none none exp-novec yes none
+row simd-math.exp-plain simd-math-20261224T111617Z.txt 2.218e+06 0.01003 no none none exp-plain yes none
+row simd-math.inverse-normal-indirect simd-math-20261224T111617Z.txt 6.234e+06 0.006024 no none none inverse-normal-indirect yes none
+row simd-math.inverse-normal-lanes-1 simd-math-20261224T111617Z.txt 2.293e+07 0.001712 no none none none yes none
+row simd-math.inverse-normal-lanes-2 simd-math-20261224T111617Z.txt 1.143e+07 0.00381 no none none none yes none
+row simd-math.inverse-normal-novec simd-math-20261224T111617Z.txt 4.194e+06 0.008253 no none none inverse-normal-novec yes none
+row simd-math.inverse-normal-plain simd-math-20261224T111617Z.txt 4.199e+06 0.009026 no none none inverse-normal-plain yes none
+row simd-math.log-indirect simd-math-20261224T111617Z.txt 5.413e+06 0.0055 no none none log-indirect yes none
+row simd-math.log-lanes-1 simd-math-20261224T111617Z.txt 4.743e+06 0.00626 no none none none yes none
+row simd-math.log-lanes-2 simd-math-20261224T111617Z.txt 2.674e+06 0.0104 no none none none yes none
+row simd-math.log-novec simd-math-20261224T111617Z.txt 4.286e+06 0.005073 no none none log-novec yes none
+row simd-math.log-plain simd-math-20261224T111617Z.txt 2.67e+06 0.01046 no none none log-plain yes none
+row simd-math.normal-cdf-indirect simd-math-20261224T111617Z.txt 1.822e+07 0.00211 no none none normal-cdf-indirect yes none
+row simd-math.normal-cdf-lanes-1 simd-math-20261224T111617Z.txt 2.053e+07 0.0008671 no none none none yes none
+row simd-math.normal-cdf-lanes-2 simd-math-20261224T111617Z.txt 1.192e+07 0.004182 no none none none yes none
+row simd-math.normal-cdf-novec simd-math-20261224T111617Z.txt 1.801e+07 0.0009566 no none none normal-cdf-novec yes none
+row simd-math.normal-cdf-plain simd-math-20261224T111617Z.txt 1.796e+07 0.002938 no none none normal-cdf-plain yes none
+row simd-math.philox-lanes-1 simd-math-20261224T111617Z.txt 1.578e+06 0.01406 no none none none yes none
+row simd-math.philox-lanes-2 simd-math-20261224T111617Z.txt 9.339e+05 0.01563 no none none none yes none
+row simd-math.philox-novec simd-math-20261224T111617Z.txt 1.339e+06 0.01001 no none none philox-novec yes none
+row simd-math.philox-plain simd-math-20261224T111617Z.txt 1.333e+06 0.008997 no none none philox-plain yes none
+row simd-math.xoshiro256pp-scalar simd-math-20261224T111617Z.txt 3.55e+05 0.0117 no none none xoshiro256pp-scalar yes none
+row simd-math-exp-novec simd-math-exp-novec-20261224T111714Z.txt 3.492e+06 0.003512 no 14.58 cycles/value exp-novec yes none
+row simd-math-exp-plain simd-math-exp-plain-20261224T111718Z.txt 2.21e+06 0.003746 no 8.837 cycles/value exp-plain yes none
+row simd-math-exp-indirect simd-math-exp-indirect-20261224T111722Z.txt 4.944e+06 0.006511 no 19.19 cycles/value exp-indirect yes none
+row simd-math-exp-lanes-1 simd-math-exp-lanes-1-20261224T111726Z.txt 3.871e+06 0.005118 no 16.13 cycles/value none yes none
+row simd-math-exp-lanes-2 simd-math-exp-lanes-2-20261224T111730Z.txt 2.181e+06 0.007702 no 8.947 cycles/value none yes none
+row simd-math-log-novec simd-math-log-novec-20261224T111734Z.txt 4.29e+06 0.008586 no 18.04 cycles/value log-novec yes none
+row simd-math-log-plain none none none none none none none withdrawn night-rule-foreign-launchd-37.6
+row simd-math-log-indirect simd-math-log-indirect-20261224T111742Z.txt 5.496e+06 0.005818 no 21.79 cycles/value log-indirect yes none
+row simd-math-log-lanes-1 none none none none none none none withdrawn night-rule-foreign-plugin-container-12.3
+row simd-math-log-lanes-2 simd-math-log-lanes-2-20261224T111752Z.txt 2.667e+06 0.006332 no 11.03 cycles/value none yes none
+row simd-math-inverse-normal-novec none none none none none none none withdrawn night-rule-foreign-loginwindow-10.9
+row simd-math-inverse-normal-plain simd-math-inverse-normal-plain-20261224T111800Z.txt 4.223e+06 0.004782 no 17.39 cycles/value inverse-normal-plain yes none
+row simd-math-inverse-normal-indirect simd-math-inverse-normal-indirect-20261224T111804Z.txt 6.276e+06 0.00527 no 25.35 cycles/value inverse-normal-indirect yes none
+row simd-math-inverse-normal-lanes-1 simd-math-inverse-normal-lanes-1-20261224T111809Z.txt 2.298e+07 0.002757 no 95.33 cycles/value none yes none
+row simd-math-inverse-normal-lanes-2 simd-math-inverse-normal-lanes-2-20261224T111819Z.txt 1.144e+07 0.002996 no 47.98 cycles/value none yes none
+row simd-math-normal-cdf-novec simd-math-normal-cdf-novec-20261224T111826Z.txt 1.809e+07 0.002894 no 72.94 cycles/value normal-cdf-novec yes none
+row simd-math-normal-cdf-plain simd-math-normal-cdf-plain-20261224T111834Z.txt 1.804e+07 0.002456 no 72.93 cycles/value normal-cdf-plain yes none
+row simd-math-normal-cdf-indirect simd-math-normal-cdf-indirect-20261224T111843Z.txt 1.82e+07 0.001442 no 73.23 cycles/value normal-cdf-indirect yes none
+row simd-math-normal-cdf-lanes-1 simd-math-normal-cdf-lanes-1-20261224T111851Z.txt 2.064e+07 0.002003 no 83.2 cycles/value none yes none
+row simd-math-normal-cdf-lanes-2 simd-math-normal-cdf-lanes-2-20261224T111901Z.txt 1.196e+07 0.002035 no 47.65 cycles/value none yes none
+row simd-math-philox-novec simd-math-philox-novec-20261224T111907Z.txt 1.357e+06 0.01434 no 1.376 cycles/byte philox-novec yes none
+row simd-math-philox-plain simd-math-philox-plain-20261224T111911Z.txt 1.352e+06 0.0005187 no 1.367 cycles/byte philox-plain yes none
+row simd-math-philox-lanes-1 simd-math-philox-lanes-1-20261224T111914Z.txt 1.564e+06 0.01637 no 1.545 cycles/byte none yes none
+row simd-math-philox-lanes-2 simd-math-philox-lanes-2-20261224T111918Z.txt 9.322e+05 0.01389 no 0.9484 cycles/byte none yes none
+row simd-math-xoshiro256pp-scalar simd-math-xoshiro256pp-scalar-20261224T111921Z.txt 3.61e+05 0.002575 no 0.3574 cycles/byte xoshiro256pp-scalar yes none
+row simd-european-scalar-vectorisers-off simd-european-scalar-vectorisers-off-20261224T111925Z.txt 2.644e+07 0.005485 no none none pricer-vectorisers-off yes none
+row simd-asian252-scalar-vectorisers-off none none none none none none none withdrawn night-rule-foreign-corespotlightd-154.1
+row simd-barrier-onestep-scalar-vectorisers-off none none none none none none none withdrawn night-rule-foreign-corespotlightd-164.0
+@section report_rerun_forms_predicted
+type table
+title The entry's predictions: a against b, the difference over the larger (a over b less 1 for within), band, result
+targets none
+timing no
+uses_chain no
+column a_row text none
+column a text none
+column b_row text none
+column b text none
+column predicted text none
+column difference text none
+column band text none
+column cv_a text none
+column cv_b text none
+column result text none
+row exp-indirect-vs-published exp-indirect 19.19 published:exp-scalar 18.92 within 0.01447 0.03 0.006511 0.004126 met
+row inverse-normal-indirect-vs-published inverse-normal-indirect 25.35 published:inverse-normal-scalar 25.31 within 0.001348 0.03 0.00527 0.001433 met
+row normal-cdf-indirect-vs-published normal-cdf-indirect 73.23 published:normal-cdf-scalar 73.22 within 0.0001083 0.03 0.001442 0.001524 met
+row exp-novec-below-indirect exp-novec 14.58 exp-indirect 19.19 below -0.2402 0.03 0.003512 0.006511 met
+row log-novec-below-indirect log-novec 18.04 log-indirect 21.79 below -0.1723 0.03 0.008586 0.005818 met
+row inverse-normal-novec-below-indirect inverse-normal-novec none inverse-normal-indirect 25.35 below none none none 0.00527 not-judged-withdrawn
+row normal-cdf-novec-and-indirect normal-cdf-novec 72.94 normal-cdf-indirect 73.23 none none none 0.002894 0.001442 not-predicted
+row exp-plain-below-novec exp-plain 8.837 exp-novec 14.58 below -0.394 0.03 0.003746 0.003512 met
+row log-plain-below-novec log-plain none log-novec 18.04 below none none none 0.008586 not-judged-withdrawn
+row inverse-normal-plain-equals-novec inverse-normal-plain 17.39 inverse-normal-novec none equal none none 0.004782 none not-judged-withdrawn
+row normal-cdf-plain-equals-novec normal-cdf-plain 72.93 normal-cdf-novec 72.94 equal -0.0001289 0.03 0.002456 0.002894 met
+row philox-plain-equals-novec philox-plain 1.367 philox-novec 1.376 equal -0.006381 0.03 0.0005187 0.01434 met
+@section report_rerun_verdicts
+type table
+title RNG-4 and RNG-1 on novec's cycles, plain beside; on both sides of the target, novec's
+targets none
+timing no
+uses_chain no
+column target text none
+column unit text none
+column novec text none
+column plain text none
+column plain_vectorised text none
+column cv_novec text none
+column cv_plain text none
+column unsteady text none
+column novec_side text none
+column plain_side text none
+column straddle text none
+column verdict text none
+column novec_inlined text none
+column novec_out_of_line text none
+column novec_straight_line_sites text none
+column plain_straight_line_sites text none
+row RNG-4 47 none none 17.39 no none 0.004782 none none met none not-judged-withdrawn no aadp::math::inverse_normal_detail::SelectForm 0 0
+row RNG-1 3.6 cycles/byte 1.376 1.367 no 0.01434 0.0005187 none met met no met yes none 0 0
+@section report_rerun_simd1
+type table
+title SIMD-1: mean manual time of novec, plain and one lane over the widest lanes, unfiltered file
+targets none
+timing no
+uses_chain no
+column over_novec text none
+column over_plain text none
+column over_lanes_1 text none
+column cv_novec text none
+column cv_plain text none
+column cv_lanes_1 text none
+column cv_widest text none
+column unsteady text none
+column file text none
+row exp 1.601 1.017 1.774 0.005516 0.01003 0.005887 0.008706 none simd-math-20261224T111617Z.txt
+row log 1.603 0.9984 1.774 0.005073 0.01046 0.00626 0.0104 none simd-math-20261224T111617Z.txt
+row inverse-normal 0.367 not-vectorised 2.006 0.008253 0.009026 0.001712 0.00381 none simd-math-20261224T111617Z.txt
+row normal-cdf 1.512 not-vectorised 1.723 0.0009566 0.002938 0.0008671 0.004182 none simd-math-20261224T111617Z.txt
+row philox 1.434 not-vectorised 1.69 0.01001 0.008997 0.01406 0.01563 none simd-math-20261224T111617Z.txt
+@section report_rerun_vectorisers_off
+type table
+title The scalar row with the vectorisers off against the scalar row as built: difference off over built less 1, gap over the larger
+targets none
+timing no
+uses_chain no
+column as_built text ns/call
+column cv_as_built text none
+column vectorisers_off text ns/call
+column cv_vectorisers_off text none
+column difference text none
+column gap text none
+column band text none
+column file text none
+column predicted text none
+column expected_size text none
+column size text none
+column result text none
+column unsteady text none
+column published text none
+column reason text none
+row simd-european 2.554e+07 0.002829 2.644e+07 0.005485 0.03539 0.03418 0.03 simd-european-scalar-vectorisers-off-20261224T111925Z.txt equal none none missed none yes none
+row simd-asian252 none none none none none none none none equal none none not-judged-withdrawn none withdrawn night-rule-foreign-plugin-container-19.8
+row simd-barrier-onestep none none none none none none none none none none none not-judged-withdrawn none withdrawn night-rule-foreign-corespotlightd-164.0
+@section report_rerun_simd1_pricing
+type table
+title SIMD-1 pricing: scalar as built over the widest lanes (one file); scalar with the vectorisers off over the same lanes (two binaries)
+targets none
+timing no
+uses_chain no
+column over_scalar_as_built text none
+column over_scalar_vectorisers_off text none
+column over_lanes_1 text none
+column cv_scalar_as_built text none
+column cv_scalar_vectorisers_off text none
+column cv_lanes_1 text none
+column cv_widest text none
+column unsteady text none
+column file text none
+column second_file text none
+column reason text none
+row simd-european 0.826 0.8553 1.649 0.002829 0.005485 0.00212 0.003386 none simd-european-20261224T105517Z.txt simd-european-scalar-vectorisers-off-20261224T111925Z.txt none
+row simd-asian252 not-judged-withdrawn not-judged-withdrawn not-judged-withdrawn none none none none none none none night-rule-foreign-plugin-container-19.8
+row simd-barrier-onestep 1.376 not-judged 1.995 0.0001594 none 9.84e-05 0.0001108 none simd-barrier-onestep-20261224T105829Z.txt none withdrawn
+@section report_rerun_record_status
+type table
+title The vectorisation record used: the one whose binary sha256 is the step record's
+targets none
+timing no
+uses_chain no
+column file text none
+column status text none
+column reason text none
+column binary_sha256 text none
+row record simd-vectorisation-20261224T112626Z.txt used none 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+row unit-record unit-vectorisation-pricer-20261224T112628Z.txt used none e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+@section report_rerun_record
+type table
+title Each timed loop as the record reads, whether that is what the entry says was seen, its straight-line sites
+targets none
+timing no
+uses_chain no
+column vectorised text none
+column width text none
+column inlined text none
+column out_of_line text none
+column as_registered text none
+column straight_line_sites text none
+row exp-novec no 1 yes none same 0
+row exp-plain yes 2 yes none same 0
+row exp-indirect no 1 none through_a_pointer not-stated 0
+row log-novec no 1 yes none same 0
+row log-plain yes 2 yes none same 0
+row log-indirect no 1 none through_a_pointer not-stated 0
+row inverse-normal-novec no 1 no aadp::math::inverse_normal_detail::SelectForm same 0
+row inverse-normal-plain no 1 no aadp::math::inverse_normal_detail::SelectForm same 0
+row inverse-normal-indirect no 1 none through_a_pointer not-stated 0
+row normal-cdf-novec no 1 no aadp::pricer::NormalCdf same 2
+row normal-cdf-plain no 1 no aadp::pricer::NormalCdf same 2
+row normal-cdf-indirect no 1 none through_a_pointer not-stated 0
+row philox-novec no 1 yes none same 0
+row philox-plain no 1 yes none same 0
+row xoshiro256pp-scalar no 1 yes none not-stated 0
+@section report_rerun_record_pricer
+type table
+title The scalar pricer's unit in each build: every loop its record reports vectorised, or none
+targets none
+timing no
+uses_chain no
+column function text none
+column source_line text none
+column width text none
+row as-built.loop-1 _ZNSt3__134__uninitialized_allocator_relocateB9nqe230104INS_9all uninitialized_algorithms.h:415 2
+row as-built.loop-2 aadp::pricer::Price runner.hpp:103 2
+row as-built.loop-3 aadp::pricer::Price runner.hpp:105 2
+row as-built.loop-4 aadp::pricer::Price tolerance.hpp:47 2
+row vectorisers-off.none none none 0
+@section report_rerun_record_slp
+type table
+title Where each record's straight-line vectoriser combined operations: each timed loop, the pricer in each build (.0: nowhere)
+targets none
+timing no
+uses_chain no
+column function text none
+column source_line text none
+row exp-novec.0 none none
+row exp-plain.0 none none
+row exp-indirect.0 none none
+row log-novec.0 none none
+row log-plain.0 none none
+row log-indirect.0 none none
+row inverse-normal-novec.0 none none
+row inverse-normal-plain.0 none none
+row inverse-normal-indirect.0 none none
+row normal-cdf-novec.1 aadp::pricer::NormalCdf common.hpp:40
+row normal-cdf-novec.2 aadp::pricer::NormalCdf exp.hpp:99
+row normal-cdf-plain.1 aadp::pricer::NormalCdf common.hpp:40
+row normal-cdf-plain.2 aadp::pricer::NormalCdf exp.hpp:99
+row normal-cdf-indirect.0 none none
+row philox-novec.0 none none
+row philox-plain.0 none none
+row xoshiro256pp-scalar.0 none none
+row pricer.as-built.1 _ZNSt3__134__uninitialized_allocator_relocateB9nqe230104INS_9all intrusive_shared_ptr.h:60
+row pricer.as-built.2 _ZNSt3__16vectorINS_7jthreadENS_9allocatorIS1_EEE7reserveB9nqe23 swap.h:45
+row pricer.as-built.3 aadp::pricer::NormalCdf common.hpp:40
+row pricer.as-built.4 aadp::pricer::NormalCdf exp.hpp:99
+row pricer.as-built.5 aadp::pricer::Price swap.h:45
+row pricer.as-built.6 aadp::pricer::anon::WithinRange common.hpp:40
+row pricer.as-built.7 aadp::pricer::anon::WithinRange pricer.cpp:55
+row pricer.vectorisers-off.0 none none
+@section report_rerun_margins
+type table
+title Each figure and its bar in one unit: the side, the difference and the larger over the smaller
+targets none
+timing no
+uses_chain no
+column unit text none
+column measured text none
+column bar text none
+column side text none
+column gap text none
+column times text none
+column row text none
+column file text none
+row MC-4.2_lanes million_paths/s 32.34 18.2 met 14.14 1.777 simd-european.lanes-2.time simd-european-20261224T105517Z.txt
+row MC-4.scalar million_paths/s 39.15 18.2 met 20.95 2.151 simd-european.scalar.time simd-european-20261224T105517Z.txt
+row RNG-1 cycles/byte 1.376 3.6 met 2.224 2.616 simd-math-philox-novec.cycles simd-math-philox-novec-20261224T111907Z.txt
+row RNG-2.cycles_per_byte cycles/byte 0.3574 0.33 missed 0.02738 1.083 simd-math-xoshiro256pp-scalar.cycles simd-math-xoshiro256pp-scalar-20261224T111921Z.txt
+row RNG-2.ns_per_64_bits ns/64_bits 0.6771 0.58 missed 0.09708 1.167 simd-math.xoshiro256pp-scalar.time simd-math-20261224T111617Z.txt
+row RNG-4.47_scalar cycles/value none 47 none none none simd-math-inverse-normal-novec.cycles none
+row RNG-4.stretch_9_vector cycles/value 47.98 9 missed 38.98 5.331 simd-math-inverse-normal-lanes-2.cycles simd-math-inverse-normal-lanes-2-20261224T111819Z.txt
+@section report_rerun_clocks
+type table
+title The clock of each unchanged per-kernel row: its cycles over the time of its measured calls
+targets none
+timing no
+uses_chain no
+column published text GHz
+column new text GHz
+column published_file text none
+column file text none
+row simd-math-exp-lanes-1 4.464 4.369 simd-math-exp-lanes-1-20261126T080031Z.txt simd-math-exp-lanes-1-20261224T111726Z.txt
+row simd-math-log-lanes-2 4.499 4.339 simd-math-log-lanes-2-20261126T080045Z.txt simd-math-log-lanes-2-20261224T111752Z.txt
+row simd-math-inverse-normal-lanes-2 4.481 4.396 simd-math-inverse-normal-lanes-2-20261126T080102Z.txt simd-math-inverse-normal-lanes-2-20261224T111819Z.txt
+row simd-math-normal-cdf-lanes-1 4.181 4.227 simd-math-normal-cdf-lanes-1-20261118T053304Z.txt simd-math-normal-cdf-lanes-1-20261224T111851Z.txt
+row simd-math-normal-cdf-lanes-2 4.14 4.179 simd-math-normal-cdf-lanes-2-20261118T053313Z.txt simd-math-normal-cdf-lanes-2-20261224T111901Z.txt
+row simd-math-philox-plain 4.501 4.241 simd-math-philox-scalar-20261126T080107Z.txt simd-math-philox-plain-20261224T111911Z.txt
+row simd-math-philox-lanes-1 4.486 4.143 simd-math-philox-lanes-1-20261126T080110Z.txt simd-math-philox-lanes-1-20261224T111914Z.txt
+row simd-math-philox-lanes-2 4.504 4.267 simd-math-philox-lanes-2-20261126T080113Z.txt simd-math-philox-lanes-2-20261224T111918Z.txt
+row simd-math-xoshiro256pp-scalar 4.506 4.152 simd-math-xoshiro256pp-scalar-20261126T080116Z.txt simd-math-xoshiro256pp-scalar-20261224T111921Z.txt
+@section report_rerun_prediction_groups
+type table
+title Each prediction of the entry on this host, its group and its rows' outcomes
+targets none
+timing no
+uses_chain no
+column group text none
+column table text none
+column rows integer none
+column met integer none
+column missed integer none
+column other integer none
+row mac-indirect-published not-blind rerun_forms_predicted 3 3 0 0
+row mac-novec-below-indirect blind rerun_forms_predicted 3 2 0 1
+row mac-plain-below-novec blind rerun_forms_predicted 2 1 0 1
+row mac-plain-equals-novec blind rerun_forms_predicted 2 1 0 1
+row mac-philox-plain-equals-novec blind rerun_forms_predicted 1 1 0 0
+row mac-voff-european blind rerun_vectorisers_off 1 0 1 0
+row mac-voff-asian252 blind rerun_vectorisers_off 1 0 0 1
+row unchanged-rows not-blind rerun_unchanged 45 30 6 9
+row record-as-registered not-blind rerun_record 15 10 0 5
+row mac-rng4 not-blind rerun_verdicts 1 0 0 1
+row mac-rng1 not-blind rerun_verdicts 1 1 0 0
+@section report_rerun_group_outcomes
+type table
+title The outcomes of each group apart, blind and not blind: never one total
+targets none
+timing no
+uses_chain no
+column predictions integer none
+column met integer none
+column missed integer none
+column other integer none
+row blind 6 5 1 4
+row not-blind 5 44 6 15

@@ -83,7 +83,13 @@ verdict is novec's. SIMD-1 as the results pages compute the published ratios: in
 simd-math file, the mean manual time of novec, of plain (where its loop is vectorised) and of one
 lane, each over the widest lanes'. A vectorisation record that is absent, of another binary, or
 says a novec loop is vectorised (refused) leaves novec and plain rows unpublished and the verdicts
-that read them not judged, each saying why; it is not an exit 2. Exit codes: 0 done, 1 --check
+that read them not judged, each saying why; it is not an exit 2.
+
+Two tables were added after the run (the entry's "Added after the run"), and judge nothing the entry
+judges. rerun_margins puts each figure beside its bar in one unit: for MC-4 the paths a call over the
+mean time, for RNG-2 the mean time over the outputs a call, for the others the cycles above; gap is the
+difference and times the larger over the smaller. rerun_clocks gives each unchanged per-kernel row's
+perf_cycles over (repetitions x batches x mean time) in the published file and in the run's. Exit codes: 0 done, 1 --check
 found a difference, 2 refused.
 """
 
@@ -125,6 +131,11 @@ SEEN_BAND = 0.05
 PREDICTED_BAND = 0.03
 SIBLING_BUSY = 0.02
 TARGETS = {"RNG-4": ("inverse-normal", 47.0), "RNG-1": ("philox", 3.6)}
+# The other bars of BENCHMARKS.md this binary's rows are read against, each in its heading's unit.
+STRETCH_VECTOR = 9.0  # RNG-4, cycles a value
+XOSHIRO_CYCLES = 0.33  # RNG-2, cycles a byte
+XOSHIRO_NS = 0.58  # RNG-2, ns per 64 bits
+EUROPEAN_RATE = 18.2  # MC-4, million paths a second
 # The diagnosis's column for each form (results/linux-zen1/iteration/simd-call-summary.txt).
 SEEN_COLUMNS = {"novec": "c_scalar_inline", "plain": "c_direct", "indirect": "c_indirect"}
 # What the entry says the second compile's record showed ("Seen before this entry"), per host:
@@ -227,6 +238,7 @@ HOST_VALUE = re.compile(r"[A-Za-z0-9._+~:-]*[0-9][A-Za-z0-9._+~:-]*")
 NO_VALUE = ("", "none")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 STEP_TIME = re.compile(r"\d{8}T\d{6}Z")
+HEADER_FORM, STEP_FORM = "%Y-%m-%dT%H:%M:%SZ", "%Y%m%dT%H%M%SZ"
 WINDOWS_TABLE = "rerun_windows"
 WINDOWS_COLUMNS = [("windows", "text", "none"), ("windows_table", "text", "none")]
 ONE_WINDOW = ["none", "none"]
@@ -336,7 +348,10 @@ def stamped(path, host, commit, published):
         rows[variant] = {"mean": rs.aggregate(runs, name, "mean", where), "cv": rs.aggregate(runs, name, "cv", where)}
     variant = variant_of(stem)
     figures = {"file": path.name, "path": path, "stem": stem, "rows": rows, "cycles": None, "unit": None,
-               "header": header}  # fmt: skip
+               "clock": None, "header": header}  # fmt: skip
+    for work, form in (("paths", r"^paths: (\d+) in "), ("outputs", r"^xoshiro256pp: (\d+) outputs of 64 bits a call")):
+        found = re.search(form, body, re.MULTILINE)
+        figures[work] = int(found[1]) if found else None
     if stem in SECOND_STEMS and set(rows) != {"scalar"}:
         raise Refused(f"{where}: times {sorted(rows)}, not {workload}.scalar alone")
     if variant is not None:
@@ -352,6 +367,7 @@ def stamped(path, host, commit, published):
             raise Refused(f"{where}: no values or bytes a call")
         calls = rs.whole(header, "repetitions", where) * rs.whole(header, "batches_per_repetition", where)
         figures["cycles"] = rs.whole(header, "perf_cycles", where) / (calls * int(unit[1]))
+        figures["clock"] = rs.whole(header, "perf_cycles", where) / (calls * rows[variant]["mean"])
     return figures
 
 
@@ -447,6 +463,14 @@ def host_at_both(header, word):
     return False
 
 
+def real_time(text, form):
+    """The time `text` gives in `form`, or None where it is none: no month 13, no 61st second."""
+    try:
+        return datetime.datetime.strptime(text, form)
+    except ValueError:
+        return None
+
+
 def window_times(where, header, rows):
     """A window's start and end, each of its steps between the two. A step withdrawn before it started or
     ended has none for that time. A record with no end (a cut-off runner's) ended with the last time its
@@ -454,22 +478,26 @@ def window_times(where, header, rows):
     start, end = header.get("started_at", ""), header.get("ended_at", "")
     given = end not in NO_VALUE
     for key, value in [("started_at", start), *([("ended_at", end)] if given else [])]:
-        if not UTC.fullmatch(value):
+        if not UTC.fullmatch(value) or real_time(value, HEADER_FORM) is None:
             raise Refused(f"{where}: {key} {value or 'none'}, not a UTC time")
     if not given:
-        day_on = datetime.datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ") + datetime.timedelta(days=1)
-        end = day_on.strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            end = (real_time(start, HEADER_FORM) + datetime.timedelta(days=1)).strftime(HEADER_FORM)
+        except OverflowError:
+            raise Refused(f"{where}: started_at {start} with no ended_at: the calendar has no day after it") from None
     low, high = (re.sub("[-:]", "", value) for value in (start, end))
     for stem, row in rows.items():
         for column in ("started", "ended"):
             value = row[column]
             if value == "none" and row["status"] != "ran":
                 continue
-            if not STEP_TIME.fullmatch(value) or not low <= value <= high:
+            if not STEP_TIME.fullmatch(value) or real_time(value, STEP_FORM) is None:
+                raise Refused(f"{where}: {stem}: {column} {value}, not a UTC time")
+            if not low <= value <= high:
                 raise Refused(f"{where}: {stem}: {column} {value}, not within its window, {start} to {end}")
     if not given:
         last = max([low, *(row[c] for row in rows.values() for c in ("started", "ended") if row[c] != "none")])
-        end = datetime.datetime.strptime(last, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
+        end = real_time(last, STEP_FORM).strftime(HEADER_FORM)
     return start, end
 
 
@@ -1014,6 +1042,70 @@ def verdicts_table(r):
         rows)  # fmt: skip
 
 
+def margin(measured, bar, unit, more_is_better, row, file):
+    """One line of rerun_margins: a figure and its bar in one unit, on which side, how far and how many times."""
+    if measured is None:
+        return [unit, "none", cell(bar), "none", "none", "none", row, file]
+    met = measured >= bar if more_is_better else measured <= bar
+    times = max(measured, bar) / min(measured, bar)
+    return [unit, cell(measured), cell(bar), "met" if met else "missed", cell(abs(measured - bar)), cell(times), row, file]
+
+
+def margins_table(r):
+    """Every condition of a target that a row of this binary is read against, by the target and the condition
+    of results/verdicts.csv, spaces as underscores. `row` is the figure read, by the name rerun_unchanged
+    gives it, or rerun_rows' and `.cycles` where the code changed."""
+    wide = f"lanes-{r.lanes}"
+    rows = []
+
+    def cycles(key, variant, bar):
+        read = r.per_kernel(variant) if r.has_record or not variant.endswith("-novec") else None
+        stem = f"simd-math-{variant}"
+        file = r.files[stem]["file"] if stem in r.files else "none"
+        unit = "cycles/byte" if variant.startswith(("philox", "xoshiro")) else "cycles/value"
+        rows.append((key, margin(read and read[0], bar, unit, False, f"{stem}.cycles", file)))
+
+    def timed(key, stem, variant, bar, unit, work, more_is_better, convert):
+        figures = r.files.get(stem)
+        if figures and figures[work] is None:
+            raise Refused(f"{figures['file']}: no {work} a call")
+        value = convert(figures["rows"][variant]["mean"], figures[work]) if figures else None
+        file = figures["file"] if figures else "none"
+        rows.append((key, margin(value, bar, unit, more_is_better, f"{stem}.{variant}.time", file)))
+
+    for name, variant in ((wide.replace("lanes-", "") + "_lanes", wide), ("scalar", "scalar")):
+        timed(f"MC-4.{name}", "simd-european", variant, EUROPEAN_RATE, "million_paths/s", "paths", True,
+              lambda ns, paths: paths / ns * 1e3)  # fmt: skip
+    cycles("RNG-1", "philox-novec", TARGETS["RNG-1"][1])
+    cycles("RNG-2.cycles_per_byte", "xoshiro256pp-scalar", XOSHIRO_CYCLES)
+    timed("RNG-2.ns_per_64_bits", "simd-math", "xoshiro256pp-scalar", XOSHIRO_NS, "ns/64_bits", "outputs", False,
+          lambda ns, outputs: ns / outputs)  # fmt: skip
+    cycles("RNG-4.47_scalar", "inverse-normal-novec", TARGETS["RNG-4"][1])
+    cycles("RNG-4.stretch_9_vector", f"inverse-normal-{wide}", STRETCH_VECTOR)
+    return rs.table(
+        "rerun_margins", "Each figure and its bar in one unit: the side, the difference and the larger over the smaller",
+        [("unit", "text", "none"), ("measured", "text", "none"), ("bar", "text", "none"), ("side", "text", "none"),
+         ("gap", "text", "none"), ("times", "text", "none"), ("row", "text", "none"), ("file", "text", "none")],
+        rows)  # fmt: skip
+
+
+def clocks_table(r):
+    """The clock each unchanged per-kernel row ran at, where both files are there."""
+    rows = []
+    for stem in first_stems(r.lanes):
+        variant = variant_of(stem)
+        old = r.published.get(f"simd-math-{SUCCESSORS.get(variant, variant)}") if variant else None
+        if variant is None or variant in CHANGED or old is None or r.withdrawn(stem):
+            continue
+        new = r.files[stem]
+        rows.append((stem, [cell(old["clock"]), cell(new["clock"]), old["file"], new["file"]]))
+    return rs.table(
+        "rerun_clocks", "The clock of each unchanged per-kernel row: its cycles over the time of its measured calls",
+        [("published", "text", "GHz"), ("new", "text", "GHz"), ("published_file", "text", "none"),
+         ("file", "text", "none")],
+        rows or [("none", ["none"] * 4)])  # fmt: skip
+
+
 def simd1_table(r):
     wide = f"lanes-{r.lanes}"
     rows = []
@@ -1286,7 +1378,8 @@ def summary(args):
             raise Refused(f"{seen}: no summary of the figures seen")
         tables.append(seen_table(r))
     tables += [predicted_table(r), verdicts_table(r), simd1_table(r), second_table(r), simd1_pricing_table(r),
-               *record_tables(r), *([windows_table(r)] if steps["later"] else [])]  # fmt: skip
+               *record_tables(r), *([windows_table(r)] if steps["later"] else []),
+               margins_table(r), clocks_table(r)]  # fmt: skip
     inputs = [*sorted(found.values(), key=lambda p: p.name),
               *sorted((f["path"] for f in published.values()), key=lambda p: p.name),
               steps["path"], *(w["path"] for w in steps["later"]), *(controls[name]["path"] for name in sorted(controls)),
