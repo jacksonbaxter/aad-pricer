@@ -69,7 +69,8 @@ struct WriteupInputs {
   std::string stated;      // results/stated.csv
   std::string benchmarks;  // BENCHMARKS.md
   std::string readme;      // README.md: a figure may be on one of its hand-written lines
-  Docs docs;               // the generated pages: the scoreboard line and the headline figures
+  Docs docs;               // the generated pages: the scoreboard line, the headline figures and
+                           // the windows of registered run 5's rows
   // Every results file the figures may read, by its path from the root ("results/<host>/...",
   // including the folders under a host that the pages do not read).
   std::map<std::string, std::string, std::less<>> files;
@@ -115,6 +116,24 @@ InlineLink shown_link(std::string_view text, std::size_t at, bool code, bool spa
 std::expected<FigureCounts, std::string> check_page_figures(
     const PageFigures& in, const std::map<std::string, std::string, std::less<>>& files,
     std::string_view benchmarks);
+
+// The lines of pages by hand: page -> line, from 1 -> its text.
+using HandLines = std::map<std::string, std::map<std::size_t, std::string>, std::less<>>;
+
+// A line as a reader sees it: without its comments, one that is not closed on it cut to its end,
+// its unfilled markers and the destinations of its links.
+std::string seen_text(std::string_view text);
+
+// Each of `lines` that reads rows of registered run 5 of different windows says so, in
+// windows_words, where a reader sees it (seen_text). The lines of one paragraph or list item of a
+// page, wrapped, are read as one. A line reads what the rows of the figures table (`csv`, at
+// `csv_path`) on it read (the file a row names or, for a cell of the run's summary, the step or the
+// file its row is of, and the windows that row gives; but a cell read from one step alone is of
+// that step, and one that the summary copies from a compiler's record of none), and each file of
+// the run it names.
+std::expected<void, std::string> check_windows_said(
+    std::string_view csv, std::string_view csv_path, const HandLines& lines,
+    const RunWindowReads& windows, const std::map<std::string, std::string, std::less<>>& files);
 
 // The files that the rows of a figures table (`csv`, in results/writeup-figures.csv's schema, at
 // `csv_path`) read, as the figures check reads its rows: each file a row names, by path -> the

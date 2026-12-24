@@ -346,9 +346,11 @@ struct DocsInputs {
   // notes' commits that have a row are named with theirs under the notes.
   std::string commit_ids;
   // The records of registered run 5 in results/<host>/records/ that the pages read, by path: each
-  // step record (simd-rerun-steps-<stamp>.txt), each record of the second build's pricer unit
-  // (unit-vectorisation-pricer-<stamp>.txt), each compiler's record of the bench's loops
-  // (simd-vectorisation-<stamp>.txt) and the run's summary (simd-rerun-summary.txt).
+  // step record, of the run or of a later window (simd-rerun-steps-<stamp>.txt), each record of the
+  // second build's pricer unit (unit-vectorisation-pricer-<stamp>.txt), each compiler's record of
+  // the bench's loops (simd-vectorisation-<stamp>.txt) and the run's summary
+  // (simd-rerun-summary.txt). The results file of a later window's control, beside them, is not
+  // read: the summary has its figures.
   std::map<std::string, std::string, std::less<>> run_records;
   // results/benchmarks-figures.csv, when the tree has it: BENCHMARKS.md's figures of registered
   // run 5, in results/writeup-figures.csv's schema and kinds; and every .txt file under results/,
@@ -409,6 +411,30 @@ struct HeadlineFigure {
   double target_value = 0.0;
 };
 
+// Registered run 5's files and verdict rows on each host that has a later window than the first:
+// what the lines of the pages by hand are held to say of the windows they read.
+struct RunWindowReads {
+  struct File {
+    std::string host;
+    std::size_t window = 0;  // its place among the host's windows by their start, 0 the first
+    std::string date;        // of that window's start
+    std::string step;        // the step whose row it is; empty for a later window's control
+  };
+  struct Row {
+    std::string target;
+    std::string host;
+    std::string condition;
+    std::string words;  // windows_words of its files
+  };
+  std::map<std::string, File, std::less<>> files;             // by path from the root
+  std::map<std::string, std::string, std::less<>> summaries;  // the run's summary, by path -> host
+  std::vector<Row> rows;  // the verdict rows whose files are of different windows
+};
+
+// What a sentence or cell that reads steps of different windows says of them, given the date of
+// each window; nothing for no date.
+std::string windows_words(const std::vector<std::string>& dates);
+
 struct Docs {
   std::string headline;     // the README block with the verdict counts, ending in a newline
   std::string fault_count;  // the README's count of faults, fault_count_sentence
@@ -421,6 +447,7 @@ struct Docs {
   std::vector<InventoryRow> hand_inventory;
   std::string counts;                   // the line of every target's counts by machine
   std::vector<HeadlineFigure> figures;  // every computed headline row
+  RunWindowReads windows;               // what WRITEUP.md's check needs of run 5's windows
 };
 
 std::expected<Docs, std::string> render_docs(const DocsInputs& inputs);

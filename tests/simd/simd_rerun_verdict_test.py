@@ -6,9 +6,9 @@
 For each host the test writes, under the scratch directory, a complete synthetic run of
 registration 5 (32 stamped files of one commit: 29 of the first build, 3 of the second, told apart
 by cxx_flags), the published files of 8bb2116 (some moved to replaced/, some left at the top level),
-a step record, vectorisation records with their straight-line tables, the second build's unit record
-and, for linux-zen1, the diagnosis's summary of figures seen. The numbers are made up so that every figure can be
-worked by hand: 1,024 values (or 4,096 bytes) a call and 5 x 50 calls a file, so a per-kernel
+a step record, vectorisation records with their straight-line tables, the second build's unit record,
+step records of later windows with their controls' files and, for linux-zen1, the diagnosis's
+summary of figures seen. The numbers are made up so that every figure can be worked by hand: 1,024 values (or 4,096 bytes) a call and 5 x 50 calls a file, so a per-kernel
 file's cycles a value is perf_cycles / 256,000; a row's mean manual time is 1,000 ns per cycle of
 its figure, so a time and a cycles difference are the same. Every refusal, band case, prediction,
 verdict and --check case below must come out as stated. With the reader given, cells are also read
@@ -265,6 +265,37 @@ def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, 
         rows.append((stem, cells))
     table = rs.table("simd_rerun_steps", "The run's steps in order", columns, rows)
     (directory / name).write_text("\n".join(lines) + "\n\n" + table, encoding="utf-8")
+
+
+def later_record(directory, host, rows, start, header=None, columns=None, busy=None):
+    """A later window's step record, started at `start` (20261205T1000Z, to the minute): rows [(stem,
+    role, reason or None if it ran)], one step a minute; a step that ran names its file, stamped a
+    second after its start. `header` changes header lines (None: left out), `columns` the name of the
+    last column, `busy` {stem: cpu5's busy share}."""
+    day, hour = f"{start[:4]}-{start[4:6]}-{start[6:8]}", int(start[9:11])
+    keys = {"record": "simd-rerun-steps-named 1", "host_label": host, "commit": RUN_COMMIT,
+            "binary": "build/release/bin/aadp_bench_simd", "binary_sha256_before": BINARY,
+            "binary_sha256_after": BINARY, "second_binary": "build/release-vectorisers-off/bin/aadp_bench_simd",
+            "second_binary_sha256_before": SECOND_BINARY, "second_binary_sha256_after": SECOND_BINARY,
+            "started_at": f"{day}T{hour:02d}:00:00Z", "ended_at": f"{day}T{hour:02d}:30:00Z", "steps": len(rows)}  # fmt: skip
+    keys |= {"measured_cpu": 4, "sibling_cpu": 5} if host == "linux-zen1" else {}
+    keys |= {f"{k}_{w}": "made-up-1" for k in ("kernel", "libc6", "microcode") for w in ("start", "end")}
+    keys = {k: v for k, v in (keys | (header or {})).items() if v is not None}
+    cols = [("file", "text", "none"), ("started", "text", "utc"), ("ended", "text", "utc"),
+            ("exit", "integer", "none"), ("status", "text", "none"), ("reason", "text", "none")]  # fmt: skip
+    cols += [(f"cpu{c}_busy", "real", "share") for c in range(8)] if host == "linux-zen1" else []
+    cols += [(columns or "role", "text", "none")]
+    cells = []
+    for i, (stem, role, reason) in enumerate(rows):
+        at = f"{start[:11]}{i:02d}"
+        row = [f"{stem}-{at}01Z.txt" if reason is None else "none", f"{at}00Z", f"{at}50Z",
+               "0" if reason is None else "1", "ran" if reason is None else "withdrawn", reason or "none"]  # fmt: skip
+        shares = [rs.real_cell((busy or {}).get(stem, 0.001) if c == 5 else 0.001) for c in range(8)]
+        cells.append((stem, row + (shares if host == "linux-zen1" else []) + [role]))
+    text = rs.summary_file(list(keys.items()), [rs.table("simd_rerun_steps", "The window's steps in order", cols, cells)])
+    path = directory / f"simd-rerun-steps-{start[:11]}0000Z.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
 LOOPS = [f"{k}-{f}" for k in KERNELS for f in ("novec", "plain", "indirect")] + [
@@ -648,6 +679,395 @@ def runner_form(scratch):
             print(err)
 
 
+# Two steps the first window withdrew, and the control: made up, as every record here.
+OWED = {"simd-math-philox-plain": "cpu5-busy-0.031", "simd-math-xoshiro256pp-scalar": "cpu5-busy-0.022"}
+CONTROL = "simd-math-philox-novec"
+LATER = "20261205T10"
+AGAIN = "20261205T14"
+NOT_MEASURED = "difference-between-the-two-windows-not-measured"
+DIFFERENT = {"windows": "different-windows:2026-12-02+2026-12-05", "windows_table": "rerun_windows"}
+ONE = {"windows": "none", "windows_table": "none"}
+
+
+def window(root, host, start, steps, control=CONTROL, control_reason=None, control_cycles=4.4, **options):
+    """A later window's record and files: steps {stem: reason or None if it ran}, the control last."""
+    records = root / "run" / "records"
+    rows = [(stem, "named", reason) for stem, reason in steps.items()]
+    rows += [(control, "control", control_reason)] if control else []
+    later_record(records, host, rows, start, **options)
+    for i, (stem, role, reason) in enumerate(rows):
+        if reason is None and role == "named":
+            new_file(root / "run", host, stem, f"{start}{i:02d}01Z")
+        elif reason is None:
+            variant = stem[len("simd-math-"):]
+            kept = NEW[host][variant]
+            NEW[host][variant] = control_cycles
+            new_file(records, host, stem, f"{start}{i:02d}01Z")
+            NEW[host][variant] = kept
+
+
+def append(root, start, text):
+    path = root / "run" / "records" / f"simd-rerun-steps-{start}0000Z.txt"
+    path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+def no_end_column(root):
+    """Both records with the column `ended` named otherwise."""
+    for path in (root / "run" / "records").glob("simd-rerun-steps-*.txt"):
+        path.write_text(path.read_text(encoding="utf-8").replace("column ended ", "column finished "), encoding="utf-8")
+
+
+def pick(row, *names):
+    return tuple(row.get(name) for name in names)
+
+
+def later_windows(scratch):
+    """Steps withdrawn in the first window and run in a later one, with its control."""
+    host = "linux-zen1"
+    ran = dict.fromkeys(OWED)
+    root = fixture(scratch / "later", host, withdrawn=OWED)
+    code, before, _ = run(root, host)
+    check("one record: no line says anything of windows", code == 0 and "window" not in before)
+    # The first of two later windows of one date runs no step to its end; the second runs all three.
+    window(root, host, LATER, dict.fromkeys(OWED, "exit-1"), control_reason="exit-1")
+    code, none_ran, err = run(root, host)
+    check("a later window that ran nothing: a summary", code == 0)
+    if code != 0:
+        print(err)
+    check("a step takes its reason from the latest record that names it, though it withdrew it again",
+          cells(none_ran, "rerun_rows").get("simd-math-philox-plain", {}).get("reason") == "exit-1")
+    check("a verdict with one figure left says nothing of windows",
+          pick(cells(none_ran, "rerun_verdicts").get("RNG-1", {}), *ONE) == ("none", "none"))
+    w = cells(none_ran, "rerun_windows")
+    check("a withdrawn control: no figure, and the difference between the windows is not measured",
+          pick(w.get(f"{CONTROL}.20261205T100000Z", {}), "later_state", "first_mean", "later_mean", "later_cycles", "note")
+          == ("exit-1", "none", "none", "none", NOT_MEASURED))  # fmt: skip
+    window(root, host, AGAIN, ran)
+    code, out, err = run(root, host)
+    check("a later window that ran the steps: a summary", code == 0)
+    if code != 0:
+        print(err)
+    r = cells(out, "rerun_rows")
+    check("a step the later window ran is read from that window's file, the control's row from the first's",
+          r.get("simd-math-philox-plain", {}).get("file") == f"simd-math-philox-plain-{AGAIN}0001Z.txt"
+          and pick(r.get(CONTROL, {}), "file", "cycles") == (f"{CONTROL}-{step_stamp(stems(host).index(CONTROL), 1)}.txt", "4"))
+    v = cells(out, "rerun_verdicts")
+    check("RNG-1 is judged as written on the first window's novec 4, and says its rows are of different windows",
+          pick(v.get("RNG-1", {}), "novec", "plain", "verdict", *DIFFERENT) == ("4", "1.2", "missed", *DIFFERENT.values()))
+    check("RNG-4 reads one window and says nothing", pick(v.get("RNG-4", {}), *ONE) == ("none", "none"))
+    p = cells(out, "rerun_forms_predicted").get("philox-novec-above-plain", {})
+    check("the prediction of philox-novec against philox-plain: met as written, of different windows",
+          pick(p, "a", "b", "result", *DIFFERENT) == ("4", "1.2", "met", *DIFFERENT.values()))
+    groups = cells(out, "rerun_prediction_groups")
+    check("the lines that count those outcomes say so too, and no other",
+          {k for k, row in groups.items() if pick(row, *DIFFERENT) == tuple(DIFFERENT.values())}
+          == {"lin-philox-novec-above-plain", "lin-rng1"}
+          and {k: row.get("windows") for k, row in cells(out, "rerun_group_outcomes").items()}
+          == {"blind": DIFFERENT["windows"], "not-blind": "none"})  # fmt: skip
+    w = cells(out, "rerun_windows")
+    check("the table of the windows: a line a step taken from a later record and a line a control",
+          set(w) == {*OWED, f"{CONTROL}.20261205T100000Z", f"{CONTROL}.20261205T140000Z"})
+    check("a step's line gives both dates and the record it is taken from, and no figure",
+          pick(w.get("simd-math-philox-plain", {}), "role", "first_window", "later_window", "later_record", "later_state",
+               "later_mean") == ("step", "2026-12-02", "2026-12-05", f"simd-rerun-steps-{AGAIN}0000Z.txt", "ran", "none"))  # fmt: skip
+    line = w.get(f"{CONTROL}.20261205T140000Z", {})
+    check("the control's line gives its figures of both windows, each from its own file",
+          pick(line, "first_file", "first_mean", "first_cv", "first_cycles")
+          == (r.get(CONTROL, {}).get("file"), "4e+03", "0.002", "4")
+          and pick(line, "later_file", "later_mean", "later_cv", "later_cycles", "cycles_unit")
+          == (f"{CONTROL}-{AGAIN}0201Z.txt", "4.4e+03", "0.002", "4.4", "cycles/byte"))  # fmt: skip
+    check("nothing is computed from the control's two figures",
+          set(line) == {"role", "first_window", "later_window", "later_record", "later_state", "cycles_unit", "note"}
+          | {f"{a}_{b}" for a in ("first", "later") for b in ("file", "mean", "cv", "cycles")}
+          and line.get("note") == "nothing-computed-from-the-two")  # fmt: skip
+    root2 = fixture(scratch / "later-control", host, withdrawn=OWED)
+    window(root2, host, LATER, dict.fromkeys(OWED, "exit-1"), control_reason="exit-1")
+    window(root2, host, AGAIN, ran, control_cycles=9.9)
+    _, other, _ = run(root2, host)
+    changed = [a for a, b in zip(out.split("\n"), other.split("\n"), strict=True) if a != b]
+    check("another figure of the control changes its own line and the digest of the inputs, and nothing else",
+          len(changed) == 2 and changed[0].startswith("inputs_sha256: ") and changed[1].startswith(f"row {CONTROL}.20261205T140000Z "))
+    check("the later records and the control's file are inputs", "inputs: 59 files" in out)
+
+    root = fixture(scratch / "later-none", host, withdrawn=OWED)
+    window(root, host, LATER, {"simd-math-philox-plain": None}, control=None)
+    code, out, _ = run(root, host)
+    check("a later window of one step and no control: the other step stays withdrawn, the difference not measured",
+          code == 0
+          and cells(out, "rerun_rows").get("simd-math-xoshiro256pp-scalar", {}).get("reason") == OWED["simd-math-xoshiro256pp-scalar"]
+          and cells(out, "rerun_windows").get("no-control.20261205T100000Z", {}).get("note") == NOT_MEASURED)  # fmt: skip
+
+    off = "simd-asian252-scalar-vectorisers-off"
+    root = fixture(scratch / "later-off", host, withdrawn={off: "exit-9"})
+    window(root, host, LATER, {off: None})
+    code, out, _ = run(root, host)
+    check("a pricing workload's two builds of different windows: its comparison and its ratio say so, and no other's",
+          code == 0 and all({k: row.get("windows") for k, row in cells(out, table).items()}
+                            == {"simd-european": "none", "simd-asian252": DIFFERENT["windows"], "simd-barrier-onestep": "none"}
+                            for table in ("rerun_vectorisers_off", "rerun_simd1_pricing")))  # fmt: skip
+
+    for end in (None, "none"):
+        root = fixture(scratch / "later-cut-off", host, withdrawn=OWED)
+        window(root, host, LATER, {"simd-math-philox-plain": None, "simd-math-xoshiro256pp-scalar": "cut-off"},
+               control_reason="not-run", header={"ended_at": end})  # fmt: skip
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None})
+        code, out, err = run(root, host)
+        if code != 0:
+            print(err)
+        r = cells(out, "rerun_rows")
+        check(f"a cut-off window whose record gives {'no end' if end is None else 'an end of none'}: its step that ran stands, "
+              "the one cut off waits for the next window",
+              code == 0 and r.get("simd-math-philox-plain", {}).get("file") == f"simd-math-philox-plain-{LATER}0001Z.txt"
+              and r.get("simd-math-xoshiro256pp-scalar", {}).get("file") == f"simd-math-xoshiro256pp-scalar-{AGAIN}0001Z.txt")  # fmt: skip
+    one_line = {f"{k}_{w}": None for k in ("kernel", "libc6", "microcode") for w in ("start", "end")}
+    for what, value in (("both values", "6.12.1+deb13-amd64 6.12.2+deb13-amd64"), ("each named", "start 2.41-12+deb13u6, end 2.41-12+deb13u6")):
+        root = fixture(scratch / "later-one-line", host, withdrawn=OWED)
+        window(root, host, LATER, ran, header={**one_line, **dict.fromkeys(("kernel", "libc6", "microcode"), value)})
+        check(f"a record that gives the host's software on one line each, {what}: a summary", run(root, host)[0] == 0)
+
+    # The night's hold ended at 10:00:20Z: a step that ended after it is withdrawn, and the runner ended later.
+    root = fixture(scratch / "later-mac-hold", "mac-m4max", withdrawn={"simd-math-exp-novec": "browser-busy"})
+    window(root, "mac-m4max", LATER, {"simd-math-exp-novec": "ended-after-the-hold"}, control=None, header={"hold_ends_at": "2026-12-05T10:00:20Z"})
+    check("mac-m4max: a step that ended after the hold and before the runner did is withdrawn, not its record refused",
+          cells(run(root, "mac-m4max")[1], "rerun_rows").get("simd-math-exp-novec", {}).get("reason") == "ended-after-the-hold")  # fmt: skip
+
+    root = fixture(scratch / "later-mac", "mac-m4max", withdrawn={"simd-math-exp-novec": "browser-busy"})
+    window(root, "mac-m4max", LATER, {"simd-math-exp-novec": None}, control_cycles=1.5)
+    code, out, _ = run(root, "mac-m4max")
+    p = cells(out, "rerun_forms_predicted")
+    check("mac-m4max: a later window's record with no CPU cells; the predictions that read its step say so",
+          code == 0 and {k for k, row in p.items() if row.get("windows") != "none"}
+          == {"exp-novec-below-indirect", "exp-plain-below-novec"})  # fmt: skip
+
+
+def several_windows(scratch):
+    """A run whose owed steps came from two later windows: each line, and each line that counts lines,
+    gives the date of every window it reads, two of one date both given."""
+    host = "linux-zen1"
+    off = "simd-asian252-scalar-vectorisers-off"
+    plain = "simd-math-philox-plain"
+    first, fifth, sixth = "2026-12-02", "2026-12-05", "2026-12-06"
+    for name, last, dates in (("two dates", "20261206T10", (first, fifth, sixth)), ("one date", AGAIN, (first, fifth, fifth))):
+        root = fixture(scratch / ("several-" + name.replace(" ", "-")), host, withdrawn={plain: "cpu5-busy", off: "exit-9"})
+        window(root, host, LATER, {plain: None})
+        window(root, host, last, {off: None})
+        code, out, err = run(root, host)
+        if code != 0:
+            print(err)
+        said = {(table, k): row.get("windows", "").partition(":")[2] for table in
+                ("rerun_verdicts", "rerun_vectorisers_off", "rerun_prediction_groups", "rerun_group_outcomes")
+                for k, row in cells(out, table).items()}  # fmt: skip
+        early, late, every = f"{first}+{fifth}", f"{first}+{dates[2]}", "+".join(dates)
+        check(f"two later windows of {name}: a prediction's line gives the windows its own lines read",
+              said.get(("rerun_prediction_groups", "lin-rng1")) == said.get(("rerun_verdicts", "RNG-1")) == early
+              and said.get(("rerun_prediction_groups", "lin-voff-asian252"))
+              == said.get(("rerun_vectorisers_off", "simd-asian252")) == late)  # fmt: skip
+        check(f"two later windows of {name}: a group's line gives every window its lines read, each once",
+              said.get(("rerun_group_outcomes", "blind")) == every)
+    both = {"simd-asian252": "exit-1", off: "exit-9"}
+    root = fixture(scratch / "several-later", host, withdrawn=both)
+    window(root, host, LATER, {"simd-asian252": None})
+    window(root, host, AGAIN, {off: None})
+    code, out, _ = run(root, host)
+    said = [cells(out, table).get(k, {}).get("windows") for table, k in
+            (("rerun_vectorisers_off", "simd-asian252"), ("rerun_prediction_groups", "lin-voff-asian252"),
+             ("rerun_group_outcomes", "blind"))]  # fmt: skip
+    check("a line that reads two later windows of one date reads the same in the lines that count it",
+          code == 0 and said == [f"different-windows:{fifth}+{fifth}"] * 3)
+
+
+def later_refusals(scratch):
+    """Each record of a later window that the entry's rules refuse, and each file out of its place."""
+    host = "linux-zen1"
+    ran = dict.fromkeys(OWED)
+
+    def no(name, mutate, words, withdrawn=None):
+        root = fixture(scratch / ("later-" + re.sub(r"[^a-z0-9]+", "-", name)), host, withdrawn=withdrawn or OWED)
+        mutate(root)
+        code, _, err = run(root, host)
+        check(f"refused, later window: {name}", code == 2 and words in err)
+        if code != 2 or words not in err:
+            print(f"  exit {code}: {err.strip()}")
+
+    def rows(*named, **options):
+        return lambda root: later_record(root / "run" / "records", host, list(named), LATER + "00Z", **options)
+
+    plain, scalar = ((stem, "named", None) for stem in OWED)
+    control = (CONTROL, "control", None)
+    no("a step the first record gives as ran", rows(("simd-math-exp-novec", "named", None), control),
+       "names simd-math-exp-novec, which simd-rerun-steps-20261202T100000Z.txt gives as ran")  # fmt: skip
+
+    def twice(root):
+        window(root, host, LATER, ran)
+        later_record(root / "run" / "records", host, [("simd-math-philox-plain", "named", "exit-1")], AGAIN + "00Z")
+
+    no("a step an earlier later window ran", twice, f"names simd-math-philox-plain, which simd-rerun-steps-{LATER}0000Z.txt gives as ran")
+    no("a step that is not the run's", rows(("simd-math-exp-scalar", "named", "exit-1")), "simd-math-exp-scalar is not a step of the run")
+    no("a control the first record gives as withdrawn", rows(plain, control),
+       f"its control {CONTROL} is no step simd-rerun-steps-20261202T100000Z.txt gives as ran",
+       withdrawn={**OWED, CONTROL: "exit-1"})  # fmt: skip
+    no("a control that is not the one registered", rows(plain, ("simd-math-exp-novec", "control", None)),
+       f"its control is simd-math-exp-novec, not {CONTROL}, the one registered")  # fmt: skip
+    for word in ("kernel", "libc6", "microcode"):
+        gone = {f"{word}_start": None, f"{word}_end": None}
+        for what, header in (
+            ("no {} at its end", {f"{word}_end": None}),
+            ("no {} at its start", {f"{word}_start": ""}),
+            ("no {} at all", gone),
+            ("another line of the {} for its end", {f"{word}_end": None, f"{word}_config": "made-up-1"}),
+            ("a {} of none at its end", {f"{word}_end": "none"}),
+            ("a {} unknown at its end", {f"{word}_end": "unknown"}),
+            ("one line of the {} with one value", {**gone, word: "made-up-1"}),
+            ("one line of the {} with no end value", {**gone, word: "start made-up-1, end none"}),
+        ):  # fmt: skip
+            no(what.format(word), rows(plain, control, header=header),
+               f"its header does not give the {word} at its start and at its end")  # fmt: skip
+    no("two controls", rows(plain, ("simd-math-exp-novec", "control", None), control), "roles named+control+control")
+    no("a control before a step", rows(control, plain), "roles control+named")
+    no("a role that is neither", rows((CONTROL, "again", None)), "roles again")
+    no("a column that is not role", rows(plain, columns="kind"), "its columns are not those of")
+    no("a count of steps not its own", rows(plain, scalar, control, header={"steps": 32}), "steps 32, and it names 3")
+    no("another first binary", rows(plain, header=dict.fromkeys(("binary_sha256_before", "binary_sha256_after"), OLD_BINARY)),
+       f"binary_sha256_before {OLD_BINARY}, not the {BINARY}")  # fmt: skip
+    no("another second binary",
+       rows(plain, header=dict.fromkeys(("second_binary_sha256_before", "second_binary_sha256_after"), OLD_BINARY)),
+       f"second_binary_sha256_before {OLD_BINARY}, not the {SECOND_BINARY}")  # fmt: skip
+    no("a kind of record that is neither", rows(plain, header={"record": "simd-rerun-steps-named 2"}), "not a step record")
+    no("a start before the first window's", rows(plain, header={"started_at": "2026-12-01T10:00:00Z"}), "not after")
+    no("no start", rows(plain, header={"started_at": "today"}), "started_at today, not a UTC time")
+    no("an end that is no time", rows(plain, header={"ended_at": "later"}), "ended_at later, not a UTC time")
+    no("no end, and steps of another day", rows(plain, control, header={"started_at": "2026-12-03T10:00:00Z", "ended_at": None}),
+       "started 20261205T100000Z, not within its window, 2026-12-03T10:00:00Z to 2026-12-04T10:00:00Z")  # fmt: skip
+    no("no end, and steps before its start", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z", "ended_at": None}),
+       "started 20261205T100000Z, not within its window")  # fmt: skip
+
+    def after_no_end(root):
+        window(root, host, LATER, {"simd-math-philox-plain": None}, header={"ended_at": None})
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None}, header={"started_at": "2026-12-05T10:01:30Z"})
+
+    no("a window that starts before the last step of one with no end", after_no_end,
+       f"started at 2026-12-05T10:01:30Z, not after simd-rerun-steps-{LATER}0000Z.txt, which ended at 2026-12-05T10:01:50Z")  # fmt: skip
+    no("a start before the first window ended",
+       lambda root: later_record(root / "run" / "records", host, [plain, control], "20261202T1200Z",
+                                 header={"started_at": "2026-12-02T10:30:00Z"}),
+       "not after simd-rerun-steps-20261202T100000Z.txt, which ended at 2026-12-02T10:40:00Z")  # fmt: skip
+    no("a start after its steps", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z"}),
+       "simd-math-philox-plain: started 20261205T100000Z, not within its window, 2026-12-05T10:20:00Z to")  # fmt: skip
+    no("a date that is not its steps'", rows(plain, control, header={"started_at": "2026-12-20T10:00:00Z",
+                                                                     "ended_at": "2026-12-20T10:30:00Z"}),
+       "started 20261205T100000Z, not within its window, 2026-12-20T10:00:00Z to 2026-12-20T10:30:00Z")  # fmt: skip
+    no("an end before its last step ended", rows(plain, control, header={"ended_at": "2026-12-05T10:01:30Z"}),
+       f"{CONTROL}: ended 20261205T100150Z, not within its window")  # fmt: skip
+
+    def overlapping(root):
+        window(root, host, LATER, {"simd-math-philox-plain": None}, header={"ended_at": "2026-12-05T14:30:00Z"})
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None})
+
+    no("a later window that starts before the one before it ended", overlapping,
+       f"started at 2026-12-05T14:00:00Z, not after simd-rerun-steps-{LATER}0000Z.txt, which ended at")  # fmt: skip
+    no("a step that ran with cpu5 more than 2% busy", lambda root: window(root, host, LATER, ran,
+                                                                         busy={"simd-math-philox-plain": 0.0201}),
+       "simd-math-philox-plain: cpu5 busy 0.0201, yet it ran")  # fmt: skip
+    no("a control that ran with cpu5 more than 2% busy", lambda root: window(root, host, LATER, ran, busy={CONTROL: 0.03}),
+       f"{CONTROL}: cpu5 busy 0.03, yet it ran")  # fmt: skip
+
+    def cut(mark, keep):
+        def mutate(root):
+            window(root, host, LATER, ran)
+            path = root / "run" / "records" / f"simd-rerun-steps-{LATER}0000Z.txt"
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text[: text.rindex(mark) + keep], encoding="utf-8")
+        return mutate
+
+    no("a record cut in the middle of a row", cut(f"row {CONTROL} ", 60), "cut short: its last line does not end")
+    no("a record cut in its last cell", cut(" control\n", 8), "cut short: its last line does not end")
+    no("a record with a row cut", lambda root: (cut(f"row {CONTROL} ", 60)(root), append(root, LATER, "\n")),
+       f"report_simd_rerun_steps: row {CONTROL} has 1 cells, not 15")  # fmt: skip
+    no("a record with no column of its steps' ends", lambda root: (window(root, host, LATER, ran), no_end_column(root)),
+       "no ended")  # fmt: skip
+    no("a record of another commit", rows(plain, control, header={"commit": PUBLISHED_COMMIT}),
+       f"a step record of commit {PUBLISHED_COMMIT}, not the run's {RUN_COMMIT}")  # fmt: skip
+    for name in ("simd-rerun-steps-again.txt", "steps-20261205T100000Z.txt"):
+        no(f"a record in the misnamed file {name}",
+           lambda root, name=name: rows(plain, control)(root).rename(root / "run" / "records" / name),
+           f"{name}: a step record, and its file is not named simd-rerun-steps-<stamp>.txt")  # fmt: skip
+    no("a file named as a step record that is none",
+       lambda root: (root / "run" / "records" / f"simd-rerun-steps-{LATER}0000Z.txt").write_text("cut", encoding="utf-8"),
+       "not a step record")  # fmt: skip
+
+    def second_first(root):
+        window(root, host, LATER, ran)
+        step_record(root / "run" / "records", host, OWED, name="simd-rerun-steps-20261206T100000Z.txt")
+
+    no("a second record of the 32 steps beside it", second_first, "2 step records of the run's commit")
+    no("no record of the 32 steps", lambda root: (window(root, host, LATER, ran),
+                                                  (root / "run" / "records" / "simd-rerun-steps-20261202T100000Z.txt").unlink()),
+       "0 step records of the run's commit")  # fmt: skip
+
+    def restamped(root):
+        window(root, host, LATER, ran)
+        path = root / "run" / f"simd-math-philox-plain-{LATER}0001Z.txt"
+        path.rename(path.with_name(f"simd-math-philox-plain-{LATER}0101Z.txt"))
+        record_path = root / "run" / "records" / f"simd-rerun-steps-{LATER}0000Z.txt"
+        text = record_path.read_text(encoding="utf-8")
+        record_path.write_text(text.replace(path.name, f"simd-math-philox-plain-{LATER}0101Z.txt"), encoding="utf-8")
+
+    no("a file stamped outside its step in the later record", restamped, "is not within its step")
+
+    def first_file(root):
+        window(root, host, LATER, dict.fromkeys(OWED, "exit-1"))
+        new_file(root / "run", host, "simd-math-philox-plain", step_stamp(stems(host).index("simd-math-philox-plain"), 1))
+
+    no("the file of a step its latest record withdrew", first_file, "simd-math-philox-plain: the step was withdrawn but its file")
+
+    def among(root):
+        window(root, host, LATER, ran)
+        name = f"{CONTROL}-{LATER}0201Z.txt"
+        (root / "run" / "records" / name).rename(root / "run" / name)
+
+    no("the control's file among the run's", among, f"{CONTROL}: two files")
+
+    def lost(root):
+        window(root, host, LATER, ran)
+        (root / "run" / "records" / f"{CONTROL}-{LATER}0201Z.txt").unlink()
+
+    no("the control's file missing", lost, f"{CONTROL}-{LATER}0201Z.txt: the control ran but its file is not in records/")
+
+    def kept(root):
+        window(root, host, LATER, ran)
+        new_file(root / "run" / "records", host, "simd-math-philox-plain", "20261202T102501Z")
+
+    no("another step's file in records/", kept, "records/simd-math-philox-plain-20261202T102501Z.txt: a file of a step, and no later")
+
+    def flags(root):
+        window(root, host, LATER, ran)
+        path = root / "run" / "records" / f"{CONTROL}-{LATER}0201Z.txt"
+        path.write_text(path.read_text(encoding="utf-8").replace(" -maes", ""), encoding="utf-8")
+
+    no("a control's file of other flags", flags, "not the first build's -ffp-contract=off")
+
+    def control_line(old, new):
+        def mutate(root):
+            window(root, host, LATER, ran)
+            path = root / "run" / "records" / f"{CONTROL}-{LATER}0201Z.txt"
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.replace(old, new), encoding="utf-8")
+            check(f"the control's file has {old}", old in text)
+        return mutate
+
+    name = f"{CONTROL}-{LATER}0201Z.txt"
+    for what, old, new, words in (
+        ("of another commit", f"commit: {RUN_COMMIT}", f"commit: {PUBLISHED_COMMIT}", f"commit {PUBLISHED_COMMIT}, not"),
+        ("of another host", f"host_label: {host}", "host_label: mac-m4max", "host_label mac-m4max, not"),
+        ("not reportable", "reportable: yes", "reportable: no", "not reportable"),
+        ("of fewer repetitions", "repetitions: 5", "repetitions: 4", "repetitions 4, not 5"),
+        ("whose bits failed", "check philox-novec-bits: pass", "check philox-novec-bits: fail", "check philox-novec-bits: fail"),
+        ("of another compiler", "compiler_version: 23.1.4", "compiler_version: 23.1.3", "compiler_version 23.1.3, not"),
+        ("of another row", "simd-math.philox-novec/", "simd-math.philox-plain/", "times ['philox-plain'], not philox-novec alone"),
+    ):  # fmt: skip
+        no(f"a control's file {what}", control_line(old, new), f"{name}: {words}")
+
+
 def refused(scratch, name, mutate, words, host="linux-zen1"):
     root = fixture(scratch / re.sub(r"[^a-z0-9]+", "-", name), host)
     mutate(root)
@@ -791,7 +1211,7 @@ def ungrouped(scratch):
                                                                           ["none", "not-predicted"])], False)):  # fmt: skip
         text = rs.summary_file([("summary", "x")], [rs.table("rerun_forms_predicted", "Predictions", columns, rows)])
         try:
-            module.group_tables("mac-m4max", text)
+            module.group_tables("mac-m4max", text, {})
             outcome = False
         except module.Refused as error:
             outcome = "has no group" in str(error)
@@ -835,7 +1255,10 @@ def main():
     mac(scratch)
     variants(scratch)
     runner_form(scratch)
+    later_windows(scratch)
+    several_windows(scratch)
     refusals(scratch)
+    later_refusals(scratch)
     ungrouped(scratch)
     check_mode(scratch)
     if failures:

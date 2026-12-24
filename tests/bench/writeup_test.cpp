@@ -266,6 +266,125 @@ TEST(Writeup, TheShownRowIsTheLargestMissWhereTheRowsCompare) {
   EXPECT_EQ(out->largest_not_held, std::vector<std::string>{"MC-1 on linux-zen1"});
 }
 
+// inputs() on a host whose registered run 5 has two windows: a.txt is of the first, b.txt (the same
+// text) of a later one, whose dates `in.docs.windows` has.
+WriteupInputs two_windows() {
+  WriteupInputs in = inputs();
+  in.files["results/linux-zen1/b.txt"] = file_text();
+  in.docs.windows.files["results/linux-zen1/a.txt"] = {
+      .host = "linux-zen1", .window = 0, .date = "2026-01-02", .step = "simd-math-exp-novec"};
+  in.docs.windows.files["results/linux-zen1/b.txt"] = {
+      .host = "linux-zen1", .window = 1, .date = "2026-01-05", .step = "simd-math-exp-plain"};
+  in.docs.windows.summaries = {{"results/linux-zen1/records/simd-rerun-summary.txt", "linux-zen1"}};
+  return in;
+}
+
+const std::string& two_windows_words() {
+  static const std::string kWords = windows_words({"2026-01-02", "2026-01-05"});
+  return kWords;
+}
+
+// Rule (5) of registered run 5's later windows on the missed targets' table: the cell of a row
+// whose files are of two windows says so, whether its words are a headline's or a line's quote.
+TEST(Writeup, AMissedRowOnFilesOfTwoWindowsSaysSoInItsCell) {
+  WriteupInputs in = two_windows();
+  EXPECT_FALSE(has(render_writeup(in).value_or(Writeup{}).page, "different windows"));
+  const std::string& words = two_windows_words();
+  EXPECT_EQ(words,
+            "rows of different windows, of 2026-01-02 and 2026-01-05 (the summary's table of the "
+            "windows, `rerun_windows`)");
+  for (const auto& [target, condition] : {std::pair{"MC-1", "scalar"}, std::pair{"AAD-5", ""}}) {
+    in.docs.windows.rows.push_back(
+        {.target = target, .host = "linux-zen1", .condition = condition, .words = words});
+  }
+  const auto out = render_writeup(in);
+  ASSERT_TRUE(out.has_value()) << out.error();
+  EXPECT_TRUE(has(out->page, "| scalar: 45 ns against 3.80 ns, missed; " + words +
+                                 "; and 1 more | \"slower than the bar\" |"))
+      << out->page;
+  EXPECT_TRUE(has(out->page, "| \"1.72 against 1.5\"; " + words + " | - | - |")) << out->page;
+}
+
+// And on the lines by hand of WRITEUP.md, README.md and the missed tables: a line whose rows of
+// results/writeup-figures.csv read files of the two windows, or that names one of each.
+TEST(Writeup, ALineByHandThatReadsTwoWindowsSaysSo) {
+  const std::string& words = two_windows_words();
+  const std::string needs =
+      " reads rows of registered run 5 of different windows and does not say so: it needs the "
+      "words \"" +
+      words + "\"";
+  const std::string line = "2.00 pricings, in 2026.";
+  const std::string second = "WRITEUP.md,5,2.00,ratio,results/linux-zen1/b.txt,w.tape;w.price\n";
+  WriteupInputs in = two_windows();
+  EXPECT_EQ(refusal(in), "accepted");
+  in.figures += second;
+  EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
+  const std::size_t at = in.page.find(line);
+  ASSERT_NE(at, std::string::npos) << in.page;
+  in.page.insert(at + line.size(), " These are " + words + ".");
+  in.figures +=
+      "WRITEUP.md,5,2026-01-02,literal,,a date\nWRITEUP.md,5,2026-01-05,literal,,a date\n";
+  EXPECT_EQ(refusal(in), "accepted");
+  // In a comment, a reader sees none of it.
+  in = two_windows();
+  in.figures += second;
+  in.page.insert(at + line.size(), " <!-- These are " + words + ". -->");
+  EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
+
+  // Nor in one that is not closed on the line.
+  in = two_windows();
+  in.figures += second;
+  in.page.insert(at + line.size(), " <!-- These are " + words + ".");
+  in.figures +=
+      "WRITEUP.md,5,2026-01-02,literal,,a date\nWRITEUP.md,5,2026-01-05,literal,,a date\n";
+  EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
+
+  in = two_windows();
+  in.why.replace(in.why.find("slow tape"), 9, "slow in a.txt and b.txt");
+  EXPECT_EQ(refusal(in), "results/missed-why.csv: line 2" + needs);
+  in = two_windows();
+  in.readme += "The files are a.txt and b.txt.\n";
+  EXPECT_EQ(refusal(in),
+            "README.md: line " + std::to_string(std::ranges::count(in.readme, '\n')) + needs);
+  // The same files on hosts of their own are of no two windows of one run.
+  in.docs.windows.files["results/linux-zen1/b.txt"].host = "mac-m4max";
+  EXPECT_EQ(refusal(in), "accepted");
+}
+
+// A sentence wrapped over lines is read whole, and may say so on any of them; two list items, or
+// two paragraphs, are two.
+TEST(Writeup, AWrappedSentenceThatReadsTwoWindowsSaysSo) {
+  const std::string& words = two_windows_words();
+  const auto page = [](std::string_view added) {
+    WriteupInputs in = two_windows();
+    in.readme += "\n" + std::string(added);
+    return in;
+  };
+  const WriteupInputs base = two_windows();
+  const std::string line =
+      "README.md: line " + std::to_string(std::ranges::count(base.readme, '\n') + 2) +
+      " reads rows of registered run 5 of different windows and does not say so: ";
+  for (const std::string_view wrapped :
+       {"The first is a.txt\nand the second b.txt.\n", "- The first is a.txt\n  and b.txt.\n",
+        "1. The first is a.txt,\n   the second\n   b.txt.\n"}) {
+    EXPECT_TRUE(refusal(page(wrapped)).starts_with(line)) << wrapped;
+  }
+  EXPECT_EQ(refusal(page("In a.txt\nand b.txt.\n<!-- " + words + " -->\n")).substr(0, line.size()),
+            line);
+  const std::size_t space = words.find(" and ");
+  WriteupInputs said = page("In a.txt\nand b.txt, " + words.substr(0, space) + "\n" +
+                            words.substr(space + 1) + ".\n");
+  const std::size_t at = static_cast<std::size_t>(std::ranges::count(base.readme, '\n')) + 3;
+  said.figures += "README.md," + std::to_string(at) + ",2026-01-02,literal,,a date\nREADME.md," +
+                  std::to_string(at + 1) + ",2026-01-05,literal,,a date\n";
+  EXPECT_EQ(refusal(said), "accepted");
+  for (const std::string_view apart :
+       {"The first is a.txt.\n\nThe second is b.txt.\n", "- a.txt\n- b.txt\n",
+        "1. a.txt\n2. b.txt\n", "# a.txt\nb.txt\n", "| a.txt |\n| b.txt |\n"}) {
+    EXPECT_EQ(refusal(page(apart)), "accepted") << apart;
+  }
+}
+
 TEST(Writeup, RefusesAnUnfilledSlot) {
   WriteupInputs in = inputs();
   in.page += "It costs {{slot:a-call-cycles-exp}} cycles.\n";

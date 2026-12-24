@@ -7,4 +7,4 @@
 folder,what,explained
 counters,the runs under a hardware-counter wrapper and the plain runs beside them with their summary,docs/REGISTERED-RUNS.md
 iteration,the diagnosis runs of one iteration and their summary,docs/REGISTERED-RUNS.md
-records,the compiler's records of what it vectorised in a measured build, each made under no registration: each timed scalar loop of the SIMD bench's builds, the scalar pricer's unit and, on `linux-zen1` alone, the AAD workloads' unit,docs/NOTES.md
+records,the compiler's records of what it vectorised in the builds measured at 8bb2116 (each timed scalar loop of the SIMD bench, the scalar pricer's unit and, on `linux-zen1` alone, the AAD workloads' unit), each made under no registration; and, once registered run 5's files are committed, what that registration puts here: the compiler's records of that run's two builds, its step records, its summary and the results file of each later window's control step, whose figures the summary's table of the windows gives and which nothing else reads,docs/NOTES.md

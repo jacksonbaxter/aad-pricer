@@ -1501,3 +1501,115 @@ separately, as "What voids a step" says; this is written before that window and 
   runner's sha256: it is held to its own from this window's start, as the first was to its own. Like
   the night's script these are not in the repository, so a reader cannot rerun them; the step
   records, when they are committed, give what each window ran and each binary's sha256.
+
+Added before the windows for the steps still owed on both hosts: (2026-12-23) what has changed on
+each host since the additions above, and how the two windows are taken. Neither has started.
+- What is owed. On linux-zen1, `simd-math-philox-plain` and `simd-math-xoshiro256pp-scalar`, with
+  the control `simd-math-philox-novec` after them, as the addition of 2026-12-09 registers them. On
+  mac-m4max, all 32 steps of this entry, and four steps that are not this entry's and are run in the
+  same window under the rules they already have: `lw-worst`, `ql-speed-default`,
+  `ql-speed-tuned-nolto` and `metal-timing`, each withdrawn from the batch of 2026-11-18 and again
+  on 2026-11-26.
+- One attempt that ran no step. On 2026-12-10 the linux-zen1 window was taken at 12:00:09Z and given
+  up before its first step, because the host's load did not stay under 0.5 for 120 s within 600 s.
+  No bench binary was started, so both steps and the control stay as they were.
+- The export was not kept on the host. The addition of 2026-12-09 says it was, and that held until
+  2026-12-10, when the project's folder there was deleted. On 2026-12-23 the run's folder, with the
+  export, its builds and the first window's files, was put back from an archive made before the
+  deletion, and each of its 28,958 files has the sha256 listed for it on the host before then.
+  Nothing was built again. The comparison that addition asks for was made after that, of both bench
+  binaries, both `aadp_results_stamp`, `scripts/run_bench.sh` and measure.sh, and each is equal; it
+  is made again before the first step. libc++, libc++abi and libunwind were deleted too. They were
+  taken again from the LLVM 23.1.4 release the project pins, and each has the sha256 recorded on
+  2026-12-09.
+- Commit ids. This repository's history was rewritten after the export was made, as the addition of
+  2026-12-08 says. `scripts/commit_ids.csv` gives the commit of this history for each earlier id:
+  `8425f76`, which the files of both windows of this entry carry, is `6791f36`; `8bb2116` and
+  `c5f3473`, whose exports the four other mac-m4max steps are run from, are `c704789` and `0a7ab3c`.
+  The two commits of each pair have the same tree.
+- linux-zen1's software. The kernel is now 6.12.122+deb13-amd64; it was 6.12.121 on 2026-12-09 and
+  6.12.118 on 2026-12-02. libc6 (2.41-12+deb13u6), libgcc-s1 (14.2.0-19) and the microcode revision
+  (0x810100b) are as they were on 2026-12-09.
+- linux-zen1's other services. On 2026-12-02 they ran during the steps. In this window the host's
+  containers are paused and one user service is frozen before the launch, and all are resumed when
+  the runner ends, or after 25 minutes if it has not; the runner is then ended too, and a step it
+  was running is withdrawn. The host's timers are paused while the window is held. So the three
+  steps are measured on a quieter host than the other 30 were, which is one more difference between
+  the two windows; the control shows it together with the others and does not separate them.
+- A check before the launch. With the services paused, cpu5 must be at most 1% busy over 60 s, in
+  one of at most five tries. If it is not, nothing is launched, no step has run, and both stay owed.
+  This is asked before any step and reads no result. The rule on cpu5 during a step stays at 2%.
+- mac-m4max's software. macOS is now 27.3.1 and the SDK 27.3; the published files of that host name
+  macOS 27.2 or 27.2.1. The builds of this entry's steps are made there in the window, as
+  registered, so they are built and run on the newer system, and a comparison with a published row
+  is also one between two versions of it.
+- mac-m4max's other programs. Nothing that is open on that machine is closed for the window. The
+  rule that withdraws a step for another process's share of a core, or for the load, stands as
+  written, so steps may be withdrawn for it; each is reported with its reason and stays owed.
+- What has been read. No figure of any step, ran or withdrawn, was read for this addition, and the
+  two withdrawn files of 2026-12-02 are still unread. No prediction, threshold, estimate or rule for
+  withdrawing a step changes. The changes to `scripts/simd_rerun_verdict.py` and to the program that
+  writes the pages, registered on 2026-12-09, are still to be made, before a file of the linux-zen1
+  window is committed.
+
+Added before a second later window on linux-zen1: (2026-12-23) the window of this date ran none of
+its three steps to a results file, and the same three are run in a further window, which has not
+started.
+- What went wrong. I started the window's script as a background job of the host's login shell, zsh,
+  which runs such jobs at nice 5. The runner and the bench binary inherited that.
+  `aadp_results_stamp` refuses a run at any nice value but 0, so each of `simd-math-philox-plain`,
+  `simd-math-xoshiro256pp-scalar` and the control `simd-math-philox-novec` exited 1 with "ran at
+  nice 5" and is withdrawn for its exit status, between 22:49:01Z and 22:49:13Z. It was a mistake in
+  how the window was started, not in the host, the kit or the code.
+- That it was the only cause found. The refusal is the only error each step gives. The stamp stops
+  at its first refusal, so the header lines its later checks of the pinning read were looked at in
+  the three raw outputs: each says pinned to cpu4, with cpu5 meant idle. In each step cpu5 was
+  within the 2% rule, and no tracked file changed.
+- What exists and has not been read. The bench binary did run in each step, for a few seconds, and
+  its raw output, which holds figures, is on the host. Of those three files only header lines were
+  printed (host, build type, tree state, pinning, idle CPU and nice value); no figure was printed or
+  read. They are kept and hashed, are not results files, are never published or stamped, and are not
+  read before the further window's steps have ended and its files are hashed.
+- What runs. "What voids a step" and the addition of 2026-12-09 already allow this: a step withdrawn
+  again waits for a further window, which runs only the steps still owed, in the same way and with
+  the same control after them. So the two steps run once each, then the control, from the same
+  export and binaries, with the services paused and the check before the launch as in the addition
+  above.
+- What is added. The window's script refuses to start, before it pauses anything, unless its own
+  nice value is 0, and it is started in a way that a stand-in run on the host showed to give the
+  bench binary nice 0.
+- The record. The step record of this date's window is kept as written and is committed with the
+  further window's. The summary's table of the windows gives a line for the control of each: for
+  this date's, that it was withdrawn and measures nothing. No prediction, threshold, estimate or
+  rule for withdrawing a step changes.
+
+Added before the mac-m4max night: (2026-12-23) what runs in it, how its start is chosen, and two
+corrections to the first addition of this date. It has not started, and no day is named for it.
+- What runs. The 32 steps of this entry, each once, with the two builds before them, and no other
+  step. The four steps that addition put in the same window, `lw-worst`, `ql-speed-default`,
+  `ql-speed-tuned-nolto` and `metal-timing`, are left out of this night. Correction: it said that a
+  step withdrawn that night stays owed, which holds for this entry's 32 steps and not for those
+  four. Each of them has been withdrawn twice, and under that host's rule in `BENCHMARKS.md`,
+  "Reruns", it has one more run, in a later quiet hour, after which its figure is published with its
+  mark and no verdict resting on it is counted. A night in which other programs stay open is not the
+  hour to spend that run in, so the four stay owed, each with its one run left.
+- What differs from "The run" on that host. The media-analysis daemons are held stopped for the
+  steps, as it says, and are resumed after. It also says that the project sessions are frozen. In
+  this night none is: no session and no other program is frozen, closed or slowed, and what is open
+  stays open and running. The night's script checked before that one named browser was not running;
+  it no longer does, since the rule judges a process by its share of a core and not by its name.
+  Every rule that withdraws a step stands as written.
+- How the start is chosen. The night's script looks for a quiet stretch before it takes the machine:
+  20 snapshots in a row, 15 s apart, each with no process at 10% of a core or more among the five
+  busiest and the 1-minute load under 2, with no keyboard or pointer input in the last 10 minutes,
+  on mains power and with the lid open. The hold is then set 13 minutes later. If someone returns
+  before it, or a check of the script says no, nothing has been built or run, and the script looks
+  again, until a last start that leaves the night time to end. Once the first build has started
+  there is no other try in that night. The choice is made from load and process records, before any
+  step, and reads no result.
+- What that choice does. It makes it likelier that the steps meet the rule. It does not change the
+  rule, and a step that fails it is withdrawn, is not run again in the night, and waits for a night
+  asked for separately, as "What voids a step" says. If later steps are run in another night, they
+  run from this night's two builds, which are kept.
+- What has been read. No figure of any step. No prediction, threshold, estimate or rule for
+  withdrawing a step changes.
