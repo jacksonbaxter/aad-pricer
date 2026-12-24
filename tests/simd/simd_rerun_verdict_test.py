@@ -267,10 +267,11 @@ def step_record(directory, host, withdrawn=(), sha_after=BINARY, ran_busy=None, 
     (directory / name).write_text("\n".join(lines) + "\n\n" + table, encoding="utf-8")
 
 
-def later_record(directory, host, rows, start, header=None, columns=None):
+def later_record(directory, host, rows, start, header=None, columns=None, busy=None):
     """A later window's step record, started at `start` (20261205T1000Z, to the minute): rows [(stem,
     role, reason or None if it ran)], one step a minute; a step that ran names its file, stamped a
-    second after its start. `header` changes header lines, `columns` the name of the last column."""
+    second after its start. `header` changes header lines (None: left out), `columns` the name of the
+    last column, `busy` {stem: cpu5's busy share}."""
     day, hour = f"{start[:4]}-{start[4:6]}-{start[6:8]}", int(start[9:11])
     keys = {"record": "simd-rerun-steps-named 1", "host_label": host, "commit": RUN_COMMIT,
             "binary": "build/release/bin/aadp_bench_simd", "binary_sha256_before": BINARY,
@@ -279,7 +280,7 @@ def later_record(directory, host, rows, start, header=None, columns=None):
             "started_at": f"{day}T{hour:02d}:00:00Z", "ended_at": f"{day}T{hour:02d}:30:00Z", "steps": len(rows)}  # fmt: skip
     keys |= {"measured_cpu": 4, "sibling_cpu": 5} if host == "linux-zen1" else {}
     keys |= {f"{k}_{w}": "made-up-1" for k in ("kernel", "libc6", "microcode") for w in ("start", "end")}
-    keys |= header or {}
+    keys = {k: v for k, v in (keys | (header or {})).items() if v is not None}
     cols = [("file", "text", "none"), ("started", "text", "utc"), ("ended", "text", "utc"),
             ("exit", "integer", "none"), ("status", "text", "none"), ("reason", "text", "none")]  # fmt: skip
     cols += [(f"cpu{c}_busy", "real", "share") for c in range(8)] if host == "linux-zen1" else []
@@ -289,7 +290,8 @@ def later_record(directory, host, rows, start, header=None, columns=None):
         at = f"{start[:11]}{i:02d}"
         row = [f"{stem}-{at}01Z.txt" if reason is None else "none", f"{at}00Z", f"{at}50Z",
                "0" if reason is None else "1", "ran" if reason is None else "withdrawn", reason or "none"]  # fmt: skip
-        cells.append((stem, row + (["0.001"] * 8 if host == "linux-zen1" else []) + [role]))
+        shares = [rs.real_cell((busy or {}).get(stem, 0.001) if c == 5 else 0.001) for c in range(8)]
+        cells.append((stem, row + (shares if host == "linux-zen1" else []) + [role]))
     text = rs.summary_file(list(keys.items()), [rs.table("simd_rerun_steps", "The window's steps in order", cols, cells)])
     path = directory / f"simd-rerun-steps-{start[:11]}0000Z.txt"
     path.write_text(text, encoding="utf-8")
@@ -704,6 +706,17 @@ def window(root, host, start, steps, control=CONTROL, control_reason=None, contr
             NEW[host][variant] = kept
 
 
+def append(root, start, text):
+    path = root / "run" / "records" / f"simd-rerun-steps-{start}0000Z.txt"
+    path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+def no_end_column(root):
+    """Both records with the column `ended` named otherwise."""
+    for path in (root / "run" / "records").glob("simd-rerun-steps-*.txt"):
+        path.write_text(path.read_text(encoding="utf-8").replace("column ended ", "column finished "), encoding="utf-8")
+
+
 def pick(row, *names):
     return tuple(row.get(name) for name in names)
 
@@ -802,6 +815,42 @@ def later_windows(scratch):
           == {"exp-novec-below-indirect", "exp-plain-below-novec"})  # fmt: skip
 
 
+def several_windows(scratch):
+    """A run whose owed steps came from two later windows: each line, and each line that counts lines,
+    gives the date of every window it reads, two of one date both given."""
+    host = "linux-zen1"
+    off = "simd-asian252-scalar-vectorisers-off"
+    plain = "simd-math-philox-plain"
+    first, fifth, sixth = "2026-12-02", "2026-12-05", "2026-12-06"
+    for name, last, dates in (("two dates", "20261206T10", (first, fifth, sixth)), ("one date", AGAIN, (first, fifth, fifth))):
+        root = fixture(scratch / ("several-" + name.replace(" ", "-")), host, withdrawn={plain: "cpu5-busy", off: "exit-9"})
+        window(root, host, LATER, {plain: None})
+        window(root, host, last, {off: None})
+        code, out, err = run(root, host)
+        if code != 0:
+            print(err)
+        said = {(table, k): row.get("windows", "").partition(":")[2] for table in
+                ("rerun_verdicts", "rerun_vectorisers_off", "rerun_prediction_groups", "rerun_group_outcomes")
+                for k, row in cells(out, table).items()}  # fmt: skip
+        early, late, every = f"{first}+{fifth}", f"{first}+{dates[2]}", "+".join(dates)
+        check(f"two later windows of {name}: a prediction's line gives the windows its own lines read",
+              said.get(("rerun_prediction_groups", "lin-rng1")) == said.get(("rerun_verdicts", "RNG-1")) == early
+              and said.get(("rerun_prediction_groups", "lin-voff-asian252"))
+              == said.get(("rerun_vectorisers_off", "simd-asian252")) == late)  # fmt: skip
+        check(f"two later windows of {name}: a group's line gives every window its lines read, each once",
+              said.get(("rerun_group_outcomes", "blind")) == every)
+    both = {"simd-asian252": "exit-1", off: "exit-9"}
+    root = fixture(scratch / "several-later", host, withdrawn=both)
+    window(root, host, LATER, {"simd-asian252": None})
+    window(root, host, AGAIN, {off: None})
+    code, out, _ = run(root, host)
+    said = [cells(out, table).get(k, {}).get("windows") for table, k in
+            (("rerun_vectorisers_off", "simd-asian252"), ("rerun_prediction_groups", "lin-voff-asian252"),
+             ("rerun_group_outcomes", "blind"))]  # fmt: skip
+    check("a line that reads two later windows of one date reads the same in the lines that count it",
+          code == 0 and said == [f"different-windows:{fifth}+{fifth}"] * 3)
+
+
 def later_refusals(scratch):
     """Each record of a later window that the entry's rules refuse, and each file out of its place."""
     host = "linux-zen1"
@@ -829,8 +878,16 @@ def later_refusals(scratch):
 
     no("a step an earlier later window ran", twice, f"names simd-math-philox-plain, which simd-rerun-steps-{LATER}0000Z.txt gives as ran")
     no("a step that is not the run's", rows(("simd-math-exp-scalar", "named", "exit-1")), "simd-math-exp-scalar is not a step of the run")
-    no("a control the first record gives as withdrawn", rows(plain, ("simd-math-xoshiro256pp-scalar", "control", None)),
-       "its control simd-math-xoshiro256pp-scalar is no step simd-rerun-steps-20261202T100000Z.txt gives as ran")  # fmt: skip
+    no("a control the first record gives as withdrawn", rows(plain, control),
+       f"its control {CONTROL} is no step simd-rerun-steps-20261202T100000Z.txt gives as ran",
+       withdrawn={**OWED, CONTROL: "exit-1"})  # fmt: skip
+    no("a control that is not the one registered", rows(plain, ("simd-math-exp-novec", "control", None)),
+       f"its control is simd-math-exp-novec, not {CONTROL}, the one registered")  # fmt: skip
+    for word in ("kernel", "libc6", "microcode"):
+        for when, header in (("at its end", {f"{word}_end": None}), ("at its start", {f"{word}_start": ""}),
+                             ("at all", {f"{word}_start": None, f"{word}_end": None})):  # fmt: skip
+            no(f"no {word} {when}", rows(plain, control, header=header),
+               f"{0 if when == 'at all' else 1} header lines of the {word}, not one at its start and one at its end")  # fmt: skip
     no("two controls", rows(plain, ("simd-math-exp-novec", "control", None), control), "roles named+control+control")
     no("a control before a step", rows(control, plain), "roles control+named")
     no("a role that is neither", rows((CONTROL, "again", None)), "roles again")
@@ -844,6 +901,54 @@ def later_refusals(scratch):
     no("a kind of record that is neither", rows(plain, header={"record": "simd-rerun-steps-named 2"}), "not a step record")
     no("a start before the first window's", rows(plain, header={"started_at": "2026-12-01T10:00:00Z"}), "not after")
     no("no start", rows(plain, header={"started_at": "today"}), "started_at today, not a UTC time")
+    no("no end", rows(plain, header={"ended_at": None}), "ended_at none, not a UTC time")
+    no("a start before the first window ended",
+       lambda root: later_record(root / "run" / "records", host, [plain, control], "20261202T1200Z",
+                                 header={"started_at": "2026-12-02T10:30:00Z"}),
+       "not after simd-rerun-steps-20261202T100000Z.txt, which ended at 2026-12-02T10:40:00Z")  # fmt: skip
+    no("a start after its steps", rows(plain, control, header={"started_at": "2026-12-05T10:20:00Z"}),
+       "simd-math-philox-plain: started 20261205T100000Z, not within its window, 2026-12-05T10:20:00Z to")  # fmt: skip
+    no("a date that is not its steps'", rows(plain, control, header={"started_at": "2026-12-20T10:00:00Z",
+                                                                     "ended_at": "2026-12-20T10:30:00Z"}),
+       "started 20261205T100000Z, not within its window, 2026-12-20T10:00:00Z to 2026-12-20T10:30:00Z")  # fmt: skip
+    no("an end before its last step ended", rows(plain, control, header={"ended_at": "2026-12-05T10:01:30Z"}),
+       f"{CONTROL}: ended 20261205T100150Z, not within its window")  # fmt: skip
+
+    def overlapping(root):
+        window(root, host, LATER, {"simd-math-philox-plain": None}, header={"ended_at": "2026-12-05T14:30:00Z"})
+        window(root, host, AGAIN, {"simd-math-xoshiro256pp-scalar": None})
+
+    no("a later window that starts before the one before it ended", overlapping,
+       f"started at 2026-12-05T14:00:00Z, not after simd-rerun-steps-{LATER}0000Z.txt, which ended at")  # fmt: skip
+    no("a step that ran with cpu5 more than 2% busy", lambda root: window(root, host, LATER, ran,
+                                                                         busy={"simd-math-philox-plain": 0.0201}),
+       "simd-math-philox-plain: cpu5 busy 0.0201, yet it ran")  # fmt: skip
+    no("a control that ran with cpu5 more than 2% busy", lambda root: window(root, host, LATER, ran, busy={CONTROL: 0.03}),
+       f"{CONTROL}: cpu5 busy 0.03, yet it ran")  # fmt: skip
+
+    def cut(mark, keep):
+        def mutate(root):
+            window(root, host, LATER, ran)
+            path = root / "run" / "records" / f"simd-rerun-steps-{LATER}0000Z.txt"
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text[: text.rindex(mark) + keep], encoding="utf-8")
+        return mutate
+
+    no("a record cut in the middle of a row", cut(f"row {CONTROL} ", 60), "cut short: its last line does not end")
+    no("a record cut in its last cell", cut(" control\n", 8), "cut short: its last line does not end")
+    no("a record with a row cut", lambda root: (cut(f"row {CONTROL} ", 60)(root), append(root, LATER, "\n")),
+       f"report_simd_rerun_steps: row {CONTROL} has 1 cells, not 15")  # fmt: skip
+    no("a record with no column of its steps' ends", lambda root: (window(root, host, LATER, ran), no_end_column(root)),
+       "no ended")  # fmt: skip
+    no("a record of another commit", rows(plain, control, header={"commit": PUBLISHED_COMMIT}),
+       f"a step record of commit {PUBLISHED_COMMIT}, not the run's {RUN_COMMIT}")  # fmt: skip
+    for name in ("simd-rerun-steps-again.txt", "steps-20261205T100000Z.txt"):
+        no(f"a record in the misnamed file {name}",
+           lambda root, name=name: rows(plain, control)(root).rename(root / "run" / "records" / name),
+           f"{name}: a step record, and its file is not named simd-rerun-steps-<stamp>.txt")  # fmt: skip
+    no("a file named as a step record that is none",
+       lambda root: (root / "run" / "records" / f"simd-rerun-steps-{LATER}0000Z.txt").write_text("cut", encoding="utf-8"),
+       "not a step record")  # fmt: skip
 
     def second_first(root):
         window(root, host, LATER, ran)
@@ -895,6 +1000,27 @@ def later_refusals(scratch):
         path.write_text(path.read_text(encoding="utf-8").replace(" -maes", ""), encoding="utf-8")
 
     no("a control's file of other flags", flags, "not the first build's -ffp-contract=off")
+
+    def control_line(old, new):
+        def mutate(root):
+            window(root, host, LATER, ran)
+            path = root / "run" / "records" / f"{CONTROL}-{LATER}0201Z.txt"
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.replace(old, new), encoding="utf-8")
+            check(f"the control's file has {old}", old in text)
+        return mutate
+
+    name = f"{CONTROL}-{LATER}0201Z.txt"
+    for what, old, new, words in (
+        ("of another commit", f"commit: {RUN_COMMIT}", f"commit: {PUBLISHED_COMMIT}", f"commit {PUBLISHED_COMMIT}, not"),
+        ("of another host", f"host_label: {host}", "host_label: mac-m4max", "host_label mac-m4max, not"),
+        ("not reportable", "reportable: yes", "reportable: no", "not reportable"),
+        ("of fewer repetitions", "repetitions: 5", "repetitions: 4", "repetitions 4, not 5"),
+        ("whose bits failed", "check philox-novec-bits: pass", "check philox-novec-bits: fail", "check philox-novec-bits: fail"),
+        ("of another compiler", "compiler_version: 23.1.4", "compiler_version: 23.1.3", "compiler_version 23.1.3, not"),
+        ("of another row", "simd-math.philox-novec/", "simd-math.philox-plain/", "times ['philox-plain'], not philox-novec alone"),
+    ):  # fmt: skip
+        no(f"a control's file {what}", control_line(old, new), f"{name}: {words}")
 
 
 def refused(scratch, name, mutate, words, host="linux-zen1"):
@@ -1040,7 +1166,7 @@ def ungrouped(scratch):
                                                                           ["none", "not-predicted"])], False)):  # fmt: skip
         text = rs.summary_file([("summary", "x")], [rs.table("rerun_forms_predicted", "Predictions", columns, rows)])
         try:
-            module.group_tables("mac-m4max", text)
+            module.group_tables("mac-m4max", text, {})
             outcome = False
         except module.Refused as error:
             outcome = "has no group" in str(error)
@@ -1085,6 +1211,7 @@ def main():
     variants(scratch)
     runner_form(scratch)
     later_windows(scratch)
+    several_windows(scratch)
     refusals(scratch)
     later_refusals(scratch)
     ungrouped(scratch)

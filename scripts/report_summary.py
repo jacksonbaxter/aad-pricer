@@ -177,5 +177,7 @@ def read_table(text, name):
             columns.append(rest.split(" ")[0])
         elif word == "row":
             key, *cells = rest.split(" ")
+            if len(cells) != len(columns):
+                raise Refused(f"report_{name}: row {key} has {len(cells)} cells, not {len(columns)}")
             rows[key] = dict(zip(columns, cells, strict=True))
     return rows

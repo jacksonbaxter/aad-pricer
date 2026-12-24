@@ -40,7 +40,11 @@ one record of the 32 steps, the run's first, records/ may hold step records of l
 and one more, role: `named`, or `control` for at most one step, the last. A named step is one the first
 record gives as withdrawn and no record between them as ran; a control is one the first gives as ran.
 Every record gives the same sha256 for each binary. A step takes its state, reason and file from the
-record with the latest start that names it other than as a control. A control that ran has its file
+record with the latest start that names it other than as a control. Every step of a record lies between
+its started_at and its ended_at, and a window starts after the one before it ended. On linux-zen1 the
+control is simd-math-philox-novec, and the record's header gives the kernel, the libc6 version and the
+microcode revision, each at the window's start and at its end. A step record in records/ of another
+commit, or in a file not named simd-rerun-steps-<stamp>.txt, is refused. A control that ran has its file
 in records/, beside the step records and never among the run's files; it is read for table
 rerun_windows and nothing else, and any other step's file in records/ is refused. That table is there
 once a later record is: one line for each step taken from a later record and one for each later
@@ -207,7 +211,14 @@ STEPS_FILE = re.compile(r"^simd-rerun-steps-" + STAMP + r"\.txt$")
 FIRST_RECORD = "simd-rerun-steps 1"
 LATER_RECORD = "simd-rerun-steps-named 1"
 ROLES = ("named", "control")
-UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+STEP_COLUMNS = {"file", "started", "ended", "exit", "status", "reason"}
+# The control the entry registers for a host's later windows, and what the header of such a record gives
+# at the window's start and at its end. The entry names the three and not their keys, so two lines or
+# more whose key holds the word are asked for.
+LATER_CONTROL = {"linux-zen1": "simd-math-philox-novec"}
+HOST_LINES = {"linux-zen1": ("kernel", "libc6", "microcode")}
+UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+STEP_TIME = re.compile(r"\d{8}T\d{6}Z")
 WINDOWS_TABLE = "rerun_windows"
 WINDOWS_COLUMNS = [("windows", "text", "none"), ("windows_table", "text", "none")]
 ONE_WINDOW = ["none", "none"]
@@ -399,6 +410,39 @@ def record_header(path, host, commit):
     return header
 
 
+def step_rows(path):
+    """A step record's rows, of a file that is whole: one cut in its last cell has no last newline."""
+    text = path.read_text(encoding="utf-8")
+    if not text.endswith("\n"):
+        raise Refused(f"{path.name}: cut short: its last line does not end")
+    try:
+        rows = rs.read_table(text, "simd_rerun_steps")
+    except Refused as error:
+        raise Refused(f"{path.name}: {error}") from None
+    for stem, row in rows.items():
+        if not set(row) >= STEP_COLUMNS:
+            raise Refused(f"{path.name}: {stem}: no {'+'.join(sorted(STEP_COLUMNS - set(row)))}")
+    return rows
+
+
+def window_times(where, header, rows):
+    """A window's start and end, each of its steps between the two. A step withdrawn before it started or
+    ended has none for that time."""
+    start, end = header.get("started_at", ""), header.get("ended_at", "")
+    for key, value in ("started_at", start), ("ended_at", end):
+        if not UTC.fullmatch(value):
+            raise Refused(f"{where}: {key} {value or 'none'}, not a UTC time")
+    low, high = (re.sub("[-:]", "", value) for value in (start, end))
+    for stem, row in rows.items():
+        for column in ("started", "ended"):
+            value = row[column]
+            if value == "none" and row["status"] != "ran":
+                continue
+            if not STEP_TIME.fullmatch(value) or not low <= value <= high:
+                raise Refused(f"{where}: {stem}: {column} {value}, not within its window, {start} to {end}")
+    return start, end
+
+
 def step_states(where, header, rows, host):
     """Each row's state, reason and file: a step that ran did so with exit 0 and its file is stamped
     within it, on linux-zen1 with the measured core's sibling idle; a withdrawn one says why."""
@@ -432,26 +476,29 @@ def first_record(path, host, commit, lanes):
     header = record_header(path, host, commit)
     if header.get("steps") != str(len(stems(lanes))):
         raise Refused(f"{where}: steps {header.get('steps')}, not {len(stems(lanes))}")
-    rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
+    rows = step_rows(path)
     if list(rows) != stems(lanes):
         raise Refused(f"{where}: its steps are not the entry's {len(stems(lanes))}, in order")
-    return {"path": path, "header": header, "start": header.get("started_at", ""),
+    start, end = window_times(where, header, rows)
+    return {"path": path, "header": header, "start": start, "end": end,
             "columns": set(rows[stems(lanes)[0]]), "steps": step_states(where, header, rows, host),
             "control": None}  # fmt: skip
 
 
 def later_record(path, host, commit, first):
     """A later window's record: its own count of steps, the first's columns and role, the first's
-    binaries, and the one control last. Which steps it may name is step_records' to say."""
+    binaries, the host's lines, and the one control last, the one the entry registers. Which steps it
+    may name is step_records' to say."""
     where = path.name
     header = record_header(path, host, commit)
     for key in ("binary_sha256_before", "second_binary_sha256_before"):
         if header[key] != first["header"][key]:
             raise Refused(f"{where}: {key} {header[key]}, not the {first['header'][key]} of {first['path'].name}")
-    for record in (first["path"].name, first["start"]), (where, header.get("started_at", "")):
-        if not UTC.match(record[1]):
-            raise Refused(f"{record[0]}: started_at {record[1] or 'none'}, not a UTC time")
-    rows = rs.read_table(path.read_text(encoding="utf-8"), "simd_rerun_steps")
+    for word in HOST_LINES.get(host, ()):
+        given = sum(word in key and value.strip() != "" for key, value in header.items())
+        if given < 2:
+            raise Refused(f"{where}: {given} header lines of the {word}, not one at its start and one at its end")
+    rows = step_rows(path)
     if header.get("steps") != str(len(rows)):
         raise Refused(f"{where}: steps {header.get('steps')}, and it names {len(rows)}")
     if any(set(row) != first["columns"] | {"role"} for row in rows.values()):
@@ -459,9 +506,34 @@ def later_record(path, host, commit, first):
     roles = [row["role"] for row in rows.values()]
     if any(role not in ROLES for role in roles) or "control" in roles[:-1]:
         raise Refused(f"{where}: roles {'+'.join(roles)}: each step is named, or the last is the one control")
+    start, end = window_times(where, header, rows)
     steps = step_states(where, header, rows, host)
     control = {"stem": list(rows)[-1], **steps.pop(list(rows)[-1])} if roles[-1:] == ["control"] else None
-    return {"path": path, "header": header, "start": header["started_at"], "steps": steps, "control": control}
+    if control and control["stem"] != LATER_CONTROL.get(host, control["stem"]):
+        raise Refused(f"{where}: its control is {control['stem']}, not {LATER_CONTROL[host]}, the one registered")
+    return {"path": path, "header": header, "start": start, "end": end, "steps": steps, "control": control}
+
+
+def step_record_kind(path, commit):
+    """The kind of the step record at `path`, or None for another file. A step record of another commit
+    or in a file of another name is refused, not passed over: a window that was run is never left out."""
+    named = path.name.startswith("simd-rerun-steps")
+    try:
+        header = header_of(path)[0]
+    except (Refused, UnicodeDecodeError):
+        if named:
+            raise Refused(f"{path.name}: not a step record") from None
+        return None
+    kind = header.get("record", "")
+    if not named and not kind.startswith("simd-rerun-steps"):
+        return None
+    if STEPS_FILE.match(path.name) is None:
+        raise Refused(f"{path.name}: a step record, and its file is not named simd-rerun-steps-<stamp>.txt")
+    if kind not in (FIRST_RECORD, LATER_RECORD):
+        raise Refused(f"{path.name}: not a step record")
+    if header.get("commit") != commit:
+        raise Refused(f"{path.name}: a step record of commit {header.get('commit')}, not the run's {commit}")
+    return kind
 
 
 def step_records(records, given, host, commit, lanes):
@@ -470,12 +542,10 @@ def step_records(records, given, host, commit, lanes):
     A later record names only steps the first gives as withdrawn and no other record as ran, and one
     control that the first gives as ran."""
     kinds = {FIRST_RECORD: [], LATER_RECORD: []}
-    for path in sorted(records.iterdir()) if records.is_dir() else []:
-        header = header_of(path)[0] if STEPS_FILE.match(path.name) else {}
-        if header and header.get("commit") == commit:
-            if header.get("record") not in kinds:
-                raise Refused(f"{path.name}: not a step record")
-            kinds[header["record"]].append(path)
+    for path in sorted(p for p in records.iterdir() if p.is_file()) if records.is_dir() else []:
+        kind = step_record_kind(path, commit)
+        if kind:
+            kinds[kind].append(path)
     if given is None and len(kinds[FIRST_RECORD]) != 1:
         raise Refused(f"{len(kinds[FIRST_RECORD])} step records of the run's commit {commit} in {records.name}/, not 1")
     first = first_record(given or kinds[FIRST_RECORD][0], host, commit, lanes)
@@ -483,8 +553,9 @@ def step_records(records, given, host, commit, lanes):
     steps = {stem: {**step, "window": first} for stem, step in first["steps"].items()}
     for before, window in zip([first, *later], later, strict=False):
         where = window["path"].name
-        if window["start"] <= before["start"]:
-            raise Refused(f"{where}: started at {window['start']}, not after {before['path'].name}")
+        if window["start"] <= before["end"]:
+            raise Refused(f"{where}: started at {window['start']}, not after {before['path'].name}, which ended at "
+                          f"{before['end']}")  # fmt: skip
         for stem, step in window["steps"].items():
             if stem not in steps:
                 raise Refused(f"{where}: {stem} is not a step of the run")
@@ -645,6 +716,7 @@ class Run:
         (self.record_status, self.record_reason, self.record_path, self.loops, self.pricer, self.slp,
          self.pricer_slp) = record  # fmt: skip
         self.unit_status, self.unit_reason, self.unit_path, self.unit_loops, self.unit_sites = unit
+        self.mixed = {}  # (table, row): the starts of the windows of a line that reads steps of several
 
     @property
     def has_record(self):
@@ -670,11 +742,12 @@ class Run:
     def plain_vectorised(self, base):
         return self.has_record and self.loops[f"{base}-plain"]["vectorised"] == "yes"
 
-    def windows(self, *read):
-        """The cells windows and windows_table of a line that reads these steps: the dates of their
-        windows where those that ran are of different ones, and the table that tells them apart."""
+    def windows(self, line, read):
+        """The cells windows and windows_table of `line`, which reads the steps `read`: the dates of
+        their windows where those that ran are of different ones, and the table that tells them apart."""
         starts = {self.steps["steps"][stem]["window"]["start"] for stem in read if not self.withdrawn(stem)}
-        return ONE_WINDOW if len(starts) < 2 else different_windows(start[:10] for start in sorted(starts))
+        self.mixed[line] = starts if len(starts) > 1 else set()
+        return window_cells(self.mixed[line])
 
     def windowed(self, name, title, columns, rows):
         """A table of comparisons, ratios or verdicts: rows (key, cells, the steps the line reads).
@@ -682,11 +755,15 @@ class Run:
         if not self.steps["later"]:
             return rs.table(name, title, columns, [(key, cells) for key, cells, _ in rows])
         return rs.table(name, title, columns + WINDOWS_COLUMNS,
-                        [(key, [*cells, *self.windows(*read)]) for key, cells, read in rows])  # fmt: skip
+                        [(key, [*cells, *self.windows((name, key), read)]) for key, cells, read in rows])  # fmt: skip
 
 
-def different_windows(dates):
-    return ["different-windows:" + "+".join(dates), WINDOWS_TABLE]
+def window_cells(starts):
+    """The cells windows and windows_table of a line that reads windows of these starts: the date of
+    each, two of one date both given."""
+    if not starts:
+        return ONE_WINDOW
+    return ["different-windows:" + "+".join(start[:10] for start in sorted(starts)), WINDOWS_TABLE]
 
 
 def unchanged_table(r):
@@ -1059,11 +1136,6 @@ def simd1_pricing_table(r):
         rows)  # fmt: skip
 
 
-def window_cells(dates):
-    """The two cells of a line that counts outcomes, from the dates its own lines give."""
-    return different_windows(sorted(dates)) if dates else ONE_WINDOW
-
-
 def windows_table(r):
     """The windows of a run that has more than one: each step taken from a later record, and each later
     record's control with its figures of both windows, nothing computed from the two."""
@@ -1101,9 +1173,10 @@ def windows_table(r):
         rows)  # fmt: skip
 
 
-def group_tables(host, text):
+def group_tables(host, text, mixed):
     """The predictions' outcomes in two groups, blind and not blind, from the summary's own tables:
-    one row a prediction of this host, then one row a group. No row adds the two groups."""
+    one row a prediction of this host, then one row a group. No row adds the two groups. `mixed` has the
+    starts of the windows of each line that reads several (Run.mixed)."""
     mine = [g for g in PREDICTION_GROUPS if host in g[1]]
     tables = {name: rs.read_table(text, name) for name in OUTCOME_COLUMN if f"@section report_{name}\n" in text}
     later = f"@section report_{WINDOWS_TABLE}\n" in text
@@ -1115,22 +1188,23 @@ def group_tables(host, text):
             if (name, key) not in covered:
                 raise Refused(f"the prediction {name}:{key} on {host} has no group, blind or not blind")
     rows, totals = [], {g: [0, 0, 0, 0] for g in GROUPS}
-    group_dates = {g: set() for g in GROUPS}  # of the group's lines that read steps of different windows
+    group_starts = {g: set() for g in GROUPS}  # of the group's lines that read steps of different windows
     for ident, _, group, table, keys in mine:
         if group not in GROUPS:
             raise Refused(f"the prediction {ident}: group {group}, not blind or not-blind")
         found = tables.get(table, {})
-        read = list(found.values()) if keys == "*" else [found[k] for k in keys if k in found]
+        lines = [k for k in (found if keys == "*" else keys) if k in found]
+        read = [found[k] for k in lines]
         column = OUTCOME_COLUMN.get(table)
         outcomes = [row.get(column, "none") for row in read] if column else ["reported"] * len(read)
         counts = [sum(o in MET for o in outcomes), sum(o in MISSED for o in outcomes)]
         counts.append(len(outcomes) - sum(counts))
         for i, n in enumerate([1, *counts]):
             totals[group][i] += n
-        dates = {d for row in read if row.get("windows", "none") != "none" for d in row["windows"].partition(":")[2].split("+")}
-        group_dates[group] |= dates
+        starts = set().union(*(mixed.get((table, k), ()) for k in lines))
+        group_starts[group] |= starts
         rows.append((ident, [group, table if table != "-" else "none", str(len(outcomes)), *map(str, counts),
-                             *(window_cells(dates) if later else [])]))  # fmt: skip
+                             *(window_cells(starts) if later else [])]))  # fmt: skip
     by_prediction = rs.table(
         "rerun_prediction_groups", "Each prediction of the entry on this host, its group and its rows' outcomes",
         [("group", "text", "none"), ("table", "text", "none"), ("rows", "integer", "none"), ("met", "integer", "none"),
@@ -1140,7 +1214,7 @@ def group_tables(host, text):
         "rerun_group_outcomes", "The outcomes of each group apart, blind and not blind: never one total",
         [("predictions", "integer", "none"), ("met", "integer", "none"), ("missed", "integer", "none"),
          ("other", "integer", "none"), *(WINDOWS_COLUMNS if later else [])],
-        [(g, [str(n) for n in totals[g]] + (window_cells(group_dates[g]) if later else [])) for g in GROUPS])  # fmt: skip
+        [(g, [str(n) for n in totals[g]] + (window_cells(group_starts[g]) if later else [])) for g in GROUPS])  # fmt: skip
     return [by_prediction, by_group]
 
 
@@ -1194,7 +1268,7 @@ def summary(args):
               ("binary_sha256", steps["sha256"]), ("second_binary_sha256", steps["second_sha256"]),
               ("cxx_flags_as_built", flags), ("cxx_flags_vectorisers_off", " ".join((flags, *OFF_FLAGS))),
               ("inputs", f"{len(inputs)} files"), ("inputs_sha256", inputs_digest(inputs))]  # fmt: skip
-    return rs.summary_file(header, tables + group_tables(host, rs.summary_file(header, tables)))
+    return rs.summary_file(header, tables + group_tables(host, rs.summary_file(header, tables), r.mixed))
 
 
 def main(argv):
