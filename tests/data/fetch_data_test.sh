@@ -114,7 +114,8 @@ check 'missing capture exits 3' equal "$code" 3
 check 'missing capture lands no file' test ! -e "$dir/sample.csv"
 check 'missing capture leaves no temp file' no_temp_left "$dir"
 check 'message says the capture is gone' contains "$scratch/gone.out" 'capture is gone'
-check 'message says to report it' contains "$scratch/gone.out" 'Report this to the user'
+check 'message says no other source is used' contains "$scratch/gone.out" \
+  'The pinned capture is unavailable; no other source is used'
 check 'message forbids substitution' contains "$scratch/gone.out" 'Do not substitute any other source'
 check 'message says there is no fallback' contains "$scratch/gone.out" 'There is no fallback URL'
 

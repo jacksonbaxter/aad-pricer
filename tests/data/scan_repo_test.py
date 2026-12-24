@@ -161,7 +161,7 @@ def repo_cases(scratch):
     for name, content in (
         ("README.md", b"A synthetic repo.\n"),
         (".gitignore", GITIGNORE),
-        (NOTES, b"Instructions for a session.\n"),
+        (NOTES, b"Private notes.\n"),
     ):
         with open(os.path.join(scratch, name), "wb") as file:
             file.write(content)

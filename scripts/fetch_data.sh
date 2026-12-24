@@ -81,7 +81,7 @@ report_unavailable() {
   fail "capture unavailable: $1"
   fail "  URL: $2"
   fail "  curl exit code: $3"
-  fail 'This capture is gone or cannot be reached. Report this to the user.'
+  fail 'This capture is gone or cannot be reached. The pinned capture is unavailable; no other source is used.'
   fail 'Do not substitute any other source. There is no fallback URL.'
 }
 
