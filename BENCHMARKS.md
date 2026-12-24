@@ -816,7 +816,7 @@ Under each item a "Status" line says whether the repository meets it, and where 
 - B24. Two compilers, two OSes, Debug and Release, every tape layout option on the matrix.
   - Status: met for compilers, systems and build types: clang and GCC, Linux and macOS, Debug and Release (`.github/workflows/ci.yml:44-62`). Not met for the tape layout options: they are CMake options for timing builds only, in which the tests fail by design, so CI builds and tests the default layout that every result rests on (`docs/TASKS.md`, the tape-layout item).
 - B25. ASan and UBSan with `-fno-sanitize-recover=all` on every PR. Exceeds.
-  - Status: met: the `asan-ubsan` preset compiles with `-fno-sanitize-recover=all` (`CMakePresets.json:56-57`), and CI runs the whole suite under it on Linux and macOS on every push and pull request.
+  - Status: met: the `asan-ubsan` preset compiles with `-fno-sanitize-recover=all` (`CMakePresets.json:56-57`), and CI runs the whole suite under it on Linux and macOS on every pull request and every push to `main`.
 - B26. Coverage published.
   - Status: not met: no coverage figure is published. What the tests hold is measured instead by the seeded faults of `faults/manifest.json`, each of which a named test or check must catch for its stated reason (`scripts/fault_injection.py`).
 - B27. clang-tidy with a checked-in config in CI.

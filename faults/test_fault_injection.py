@@ -837,6 +837,10 @@ class Static(unittest.TestCase):
         self.assertEqual(rows["second"][0], "unjudged")
         self.assertIn("data/sample.txt is in data/, which is not here", rows["second"][1])
         self.assertIn("applies=0 not-applied=0 unjudged=1", done.stdout)
+        # A clone without the data may pass, with the edit still named and counted.
+        done, rows = self.static(project, "--only", "second", "--allow-missing-data")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(rows["second"][0], "unjudged")
         (project.root / "data").mkdir()
         (project.root / "data/sample.txt").write_bytes(b"header\r\nROW\r\nlast\r\n")
         done, rows = self.static(project)

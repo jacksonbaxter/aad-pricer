@@ -5,7 +5,7 @@
         [--jobs <n>] [--source <dir>] [--output <file>] [--list]
         [--manifest <file>] [--build-root <dir>] [--scope-note <text>]
     python3 -I scripts/fault_injection.py --static [--only <id,...>] [--kind <kind>]
-        [--source <dir>] [--manifest <file>]
+        [--source <dir>] [--manifest <file>] [--allow-missing-data]
 
 Run it with the toolchain in the environment (CC, CXX, SDKROOT, PATH). Standard library only.
 Exit codes: 0 every selected fault was caught but those other-system, 1 otherwise, 2 could not run.
@@ -20,7 +20,8 @@ prints a line for each fault that does not apply and a summary. It also names ea
 reason is a bare gtest name, the line "[  FAILED  ] Suite.Name" with nothing to end it, which a
 longer test name matches too. Exit 0 every edit applies, 1 one does not (that fault would be
 not-applied) or a reason is bare, 2 neither but an edit could not be judged: an edit that reads
-or edits data/ when data/ is missing. It judges the files as exported, and a run
+or edits data/ when data/ is missing, which --allow-missing-data makes exit 0, for a clone without
+the data: such an edit is still named and counted. It judges the files as exported, and a run
 edits them after its baseline, so a fault whose baseline wrote a file it then edits would be
 judged on other bytes.
 
@@ -922,9 +923,10 @@ def static_fault(tree, fault):
     return None
 
 
-def run_static(selected, root):
+def run_static(selected, root, allow_missing_data=False):
     """Exit 0: every edit applies. 1: an edit does not, so that fault would be not-applied, or a
-    reason is a bare gtest name. 2: neither, but an edit could not be judged here."""
+    reason is a bare gtest name. 2: neither, but an edit could not be judged here, for want of
+    data/, unless allow_missing_data."""
     tree = StaticTree(root)
     counts = {"applies": 0, "not-applied": 0, "unjudged": 0, "bare-reason": 0}
     for fault in selected:
@@ -944,7 +946,7 @@ def run_static(selected, root):
     print(f"static: {len(selected)} faults, {edits} edits: {summary}")
     if counts["not-applied"] or counts["bare-reason"]:
         return 1
-    return 2 if counts["unjudged"] else 0
+    return 2 if counts["unjudged"] and not allow_missing_data else 0
 
 
 class Scrubber:
@@ -1122,7 +1124,13 @@ def parse_arguments(argv=None):
     parser.add_argument(
         "--static", action="store_true", help="check, with no build, that every edit still applies"
     )
+    parser.add_argument(
+        "--allow-missing-data", action="store_true",
+        help="with --static, pass though an edit of data/ cannot be judged without data/",
+    )  # fmt: skip
     args = parser.parse_args(argv)
+    if args.allow_missing_data and not args.static:
+        parser.error("--allow-missing-data goes with --static")
     if args.static and (args.output or args.build_root or args.scope_note or args.list):
         parser.error("--static takes no --output, --build-root, --scope-note or --list")
     if not 1 <= args.jobs <= MAX_JOBS:
@@ -1154,7 +1162,8 @@ def main(argv=None, system=None):
                 text = manifest.read_text()
             except OSError as error:
                 raise CannotRun(f"cannot read the manifest: {error}") from error
-            return run_static(select_faults(parse_manifest(text), args), root)
+            selected = select_faults(parse_manifest(text), args)
+            return run_static(selected, root, args.allow_missing_data)
         commit = source_commit(args)
         faults = parse_manifest(read_manifest_text(args, commit))
         selected = select_faults(faults, args)

@@ -173,7 +173,9 @@ fetch_one() {
   }
   download "$url" "$tmp_file"
   code=$?
-  if ((code != 0)); then
+  # curl's exit code alone is not enough: with --retry, curl 8.14.1 on macOS exits 0 when a file://
+  # source is missing. mktemp made the file empty, so an empty one means that nothing arrived.
+  if ((code != 0)) || [[ ! -s $tmp_file ]]; then
     report_unavailable "$name" "$url" "$code"
     exit "$EXIT_UNAVAILABLE"
   fi

@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Installs pinned tools into build/tools/, verified by sha256, for darwin-arm64 and linux-amd64.
 #
-#   scripts/fetch_tools.sh [--llvm]
+#   scripts/fetch_tools.sh [--llvm] [--ninja]
 #
 # Always installs actionlint, as build/tools/actionlint, and the shellcheck it runs on every
 # run: step, as build/tools/shellcheck. Without shellcheck, actionlint skips that check without a
 # word, so local and CI runs must both name this one. --llvm also installs clang, clang-format
-# and clang-tidy under build/tools/llvm/, for CI: a local build takes its compiler from the
-# environment. A tool already installed at the pinned version is left alone, with no download.
+# and clang-tidy under build/tools/llvm/, for CI and for a machine without them: a local build
+# takes its compiler from the environment, and check.sh --fast falls back to this one. --ninja
+# also installs Ninja, as build/tools/ninja, for a machine without it. A tool already installed at
+# the pinned version is left alone, with no download.
 #
-# The actionlint hashes are from the release's published checksums file. LLVM and shellcheck
-# publish no such file, so their hashes are the sha256 digests GitHub reports for the release
-# assets.
+# The actionlint hashes are from the release's published checksums file. LLVM, shellcheck and
+# Ninja publish no such file, so their hashes are the sha256 digests GitHub reports for the
+# release assets.
 #
 # Exit codes:
 #   0  everything is installed
@@ -33,6 +35,10 @@ readonly SHELLCHECK_VERSION=0.11.0
 readonly SHELLCHECK_SHA256_DARWIN_ARM64=339b930feb1ea764467013cc1f72d09cd6b869ebf1013296ba9055ab2ffbd26f
 readonly SHELLCHECK_SHA256_LINUX_AMD64=b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
 
+readonly NINJA_VERSION=1.13.2
+readonly NINJA_SHA256_DARWIN=c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b
+readonly NINJA_SHA256_LINUX_AMD64=5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6
+
 readonly LLVM_VERSION=23.1.4
 readonly LLVM_SHA256_DARWIN_ARM64=5d3179db39adeca5b17a34d82708fe976bc60e055b05fe557878fb3fb64d39ef
 readonly LLVM_SHA256_LINUX_AMD64=25d814fda50d5fb0084b42be09605d8b1595d49d5e2e03a3345d7e112ff6f9f3
@@ -40,6 +46,7 @@ readonly LLVM_SHA256_LINUX_AMD64=25d814fda50d5fb0084b42be09605d8b1595d49d5e2e03a
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 tools_dir=$repo_root/build/tools
 with_llvm=0
+with_ninja=0
 work_dir=
 
 say() { printf 'fetch_tools: %s\n' "$*"; }
@@ -51,8 +58,12 @@ while (($# > 0)); do
       with_llvm=1
       shift
       ;;
+    --ninja)
+      with_ninja=1
+      shift
+      ;;
     *)
-      fail 'usage: fetch_tools.sh [--llvm]'
+      fail 'usage: fetch_tools.sh [--llvm] [--ninja]'
       exit "$EXIT_USAGE"
       ;;
   esac
@@ -67,6 +78,8 @@ case $platform in
     shellcheck_sha256=$SHELLCHECK_SHA256_DARWIN_ARM64
     llvm_name=LLVM-$LLVM_VERSION-macOS-ARM64
     llvm_sha256=$LLVM_SHA256_DARWIN_ARM64
+    ninja_asset=ninja-mac.zip
+    ninja_sha256=$NINJA_SHA256_DARWIN
     ;;
   Linux-x86_64)
     actionlint_asset=actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz
@@ -75,6 +88,8 @@ case $platform in
     shellcheck_sha256=$SHELLCHECK_SHA256_LINUX_AMD64
     llvm_name=LLVM-$LLVM_VERSION-Linux-X64
     llvm_sha256=$LLVM_SHA256_LINUX_AMD64
+    ninja_asset=ninja-linux.zip
+    ninja_sha256=$NINJA_SHA256_LINUX_AMD64
     ;;
   *)
     fail "no pinned tools for $platform"
@@ -179,6 +194,32 @@ install_shellcheck() {
   say "installed shellcheck $SHELLCHECK_VERSION at build/tools/shellcheck"
 }
 
+# A zip, which GNU tar does not read, so Python's own reader unpacks it.
+install_ninja() {
+  local binary=$tools_dir/ninja archive version
+  version=$("$binary" --version 2>/dev/null) && [[ $version == "$NINJA_VERSION" ]] && {
+    say "ninja $NINJA_VERSION already installed"
+    return 0
+  }
+  if ! command -v python3 >/dev/null 2>&1; then
+    fail 'python3 is not available'
+    exit "$EXIT_USAGE"
+  fi
+  archive=$work_dir/$ninja_asset
+  fetch_verified \
+    "https://github.com/ninja-build/ninja/releases/download/v$NINJA_VERSION/$ninja_asset" \
+    "$ninja_sha256" "$archive"
+  python3 -I -m zipfile -e "$archive" "$work_dir/ninja" || exit "$EXIT_USAGE"
+  chmod 0755 "$work_dir/ninja/ninja" || exit "$EXIT_USAGE"
+  version=$("$work_dir/ninja/ninja" --version) || exit "$EXIT_VERSION"
+  if [[ $version != "$NINJA_VERSION" ]]; then
+    fail "the archive holds ninja $version, not $NINJA_VERSION"
+    exit "$EXIT_VERSION"
+  fi
+  mv -f -- "$work_dir/ninja/ninja" "$binary" || exit "$EXIT_USAGE"
+  say "installed ninja $NINJA_VERSION at build/tools/ninja"
+}
+
 llvm_version_ok() {
   local root=$1 output
   output=$("$root/bin/clang" --version 2>/dev/null) || return 1
@@ -229,6 +270,9 @@ install_llvm() {
 
 install_actionlint
 install_shellcheck
+if ((with_ninja != 0)); then
+  install_ninja
+fi
 if ((with_llvm != 0)); then
   install_llvm
 fi
