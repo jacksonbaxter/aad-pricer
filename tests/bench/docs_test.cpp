@@ -5623,10 +5623,33 @@ TEST(RunWindows, RefusesARecordThatIsNotAFirstOrARegisteredLaterOne) {
                  at +
                      ": its control is simd-math-inverse-normal-novec, not simd-math-philox-novec, "
                      "the one registered");
+}
+
+// The header gives the kernel, libc6 and microcode at the window's start and at its end, on two
+// lines or on one; a line on something else, or one with no value, is neither.
+TEST(RunWindows, ALaterRecordGivesTheHostsSoftwareAtBothEnds) {
   for (const std::string line : {"kernel", "libc6", "microcode"}) {
-    expect_refused(
-        with(kSteps2, line + "_end: made-up-1\n", ""),
-        at + ": 1 header lines of the " + line + ", not one at its start and one at its");
+    const std::string first = line + "_start: made-up-1\n";
+    const std::string last = line + "_end: made-up-1\n";
+    const auto with = [&](std::string_view lines) {
+      DocsInputs in = later_inputs();
+      std::string& text = in.run_records[std::string(kSteps2)];
+      text = swapped(text, first + last, lines);
+      return in;
+    };
+    for (const std::string& lines :
+         {line + "_before: 7.1-a\n" + line + "_after: 7.1-b\n", line + ": 7.1-a 7.1-b\n",
+          line + ": start 7.1-a, end 7.1-b\n", line + ": before=7.1-a; after=7.1-b\n"}) {
+      const auto docs = render_docs(with(lines));
+      EXPECT_TRUE(docs.has_value()) << lines << docs.error();
+    }
+    for (const std::string& lines :
+         {first, last, first + line + "_config: made-up-1\n", first + line + "_end: none\n",
+          first + line + "_end: unknown\n", line + ": 7.1-a\n", line + ": 7.1-a none\n",
+          line + ": start 7.1-a, end unknown\n", line + ": end 7.1-a, start 7.1-b\n"}) {
+      expect_refused(with(lines), std::string(kSteps2) + ": its header does not give the " + line +
+                                      " at its start and at its end");
+    }
   }
 }
 
@@ -5644,14 +5667,14 @@ TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
       ": it does not give the UTC times its window started at and ended at";
   expect_refused(with(kSteps2, "started_at: 2026-01-05T10:00:00Z", "started_at: later"),
                  at + no_times);
-  expect_refused(with(kSteps2, "\nended_at: 2026-01-05T10:30:00Z", ""), at + no_times);
-  expect_refused(with(kSteps1, "\nended_at: 2026-01-02T04:00:00Z", ""),
+  expect_refused(with(kSteps2, "ended_at: 2026-01-05T10:30:00Z", "ended_at: later"), at + no_times);
+  expect_refused(with(kSteps1, "ended_at: 2026-01-02T04:00:00Z", "ended_at: later"),
                  std::string(kSteps1) + no_times);
   DocsInputs dated = with(kSteps2, "started_at: 2026-01-05", "started_at: 2026-01-20");
   std::string& text = dated.run_records[at];
   text = swapped(text, "ended_at: 2026-01-05", "ended_at: 2026-01-20");
   expect_refused(dated, at + ": step simd-math-inverse-normal-plain started at 20260105T100000Z, "
-                             "not within its window, 2026-01-20T10:00:00Z to 2026-01-20T10:30:00Z");
+                             "not within its window, 20260120T100000Z to 20260120T103000Z");
   expect_refused(with(kSteps2, "ended_at: 2026-01-05T10:30", "ended_at: 2026-01-05T10:01"),
                  at + ": step simd-math-philox-novec ended at 20260105T100150Z, not within");
   expect_refused(with(kSteps2, "20260105T100050Z ran", "none ran"),
@@ -5660,7 +5683,7 @@ TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
                  std::string(kSteps1) + ": step simd-math-philox-novec started at");
   expect_refused(with(kSteps1, "ended_at: 2026-01-02T04", "ended_at: 2026-01-05T11"),
                  at + ": it started at 2026-01-05T10:00:00Z, not after " + std::string(kSteps1) +
-                     ", which ended at 2026-01-05T11:00:00Z");
+                     ", which ended at 20260105T110000Z");
   // A record cut in the middle of a row is no record.
   DocsInputs cut = later_inputs();
   std::string& record = cut.run_records[at];
@@ -5668,6 +5691,48 @@ TEST(RunWindows, RefusesAWindowWhoseTimesAreNotItsSteps) {
   expect_refused(cut, at + ": ");
   record += '\n';
   expect_refused(cut, at + ": ");
+}
+
+// A record with no end, as a runner that was cut off leaves: its window ended with the last time
+// its steps give.
+TEST(RunWindows, AWindowCutOffIsReadToTheLastTimeItsStepsGive) {
+  constexpr std::string_view kEnd1 = "\nended_at: 2026-01-02T04:00:00Z";
+  constexpr std::string_view kEnd2 = "\nended_at: 2026-01-05T10:30:00Z";
+  const auto with = [](std::string_view record, std::string_view from, std::string_view to) {
+    DocsInputs in = later_inputs();
+    std::string& text = in.run_records[std::string(record)];
+    text = swapped(text, from, to);
+    return in;
+  };
+  for (const std::string_view end : {"", "\nended_at: none"}) {
+    for (const auto& [record, given] : {std::pair{kSteps1, kEnd1}, std::pair{kSteps2, kEnd2}}) {
+      const auto docs = render_docs(with(record, given, end));
+      EXPECT_TRUE(docs.has_value()) << record << end << docs.error();
+    }
+  }
+  // Its steps are of the day from its start.
+  DocsInputs in = with(kSteps2, kEnd2, "");
+  std::string& text = in.run_records[std::string(kSteps2)];
+  text = swapped(text, "20260105T100050Z ran", "20260106T100001Z ran");
+  expect_refused(in, std::string(kSteps2) +
+                         ": step simd-math-inverse-normal-plain ended at 20260106T100001Z, not "
+                         "within its window, 20260105T100000Z to 20260106T100000Z");
+  DocsInputs early = with(kSteps2, kEnd2, "");
+  std::string& steps = early.run_records[std::string(kSteps2)];
+  steps = swapped(steps, "20260105T100000Z 20260105T100050Z ran",
+                  "20260105T095959Z 20260105T100050Z ran");
+  expect_refused(early, std::string(kSteps2) + ": step simd-math-inverse-normal-plain started at");
+  // The next window starts after the last time the cut one gives.
+  DocsInputs overlap = with(kSteps1, kEnd1, "");
+  std::string& first = overlap.run_records[std::string(kSteps1)];
+  first = swapped(first, "started_at: 2026-01-02T03:00:00Z", "started_at: 2026-01-05T09:30:00Z");
+  for (std::size_t i = first.find("20260102T03"); i != std::string::npos;
+       i = first.find("20260102T03", i)) {
+    first.replace(i, 11, "20260105T10");
+  }
+  expect_refused(overlap, std::string(kSteps2) +
+                              ": it started at 2026-01-05T10:00:00Z, not after " +
+                              std::string(kSteps1) + ", which ended at 20260105T100059Z");
 }
 
 // A step's file is that of the record it is taken from, stamped within the step there; a control's
@@ -5780,6 +5845,19 @@ TEST(RunWindows, ABenchmarksLineWhoseVerdictReadsTwoWindowsSaysSo) {
     ASSERT_FALSE(docs.has_value()) << part;
   }
   EXPECT_TRUE(render_docs(later_inputs()).has_value());
+  // Words a reader does not see are not there: in a comment, closed on the line or not.
+  const std::string_view verdict = "47 scalar, missed";
+  DocsInputs closed = later_inputs(false);
+  closed.benchmarks =
+      swapped(closed.benchmarks, verdict, std::string(verdict) + " <!-- " + words + " -->");
+  DocsInputs open = later_inputs(false);
+  say_on_line(open, verdict, "<!-- " + words);
+  for (const DocsInputs& hidden : {closed, open}) {
+    expect_refused(hidden, needs_words(hidden, verdict,
+                                       " states the verdict of RNG-4 on linux-zen1 (47 scalar), "
+                                       "which reads rows of registered run 5 of different windows, "
+                                       "and does not say so"));
+  }
   // The pages by hand that are read elsewhere are given the row's words and the run's files.
   const auto docs = render_docs(later_inputs());
   ASSERT_TRUE(docs.has_value()) << docs.error();
@@ -5828,7 +5906,22 @@ TEST(RunWindows, ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo) {
                      "row simd-math-inverse-normal-novec.time 5210\n"
                      "row inverse-normal-plain 4830\n") +
         record_table("rerun_filed", "column file text none\ncolumn cycles text none\n",
-                     "row a " + std::string(kLaterPlain) + " 4830\n");
+                     "row a " + std::string(kLaterPlain) + " 4830\n") +
+        say_windows(record_table("rerun_simd1_pricing",
+                                 "column over_scalar_as_built text none\n"
+                                 "column over_scalar_vectorisers_off text none\n",
+                                 "row simd-european 2.39 2.61\n"),
+                    "column over_scalar_vectorisers_off text none\n",
+                    "row simd-european 2.39 2.61") +
+        say_windows(record_table("rerun_forms_predicted",
+                                 "column a_row text none\ncolumn a text none\n"
+                                 "column b_row text none\ncolumn b text none\n"
+                                 "column difference text none\n",
+                                 "row plain-and-novec inverse-normal-plain 48.31 "
+                                 "inverse-normal-novec 52.11 0.073\n"),
+                    "column difference text none\n",
+                    "row plain-and-novec inverse-normal-plain 48.31 inverse-normal-novec 52.11 "
+                    "0.073");
     std::string numbers;
     std::string cells;
     in.benchmarks += "- `linux-zen1` gives LINE.\n";
@@ -5859,10 +5952,35 @@ TEST(RunWindows, ABenchmarksLineWhoseFiguresReadTwoWindowsSaysSo) {
     const auto docs = render_docs(reading({row}));
     EXPECT_TRUE(docs.has_value()) << row << ": " << docs.error();
   }
-  // A cell of a line of the summary that gives two windows, alone.
-  const DocsInputs verdict = reading({"52.1,cell," + summary + ",rerun_verdicts;RNG-4;novec"});
-  expect_refused(verdict, needs_words(verdict, "gives 52.1", kReads));
-  accepted(verdict, "gives 52.1");
+  // A cell that reads both windows of its line of the summary, alone.
+  const auto cell = [&summary](std::string_view text, std::string_view cells) {
+    return std::string(text) + ",cell," + summary + "," + std::string(cells);
+  };
+  for (const auto& [text, cells] :
+       {std::pair{"2.61", "rerun_simd1_pricing;simd-european;over_scalar_vectorisers_off"},
+        std::pair{"0.073", "rerun_forms_predicted;plain-and-novec;difference"}}) {
+    const DocsInputs in = reading({cell(text, cells)});
+    expect_refused(in, needs_words(in, "gives " + std::string(text), kReads));
+    accepted(in, "gives " + std::string(text));
+  }
+  // One that reads one window's step of such a line, and the compiler's record, which is of the
+  // build, ask for nothing; but two such cells, of a step of each window, do.
+  const std::string a = cell("48.31", "rerun_forms_predicted;plain-and-novec;a");
+  const std::string b = cell("52.11", "rerun_forms_predicted;plain-and-novec;b");
+  const std::string judged = cell("52.1", "rerun_verdicts;RNG-4;novec");
+  const std::string beside = cell("48.3", "rerun_verdicts;RNG-4;plain");
+  const std::string width = cell("4", "rerun_record;inverse-normal-plain;width");
+  const std::string built = cell("2.39", "rerun_simd1_pricing;simd-european;over_scalar_as_built");
+  for (const auto& rows :
+       {std::pair{novec_file, width}, std::pair{novec_file, built}, std::pair{novec_file, b},
+        std::pair{plain_file, a}, std::pair{novec_file, judged}, std::pair{plain_file, beside}}) {
+    const auto docs = render_docs(reading({rows.first, rows.second}));
+    EXPECT_TRUE(docs.has_value()) << rows.second << ": " << docs.error();
+  }
+  for (const auto& rows : {std::pair{a, b}, std::pair{judged, beside}}) {
+    const DocsInputs in = reading({rows.first, rows.second});
+    expect_refused(in, needs_words(in, " beside ", kReads));
+  }
   const DocsInputs control =
       reading({"5210.5,cell," + summary +
                ",rerun_windows;simd-math-philox-novec.20260105T100000Z;later_mean"});

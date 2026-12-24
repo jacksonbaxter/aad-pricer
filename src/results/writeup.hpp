@@ -120,10 +120,17 @@ std::expected<FigureCounts, std::string> check_page_figures(
 // The lines of pages by hand: page -> line, from 1 -> its text.
 using HandLines = std::map<std::string, std::map<std::size_t, std::string>, std::less<>>;
 
+// A line as a reader sees it: without its comments, one that is not closed on it cut to its end,
+// its unfilled markers and the destinations of its links.
+std::string seen_text(std::string_view text);
+
 // Each of `lines` that reads rows of registered run 5 of different windows says so, in
-// windows_words. A line reads what the rows of the figures table (`csv`, at `csv_path`) on it read
-// (the file a row names or, for a cell of the run's summary, the step or the file its row is of,
-// and the windows that row gives), and each file of the run it names.
+// windows_words, where a reader sees it (seen_text). The lines of one paragraph or list item of a
+// page, wrapped, are read as one. A line reads what the rows of the figures table (`csv`, at
+// `csv_path`) on it read (the file a row names or, for a cell of the run's summary, the step or the
+// file its row is of, and the windows that row gives; but a cell read from one step alone is of
+// that step, and one that the summary copies from a compiler's record of none), and each file of
+// the run it names.
 std::expected<void, std::string> check_windows_said(
     std::string_view csv, std::string_view csv_path, const HandLines& lines,
     const RunWindowReads& windows, const std::map<std::string, std::string, std::less<>>& files);

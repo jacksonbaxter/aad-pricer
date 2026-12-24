@@ -331,6 +331,14 @@ TEST(Writeup, ALineByHandThatReadsTwoWindowsSaysSo) {
   in.page.insert(at + line.size(), " <!-- These are " + words + ". -->");
   EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
 
+  // Nor in one that is not closed on the line.
+  in = two_windows();
+  in.figures += second;
+  in.page.insert(at + line.size(), " <!-- These are " + words + ".");
+  in.figures +=
+      "WRITEUP.md,5,2026-01-02,literal,,a date\nWRITEUP.md,5,2026-01-05,literal,,a date\n";
+  EXPECT_EQ(refusal(in), "WRITEUP.md: line 5" + needs);
+
   in = two_windows();
   in.why.replace(in.why.find("slow tape"), 9, "slow in a.txt and b.txt");
   EXPECT_EQ(refusal(in), "results/missed-why.csv: line 2" + needs);
@@ -341,6 +349,40 @@ TEST(Writeup, ALineByHandThatReadsTwoWindowsSaysSo) {
   // The same files on hosts of their own are of no two windows of one run.
   in.docs.windows.files["results/linux-zen1/b.txt"].host = "mac-m4max";
   EXPECT_EQ(refusal(in), "accepted");
+}
+
+// A sentence wrapped over lines is read whole, and may say so on any of them; two list items, or
+// two paragraphs, are two.
+TEST(Writeup, AWrappedSentenceThatReadsTwoWindowsSaysSo) {
+  const std::string& words = two_windows_words();
+  const auto page = [](std::string_view added) {
+    WriteupInputs in = two_windows();
+    in.readme += "\n" + std::string(added);
+    return in;
+  };
+  const WriteupInputs base = two_windows();
+  const std::string line =
+      "README.md: line " + std::to_string(std::ranges::count(base.readme, '\n') + 2) +
+      " reads rows of registered run 5 of different windows and does not say so: ";
+  for (const std::string_view wrapped :
+       {"The first is a.txt\nand the second b.txt.\n", "- The first is a.txt\n  and b.txt.\n",
+        "1. The first is a.txt,\n   the second\n   b.txt.\n"}) {
+    EXPECT_TRUE(refusal(page(wrapped)).starts_with(line)) << wrapped;
+  }
+  EXPECT_EQ(refusal(page("In a.txt\nand b.txt.\n<!-- " + words + " -->\n")).substr(0, line.size()),
+            line);
+  const std::size_t space = words.find(" and ");
+  WriteupInputs said = page("In a.txt\nand b.txt, " + words.substr(0, space) + "\n" +
+                            words.substr(space + 1) + ".\n");
+  const std::size_t at = static_cast<std::size_t>(std::ranges::count(base.readme, '\n')) + 3;
+  said.figures += "README.md," + std::to_string(at) + ",2026-01-02,literal,,a date\nREADME.md," +
+                  std::to_string(at + 1) + ",2026-01-05,literal,,a date\n";
+  EXPECT_EQ(refusal(said), "accepted");
+  for (const std::string_view apart :
+       {"The first is a.txt.\n\nThe second is b.txt.\n", "- a.txt\n- b.txt\n",
+        "1. a.txt\n2. b.txt\n", "# a.txt\nb.txt\n", "| a.txt |\n| b.txt |\n"}) {
+    EXPECT_EQ(refusal(page(apart)), "accepted") << apart;
+  }
 }
 
 TEST(Writeup, RefusesAnUnfilledSlot) {

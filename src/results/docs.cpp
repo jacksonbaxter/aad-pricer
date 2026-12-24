@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include <ranges>
 #include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -3962,8 +3964,7 @@ constexpr std::string_view kStepRecordPrefix = "simd-rerun-steps-";
 constexpr std::string_view kFirstRecord = "simd-rerun-steps 1";
 constexpr std::string_view kLaterRecord = "simd-rerun-steps-named 1";
 // On linux-zen1, as the entry registers them: the control of each later window, and what the
-// header of its record gives at the window's start and at its end. The entry names the three and
-// not their keys, so two lines or more whose key holds the word are asked for.
+// header of its record gives at the window's start and at its end (host_at_both).
 constexpr std::string_view kLaterHost = "linux-zen1";
 constexpr std::string_view kLaterControl = "simd-math-philox-novec";
 constexpr std::array<std::string_view, 3> kHostLines = {"kernel", "libc6", "microcode"};
@@ -4337,6 +4338,7 @@ struct StepRecord {
   std::string commit;
   std::string start;  // started_at
   std::string end;    // ended_at
+  std::string last;   // when its window ended, as a step time (check_step_times)
   std::vector<std::pair<std::string, StepState>> steps;
   std::optional<std::pair<std::string, StepState>> control;
 };
@@ -4516,18 +4518,38 @@ std::string step_time(std::string_view utc) {
   return out;
 }
 
+// The step time `day_on` one day after `at`, a step time (20261231T120000Z -> 20270101T120000Z).
+std::string day_after(const std::string& at) {
+  const int whole = std::stoi(at.substr(0, 8));
+  const std::chrono::year_month_day day{std::chrono::sys_days{std::chrono::year{whole / 10000} /
+                                                              (whole / 100 % 100) / (whole % 100)} +
+                                        std::chrono::days{1}};
+  const int next = static_cast<int>(day.year()) * 10000 +
+                   static_cast<int>(static_cast<unsigned>(day.month())) * 100 +
+                   static_cast<int>(static_cast<unsigned>(day.day()));
+  return std::to_string(next) + at.substr(8);
+}
+
+// Whether a step record gives its window's end: ended_at, the runner's own end, which on mac-m4max
+// may come after the end of the night's hold.
+bool gives_end(const StepRecord& record) { return !record.end.empty() && record.end != "none"; }
+
 // Each step of the window of `record` started and ended between the window's own start and end; a
-// withdrawn one that did not start or end has `none` for that time.
-std::expected<void, std::string> check_step_times(const std::vector<ReportTable>& tables,
-                                                  const StepRecord& record) {
+// withdrawn one that did not start or end has `none` for that time. The entry withdraws a step that
+// is cut off and nothing else for it, so a record that a cut-off runner left with no end is read:
+// its steps lie within a day of its start, since no window spans the hour the entry keeps clear.
+// Gives the window's end as a step time: its own, or the last its steps give.
+std::expected<std::string, std::string> check_step_times(const std::vector<ReportTable>& tables,
+                                                         const StepRecord& record) {
   const ReportTable& table = *std::ranges::find(tables, "simd_rerun_steps", &ReportTable::name);
-  if (!is_utc_time(record.start) || !is_utc_time(record.end)) {
+  if (!is_utc_time(record.start) || (gives_end(record) && !is_utc_time(record.end))) {
     return std::unexpected(record.path +
                            ": it does not give the UTC times its window started at "
                            "and ended at (started_at, ended_at)");
   }
   const std::string low = step_time(record.start);
-  const std::string high = step_time(record.end);
+  const std::string high = gives_end(record) ? step_time(record.end) : day_after(low);
+  std::string last = low;
   for (const ReportRow& row : table.rows) {
     const bool ran = cell_of(tables, table.name, row.key, "status") == "ran";
     for (const std::string_view column : {"started", "ended"}) {
@@ -4535,16 +4557,49 @@ std::expected<void, std::string> check_step_times(const std::vector<ReportTable>
       if (!at) {
         return std::unexpected(record.path + ": " + at.error());
       }
-      if ((*at == "none" && !ran) || (at->size() == low.size() && *at >= low && *at <= high)) {
+      if (*at == "none" && !ran) {
         continue;
       }
-      std::string why = record.path;
-      why.append(": step ").append(row.key).append(" ").append(column).append(" at ").append(*at);
-      why.append(", not within its window, ").append(record.start).append(" to ");
-      return std::unexpected(why.append(record.end));
+      if (at->size() != low.size() || *at < low || *at > high) {
+        std::string why = record.path;
+        why.append(": step ").append(row.key).append(" ").append(column).append(" at ");
+        why.append(*at).append(", not within its window, ").append(low).append(" to ");
+        return std::unexpected(why.append(high));
+      }
+      last = std::max(last, *at);
     }
   }
-  return {};
+  return gives_end(record) ? high : last;
+}
+
+// A header's value of a host's software: letters, digits and the marks of a version, a digit among
+// them; not empty, `none` or `unknown`.
+bool is_host_value(std::string_view text) {
+  static constexpr std::string_view kMarks = "._+~:-";
+  return std::ranges::any_of(text, is_digit) &&
+         std::ranges::all_of(text, [](char c) { return is_alnum(c) || kMarks.contains(c); });
+}
+
+// Whether a record's header gives a value of `word` at the window's start and one at its end: on
+// two lines (kernel_start and kernel_end, as the runner writes them, or _before and _after), or on
+// the one line `word` as "<value> <value>" or "start <value>, end <value>". The entry names none.
+bool host_at_both(const ResultsFile& file, const std::string& word) {
+  std::string line(file.value(word).value_or(""));
+  std::ranges::replace_if(line, [](char c) { return c == ',' || c == ';' || c == '='; }, ' ');
+  std::istringstream in(line);
+  const std::vector<std::string> words{std::istream_iterator<std::string>(in), {}};
+  const auto value_at = [&words](std::size_t i) { return is_host_value(words[i]); };
+  if (words.size() == 2 && value_at(0) && value_at(1)) {
+    return true;
+  }
+  return std::ranges::any_of(std::array{std::pair{"start", "end"}, std::pair{"before", "after"}},
+                             [&](const auto& ends) {
+                               const auto& [first, last] = ends;
+                               return (is_host_value(file.value(word + "_" + first).value_or("")) &&
+                                       is_host_value(file.value(word + "_" + last).value_or(""))) ||
+                                      (words.size() == 4 && words[0] == first && words[2] == last &&
+                                       value_at(1) && value_at(3));
+                             });
 }
 
 // What the entry asks of a later window's record on its host: the control it registers, and the
@@ -4556,13 +4611,10 @@ std::expected<void, std::string> check_registered_window(std::string_view label,
     return {};
   }
   for (const std::string_view word : kHostLines) {
-    const auto given = std::ranges::count_if(file.header, [word](const HeaderField& field) {
-      return field.key.contains(word) && !field.value.empty();
-    });
-    if (given < 2) {
+    if (!host_at_both(file, std::string(word))) {
       std::string why = record.path;
-      why.append(": ").append(std::to_string(given)).append(" header lines of the ").append(word);
-      return std::unexpected(why.append(", not one at its start and one at its end"));
+      why.append(": its header does not give the ").append(word);
+      return std::unexpected(why.append(" at its start and at its end"));
     }
   }
   if (record.control && record.control->first != kLaterControl) {
@@ -4576,12 +4628,14 @@ std::expected<void, std::string> check_registered_window(std::string_view label,
 std::expected<void, std::string> check_later_window(bool later, std::string_view label,
                                                     const ResultsFile& file,
                                                     const std::vector<ReportTable>& tables,
-                                                    const StepRecord& record) {
+                                                    StepRecord& record) {
   if (!later) {
     return {};
   }
   return check_registered_window(label, file, record).and_then([&] {
-    return check_step_times(tables, record);
+    return check_step_times(tables, record).transform([&record](const std::string& end) {
+      record.last = end;
+    });
   });
 }
 
@@ -4613,6 +4667,7 @@ std::expected<StepRecord, std::string> read_step_record(std::string_view label,
                  .commit = std::string(file->required("commit")),
                  .start = std::string(file->value("started_at").value_or("")),
                  .end = std::string(file->value("ended_at").value_or("")),
+                 .last = {},
                  .steps = {},
                  .control = std::nullopt};
   if (later && file->value("steps") != std::to_string(table->rows.size())) {
@@ -4649,13 +4704,14 @@ std::expected<StepRecord, std::string> read_step_record(std::string_view label,
 }
 
 // The first record's own times, asked once a later window's stands beside it.
-std::expected<void, std::string> check_first_times(const DocsInputs& inputs,
-                                                   const StepRecord& first) {
+std::expected<void, std::string> check_first_times(const DocsInputs& inputs, StepRecord& first) {
   const auto tables = record_tables(first.path, inputs.run_records.at(first.path));
   if (!tables) {
     return std::unexpected(tables.error());
   }
-  return check_step_times(*tables, first);
+  return check_step_times(*tables, first).transform([&first](const std::string& end) {
+    first.last = end;
+  });
 }
 
 // A later window's record is of the first's binaries, at its own start and at its end.
@@ -4681,9 +4737,9 @@ std::expected<void, std::string> take_window(RunWindows& out, std::size_t window
   const StepRecord& later = out.records[window];
   const StepRecord& first = out.records.front();
   const StepRecord& before = out.records[window - 1];
-  if (later.start <= before.end) {
+  if (step_time(later.start) <= before.last) {
     return std::unexpected(later.path + ": it started at " + later.start + ", not after " +
-                           before.path + ", which ended at " + before.end);
+                           before.path + ", which ended at " + before.last);
   }
   for (const auto& [step, state] : later.steps) {
     const auto known = out.steps.find(step);
@@ -7361,7 +7417,7 @@ std::expected<void, std::string> check_verdicts_say_windows(
     for (const MeasuredLine* m : lines_of(lines, row.target, row.host)) {
       const bool states = std::ranges::any_of(
           s->quotes, [m](const std::string& quote) { return m->text.contains(quote); });
-      if (states && !m->text.contains(row.words)) {
+      if (states && !seen_text(m->text).contains(row.words)) {
         return std::unexpected(
             joined({"BENCHMARKS.md: line ", std::to_string(m->line), " states the verdict of ",
                     row_name(row.target, row.host, row.condition),
@@ -9037,9 +9093,11 @@ std::string check_section(const Hosts& hosts, const std::vector<InventoryRow>& i
       " nor the reason that table gives where no line reads the row, which it prints and does "
       "not judge; "
       "the copies by hand of the note's figures in BENCHMARKS.md, "
-      "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; a sentence of a page by hand that rests on "
-      "rows of different windows of one run and is none of the lines held above, having "
-      "neither a file's name, a row of those tables nor a verdict quoted in `results/stated.csv`; "
+      "`docs/REGISTERED-RUNS.md` and `docs/NOTES.md`; what a page by hand says of rows of "
+      "different windows of one run but where that is held above, one paragraph or list item at a "
+      "time: a comparison whose two sides stand in two of them, a sentence with neither a file's "
+      "name, a row of those tables nor a verdict quoted in `results/stated.csv`, and a figure that "
+      "a `literal` row gives, which names no file and so no window; "
       "the conditions in words of "
       "`results/run_conditions.csv`; the words of `results/folders.csv` on what each folder "
       "holds; the reason a step record gives for a withdrawn step, printed as recorded; the "
