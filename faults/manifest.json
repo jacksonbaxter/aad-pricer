@@ -25973,8 +25973,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "  if (c != kOneStepColumns.end()) {",
-          "replace": "  if (c != kOneStepColumns.end() && parts.empty()) {"
+          "find": "    if (c.table != parts[0] || c.column != parts[2]) {",
+          "replace": "    if (c.table != parts[0] || !parts.empty()) {"
         }
       ],
       "preset": "release",
@@ -26045,8 +26045,8 @@
       "edits": [
         {
           "file": "src/results/writeup.cpp",
-          "find": "        if (text.contains(path.substr(path.rfind('/') + 1))) {",
-          "replace": "        if (text.empty() && path.empty()) {"
+          "find": "      if (text.contains(path.substr(path.rfind('/') + 1))) {",
+          "replace": "      if (text.empty() && path.empty()) {"
         }
       ],
       "preset": "release",

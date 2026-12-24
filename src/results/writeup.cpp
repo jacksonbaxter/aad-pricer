@@ -1087,44 +1087,53 @@ struct OneStepColumn {
 
 constexpr std::string_view kOffStep = "-scalar-vectorisers-off";
 constexpr auto kOneStepColumns = std::to_array<OneStepColumn>({
-    {"rerun_simd1_pricing", "over_scalar_as_built", "", ""},
-    {"rerun_simd1_pricing", "over_lanes_1", "", ""},
-    {"rerun_simd1_pricing", "cv_scalar_as_built", "", ""},
-    {"rerun_simd1_pricing", "cv_lanes_1", "", ""},
-    {"rerun_simd1_pricing", "cv_widest", "", ""},
-    {"rerun_simd1_pricing", "file", "", ""},
-    {"rerun_simd1_pricing", "cv_scalar_vectorisers_off", "", kOffStep},
-    {"rerun_simd1_pricing", "second_file", "", kOffStep},
-    {"rerun_vectorisers_off", "as_built", "", ""},
-    {"rerun_vectorisers_off", "cv_as_built", "", ""},
-    {"rerun_vectorisers_off", "vectorisers_off", "", kOffStep},
-    {"rerun_vectorisers_off", "cv_vectorisers_off", "", kOffStep},
-    {"rerun_vectorisers_off", "file", "", kOffStep},
-    {"rerun_forms_predicted", "a", "a_row", ""},
-    {"rerun_forms_predicted", "cv_a", "a_row", ""},
-    {"rerun_forms_predicted", "b", "b_row", ""},
-    {"rerun_forms_predicted", "cv_b", "b_row", ""},
+    {.table = "rerun_simd1_pricing", .column = "over_scalar_as_built", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing", .column = "over_lanes_1", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing", .column = "cv_scalar_as_built", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing", .column = "cv_lanes_1", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing", .column = "cv_widest", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing", .column = "file", .named = "", .suffix = ""},
+    {.table = "rerun_simd1_pricing",
+     .column = "cv_scalar_vectorisers_off",
+     .named = "",
+     .suffix = kOffStep},
+    {.table = "rerun_simd1_pricing", .column = "second_file", .named = "", .suffix = kOffStep},
+    {.table = "rerun_vectorisers_off", .column = "as_built", .named = "", .suffix = ""},
+    {.table = "rerun_vectorisers_off", .column = "cv_as_built", .named = "", .suffix = ""},
+    {.table = "rerun_vectorisers_off",
+     .column = "vectorisers_off",
+     .named = "",
+     .suffix = kOffStep},
+    {.table = "rerun_vectorisers_off",
+     .column = "cv_vectorisers_off",
+     .named = "",
+     .suffix = kOffStep},
+    {.table = "rerun_vectorisers_off", .column = "file", .named = "", .suffix = kOffStep},
+    {.table = "rerun_forms_predicted", .column = "a", .named = "a_row", .suffix = ""},
+    {.table = "rerun_forms_predicted", .column = "cv_a", .named = "a_row", .suffix = ""},
+    {.table = "rerun_forms_predicted", .column = "b", .named = "b_row", .suffix = ""},
+    {.table = "rerun_forms_predicted", .column = "cv_b", .named = "b_row", .suffix = ""},
 });
 
 // The step a cell of a summary's table reads alone, or nothing for one that reads its whole row. A
 // verdict's target, its unit and what the compiler's record says of its loops are of no step: "".
 std::optional<std::string> one_step(const ResultsFile& summary,
                                     const std::vector<std::string>& parts) {
-  const auto c = std::ranges::find_if(kOneStepColumns, [&parts](const OneStepColumn& x) {
-    return x.table == parts[0] && x.column == parts[2];
-  });
-  if (c != kOneStepColumns.end()) {
-    return c->named.empty()
-               ? parts[1] + std::string(c->suffix)
-               : report_cell(summary, {parts[0], parts[1], std::string(c->named)}).value_or("");
+  for (const OneStepColumn& c : kOneStepColumns) {
+    if (c.table != parts[0] || c.column != parts[2]) {
+      continue;
+    }
+    return c.named.empty()
+               ? parts[1] + std::string(c.suffix)
+               : report_cell(summary, {parts[0], parts[1], std::string(c.named)}).value_or("");
   }
   if (parts[0] != "rerun_verdicts" || (parts[1] != "RNG-4" && parts[1] != "RNG-1")) {
     return std::nullopt;
   }
-  const std::string kernel = parts[1] == "RNG-4" ? "inverse-normal" : "philox";
+  const std::string kernel = parts[1] == "RNG-4" ? "inverse-normal-" : "philox-";
   for (const std::string form : {"novec", "plain"}) {
     if (parts[2] == form || parts[2] == "cv_" + form || parts[2] == form + "_side") {
-      return kernel + "-" + form;
+      return kernel + form;
     }
   }
   const bool of_both = parts[2] == "verdict" || parts[2] == "straddle" || parts[2] == "unsteady";
@@ -1240,6 +1249,37 @@ std::map<std::size_t, std::size_t> first_lines(std::string_view page,
   return out;
 }
 
+// check_windows_said on one page, `by_line` its lines by number.
+std::expected<void, std::string> check_page_says_windows(
+    const std::string& page, const std::map<std::size_t, std::string>& by_line,
+    const std::vector<Figure>& figures, const RunWindowReads& windows,
+    const std::map<std::string, std::string, std::less<>>& files) {
+  const std::map<std::size_t, std::size_t> first = first_lines(page, by_line);
+  std::map<std::size_t, WindowsRead> read;
+  std::map<std::size_t, std::string> texts;
+  for (const Figure& f : figures) {
+    if (const auto at = first.find(f.line); f.page == page && at != first.end()) {
+      read_figure_row(f, windows, files, read[at->second]);
+    }
+  }
+  for (const auto& [number, text] : by_line) {
+    std::string& whole = texts[first.at(number)];
+    whole.append(whole.empty() ? "" : " ");
+    whole.append(text, std::min(text.find_first_not_of(' '), text.size()));
+    for (const auto& [path, file] : windows.files) {
+      if (text.contains(path.substr(path.rfind('/') + 1))) {
+        read[first.at(number)].add(file);
+      }
+    }
+  }
+  for (const auto& [number, here] : read) {
+    if (auto said = says_windows(page, number, seen_text(texts.at(number)), here); !said) {
+      return said;
+    }
+  }
+  return {};
+}
+
 }  // namespace
 
 std::string seen_text(std::string_view text) {
@@ -1335,28 +1375,8 @@ std::expected<void, std::string> check_windows_said(
     return std::unexpected(figures.error());
   }
   for (const auto& [page, by_line] : lines) {
-    const std::map<std::size_t, std::size_t> first = first_lines(page, by_line);
-    std::map<std::size_t, WindowsRead> read;
-    std::map<std::size_t, std::string> texts;
-    for (const Figure& f : *figures) {
-      if (const auto at = first.find(f.line); f.page == page && at != first.end()) {
-        read_figure_row(f, windows, files, read[at->second]);
-      }
-    }
-    for (const auto& [number, text] : by_line) {
-      std::string& whole = texts[first.at(number)];
-      whole += (whole.empty() ? "" : " ") +
-               text.substr(std::min(text.find_first_not_of(' '), text.size()));
-      for (const auto& [path, file] : windows.files) {
-        if (text.contains(path.substr(path.rfind('/') + 1))) {
-          read[first.at(number)].add(file);
-        }
-      }
-    }
-    for (const auto& [number, here] : read) {
-      if (auto said = says_windows(page, number, seen_text(texts.at(number)), here); !said) {
-        return said;
-      }
+    if (auto said = check_page_says_windows(page, by_line, *figures, windows, files); !said) {
+      return said;
     }
   }
   return {};
