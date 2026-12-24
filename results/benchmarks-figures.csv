@@ -9,13 +9,18 @@ BENCHMARKS.md,397,20,field,results/linux-zen1/simd-european-20261202T114924Z.txt
 BENCHMARKS.md,397,33.23,time_ms,results/linux-zen1/simd-european-20261202T114924Z.txt,simd-european.lanes-4
 BENCHMARKS.md,397,78.75,time_ms,results/linux-zen1/simd-european-20261202T114924Z.txt,simd-european.scalar
 BENCHMARKS.md,397,18.2,heading,BENCHMARKS.md,MC-4
-BENCHMARKS.md,397,54.9,literal,,"the bar as a time: 1,000,000 paths over the 18.2 million paths/s of the heading; no figure of the run is in it"
 BENCHMARKS.md,397,draws.hpp:39,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-2;source_line
 BENCHMARKS.md,397,runner.hpp:103,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-3;source_line
 BENCHMARKS.md,397,uninitialized_algorithms.h:415,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-1;source_line
 BENCHMARKS.md,397,4,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-2;width
 BENCHMARKS.md,397,2,literal,,"the lane width of the source, its Source measured line"
 BENCHMARKS.md,397,1,literal,,"the name of a core, Zen 1"
+BENCHMARKS.md,397,30.09,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.4_lanes;measured
+BENCHMARKS.md,397,11.89,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.4_lanes;gap
+BENCHMARKS.md,397,1.653,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.4_lanes;times
+BENCHMARKS.md,397,12.7,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;measured
+BENCHMARKS.md,397,5.501,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;gap
+BENCHMARKS.md,397,1.433,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;times
 BENCHMARKS.md,398,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,398,2,field,results/mac-m4max/simd-european-20261224T105517Z.txt,simd_double_lanes
 BENCHMARKS.md,398,20261119,field,results/mac-m4max/simd-european-20261224T105517Z.txt,bench_seed
@@ -25,13 +30,21 @@ BENCHMARKS.md,398,30.92,time_ms,results/mac-m4max/simd-european-20261224T105517Z
 BENCHMARKS.md,398,25.54,time_ms,results/mac-m4max/simd-european-20261224T105517Z.txt,simd-european.scalar
 BENCHMARKS.md,398,1,literal,,"a lane width timed, simd_lane_widths_timed of the file"
 BENCHMARKS.md,398,50.99,time_ms,results/mac-m4max/simd-european-20261224T105517Z.txt,simd-european.lanes-1
-BENCHMARKS.md,398,54.9,literal,,"the bar as a time: 1,000,000 paths over the 18.2 million paths/s of the heading; no figure of the run is in it"
 BENCHMARKS.md,398,"1,000,000",literal,,"the workload's paths a call, bench/simd_bench.cpp"
 BENCHMARKS.md,398,runner.hpp:103,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-2;source_line
 BENCHMARKS.md,398,runner.hpp:105,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-3;source_line
 BENCHMARKS.md,398,tolerance.hpp:47,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-4;source_line
 BENCHMARKS.md,398,uninitialized_algorithms.h:415,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-1;source_line
 BENCHMARKS.md,398,2,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_record_pricer;as-built.loop-2;width
+BENCHMARKS.md,398,32.34,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.2_lanes;measured
+BENCHMARKS.md,398,14.14,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.2_lanes;gap
+BENCHMARKS.md,398,1.777,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.2_lanes;times
+BENCHMARKS.md,398,39.15,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;measured
+BENCHMARKS.md,398,20.95,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;gap
+BENCHMARKS.md,398,2.151,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;MC-4.scalar;times
+BENCHMARKS.md,398,18.2,heading,BENCHMARKS.md,MC-4
+BENCHMARKS.md,398,0.04848,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-european.scalar.time;difference
+BENCHMARKS.md,398,0.03,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-european.scalar.time;band
 BENCHMARKS.md,410,23.1.4,field,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,compiler_version
 BENCHMARKS.md,410,2.399,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_rows;simd-math-philox-novec;cycles
 BENCHMARKS.md,410,51.4,cv,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,simd-math.philox-novec
@@ -54,6 +67,9 @@ BENCHMARKS.md,410,2026-12-02,literal,,"the date of the window, the start of its 
 BENCHMARKS.md,410,2026-12-23,literal,,"the date of the window, the start of its step record simd-rerun-steps-20261223T225726Z.txt"
 BENCHMARKS.md,410,4.5.3,literal,,the Source measured line above
 BENCHMARKS.md,410,5,literal,,the number of a registered run
+BENCHMARKS.md,410,1.201,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-1;gap
+BENCHMARKS.md,410,1.5,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-1;times
+BENCHMARKS.md,410,3.6,heading,BENCHMARKS.md,RNG-1
 BENCHMARKS.md,411,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,411,23.1.4,field,results/mac-m4max/simd-math-philox-novec-20261224T111907Z.txt,compiler_version
 BENCHMARKS.md,411,1.376,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_rows;simd-math-philox-novec;cycles
@@ -64,34 +80,45 @@ BENCHMARKS.md,411,0.9484,cell,results/mac-m4max/records/simd-rerun-summary.txt,r
 BENCHMARKS.md,411,2,field,results/mac-m4max/simd-math-philox-lanes-2-20261224T111918Z.txt,simd_double_lanes
 BENCHMARKS.md,411,4.5.3,literal,,the Source measured line above
 BENCHMARKS.md,411,5,literal,,the number of a registered run
+BENCHMARKS.md,411,2.224,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-1;gap
+BENCHMARKS.md,411,2.616,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-1;times
+BENCHMARKS.md,411,3.6,heading,BENCHMARKS.md,RNG-1
 BENCHMARKS.md,419,2026-11-17,literal,,the date of the run the figure published before is from
 BENCHMARKS.md,419,2026-12-23,literal,,"the date of the window, the start of its step record simd-rerun-steps-20261223T225726Z.txt"
 BENCHMARKS.md,419,23.1.4,field,results/linux-zen1/simd-math-xoshiro256pp-scalar-20261223T225731Z.txt,compiler_version
 BENCHMARKS.md,419,0.4927,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_rows;simd-math-xoshiro256pp-scalar;cycles
 BENCHMARKS.md,419,0.33,heading,BENCHMARKS.md,RNG-2
 BENCHMARKS.md,419,0.4682,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;published
-BENCHMARKS.md,419,0.0525,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;difference
 BENCHMARKS.md,419,0.03,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;band
 BENCHMARKS.md,419,5,literal,,the number of a registered run
+BENCHMARKS.md,419,0.1627,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;gap
+BENCHMARKS.md,419,1.493,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;times
+BENCHMARKS.md,419,0.05247,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;difference
+BENCHMARKS.md,419,3.583,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_clocks;simd-math-xoshiro256pp-scalar;new
+BENCHMARKS.md,419,1.6,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_clocks;simd-math-xoshiro256pp-scalar;published
 BENCHMARKS.md,420,64,literal,,bits of an output
 BENCHMARKS.md,420,2026-12-02,literal,,"the date of the window, the start of its step record simd-rerun-steps-20261202T114924Z.txt"
 BENCHMARKS.md,420,23.1.4,field,results/linux-zen1/simd-math-20261202T123227Z.txt,compiler_version
 BENCHMARKS.md,420,"524,288",literal,,"the outputs of a call, bench/simd_bench.cpp: 4,194,304 bytes in 64-bit outputs"
 BENCHMARKS.md,420,0.5717,time_ms,results/linux-zen1/simd-math-20261202T123227Z.txt,simd-math.xoshiro256pp-scalar
 BENCHMARKS.md,420,0.58,heading,BENCHMARKS.md,RNG-2
-BENCHMARKS.md,420,0.3041,literal,,"the bar as a time: 0.58 ns of the heading times the 524,288 outputs of a call; no figure of the run is in it"
 BENCHMARKS.md,420,5,literal,,the name of the source's core
 BENCHMARKS.md,420,4.5,literal,,"GHz, the Source measured line above"
 BENCHMARKS.md,420,1,literal,,"the name of a core, Zen 1"
+BENCHMARKS.md,420,1.09,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;measured
+BENCHMARKS.md,420,0.5105,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;gap
+BENCHMARKS.md,420,1.88,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;times
 BENCHMARKS.md,421,64,literal,,bits of an output
 BENCHMARKS.md,421,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,421,23.1.4,field,results/mac-m4max/simd-math-20261224T111617Z.txt,compiler_version
 BENCHMARKS.md,421,"524,288",literal,,"the outputs of a call, bench/simd_bench.cpp: 4,194,304 bytes in 64-bit outputs"
 BENCHMARKS.md,421,0.3550,time_ms,results/mac-m4max/simd-math-20261224T111617Z.txt,simd-math.xoshiro256pp-scalar
 BENCHMARKS.md,421,0.58,heading,BENCHMARKS.md,RNG-2
-BENCHMARKS.md,421,0.3041,literal,,"the bar as a time: 0.58 ns of the heading times the 524,288 outputs of a call; no figure of the run is in it"
 BENCHMARKS.md,421,5,literal,,the name of the source's core
 BENCHMARKS.md,421,4.5,literal,,"GHz, the Source measured line above"
+BENCHMARKS.md,421,0.6771,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;measured
+BENCHMARKS.md,421,0.09708,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;gap
+BENCHMARKS.md,421,1.167,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-2.ns_per_64_bits;times
 BENCHMARKS.md,422,2026-11-26,literal,,the date of the run the figure published before is from
 BENCHMARKS.md,422,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,422,23.1.4,field,results/mac-m4max/simd-math-xoshiro256pp-scalar-20261224T111921Z.txt,compiler_version
@@ -100,6 +127,8 @@ BENCHMARKS.md,422,0.33,heading,BENCHMARKS.md,RNG-2
 BENCHMARKS.md,422,0.3584,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;published
 BENCHMARKS.md,422,0.03,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-math-xoshiro256pp-scalar.cycles;band
 BENCHMARKS.md,422,5,literal,,the number of a registered run
+BENCHMARKS.md,422,0.02738,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;gap
+BENCHMARKS.md,422,1.083,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-2.cycles_per_byte;times
 BENCHMARKS.md,437,2^20,literal,,"the bench's own input grid, counted from the arithmetic of MathInputs in bench/simd_bench.cpp"
 BENCHMARKS.md,437,1/2,literal,,"the bench's own input grid, counted from the arithmetic of MathInputs in bench/simd_bench.cpp"
 BENCHMARKS.md,437,0 to 2^20 − 1,literal,,"the bench's own input grid, counted from the arithmetic of MathInputs in bench/simd_bench.cpp"
@@ -151,6 +180,10 @@ BENCHMARKS.md,438,78.86,cell,results/linux-zen1/records/simd-rerun-summary.txt,r
 BENCHMARKS.md,438,5,literal,,the number of a registered run
 BENCHMARKS.md,438,47,heading,BENCHMARKS.md,RNG-4
 BENCHMARKS.md,438,9,heading,BENCHMARKS.md,RNG-4
+BENCHMARKS.md,438,3.726,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-4.47_scalar;gap
+BENCHMARKS.md,438,1.079,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-4.47_scalar;times
+BENCHMARKS.md,438,50.25,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-4.stretch_9_vector;gap
+BENCHMARKS.md,438,6.583,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_margins;RNG-4.stretch_9_vector;times
 BENCHMARKS.md,439,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,439,23.1.4,field,results/mac-m4max/simd-math-inverse-normal-plain-20261224T111800Z.txt,compiler_version
 BENCHMARKS.md,439,47.98,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_rows;simd-math-inverse-normal-lanes-2;cycles
@@ -175,6 +208,8 @@ BENCHMARKS.md,439,47.65,cell,results/mac-m4max/records/simd-rerun-summary.txt,re
 BENCHMARKS.md,439,5,literal,,the number of a registered run
 BENCHMARKS.md,439,9,heading,BENCHMARKS.md,RNG-4
 BENCHMARKS.md,439,47,heading,BENCHMARKS.md,RNG-4
+BENCHMARKS.md,439,38.98,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-4.stretch_9_vector;gap
+BENCHMARKS.md,439,5.331,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_margins;RNG-4.stretch_9_vector;times
 BENCHMARKS.md,440,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,440,10.9,literal,,"percent of a core, the reason the step record gives for simd-math-inverse-normal-novec"
 BENCHMARKS.md,440,47,heading,BENCHMARKS.md,RNG-4
@@ -225,6 +260,15 @@ BENCHMARKS.md,450,2.508,cell,results/linux-zen1/records/simd-rerun-summary.txt,r
 BENCHMARKS.md,450,2.112,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_simd1;philox;over_lanes_1
 BENCHMARKS.md,450,1,literal,,"the name of a core, Zen 1"
 BENCHMARKS.md,450,11,literal,,the name of a section of docs/NOTES.md
+BENCHMARKS.md,450,0.2927,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math.philox-plain.time;difference
+BENCHMARKS.md,450,0.03,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math.philox-plain.time;band
+BENCHMARKS.md,450,0.03148,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_unchanged;simd-math.inverse-normal-lanes-4.time;difference
+BENCHMARKS.md,450,1.143,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_rows;simd-math-philox-plain;cycles
+BENCHMARKS.md,450,1.247,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_rows;simd-math-philox-lanes-4;cycles
+BENCHMARKS.md,450,5.1,cv,results/linux-zen1/simd-math-philox-plain-20261223T225726Z.txt,simd-math.philox-plain
+BENCHMARKS.md,450,21.7,cv,results/linux-zen1/simd-math-philox-lanes-4-20261202T123818Z.txt,simd-math.philox-lanes-4
+BENCHMARKS.md,450,2026-12-02,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_windows;simd-math-philox-plain;first_window
+BENCHMARKS.md,450,2026-12-23,cell,results/linux-zen1/records/simd-rerun-summary.txt,rerun_windows;simd-math-philox-plain;later_window
 BENCHMARKS.md,451,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,451,2,field,results/mac-m4max/simd-math-20261224T111617Z.txt,simd_double_lanes
 BENCHMARKS.md,451,20261119,field,results/mac-m4max/simd-european-20261224T105517Z.txt,bench_seed
@@ -248,6 +292,8 @@ BENCHMARKS.md,451,1.774,cell,results/mac-m4max/records/simd-rerun-summary.txt,re
 BENCHMARKS.md,451,2.006,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_simd1;inverse-normal;over_lanes_1
 BENCHMARKS.md,451,1.723,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_simd1;normal-cdf;over_lanes_1
 BENCHMARKS.md,451,1.69,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_simd1;philox;over_lanes_1
+BENCHMARKS.md,451,0.04848,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-european.scalar.time;difference
+BENCHMARKS.md,451,0.03,cell,results/mac-m4max/records/simd-rerun-summary.txt,rerun_unchanged;simd-european.scalar.time;band
 BENCHMARKS.md,452,2026-12-24,literal,,"the date of the night, the start of its step record simd-rerun-steps-20261224T105204Z.txt"
 BENCHMARKS.md,452,19.8,literal,,"percent of a core, the reason the step record gives for simd-asian252"
 BENCHMARKS.md,452,154.1,literal,,"percent of a core, the reason the step record gives for simd-asian252-scalar-vectorisers-off"

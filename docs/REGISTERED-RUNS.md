@@ -1706,11 +1706,19 @@ Not blind, mac-m4max:
   RNG-1 met, as expected. RNG-4, expected met, not judged.
 
 What is not established. Why `xoshiro256pp-scalar` took 5.2% more cycles than the published row on
-linux-zen1: it is a row of the later window, whose kernel, C library and load differ, and no step
+linux-zen1: it is a row of the later window, whose kernel, C library, load and clock differ, and no step
 separates them. Why the scalar European is faster with the vectorisers off on linux-zen1 and slower on
 mac-m4max. Why the Philox rows of 2026-12-02 spread as they do in time while their cycles do not move.
 What the six withdrawn mac-m4max steps would have given. And the list above, under "What it will not
 establish".
+
+Two tables of the summaries were added after the run, on 2026-12-24, with the figures known. They
+change no rule, band, prediction or verdict of this entry. `rerun_margins` puts each figure that a
+target of `BENCHMARKS.md` is read against beside its bar in the bar's own unit, with the difference
+and the larger over the smaller, because MC-4's bar is in paths a second and RNG-2's in ns per 64
+bits where the bench gives the time of a call. `rerun_clocks` gives, for each per-kernel row whose
+code did not change, its cycles over the time of its measured calls in the published file and in the
+run's. A figure outside its band is also marked wherever a page reads it, whichever way it fell.
 
 The figures of the search made before this entry was committed, as "What was already known" promises.
 The table with sha256 `ebee36f9...` compares each prediction with what was already committed, and the one

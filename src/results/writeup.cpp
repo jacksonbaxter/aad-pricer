@@ -986,6 +986,206 @@ std::expected<void, std::string> check_lines_covered(const std::vector<Figure>& 
   return {};
 }
 
+constexpr std::string_view kUnchanged = "rerun_unchanged";
+constexpr std::string_view kMathFile = "simd-math-";  // a file of one row: a kernel's own
+
+// The summary of registered run 5 on the host of a results file directly in its folder, or that is
+// the summary itself, or nothing.
+std::optional<std::string> summary_beside(std::string_view path) {
+  constexpr std::string_view kResults = "results/";
+  constexpr std::string_view kName = "records/simd-rerun-summary.txt";
+  if (!path.starts_with(kResults)) {
+    return std::nullopt;
+  }
+  const std::size_t host = path.find('/', kResults.size());
+  if (host == std::string_view::npos) {
+    return std::nullopt;
+  }
+  const std::string_view rest = path.substr(host + 1);
+  if (rest.contains('/') && rest != kName) {
+    return std::nullopt;
+  }
+  return std::string(path.substr(0, host + 1)) + std::string(kName);
+}
+
+// The widest lanes' row of rerun_unchanged among "<prefix>lanes-<n>.time", or empty.
+std::string widest_time(const ReportTable& unchanged, const std::string& prefix) {
+  constexpr std::string_view kTime = ".time";
+  std::string out;
+  double widest = 1;
+  for (const ReportRow& row : unchanged.rows) {
+    const std::string_view key = row.key;
+    if (!key.starts_with(prefix + "lanes-") || !key.ends_with(kTime)) {
+      continue;
+    }
+    const std::size_t at = prefix.size() + std::string_view("lanes-").size();
+    const auto n = number(key.substr(at, key.size() - kTime.size() - at));
+    if (n && *n > widest) {
+      widest = *n;
+      out = row.key;
+    }
+  }
+  return out;
+}
+
+// The rows of rerun_unchanged that a ratio of the summary's tables of SIMD-1 is of: a form over the
+// widest lanes.
+std::vector<std::string> ratio_reads(const ReportTable& unchanged, const std::string& table,
+                                     const std::string& key, const std::string& column) {
+  constexpr std::string_view kOver = "over_";
+  if (!column.starts_with(kOver)) {
+    return {};
+  }
+  if (table == "rerun_simd1") {
+    std::string form = column.substr(kOver.size());
+    std::ranges::replace(form, '_', '-');
+    const std::string kernel = "simd-math." + key + "-";
+    return {kernel + form + ".time", widest_time(unchanged, kernel)};
+  }
+  if (table != "rerun_simd1_pricing") {
+    return {};
+  }
+  std::vector<std::string> out = {widest_time(unchanged, key + ".")};
+  if (column == "over_lanes_1") {
+    out.push_back(key + ".lanes-1.time");
+  } else if (column == "over_scalar_as_built") {
+    out.push_back(key + ".scalar.time");
+  }
+  return out;
+}
+
+// The figures of rerun_unchanged ("<row>.time" or "<row>.cycles") a cell of the summary is read
+// from: a row's own time or cycles, a margin's or a verdict's row, and the two rows of a ratio of
+// SIMD-1. A name rerun_unchanged does not hold is of a row whose code changed.
+std::vector<std::string> cell_reads(const std::vector<ReportTable>& tables,
+                                    const ReportTable& unchanged,
+                                    const std::vector<std::string>& parts) {
+  const std::string& table = parts[0];
+  const std::string& key = parts[1];
+  const std::string& column = parts[2];
+  if (table == kUnchanged && column == "new") {
+    return {key};
+  }
+  if (table == "rerun_rows" && (column == "mean" || column == "cycles")) {
+    return {key + (column == "mean" ? ".time" : ".cycles")};
+  }
+  if (table == "rerun_verdicts" && key == "RNG-1" && column == "plain") {
+    return {"simd-math-philox-plain.cycles"};
+  }
+  if (table == "rerun_margins" && (column == "measured" || column == "gap" || column == "times")) {
+    const auto margins = std::ranges::find(tables, table, &ReportTable::name);
+    const ReportRow* row = margins == tables.end() ? nullptr : margins->row(key);
+    const auto at = margins == tables.end() ? std::nullopt : margins->column("row");
+    return row == nullptr || !at ? std::vector<std::string>{}
+                                 : std::vector<std::string>{row->cells.at(*at)};
+  }
+  return ratio_reads(unchanged, table, key, column);
+}
+
+// The figures of rerun_unchanged a figure of the page is read from (cell_reads), or, for one read
+// from the rows of a results file of the run, the times of those rows.
+std::vector<std::string> unchanged_reads(const Figure& f, const std::vector<ReportTable>& tables,
+                                         const ReportTable& unchanged) {
+  const std::vector<std::string> parts = parts_of(f.cells);
+  if (f.kind == "cell") {
+    return parts.size() == 3 && f.file.ends_with("/simd-rerun-summary.txt")
+               ? cell_reads(tables, unchanged, parts)
+               : std::vector<std::string>{};
+  }
+  std::vector<std::string> out;
+  if (f.kind != "time_ms" && f.kind != "ratio") {
+    return out;
+  }
+  const std::string name = f.file.substr(f.file.rfind('/') + 1);
+  for (const std::string& row : parts) {
+    // a kernel's own file names its row by its step; the unfiltered file's name goes on with a
+    // stamp
+    const bool own = name.starts_with(kMathFile) &&
+                     name.find_first_of("0123456789", kMathFile.size()) != kMathFile.size();
+    out.push_back((own ? name.substr(0, name.rfind('-')) : row) + ".time");
+  }
+  return out;
+}
+
+// One figure of rerun_unchanged outside its band: the difference as the summary prints it, without
+// its sign, and "above" or "below".
+struct OutsideBand {
+  std::string size;
+  std::string way;
+  std::string band;
+};
+
+std::optional<OutsideBand> outside_band(const ReportTable& unchanged, const std::string& key) {
+  const ReportRow* row = unchanged.row(key);
+  const auto cell = [&unchanged, row](std::string_view column) {
+    const auto at = unchanged.column(column);
+    return row == nullptr || !at ? std::string() : row->cells.at(*at);
+  };
+  if (cell("result") != "outside") {
+    return std::nullopt;
+  }
+  const std::string said = cell("difference");
+  const bool below = said.starts_with('-');
+  return OutsideBand{
+      .size = said.substr(below ? 1 : 0), .way = below ? "below" : "above", .band = cell("band")};
+}
+
+// A figure read from a row of registered run 5 whose code did not change, and whose time or cycles
+// fell outside the band registered for it, says so where it is read: its line gives the difference
+// as the summary prints it, then "above" or "below" within the same clause, and the band, and a row
+// of the figures table reads that difference from the summary's rerun_unchanged. Whether the
+// difference helps or hurts is no part of it.
+std::expected<void, std::string> check_outside_said(
+    const std::vector<Figure>& figures, const HandLines& lines, std::string_view csv_path,
+    const std::map<std::string, std::string, std::less<>>& files) {
+  const auto unsaid = [csv_path](const Figure& f, const std::string& key, const OutsideBand& out,
+                                 const std::string& cells) {
+    return std::unexpected(std::string(csv_path) + ": line " + std::to_string(f.row) + ": " +
+                           f.text + " reads " + key + ", which is " + out.size + " " + out.way +
+                           " the figure published before, outside its band of " + out.band +
+                           ", and line " + std::to_string(f.line) + " of " + f.page +
+                           " does not say so (\"" + out.size + " " + out.way + "\", read from " +
+                           cells + ", and \"band of " + out.band + "\")");
+  };
+  std::map<std::string, std::vector<ReportTable>, std::less<>> summaries;
+  for (const Figure& f : figures) {
+    const std::string path = summary_beside(f.file).value_or(std::string());
+    const auto text = files.find(path);
+    if (text == files.end()) {
+      continue;
+    }
+    auto held = summaries.find(path);
+    if (held == summaries.end()) {
+      const auto file = parse_results_file(text->second);
+      auto tables = file ? read_report(*file).value_or(std::vector<ReportTable>{})
+                         : std::vector<ReportTable>{};
+      held = summaries.emplace(path, std::move(tables)).first;
+    }
+    const std::vector<ReportTable>& tables = held->second;
+    const auto unchanged = std::ranges::find(tables, kUnchanged, &ReportTable::name);
+    if (unchanged == tables.end()) {
+      continue;
+    }
+    for (const std::string& key : unchanged_reads(f, tables, *unchanged)) {
+      const auto out = outside_band(*unchanged, key);
+      if (!out) {
+        continue;
+      }
+      const std::string cells = std::string(kUnchanged) + ";" + key + ";difference";
+      const std::string line = readable(lines.at(f.page).at(f.line));
+      const bool said = std::ranges::any_of(figures, [&](const Figure& d) {
+        const std::size_t at = line.find(d.text + " " + out->way);
+        return d.page == f.page && d.line == f.line && d.file == path && d.cells == cells &&
+               at != std::string::npos;
+      });
+      if (!said || !line.contains("band of " + out->band)) {
+        return unsaid(f, key, *out, cells);
+      }
+    }
+  }
+  return {};
+}
+
 // Every number of a checked line is in the text of a row for that line, every row's text is on
 // its line, and each row reads as written from what it names.
 std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
@@ -1023,6 +1223,10 @@ std::expected<void, std::string> check_figures(const WriteupInputs& inputs) {
   }
   if (auto said = check_windows_said(inputs.figures, "results/writeup-figures.csv", lines,
                                      inputs.docs.windows, inputs.files);
+      !said) {
+    return said;
+  }
+  if (auto said = check_outside_said(*figures, lines, "results/writeup-figures.csv", inputs.files);
       !said) {
     return said;
   }
@@ -1360,6 +1564,9 @@ std::expected<FigureCounts, std::string> check_page_figures(
       return std::unexpected(marked.error());
     }
     (f.kind == "literal" ? counts.literal : counts.read) += count_numbers(f.text);
+  }
+  if (auto said = check_outside_said(*figures, {{in.page, in.lines}}, in.csv_path, files); !said) {
+    return std::unexpected(said.error());
   }
   return counts;
 }

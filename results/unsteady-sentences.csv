@@ -13,7 +13,7 @@ B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,m
 B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,the bumps 56.9 (unsteady, cv 22.8%)
 B34,linux-zen1,results/linux-zen1/lw-worst-20261117T083521Z.txt,lw-worst.price,marked,and 28.5 (unsteady, cv 22.8%)
 SIMD-2,linux-zen1,results/linux-zen1/aad3-barrier-mt-avx2-20261117T122533Z.txt,aad3-barrier-mt.tape,not-read,a verdict on the in-run bit checks: the line gives no time or figure of this row
-RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,simd-math.philox-novec,marked,2.399 cycles per byte, met (unsteady, cv 51.4%)
+RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-novec-20261202T123805Z.txt,simd-math.philox-novec,marked,2.399 cycles per byte (unsteady, cv 51.4%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-plain-20261223T225726Z.txt,simd-math.philox-plain,marked,takes 1.143 (unsteady, cv 5.1%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-1-20261202T123813Z.txt,simd-math.philox-lanes-1,marked,lane 2.661 (unsteady, cv 35.5%)
 RNG-1,linux-zen1,results/linux-zen1/simd-math-philox-lanes-4-20261202T123818Z.txt,simd-math.philox-lanes-4,marked,lanes 1.247 (unsteady, cv 21.7%)

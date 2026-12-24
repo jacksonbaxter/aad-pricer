@@ -350,6 +350,46 @@ row pricer.as-built.5 aadp::pricer::Price swap.h:45
 row pricer.as-built.6 aadp::pricer::anon::WithinRange common.hpp:40
 row pricer.as-built.7 aadp::pricer::anon::WithinRange pricer.cpp:55
 row pricer.vectorisers-off.0 none none
+@section report_rerun_margins
+type table
+title Each figure and its bar in one unit: the side, the difference and the larger over the smaller
+targets none
+timing no
+uses_chain no
+column unit text none
+column measured text none
+column bar text none
+column side text none
+column gap text none
+column times text none
+column row text none
+column file text none
+row MC-4.2_lanes million_paths/s 32.34 18.2 met 14.14 1.777 simd-european.lanes-2.time simd-european-20261224T105517Z.txt
+row MC-4.scalar million_paths/s 39.15 18.2 met 20.95 2.151 simd-european.scalar.time simd-european-20261224T105517Z.txt
+row RNG-1 cycles/byte 1.376 3.6 met 2.224 2.616 simd-math-philox-novec.cycles simd-math-philox-novec-20261224T111907Z.txt
+row RNG-2.cycles_per_byte cycles/byte 0.3574 0.33 missed 0.02738 1.083 simd-math-xoshiro256pp-scalar.cycles simd-math-xoshiro256pp-scalar-20261224T111921Z.txt
+row RNG-2.ns_per_64_bits ns/64_bits 0.6771 0.58 missed 0.09708 1.167 simd-math.xoshiro256pp-scalar.time simd-math-20261224T111617Z.txt
+row RNG-4.47_scalar cycles/value none 47 none none none simd-math-inverse-normal-novec.cycles none
+row RNG-4.stretch_9_vector cycles/value 47.98 9 missed 38.98 5.331 simd-math-inverse-normal-lanes-2.cycles simd-math-inverse-normal-lanes-2-20261224T111819Z.txt
+@section report_rerun_clocks
+type table
+title The clock of each unchanged per-kernel row: its cycles over the time of its measured calls
+targets none
+timing no
+uses_chain no
+column published text GHz
+column new text GHz
+column published_file text none
+column file text none
+row simd-math-exp-lanes-1 4.464 4.369 simd-math-exp-lanes-1-20261126T080031Z.txt simd-math-exp-lanes-1-20261224T111726Z.txt
+row simd-math-log-lanes-2 4.499 4.339 simd-math-log-lanes-2-20261126T080045Z.txt simd-math-log-lanes-2-20261224T111752Z.txt
+row simd-math-inverse-normal-lanes-2 4.481 4.396 simd-math-inverse-normal-lanes-2-20261126T080102Z.txt simd-math-inverse-normal-lanes-2-20261224T111819Z.txt
+row simd-math-normal-cdf-lanes-1 4.181 4.227 simd-math-normal-cdf-lanes-1-20261118T053304Z.txt simd-math-normal-cdf-lanes-1-20261224T111851Z.txt
+row simd-math-normal-cdf-lanes-2 4.14 4.179 simd-math-normal-cdf-lanes-2-20261118T053313Z.txt simd-math-normal-cdf-lanes-2-20261224T111901Z.txt
+row simd-math-philox-plain 4.501 4.241 simd-math-philox-scalar-20261126T080107Z.txt simd-math-philox-plain-20261224T111911Z.txt
+row simd-math-philox-lanes-1 4.486 4.143 simd-math-philox-lanes-1-20261126T080110Z.txt simd-math-philox-lanes-1-20261224T111914Z.txt
+row simd-math-philox-lanes-2 4.504 4.267 simd-math-philox-lanes-2-20261126T080113Z.txt simd-math-philox-lanes-2-20261224T111918Z.txt
+row simd-math-xoshiro256pp-scalar 4.506 4.152 simd-math-xoshiro256pp-scalar-20261126T080116Z.txt simd-math-xoshiro256pp-scalar-20261224T111921Z.txt
 @section report_rerun_prediction_groups
 type table
 title Each prediction of the entry on this host, its group and its rows' outcomes
