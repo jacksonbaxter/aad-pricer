@@ -23235,19 +23235,19 @@
       "id": "check-results-docs-unsteady-hand-mark",
       "kind": "check",
       "covers": "scripts/check.sh results-docs: a marked row of results/unsteady-sentences.csv stands on BENCHMARKS.md",
-      "bug": "SIMD-1's Measured line loses the mark of the unsteady exp-scalar row, so the page gives a figure of that row unmarked.",
+      "bug": "SIMD-1's Measured line loses the mark of the unsteady inverse-normal-lanes-4 row, so the page gives a figure of that row unmarked.",
       "edits": [
         {
           "file": "BENCHMARKS.md",
-          "find": "`exp` 2.53 (unsteady, cv 13.8%), `log` 2.74",
-          "replace": "`exp` 2.53, `log` 2.74"
+          "find": "inverse normal 0.8208 (unsteady, cv 7.5%)",
+          "replace": "inverse normal 0.8208"
         }
       ],
       "preset": "release",
       "targets": [],
       "command": ["scripts/check.sh", "--only", "results-docs"],
       "detect": "test",
-      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.exp-scalar of results/linux-zen1/simd-math-20261117T103815Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
+      "reason": "(?s)^FAIL\\s+results-docs\\s.*results_table: results/unsteady-sentences\\.csv: simd-math\\.inverse-normal-lanes-4 of results/linux-zen1/simd-math-20261202T123227Z\\.txt under SIMD-1 on linux-zen1: no Measured line of SIMD-1 on linux-zen1 in BENCHMARKS\\.md holds",
       "timeout_s": 900,
       "baseline_exit": 3,
       "mutated_exit": 1,
@@ -25241,7 +25241,7 @@
         {
           "file": "scripts/simd_rerun_verdict.py",
           "find": "            if not low <= value <= high:",
-          "replace": "            if not low <= value:"
+          "replace": "            if value is None:"
         }
       ],
       "preset": "release",

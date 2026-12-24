@@ -3809,6 +3809,6 @@ The numbers of a page by hand, BENCHMARKS.md, on the lines `results/benchmarks-f
 | numbers | kind | held by a check | how |
 |---|---|---|---|
 | 207 | BENCHMARKS.md's figures of registered run 5, read from results files | yes | each read as written by its row of results/benchmarks-figures.csv |
-| 233 | BENCHMARKS.md's figures of registered run 5, given as literals | no | results/benchmarks-figures.csv gives each one's reason; no file is read |
+| 239 | BENCHMARKS.md's figures of registered run 5, given as literals | no | results/benchmarks-figures.csv gives each one's reason; no file is read |
 
-On BENCHMARKS.md's covered lines, read from a file: 207; given as literals, held by none: 233.
+On BENCHMARKS.md's covered lines, read from a file: 207; given as literals, held by none: 239.
