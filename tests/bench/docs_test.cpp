@@ -2712,8 +2712,9 @@ constexpr std::string_view kCallSummary =
 
 std::string record_text(std::string_view vectorised, std::string_view width,
                         std::string_view label = "linux-zen1") {
-  return "aadp-results 1\nsummary: simd_vectorisation 1\ncommit: " + std::string(testing::kCommit) +
-         "\nhost_label: " + std::string(label) +
+  return "aadp-results 1\nsummary: simd_vectorisation 1\n"
+         "registration: docs/REGISTERED-RUNS.md, 5\ncommit: " +
+         std::string(testing::kCommit) + "\nhost_label: " + std::string(label) +
          "\n\n@section report_simd_vectorisation\ntype table\ntitle Loops\ntargets none\n"
          "timing no\nuses_chain no\ncolumn vectorised text -\ncolumn width integer lanes\n"
          "row philox-scalar " +
@@ -2817,6 +2818,22 @@ TEST(Remeasure, MarksEveryRowOfTheBinaryAndCountsItsVerdictsApart) {
                   "its header). "
                   "It is measured again"))
       << scalar->results_md;
+}
+
+// The note's words speak of the registration line of the record's header: a record with no such
+// line, or with an empty one, is refused by its name.
+TEST(Remeasure, RefusesARecordWithNoRegistrationLine) {
+  const std::string line = "registration: docs/REGISTERED-RUNS.md, 5\n";
+  for (const std::string_view left : {"", "registration: \n"}) {
+    DocsInputs in = remeasured_inputs();
+    in.note_files["results/r.txt"] = swapped(in.note_files["results/r.txt"], line, left);
+    const auto docs = render_docs(in);
+    ASSERT_FALSE(docs.has_value()) << left;
+    EXPECT_TRUE(has(docs.error(),
+                    "results/r.txt has no registration line in its header, which the note on "
+                    "linux-zen1's rows says it has and docs/NOTES.md explains"))
+        << docs.error();
+  }
 }
 
 // A file is the binary's by the three header keys together; one or two of them are refused.

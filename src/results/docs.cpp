@@ -3413,7 +3413,8 @@ std::expected<std::string, std::string> call_words(const DocsInputs& inputs, con
 
 // Form vectorised: what the compiler's record of the host's build says of the row's loop. The words
 // on the record's registration are fixed text: its header cannot tell under which registration it
-// was made, and docs/NOTES.md explains the header line it carries.
+// was made, and docs/NOTES.md explains the header line it carries. A record with no such line, of
+// which those words would not be true, is refused.
 std::expected<std::string, std::string> vectorised_words(const DocsInputs& inputs,
                                                          const NoteRule& rule,
                                                          std::string_view commit,
@@ -3421,6 +3422,12 @@ std::expected<std::string, std::string> vectorised_words(const DocsInputs& input
   const auto tables = read_noted(inputs, rule, "simd_vectorisation 1", commit);
   if (!tables) {
     return std::unexpected(tables.error());
+  }
+  const auto record = parse_results_file(inputs.note_files.at(rule.reads));
+  if (!record || record->value("registration").value_or("").empty()) {
+    return std::unexpected(rule.reads +
+                           " has no registration line in its header, which the note on " +
+                           rule.host + "'s rows says it has and docs/NOTES.md explains");
   }
   std::string out;
   for (const std::string& name : rule.names) {

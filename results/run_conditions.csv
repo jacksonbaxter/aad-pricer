@@ -5,7 +5,8 @@
 # each verdict row citing the file and in each headline row it answers. `files` is how many
 # results files of the host started in the span; the generator refuses a row whose count the
 # files do not give, so a span that loses or gains a file is refused, and refuses two rows of a
-# host whose spans overlap. A file in no row is shown with its conditions not recorded.
+# host whose spans overlap. A file in no row is shown with its conditions not recorded, but one its
+# host moved to replaced/ is refused.
 # from and to are bounds on run_started_at: a run's first step, or the moment a condition began,
 # and its end, or its last file's start where its end is not recorded here. The words of each run
 # are those of BENCHMARKS.md, "How Phase 3 numbers are produced".

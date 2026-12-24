@@ -24607,6 +24607,30 @@
       "timeout_s": 300
     },
     {
+      "id": "remeasure-record-no-registration",
+      "kind": "check",
+      "covers": "the compiler's record a note reads has the registration line the note's words speak of",
+      "bug": "A record with no registration line is described as having one.",
+      "edits": [
+        {
+          "file": "src/results/docs.cpp",
+          "find": "  if (!record || record->value(\"registration\").value_or(\"\").empty()) {",
+          "replace": "  if (!record) {"
+        }
+      ],
+      "preset": "release",
+      "targets": [
+        "aadp_results_unit"
+      ],
+      "command": [
+        "{build}/bin/aadp_results_unit",
+        "--gtest_filter=Remeasure.*"
+      ],
+      "detect": "test",
+      "reason": "^\\[  FAILED  \\] Remeasure\\.RefusesARecordWithNoRegistrationLine(?:/\\d+)?(?: \\(|, where |$)",
+      "timeout_s": 300
+    },
+    {
       "id": "docs-folder-line-quote",
       "kind": "check",
       "covers": "a folder's line says that a line written by hand may quote a figure from its other files",
