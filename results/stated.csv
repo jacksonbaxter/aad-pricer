@@ -81,6 +81,7 @@ RNG-2,mac-m4max,cycles per byte,0.3574 cycles per byte against the bar's 0.33. M
 RNG-3,any,,Measured: missed. Maximum relative error 8.39e-16 at p = 0x1.4f72c68e4f73ep-619, 1.4 times the target
 RNG-4,linux-zen1,47 scalar,47 scalar: missed by 3.726 cycles, 1.079 times, 50.73 cycles a value
 RNG-4,linux-zen1,stretch 9 vector,stretch 9 vector: missed by 50.25 cycles, 6.583 times, 59.25 cycles a value at 4 lanes (unsteady, cv 8.2%)
+RNG-4,mac-m4max,47 scalar,47 scalar: met by 29.62 cycles, 2.704 times, 17.38 cycles a value
 RNG-4,mac-m4max,stretch 9 vector,stretch 9 vector: missed by 38.98 cycles, 5.331 times, 47.98 cycles a value at 2 lanes
 SIMD-2,linux-zen1,within each build,met within each build
 SIMD-2,linux-zen1,the stamped files,Measured on `linux-zen1`, by the in-run checks of the stamped files: met
