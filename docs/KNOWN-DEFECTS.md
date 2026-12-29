@@ -72,6 +72,10 @@ a value. On `mac-m4max` six of the run's 32 steps were withdrawn, `simd-math-inv
 among them, so RNG-4's 47 cycles, met there on the old row, is not judged until that step has run
 (`docs/REGISTERED-RUNS.md`, entry 5, the addition of 2026-12-24).
 
+*Added 2026-12-29:* the six have run, in the night of that date, and all stand, so every row of the
+run is in on both machines. RNG-4's 47 cycles is met on `mac-m4max` on the row with no call a value,
+17.38 cycles (the same entry, the addition of 2026-12-29).
+
 ### The hand-versus-tape check applies a wider bound than its header states
 
 `bench/aad_checks.hpp:11-18` against

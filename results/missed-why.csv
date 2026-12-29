@@ -11,7 +11,7 @@ MC-3,speed-elsewhere,scalar tape,8 threads: scalar tape,,"linux-zen1 runs two th
 MC-4,speed-elsewhere,scalar,,,"The bar is from an unnamed Apple laptop; the same scalar pricer meets it on mac-m4max."
 RNG-2,speed-elsewhere,ns per 64 bits,ns per 64 bits,,"The bar was timed on a newer AMD core than linux-zen1's, at a fixed clock."
 RNG-3,measure,,,(none),"The worst error, 8.39e-16 or 1.4 times the bar, lies far below the probabilities Wichura tested; a run over his range would say whether the kernel meets the bar there."
-RNG-4,design-cost,47 scalar,stretch 9 vector,,"The gap is expected to be mostly the source's single precision against double and, in lanes, every region evaluated; no run separates them. The scalar bar is not judged on mac-m4max: its step was withdrawn."
+RNG-4,design-cost,47 scalar,stretch 9 vector,,"The gap is expected to be mostly the source's single precision against double and, in lanes, every region evaluated; no run separates them. The scalar bar is met on mac-m4max."
 SVI-2,speed-elsewhere,(none),,,"The same code meets the bar on mac-m4max. Expected cause: linux-zen1's older core; timing it on a newer x86 core would test that."
 SVI-7,design-cost,202411,202411,,"The budget of 3,000 evaluations, against the source's 100 steps, is expected to be most of the gap; a run counting evaluations would settle it."
 SVI-10,open,registered bump-and-recalibrate check,registered bump-and-recalibrate check,,"Worst 28.76 and 20.03 times tolerance, on 24 and 20 of 3,420 comparisons; no published run shows why. Expected: floored path-steps kink barrier prices (a finer-h check, decided against, would settle it); C-library differences fail linux-zen1's parameters (host-independent listings would)."

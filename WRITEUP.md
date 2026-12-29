@@ -87,7 +87,7 @@ The tape lives in one statement chunk, one operand chunk and their adjoints, 172
 
 ## SIMD: what lanes buy
 
-The lane pricer is one Highway kernel source at every width. linux-zen1's core runs each 256-bit operation as two 128-bit halves, so a throughput-bound kernel gains at most 2 times from 4 lanes. The kernel bench's rows were measured again on both machines in [a registered run](docs/REGISTERED-RUNS.md#5-the-corrected-simd-bench-three-scalar-forms-of-each-math-kernel-linux-zen1-and-mac-m4max), after a fault in how its scalar side was timed; six mac-m4max steps were withdrawn. The AAD bench's [rows](RESULTS.md#benchmarks):
+The lane pricer is one Highway kernel source at every width. linux-zen1's core runs each 256-bit operation as two 128-bit halves, so a throughput-bound kernel gains at most 2 times from 4 lanes. The kernel bench's rows were measured again on both machines in [a registered run](docs/REGISTERED-RUNS.md#5-the-corrected-simd-bench-three-scalar-forms-of-each-math-kernel-linux-zen1-and-mac-m4max), after a fault in how its scalar side was timed; six mac-m4max steps were withdrawn in its first night and stand from a second. The AAD bench's [rows](RESULTS.md#benchmarks):
 
 | workload, machine | lane primal's speed-up | scalar tape, pricings | vector tape, lane pricings | vector tape, scalar pricings |
 |---|---|---|---|---|
@@ -190,11 +190,11 @@ AAD does not run on the GPU: I chose not to add the risk of a second hand-writte
 
 ## Every missed target
 
-Six mac-m4max targets wait for steps withdrawn under that machine's rule, for other activity or a missing process record: four for steps withdrawn twice, with one run left, and two, the inverse normal's scalar bar and some lane speedups, for steps withdrawn once. The table gives each missed target once: one missed row a machine, the others' count, and why; every row is in [RESULTS.md](RESULTS.md).
+Four mac-m4max targets wait for steps withdrawn twice under that machine's rule, for other activity or a missing process record, each step with one run left. The table gives each missed target once: one missed row a machine, the others' count, and why; every row is in [RESULTS.md](RESULTS.md).
 
 <!-- GENERATED: scoreboard -->
 
-Every target, by machine: Zen 1, 26 judged: 10 met, 10 missed, 6 met in part, 0 waiting; M4 Max, 28 judged: 16 met, 10 missed, 2 met in part, 6 waiting, 1 of which is also counted as missed, on another condition; by tests that name no machine, 6 judged: 5 met, 1 missed, 0 met in part, 0 waiting. [Every verdict, with its file](RESULTS.md#verdicts).
+Every target, by machine: Zen 1, 26 judged: 10 met, 10 missed, 6 met in part, 0 waiting; M4 Max, 28 judged: 16 met, 9 missed, 3 met in part, 4 waiting; by tests that name no machine, 6 judged: 5 met, 1 missed, 0 met in part, 0 waiting. [Every verdict, with its file](RESULTS.md#verdicts).
 
 <!-- END GENERATED: scoreboard -->
 
@@ -222,7 +222,7 @@ Each target here meets a choice made and kept: one statement per operation, one 
 | within 1.25 times a hand-written adjoint (AAD-5) | 12 fixings: tape: 1.72 times the hand-written adjoint against within 1.25, missed, by 0.47; and 3 more | 252 fixings: tape: "tape time over hand-adjoint time: 2.36 at 12 fixings and 2.54 at 252. Missed, by 1.11 and 1.29"; and 3 more | - | Recording alone costs 1.43 and 1.40 times the hand adjoint on linux-zen1, 1.75 and 1.82 on mac-m4max (12, 252 fixings); the skip saves only sweep work. |
 | peak RSS at most 1.09 times the primal (MEM-5) | two threads: "1.15 and 1.11 on two threads (`aad3-barrier-mt`, `mc3-asian252-mt`), missed by 0.06 and 0.02" | 8 threads: "1.62 and 1.63 on 8 threads, unpinned (`aad3-barrier-mt`, `mc3-asian252-mt`), missed by 0.53 and 0.54"; and 1 more | - | Eight threads: 1.62 and 1.63, by 0.53 and 0.54. Each worker reports 172,032 tape bytes (chunks, adjoints); barrier: two are 344,064 of linux-zen1's 565,248 added bytes, eight 92% of mac-m4max's; one there adds 278,528 to a 2.23 MB pricing. |
 | arithmetic Asian, 252 fixings, price only: 1.044 million paths/s, single thread (MC-1) | scalar primal: 83,220 paths/s against 1.044 million paths/s, missed, by 12.5 times; and 1 more | scalar primal: 253,300 paths/s against 1.044 million paths/s, missed, by 4.1 times; and 1 more | - | Expected: the project's own exp, the inverse normal and the step's bookkeeping; no run apportions them. |
-| inverse normal speed: 47 cycles scalar, stretch 9 cycles vector (RNG-4) | 47 scalar: "47 scalar: missed by 3.726 cycles, 1.079 times, 50.73 cycles a value"; and 1 more | stretch 9 vector: "stretch 9 vector: missed by 38.98 cycles, 5.331 times, 47.98 cycles a value at 2 lanes" | - | The gap is expected to be mostly the source's single precision against double and, in lanes, every region evaluated; no run separates them. The scalar bar is not judged on mac-m4max: its step was withdrawn. |
+| inverse normal speed: 47 cycles scalar, stretch 9 cycles vector (RNG-4) | 47 scalar: "47 scalar: missed by 3.726 cycles, 1.079 times, 50.73 cycles a value"; and 1 more | stretch 9 vector: "stretch 9 vector: missed by 38.98 cycles, 5.331 times, 47.98 cycles a value at 2 lanes" | - | The gap is expected to be mostly the source's single precision against double and, in lanes, every region evaluated; no run separates them. The scalar bar is met on mac-m4max. |
 | calibration time: 15 ms per slice, stretch 3 ms (SVI-7) | 202411: 237 ms median on 202411 settlements against 15 ms per slice, missed, by 222.35 ms; and 3 more | 202411: 80.3 ms median on 202411 settlements against 15 ms per slice, missed, by 65.27 ms; and 3 more | - | The budget of 3,000 evaluations, against the source's 100 steps, is expected to be most of the gap; a run counting evaluations would settle it. |
 
 ### Accuracy bars set on other data

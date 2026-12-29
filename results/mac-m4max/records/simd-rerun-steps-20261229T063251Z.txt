@@ -1,0 +1,35 @@
+aadp-results 1
+record: simd-rerun-steps-named 1
+host_label: mac-m4max
+commit: 8425f761581ad890b0cde61df93815739367c316
+binary: build/release/bin/aadp_bench_simd
+binary_sha256_before: 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+binary_sha256_after: 546d565f8aede6d8a0965dcd33a2fc2dd2dac6c21e719e60b102f8464761f236
+second_binary: build/release-vectorisers-off/bin/aadp_bench_simd
+second_binary_sha256_before: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+second_binary_sha256_after: e5021aa5504de02fa673be67e76a13d642e5853e491866ab8f401e5db6b18647
+started_at: 2026-12-29T06:32:51Z
+ended_at: 2026-12-29T06:57:28Z
+steps: 7
+withdrawal_rule: the night's rule, as it stands
+
+@section report_simd_rerun_steps
+type table
+title The run's steps in order: start, end, exit, status and reason
+targets none
+timing no
+uses_chain no
+column file text none
+column started text utc
+column ended text utc
+column exit integer none
+column status text none
+column reason text none
+column role text none
+row simd-asian252 simd-asian252-20261229T063438Z.txt 20261229T063438Z 20261229T063735Z 0 ran none named
+row simd-math-log-plain simd-math-log-plain-20261229T064053Z.txt 20261229T064053Z 20261229T064057Z 0 ran none named
+row simd-math-log-lanes-1 simd-math-log-lanes-1-20261229T064244Z.txt 20261229T064244Z 20261229T064248Z 0 ran none named
+row simd-math-inverse-normal-novec simd-math-inverse-normal-novec-20261229T064435Z.txt 20261229T064435Z 20261229T064439Z 0 ran none named
+row simd-asian252-scalar-vectorisers-off simd-asian252-scalar-vectorisers-off-20261229T064656Z.txt 20261229T064656Z 20261229T064748Z 0 ran none named
+row simd-barrier-onestep-scalar-vectorisers-off simd-barrier-onestep-scalar-vectorisers-off-20261229T064935Z.txt 20261229T064935Z 20261229T065537Z 0 ran none named
+row simd-math-philox-novec simd-math-philox-novec-20261229T065724Z.txt 20261229T065724Z 20261229T065727Z 0 ran none control

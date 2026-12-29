@@ -1836,3 +1836,110 @@ follow. The night has not started and no day is named for it.
   this addition is written knowing those results, and it changes no prediction, band, threshold,
   estimate or rule for withdrawing a step. The predictions the six steps decide stand as written
   before any step ran.
+
+Added after the second mac-m4max night: (2026-12-29) the night and its result. The figures are those
+of the host's summary, `results/mac-m4max/records/simd-rerun-summary.txt`, as it prints them (four
+significant digits). The night's files were hashed after its last step and before any figure in them
+was read.
+
+What ran. mac-m4max, 2026-12-29, 06:32:51Z to 06:57:28Z: the six steps and then the control, each
+once, in the order given above, from the two builds of 2026-12-24, whose sha256 is the one of that
+night's step record before and after. All seven ran and none was withdrawn. The largest share of a
+process that is not this project's in a snapshot of a step is 9.1% of a core, by the night's process
+records, which are not in the repository.
+
+The waits. Two of the seven were interrupted by the browser that was open, by two of its processes.
+Before `simd-math-log-plain` one of them had 18.9% of a core in one record and, a minute later, the
+other had 13.2% in another, in which the system's service manager had 22.9%; 14 records were taken
+there. Before `simd-asian252-scalar-vectorisers-off` that second process had 15.9% in one record, and
+10 were taken. Each time the count began again. The other five waits were 8 records long. So every step started after its 8 clean
+records in a row.
+
+The four other steps, `lw-worst`, `ql-speed-default`, `ql-speed-tuned-nolto` and `metal-timing`, had
+been asked for in this night. None was started: a web browser was running when the control ended,
+which stops `lw-worst`, and each of the others needs the ones before it to have run. Each keeps its one
+run. They ask for no browser running at all, and the six do not, which is why the six ran.
+
+The control. `simd-math-philox-novec` took 1.357e+06 ns a call (cv 1.4%) and 1.376 cycles a byte on
+2026-12-24, and 1.292e+06 ns (cv 2.1%) and 1.377 cycles a byte on 2026-12-29. Nothing is computed from
+the two.
+
+The verdicts. One changes, RNG-4's 47 cycles scalar on mac-m4max: met, not judged before. `novec`
+takes 17.38 cycles a value, under the target by 29.62, 2.704 times. Its loop is not vectorised and has
+no straight-line site. `plain` takes 17.39, and the two are rows of different windows, of 2026-12-24
+and 2026-12-29 (the summary's table of the windows, `rerun_windows`). SIMD-2 stays met, now with the
+Asian's lane checks. SIMD-1 has no verdict; its Asian ratios and the barrier's with the vectorisers
+off are now on `BENCHMARKS.md`.
+
+The predictions the six decide, each as it was written before any step ran. The first three read
+rows of different windows, of 2026-12-24 and 2026-12-29 (the summary's table of the windows,
+`rerun_windows`).
+- Blind. The inverse normal's `novec` below `indirect`: met, 17.38 against 25.35.
+- Blind. log's `plain` below `novec`: met, 10.70 against 18.04.
+- Blind. The inverse normal's `plain` equal to `novec`: met, 0.0005526 apart against a band of 0.03.
+- Blind. The second build's `simd-asian252` equal to the first's: met, 1.153e+09 ns against 1.151e+09,
+  0.001523 apart against a band of 0.03. Both rows are of this night.
+- Not blind. RNG-4's 47 cycles, expected met: met.
+- Not blind. The unchanged rows: five figures, all inside their band of 0.03. `simd-asian252` at 1
+  lane -0.01766, at 2 lanes -0.01664 and scalar -0.02819; `simd-math-log-lanes-1` 0.0003454 in cycles
+  and -0.0007246 in time.
+- No prediction was registered for the second build's `simd-barrier-onestep` on this host. It took
+  5.189e+09 ns against 5.334e+09 as built, 0.02716 less, rows of different windows, of 2026-12-24 and
+  2026-12-29 (the summary's table of the windows, `rerun_windows`).
+So the ten blind rows of mac-m4max are nine met and one missed, the second build's `simd-european`,
+and its unchanged rows are 35 inside and 6 outside, with 4 that have nothing to compare. No row of this
+night is outside its band and none is unsteady. No prediction, band, threshold, estimate or rule
+changed.
+
+What is still not established. Why the scalar barrier is a little faster with the vectorisers off on
+this host. Whether anything but chance separates the two nights: the machine was restarted between
+them, on 2026-12-25, its system is the same version, and the control speaks for its own step and for
+no other.
+
+Added before a mac-m4max night of the four other steps alone: (2026-12-29) `lw-worst`,
+`ql-speed-default`, `ql-speed-tuned-nolto` and `metal-timing` may run in a night with no step of this
+entry in it. This was written before any of the four has had its last run. The night has not started
+and no day is named for it.
+- Why it is needed. The addition of 2026-12-24 starts the four only in the night that runs the six
+  withdrawn steps and the control, after them. That was the night of 2026-12-29. The seven ran and
+  stand, and none of the four started, because a web browser was running. The six are not run again,
+  so by that text the four could never start.
+- What changes is two things. First, one condition of a step. That addition asks that "the six, the
+  control and those of the four before it have all run in this night, and none was withdrawn, for
+  any reason". For this night it reads: those of the four before it have all run in this night, and
+  none was withdrawn, for any reason. The six and the control have run, on 2026-12-29, and none was
+  withdrawn. Second, one check is added before the first step: the machine is not taken while a web
+  browser is running (the start of the night, below). It takes the place of none of the conditions
+  asked at each step.
+- What runs. The four, each once, in the order `lw-worst`, `ql-speed-default`, `ql-speed-tuned-nolto`,
+  `metal-timing`, and nothing else. They run only if I ask for them when the night is set up, having
+  closed the other programs myself. Each has its documented command and its kept binary, `lw-worst`
+  from the export of 8bb2116 and the other three from that of c5f3473. Nothing is built, and each
+  binary's sha256 is compared with the kept one when the night's script starts and again when the hold
+  begins, before any step. If one differs, nothing runs.
+- What stays as the addition of 2026-12-24 has it. Each step is started only if all of this holds,
+  asked before its wait and again after it:
+  - the condition above;
+  - no web browser is running, and no heavy job is on the machine's list of running ones;
+  - there has been no keyboard or pointer input since the hold was taken, the machine is on mains
+    power and its lid is open;
+  - its quiet stretch, by that addition's test, has lasted as long as its own estimate and at least 5
+    minutes: 5 minutes for `lw-worst` and `ql-speed-tuned-nolto`, 6 for `ql-speed-default` and 64 min
+    15 s for `metal-timing`;
+  - the time left covers its estimate.
+  If one of these fails, the step is not started and keeps its run. Once started, it is held to the
+  host's rule in `BENCHMARKS.md` as it stands, and that was its last run: if it is withdrawn again, its
+  figure is published with its mark and no verdict resting on it is counted.
+- The start of the night is chosen as before, 20 snapshots in a row included, with the check added
+  here: each of the 20 also asks that no web browser is running, and the script goes on asking until
+  the hold is due. If one is, the machine is not taken and the script looks again, because none of
+  the four could start. There is no other try in that night once the first step has started. The
+  media-analysis daemons are held stopped for the steps and resumed after. Nothing else is paused,
+  frozen, closed or slowed, and the system indexer is left alone.
+- What it does not settle. If some of the four are left after such a night, this text does not say
+  how they run. That needs an addition of its own. No figure of this night's runs of the four is read
+  before the night's steps have ended and its files are hashed. If some are left, the addition for
+  them says which figures of the others had been read when it was written.
+- What has been read. The status and process records of the night of 2026-12-29 and the results of its
+  seven steps, which are published above. No figure of any run of the four was looked at for this
+  addition. It changes no target, prediction, band, estimate or rule for withdrawing a step.
