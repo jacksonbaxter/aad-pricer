@@ -1895,3 +1895,51 @@ What is still not established. Why the scalar barrier is a little faster with th
 this host. Whether anything but chance separates the two nights: the machine was restarted between
 them, on 2026-12-25, its system is the same version, and the control speaks for its own step and for
 no other.
+
+Added before a mac-m4max night of the four other steps alone: (2026-12-29) `lw-worst`,
+`ql-speed-default`, `ql-speed-tuned-nolto` and `metal-timing` may run in a night with no step of this
+entry in it. This was written before any of the four has had its last run. The night has not started
+and no day is named for it.
+- Why it is needed. The addition of 2026-12-24 starts the four only in the night that runs the six
+  withdrawn steps and the control, after them. That was the night of 2026-12-29. The seven ran and
+  stand, and none of the four started, because a web browser was running. The six are not run again,
+  so by that text the four could never start.
+- What changes is two things. First, one condition of a step. That addition asks that "the six, the
+  control and those of the four before it have all run in this night, and none was withdrawn, for
+  any reason". For this night it reads: those of the four before it have all run in this night, and
+  none was withdrawn, for any reason. The six and the control have run, on 2026-12-29, and none was
+  withdrawn. Second, one check is added before the first step: the machine is not taken while a web
+  browser is running (the start of the night, below). It takes the place of none of the conditions
+  asked at each step.
+- What runs. The four, each once, in the order `lw-worst`, `ql-speed-default`, `ql-speed-tuned-nolto`,
+  `metal-timing`, and nothing else. They run only if I ask for them when the night is set up, having
+  closed the other programs myself. Each has its documented command and its kept binary, `lw-worst`
+  from the export of 8bb2116 and the other three from that of c5f3473. Nothing is built, and each
+  binary's sha256 is compared with the kept one when the night's script starts and again when the hold
+  begins, before any step. If one differs, nothing runs.
+- What stays as the addition of 2026-12-24 has it. Each step is started only if all of this holds,
+  asked before its wait and again after it:
+  - the condition above;
+  - no web browser is running, and no heavy job is on the machine's list of running ones;
+  - there has been no keyboard or pointer input since the hold was taken, the machine is on mains
+    power and its lid is open;
+  - its quiet stretch, by that addition's test, has lasted as long as its own estimate and at least 5
+    minutes: 5 minutes for `lw-worst` and `ql-speed-tuned-nolto`, 6 for `ql-speed-default` and 64 min
+    15 s for `metal-timing`;
+  - the time left covers its estimate.
+  If one of these fails, the step is not started and keeps its run. Once started, it is held to the
+  host's rule in `BENCHMARKS.md` as it stands, and that was its last run: if it is withdrawn again, its
+  figure is published with its mark and no verdict resting on it is counted.
+- The start of the night is chosen as before, 20 snapshots in a row included, with the check added
+  here: each of the 20 also asks that no web browser is running, and the script goes on asking until
+  the hold is due. If one is, the machine is not taken and the script looks again, because none of
+  the four could start. There is no other try in that night once the first step has started. The
+  media-analysis daemons are held stopped for the steps and resumed after. Nothing else is paused,
+  frozen, closed or slowed, and the system indexer is left alone.
+- What it does not settle. If some of the four are left after such a night, this text does not say
+  how they run. That needs an addition of its own. No figure of this night's runs of the four is read
+  before the night's steps have ended and its files are hashed. If some are left, the addition for
+  them says which figures of the others had been read when it was written.
+- What has been read. The status and process records of the night of 2026-12-29 and the results of its
+  seven steps, which are published above. No figure of any run of the four was looked at for this
+  addition. It changes no target, prediction, band, estimate or rule for withdrawing a step.
